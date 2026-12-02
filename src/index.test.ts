@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from "vitest";
+import { Bivrotha, normalizeContact, signWebhook, verifyWebhook } from "./index.js";
+
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+const hdr = (c: unknown[] | undefined, k: string) =>
+  ((c?.[1] as RequestInit | undefined)?.headers as Record<string, string> | undefined)?.[k];
+const noSleep = async () => {};
+
+describe("client", () => {
+  it("retries 5xx with the same idempotency key", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("x", { status: 503 }))
+      .mockResolvedValueOnce(json({}));
+    const c = new Bivrotha({ baseUrl: "https://e/", apiKey: "k", fetch: f, sleep: noSleep });
+    await c.track("purchase", { a: 1 }, { accountId: "u" });
+    expect(f).toHaveBeenCalledTimes(2);
+    const keys = f.mock.calls.map((c) => hdr(c, "idempotency-key"));
+    expect(keys[0]).toBe(keys[1]);
+    expect(f.mock.calls[0]?.[0]).toBe("https://e/v1/events");
+  });
+
+  it("does not retry 4xx", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(new Response("bad", { status: 400 }));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, sleep: noSleep });
+    await expect(c.track("x", {})).rejects.toMatchObject({ status: 400 });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches and caches a client-credentials JWT", async () => {
+    const f = vi.fn<typeof fetch>(async (u) =>
+      String(u).endsWith("/token") ? json({ access_token: "jwt", expires_in: 600 }) : json({}),
+    );
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      clientId: "i",
+      clientSecret: "s",
+      fetch: f,
+      sleep: noSleep,
+    });
+    await c.batch([{ event: "a" }]);
+    await c.recommend({ slot: "s", catalog: "c" });
+    expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/token"))).toHaveLength(1);
+    expect(hdr(f.mock.calls[1], "authorization")).toBe("Bearer jwt");
+  });
+
+  it("identify sends normalised raw contact", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
+    await c.identify({ accountId: "a", contact: { email: " A@B.COM " } });
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body)).contact.email).toBe("a@b.com");
+  });
+
+  it("features builds the query", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ intent: 1 }));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
+    await c.features("s/1", ["interest.*"], { purpose: "personalization" });
+    expect(String(f.mock.calls[0]?.[0])).toContain("/v1/profiles/s%2F1/features?names=interest.*");
+  });
+
+  it("requires credentials", () => {
+    expect(() => new Bivrotha({ baseUrl: "x" })).toThrow();
+  });
+});
+
+it("normalizeContact", () => {
+  expect(normalizeContact({ phone: "+1 (415) 555-0100" }).phone).toBe("+14155550100");
+});
+
+describe("webhook", () => {
+  it("verifies, rejects tamper and stale", async () => {
+    const h = await signWebhook("sec", "{}", 1000);
+    expect(await verifyWebhook("sec", "{}", h, { now: 1100 })).toBe(true);
+    expect(await verifyWebhook("sec", "{ }", h, { now: 1100 })).toBe(false);
+    expect(await verifyWebhook("other", "{}", h, { now: 1100 })).toBe(false);
+    expect(await verifyWebhook("sec", "{}", h, { now: 5000 })).toBe(false);
+    expect(await verifyWebhook("sec", "{}", "garbage")).toBe(false);
+  });
+});
