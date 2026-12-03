@@ -19,6 +19,8 @@ export interface ClientOptions {
   baseUrl: string;
   /** Static server key. Mutually exclusive with clientId/clientSecret. */
   apiKey?: string;
+  /** Set with apiKey to send it as a property secret (X-Bivrotha-* headers) instead of a bearer token. */
+  propertyId?: string;
   clientId?: string;
   clientSecret?: string;
   maxRetries?: number;
@@ -47,6 +49,16 @@ export function normalizeContact(c: Contact): Contact {
 }
 
 const uuid = () => crypto.randomUUID();
+/** The edge requires UUIDv7 event ids. */
+function uuid7(): string {
+  const r = [...crypto.getRandomValues(new Uint8Array(10))].map((x) =>
+    x.toString(16).padStart(2, "0"),
+  );
+  const ts = Date.now().toString(16).padStart(12, "0");
+  const variant = (Number.parseInt(r[2] ?? "0", 16) & 0x3f) | 0x80;
+  const h = `${ts}7${r[0]?.slice(1)}${r[1]}${variant.toString(16)}${r.slice(3).join("")}`;
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export class Bivrotha {
@@ -93,9 +105,9 @@ export class Bivrotha {
     for (let attempt = 0; ; attempt++) {
       let retryable = true;
       try {
-        const headers: Record<string, string> = {
-          authorization: `Bearer ${await this.token()}`,
-        };
+        const headers: Record<string, string> = o.propertyId
+          ? { "x-bivrotha-property": o.propertyId, "x-bivrotha-secret": o.apiKey as string }
+          : { authorization: `Bearer ${await this.token()}` };
         if (body !== undefined) headers["content-type"] = "application/json";
         if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
         const res = await f(`${o.baseUrl}${path}`, {
@@ -118,7 +130,7 @@ export class Bivrotha {
 
   /** The key is generated once per call and reused across retries (at-least-once, idempotent). */
   track(event: string, props: Props, who: Subject = {}, purpose?: Purpose): Promise<void> {
-    const id = uuid();
+    const id = uuid7();
     return this.#send("POST", "/v1/events", envelope(id, event, props, who, purpose), id);
   }
 
@@ -126,7 +138,7 @@ export class Bivrotha {
     events: { event: string; props?: Props; subject?: Subject; purpose?: Purpose }[],
   ): Promise<void> {
     const items = events.map((e) =>
-      envelope(uuid(), e.event, e.props ?? {}, e.subject ?? {}, e.purpose),
+      envelope(uuid7(), e.event, e.props ?? {}, e.subject ?? {}, e.purpose),
     );
     return this.#send("POST", "/v1/batch", { events: items }, uuid());
   }
@@ -134,15 +146,16 @@ export class Bivrotha {
   /** Server-only: sends the normalised raw contact over TLS; the edge tokenises it. */
   identify(who: Subject & { contact?: Contact; traits?: Props }): Promise<void> {
     const { contact, traits, ...subject } = who;
+    const id = uuid7();
+    const ids = Object.entries(normalizeContact(contact ?? {})).map(([kind, value]) => ({
+      kind,
+      value,
+    }));
     return this.#send(
       "POST",
       "/v1/identify",
-      {
-        subject,
-        ...(contact ? { contact: normalizeContact(contact) } : {}),
-        ...(traits ? { traits } : {}),
-      },
-      uuid(),
+      envelope(id, "identify", traits ?? {}, subject, undefined, ids),
+      id,
     );
   }
 
@@ -166,13 +179,27 @@ export class Bivrotha {
   }
 }
 
-function envelope(id: string, event: string, props: Props, who: Subject, purpose?: Purpose) {
+/** Proto-JSON event.v1.Envelope; the scoped id falls back to anonymous/account id, then the event id. */
+function envelope(
+  id: string,
+  event: string,
+  props: Props,
+  who: Subject,
+  purpose: Purpose = "analytics",
+  identifiers: { kind: string; value: string }[] = [],
+) {
   return {
-    event_id: id,
-    event,
-    timestamp: new Date().toISOString(),
-    subject: who,
-    properties: props,
-    ...(purpose ? { purpose } : {}),
+    eventId: id,
+    eventName: event,
+    schemaVersion: 1,
+    occurredAt: new Date().toISOString(),
+    subject: {
+      propertyIdScoped: who.anonymousId ?? who.accountId ?? id,
+      ...(who.accountId ? { accountId: who.accountId } : {}),
+      ...(identifiers.length ? { identifiers } : {}),
+    },
+    purposes: [purpose.startsWith("PURPOSE_") ? purpose : `PURPOSE_${purpose.toUpperCase()}`],
+    attributes: props,
+    provenance: { sdk: "bivrotha-node", sdkVersion: "0.1.0" },
   };
 }

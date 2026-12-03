@@ -20,6 +20,23 @@ describe("client", () => {
     expect(f.mock.calls[0]?.[0]).toBe("https://e/v1/events");
   });
 
+  it("sends a proto-JSON envelope with a UUIDv7 id and property-secret headers", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "sec", propertyId: "p1", fetch: f });
+    await c.track("purchase", { a: 1 }, { accountId: "u" }, "advertising");
+    const b = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
+    expect(b.eventId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(b).toMatchObject({
+      eventName: "purchase",
+      purposes: ["PURPOSE_ADVERTISING"],
+      attributes: { a: 1 },
+    });
+    expect(hdr(f.mock.calls[0], "x-bivrotha-secret")).toBe("sec");
+    expect(hdr(f.mock.calls[0], "authorization")).toBeUndefined();
+  });
+
   it("does not retry 4xx", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(new Response("bad", { status: 400 }));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, sleep: noSleep });
@@ -48,7 +65,9 @@ describe("client", () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
     await c.identify({ accountId: "a", contact: { email: " A@B.COM " } });
-    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body)).contact.email).toBe("a@b.com");
+    const b = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
+    expect(b.eventName).toBe("identify");
+    expect(b.subject.identifiers).toEqual([{ kind: "email", value: "a@b.com" }]);
   });
 
   it("features builds the query", async () => {
