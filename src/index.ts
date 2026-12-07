@@ -24,6 +24,8 @@ export interface ClientOptions {
   clientId?: string;
   clientSecret?: string;
   maxRetries?: number;
+  /** Granted purposes. Fail-closed: unset means nothing is sent. Per visitor, use withConsent. */
+  consent?: Purpose[];
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -59,6 +61,7 @@ function uuid7(): string {
   const h = `${ts}7${r[0]?.slice(1)}${r[1]}${variant.toString(16)}${r.slice(3).join("")}`;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+const purposeKey = (p: Purpose) => p.replace(/^PURPOSE_/i, "").toLowerCase();
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export class Bivrotha {
@@ -70,6 +73,15 @@ export class Bivrotha {
       throw new Error("apiKey or clientId+clientSecret required");
     }
     this.#o = { maxRetries: 3, ...o, baseUrl: o.baseUrl.replace(/\/+$/, "") };
+  }
+
+  /** A client for one visitor's choice; shares nothing mutable with this one. */
+  withConsent(purposes: Purpose[]): Bivrotha {
+    return new Bivrotha({ ...this.#o, consent: purposes });
+  }
+
+  #allowed(p: Purpose = "analytics"): boolean {
+    return !!this.#o.consent?.some((c) => purposeKey(c) === purposeKey(p));
   }
 
   /** Short-lived JWT via OAuth2 client credentials, cached until 30s before expiry. */
@@ -128,35 +140,44 @@ export class Bivrotha {
     }
   }
 
-  /** The key is generated once per call and reused across retries (at-least-once, idempotent). */
-  track(event: string, props: Props, who: Subject = {}, purpose?: Purpose): Promise<void> {
+  /** False (nothing sent) when the purpose is not consented. The key is reused across retries. */
+  async track(event: string, props: Props, who: Subject = {}, purpose?: Purpose): Promise<boolean> {
+    if (!this.#allowed(purpose)) return false;
     const id = uuid7();
-    return this.#send("POST", "/v1/events", envelope(id, event, props, who, purpose), id);
+    await this.#send("POST", "/v1/events", envelope(id, event, props, who, purpose), id);
+    return true;
   }
 
-  batch(
+  /** Sends only consented events; returns how many. */
+  async batch(
     events: { event: string; props?: Props; subject?: Subject; purpose?: Purpose }[],
-  ): Promise<void> {
-    const items = events.map((e) =>
-      envelope(uuid7(), e.event, e.props ?? {}, e.subject ?? {}, e.purpose),
-    );
-    return this.#send("POST", "/v1/batch", { events: items }, uuid());
+  ): Promise<number> {
+    const items = events
+      .filter((e) => this.#allowed(e.purpose))
+      .map((e) => envelope(uuid7(), e.event, e.props ?? {}, e.subject ?? {}, e.purpose));
+    if (items.length) await this.#send("POST", "/v1/batch", { events: items }, uuid());
+    return items.length;
   }
 
   /** Server-only: sends the normalised raw contact over TLS; the edge tokenises it. */
-  identify(who: Subject & { contact?: Contact; traits?: Props }): Promise<void> {
+  async identify(
+    who: Subject & { contact?: Contact; traits?: Props },
+    purpose?: Purpose,
+  ): Promise<boolean> {
+    if (!this.#allowed(purpose)) return false;
     const { contact, traits, ...subject } = who;
     const id = uuid7();
     const ids = Object.entries(normalizeContact(contact ?? {})).map(([kind, value]) => ({
       kind,
       value,
     }));
-    return this.#send(
+    await this.#send(
       "POST",
       "/v1/identify",
-      envelope(id, "identify", traits ?? {}, subject, undefined, ids),
+      envelope(id, "identify", traits ?? {}, subject, purpose, ids),
       id,
     );
+    return true;
   }
 
   features(

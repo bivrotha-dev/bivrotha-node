@@ -12,7 +12,7 @@ describe("client", () => {
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response("x", { status: 503 }))
       .mockResolvedValueOnce(json({}));
-    const c = new Bivrotha({ baseUrl: "https://e/", apiKey: "k", fetch: f, sleep: noSleep });
+    const c = new Bivrotha({ baseUrl: "https://e/", apiKey: "k", consent: ["analytics"], fetch: f, sleep: noSleep });
     await c.track("purchase", { a: 1 }, { accountId: "u" });
     expect(f).toHaveBeenCalledTimes(2);
     const keys = f.mock.calls.map((c) => hdr(c, "idempotency-key"));
@@ -22,7 +22,7 @@ describe("client", () => {
 
   it("sends a proto-JSON envelope with a UUIDv7 id and property-secret headers", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "sec", propertyId: "p1", fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "sec", propertyId: "p1", consent: ["advertising"], fetch: f });
     await c.track("purchase", { a: 1 }, { accountId: "u" }, "advertising");
     const b = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
     expect(b.eventId).toMatch(
@@ -39,7 +39,7 @@ describe("client", () => {
 
   it("does not retry 4xx", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(new Response("bad", { status: 400 }));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, sleep: noSleep });
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f, sleep: noSleep });
     await expect(c.track("x", {})).rejects.toMatchObject({ status: 400 });
     expect(f).toHaveBeenCalledTimes(1);
   });
@@ -52,6 +52,7 @@ describe("client", () => {
       baseUrl: "https://e",
       clientId: "i",
       clientSecret: "s",
+      consent: ["analytics"],
       fetch: f,
       sleep: noSleep,
     });
@@ -63,7 +64,7 @@ describe("client", () => {
 
   it("identify sends normalised raw contact", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
     await c.identify({ accountId: "a", contact: { email: " A@B.COM " } });
     const b = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
     expect(b.eventName).toBe("identify");
@@ -72,9 +73,23 @@ describe("client", () => {
 
   it("features builds the query", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({ intent: 1 }));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
     await c.features("s/1", ["interest.*"], { purpose: "personalization" });
     expect(String(f.mock.calls[0]?.[0])).toContain("/v1/profiles/s%2F1/features?names=interest.*");
+  });
+
+  it("is fail-closed: sends nothing without consent, only granted purposes after", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
+    expect(await c.track("x", {})).toBe(false);
+    expect(await c.identify({ accountId: "a", contact: { email: "a@b.co" } })).toBe(false);
+    expect(await c.batch([{ event: "a" }])).toBe(0);
+    expect(f).not.toHaveBeenCalled();
+    const v = c.withConsent(["PURPOSE_ANALYTICS"]);
+    expect(await v.track("x", {})).toBe(true);
+    expect(await v.track("x", {}, {}, "advertising")).toBe(false);
+    expect(await v.batch([{ event: "a" }, { event: "b", purpose: "advertising" }])).toBe(1);
+    expect(f).toHaveBeenCalledTimes(2);
   });
 
   it("requires credentials", () => {
