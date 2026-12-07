@@ -79,7 +79,7 @@ describe("client", () => {
   });
 
   it("is fail-closed: sends nothing without consent, only granted purposes after", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
     expect(await c.track("x", {})).toBe(false);
     expect(await c.identify({ accountId: "a", contact: { email: "a@b.co" } })).toBe(false);
