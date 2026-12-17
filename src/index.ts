@@ -5,7 +5,45 @@ export * from "./flags.js";
 export { signWebhook, verifyWebhook };
 
 export type Props = Record<string, unknown>;
-export type Purpose = string;
+/** The purpose vocabulary (short names are canonical; GET /api/v1/consent/purposes has the legal meanings). */
+export const PURPOSES = [
+  "personalization",
+  "analytics",
+  "advertising",
+  "recommendations",
+  "measurement",
+  "research",
+  "security",
+  "clean_room",
+] as const;
+export type PurposeName = (typeof PURPOSES)[number];
+/** A purpose in either form: `analytics` or `PURPOSE_ANALYTICS` (aliases like `personalisation` also work). */
+export type Purpose = PurposeName | `PURPOSE_${Uppercase<PurposeName>}` | (string & {});
+
+/** Stored consent of a subject (GET /v1/consent/{subject}). */
+export interface ConsentState {
+  subject: string;
+  found: boolean;
+  purposes: PurposeName[];
+  receipts: {
+    id: string;
+    scopes: string[];
+    purposes: PurposeName[];
+    verified: boolean;
+    revokedAt?: string;
+    createdAt: string;
+  }[];
+}
+
+/** What a revoke did, as machine-readable effects (collection_stopped, audiences_exited, ...). */
+export interface RevokeResult {
+  status: "accepted";
+  subject: string;
+  revoked: string[];
+  erase: boolean;
+  effects: string[];
+  changeId: string;
+}
 
 export interface Subject {
   accountId?: string;
@@ -70,7 +108,15 @@ function uuid7(): string {
   const h = `${ts}7${r[0]?.slice(1)}${r[1]}${variant.toString(16)}${r.slice(3).join("")}`;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
-const purposeKey = (p: Purpose) => p.replace(/^PURPOSE_/i, "").toLowerCase();
+const ALIASES: Record<string, string> = {
+  personalisation: "personalization",
+  functional: "security",
+  ads: "advertising",
+};
+const purposeKey = (p: Purpose) => {
+  const k = p.replace(/^PURPOSE_/i, "").toLowerCase().replace(/-/g, "_");
+  return ALIASES[k] ?? k;
+};
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export class Bivrotha {
@@ -360,6 +406,36 @@ export class Bivrotha {
     return this.#send("GET", `/v1/profiles/changes?${q}`);
   }
 
+  /** Stored consent of a subject: what events without `purposes` inherit. */
+  getConsent(subject: string): Promise<ConsentState> {
+    return this.#send("GET", `/v1/consent/${encodeURIComponent(subject)}`);
+  }
+
+  /** Record consent stated in your own UI. Denials withdraw the purpose and what was derived from it. */
+  setConsent(
+    subject: string,
+    c: {
+      grant?: Purpose[];
+      deny?: Purpose[];
+      noticeVersion?: string;
+      region?: string;
+      bannerVariant?: string;
+    },
+  ): Promise<{ status: "accepted"; changeId: string }> {
+    return this.#send("PUT", `/v1/consent/${encodeURIComponent(subject)}`, c);
+  }
+
+  /**
+   * Revoke consent (all purposes when none are given). `erase: true` also deletes the subject's
+   * raw events and tombstones it, like a deletion request.
+   */
+  revokeConsent(
+    subject: string,
+    opts: { purposes?: Purpose[]; erase?: boolean } = {},
+  ): Promise<RevokeResult> {
+    return this.#send("POST", "/v1/consent/revoke", { subject, ...opts });
+  }
+
   /**
    * Ranks catalog items for a subject (docs/recommendations.md). The body is the same on the edge,
    * the management API and every SDK. Never empty for a non-empty catalog: an unknown or
@@ -445,7 +521,7 @@ function envelope(
       ...(who.accountId ? { accountId: who.accountId } : {}),
       ...(identifiers.length ? { identifiers } : {}),
     },
-    purposes: [purpose.startsWith("PURPOSE_") ? purpose : `PURPOSE_${purpose.toUpperCase()}`],
+    purposes: [`PURPOSE_${purposeKey(purpose).toUpperCase()}`],
     attributes: props,
     provenance: { sdk: "bivrotha-node", sdkVersion: "0.1.0" },
   };

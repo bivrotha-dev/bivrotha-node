@@ -40,6 +40,15 @@ flags.value("checkout_limits", { maxItems: 10 }, user); // typed: boolean, numbe
 Without the `personalization` purpose every flag returns its default and no `$exposure` is sent.
 Rule format, operators and experiments: `docs/flags.md` in the Bivrotha repository.
 
+
+Purposes accept either form (`analytics` or `PURPOSE_ANALYTICS`). Stored consent and revoke:
+
+```js
+await bivrotha.setConsent(userId, { grant: ["analytics"], deny: ["advertising"] });
+await bivrotha.getConsent(userId); // { found, purposes, receipts }
+const r = await bivrotha.revokeConsent(userId, { purposes: ["advertising"] }); // r.effects says what happens next
+```
+
 Docs: https://bivrotha.com/docs
 
 This repository is a read-only mirror of the SDK in the Bivrotha monorepo. Open issues here; changes land upstream and sync automatically.

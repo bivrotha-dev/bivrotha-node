@@ -145,3 +145,37 @@ describe("bvk_ keys", () => {
     expect(() => new Bivrotha({ baseUrl: "https://e", apiKey: "bvk_x" })).toThrow(/propertyId/);
   });
 });
+
+describe("consent", () => {
+  it("accepts both purpose forms and aliases for the consent gate and the envelope", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      consent: ["PURPOSE_PERSONALIZATION"],
+      fetch: f,
+    });
+    expect(await c.track("x", {}, { accountId: "u" }, "personalisation")).toBe(true);
+    const sent = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
+    expect(sent.purposes).toEqual(["PURPOSE_PERSONALIZATION"]);
+    expect(await c.track("x", {}, { accountId: "u" }, "advertising")).toBe(false);
+  });
+
+  it("reads, sets and revokes stored consent", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ status: "accepted", effects: [] }));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "sec", propertyId: "p1", fetch: f });
+    await c.getConsent("a b");
+    await c.setConsent("u1", { grant: ["analytics"], deny: ["PURPOSE_ADVERTISING"] });
+    await c.revokeConsent("u1", { purposes: ["advertising"], erase: true });
+    expect(f.mock.calls.map((x) => [x[1]?.method, x[0]])).toEqual([
+      ["GET", "https://e/v1/consent/a%20b"],
+      ["PUT", "https://e/v1/consent/u1"],
+      ["POST", "https://e/v1/consent/revoke"],
+    ]);
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({
+      subject: "u1",
+      purposes: ["advertising"],
+      erase: true,
+    });
+  });
+});
