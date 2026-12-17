@@ -1,5 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
-import { bucket, evaluate, evaluateWith, type Flag, FlagStore, LocalFlags, SSEParser, sseData } from "./flags.js";
+import vectors from "../../flags-v2-vectors.json" with { type: "json" };
+import {
+  bucket,
+  type Decision,
+  type EvalContext,
+  evaluate,
+  evaluateWith,
+  type Flag,
+  FlagStore,
+  LocalFlags,
+  SSEParser,
+  sseData,
+} from "./flags.js";
 import { createTestClient } from "./testing.js";
 
 const flag: Flag = {
@@ -201,5 +213,20 @@ describe("client flags", () => {
     expect(await t.client.withConsent(["analytics"]).flag("checkout", "u1")).toBe("control");
     expect(await t.client.flag("missing", "u1", { fallback: "off" })).toBe("off");
     await t.client.shutdown();
+  });
+});
+
+describe("shared v2 vectors (sdk/flags-v2-vectors.json)", () => {
+  const v = vectors as unknown as {
+    bucket: { salt: string; flag: string; subject: string; value: string }[];
+    flags: Flag[];
+    cases: { name: string; flag: string; ctx: EvalContext; expect: Decision }[];
+  };
+  it.each(v.bucket)("bucket($salt, $flag, $subject)", (b) => {
+    expect(bucket(b.salt, b.flag, b.subject).toFixed(12)).toBe(b.value);
+  });
+  it.each(v.cases)("$name", (c) => {
+    const f = v.flags.find((x) => x.key === c.flag) as Flag;
+    expect(evaluateWith(f, c.ctx)).toEqual(c.expect);
   });
 });
