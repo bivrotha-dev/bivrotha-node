@@ -1,5 +1,10 @@
 # @bivrotha/node changelog
 
+## Unreleased
+
+- `scripts/gen-admin.mjs` (`npm run gen:admin`) generates `src/admin.gen.ts` from the app OpenAPI document: schema types, `ADMIN_OPERATIONS` and a typed `callAdmin`.
+- Runs the shared server conformance suite (`conformance.json`).
+
 ## 0.2.0 (2026-12-17)
 
 - `baseUrl` defaults to `https://edge.bivrotha.com`; `region` selects `eu`, `uk`, `apac`.

@@ -209,6 +209,12 @@ await admin.request("GET", "/journeys");    // any other route
 
 Base URL `https://app.bivrotha.com`, paths under `/api/v1`, bearer token from `net login` or a CI token.
 
+Every other operation is typed from the app's OpenAPI document. `npm run gen:admin` (or
+`node scripts/gen-admin.mjs --from openapi.json`) writes `src/admin.gen.ts`: the request and response
+schema types, `ADMIN_OPERATIONS` (method and path by operationId) and `callAdmin(admin, id, args)`,
+which checks path parameters, query and body against the document. `--check` fails when the file is
+stale.
+
 ## Testing
 
 ```ts

@@ -39,6 +39,7 @@
     "typecheck": "tsc --noEmit -p .",
     "lint": "biome ci .",
     "test": "vitest run",
+    "gen:admin": "node scripts/gen-admin.mjs",
     "build": "esbuild src/index.ts src/testing.ts src/middleware.ts src/admin.ts --bundle --splitting --format=esm --target=es2022 --minify --outdir=dist && tsc -p tsconfig.build.json"
   },
   "devDependencies": {

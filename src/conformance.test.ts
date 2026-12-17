@@ -1,0 +1,93 @@
+// The shared server conformance suite (MOB-5): sdk/py/conformance.json, run against a fake edge.
+// The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
+import { describe, expect, it } from "vitest";
+import suite from "../../py/conformance.json";
+import { Bivrotha, BivrothaError, type Purpose } from "./index.js";
+
+type Call =
+  | {
+      op: "track";
+      event: string;
+      props: Record<string, unknown>;
+      subject: Record<string, string>;
+      purpose: string;
+    }
+  | { op: "batch"; events: { event: string; purpose: string }[] }
+  | { op: "identify"; accountId: string; contact: { email?: string; phone?: string } };
+
+interface Case {
+  name: string;
+  consent: string[] | null;
+  responses: number[];
+  calls: Call[];
+  requests: number;
+  path?: string;
+  uuidv7?: boolean;
+  body?: Record<string, unknown>;
+  sameIdempotencyKey?: boolean;
+  errorStatus?: number;
+  batchEvents?: string[];
+}
+
+const cases = (suite as unknown as { cases: Case[] }).cases;
+const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+describe("shared conformance suite", () => {
+  for (const c of cases) {
+    it(c.name, async () => {
+      const seen: { path: string; body: Record<string, unknown>; idem?: string }[] = [];
+      const statuses = [...c.responses];
+      const errors: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        const h = (init?.headers ?? {}) as Record<string, string>;
+        seen.push({
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body ?? "{}")),
+          idem: h["idempotency-key"],
+        });
+        return new Response("{}", { status: statuses.shift() ?? 200 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        ...(c.consent ? { consent: c.consent as Purpose[] } : {}),
+        fetch: f,
+        sleep: async () => {},
+        remoteConfig: false,
+        flushAt: 1,
+        onError: (e) => void errors.push(e),
+      });
+      for (const call of c.calls) {
+        if (call.op === "track") {
+          await bv.track(call.event, call.props, call.subject, call.purpose as Purpose);
+        } else if (call.op === "batch") {
+          await bv
+            .batch(call.events.map((e) => ({ event: e.event, purpose: e.purpose as Purpose })))
+            .catch((e: unknown) => errors.push(e));
+        } else {
+          await bv
+            .identify({ accountId: call.accountId, contact: call.contact })
+            .catch((e: unknown) => errors.push(e));
+        }
+      }
+      await bv.flush();
+
+      expect(seen).toHaveLength(c.requests);
+      if (c.path) expect(seen[0]?.path).toBe(c.path);
+      if (c.uuidv7) expect(String(seen[0]?.body.eventId)).toMatch(V7);
+      if (c.body) expect(seen[0]?.body).toMatchObject(c.body);
+      if (c.sameIdempotencyKey) {
+        expect(seen[0]?.idem).toBeTruthy();
+        expect(new Set(seen.map((s) => s.idem)).size).toBe(1);
+      }
+      if (c.errorStatus) {
+        expect(errors[0]).toBeInstanceOf(BivrothaError);
+        expect((errors[0] as BivrothaError).status).toBe(c.errorStatus);
+      }
+      if (c.batchEvents) {
+        const events = (seen[0]?.body.events ?? []) as { eventName: string }[];
+        expect(events.map((e) => e.eventName)).toEqual(c.batchEvents);
+      }
+    });
+  }
+});
