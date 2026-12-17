@@ -288,13 +288,13 @@ app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (re
 
 ## Runtimes
 
-| Runtime                          | Status                                                                                    |
-| -------------------------------- | ----------------------------------------------------------------------------------------- |
-| Node.js 20.3+ (20, 22, 24)       | supported; full test suite in CI on each                                                  |
-| Bun 1.1+                         | supported; smoke test in CI (`test/runtime-smoke.mjs`)                                    |
-| Deno 2                           | supported via `npm:@bivrotha/node`; smoke test in CI                                      |
-| Cloudflare Workers (workerd)     | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; smoke test in CI        |
-| Edge runtimes (edge-runtime VM)  | supported; use `nextRequest` and `waitUntil`/`after` to flush; smoke test in CI           |
+| Runtime                         | Status                                                                             |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| Node.js 20.3+ (20, 22, 24)      | supported; full test suite in CI on each                                           |
+| Bun 1.1+                        | supported; smoke test in CI (`test/runtime-smoke.mjs`)                             |
+| Deno 2                          | supported via `npm:@bivrotha/node`; smoke test in CI                               |
+| Cloudflare Workers (workerd)    | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; smoke test in CI |
+| Edge runtimes (edge-runtime VM) | supported; use `nextRequest` and `waitUntil`/`after` to flush; smoke test in CI    |
 
 The SDK uses only `fetch`, Web Crypto, `TextEncoder`, `ReadableStream` and `AbortSignal`. Timers are `unref`'d so the queue never keeps a Node process alive; call `shutdown()` to flush on exit.
 
