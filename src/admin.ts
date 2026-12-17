@@ -105,6 +105,9 @@ export class Admin {
 
   readonly properties = {
     list: (q: { orgId?: string } = {}) => this.request<Property[]>("GET", "/properties", { query: q }),
+    get: (id: string) => this.request<Property>("GET", `/properties/${encodeURIComponent(id)}`),
+    update: (id: string, b: { environment?: Environment; sharingMode?: SharingMode; nicheNode?: string | null }) =>
+      this.request<Property>("PUT", `/properties/${encodeURIComponent(id)}`, { body: b }),
     create: (b: { orgId?: string; environment?: Environment; sharingMode?: SharingMode; nicheNode?: string }) =>
       this.request<Property>("POST", "/properties", { body: { ...b, orgId: this.#org(b.orgId) } }),
     verificationChallenge: (id: string, domain: string) =>
@@ -158,13 +161,15 @@ export class Admin {
   readonly schemas = {
     list: () => this.request<EventSchema[]>("GET", "/schemas"),
     get: (event: string, version?: number) =>
-      this.request<EventSchema>("GET", "/schemas", { query: { event, version } }),
+      this.request<EventSchema>("GET", `/schemas/${encodeURIComponent(event)}`, { query: { version } }),
     put: (b: EventSchema) => this.request<EventSchema>("PUT", "/schemas", { body: b }),
-    delete: (event: string) => this.request<void>("DELETE", "/schemas", { query: { event } }),
+    delete: (event: string) => this.request<void>("DELETE", `/schemas/${encodeURIComponent(event)}`),
   };
 
   readonly audiences = {
     list: () => this.request<Audience[]>("GET", "/audiences", { query: { org: this.#o.orgId } }),
+    get: (id: string) =>
+      this.request<Audience>("GET", `/audiences/${encodeURIComponent(id)}`, { query: { org: this.#o.orgId } }),
     create: (b: { name: string; definition: unknown; [k: string]: unknown }) =>
       this.request<Audience>("POST", "/audiences", { query: { org: this.#o.orgId }, body: b }),
     update: (id: string, b: Record<string, unknown>) =>
@@ -179,6 +184,12 @@ export class Admin {
       this.request<{ key: string }>("PUT", "/flags", { query: { propertyId }, body: flag }),
     delete: (propertyId: string, key: string) =>
       this.request<{ key: string }>("DELETE", "/flags", { query: { propertyId, key } }),
+    /** Kill switch: the flag serves its default on every SDK's next refresh. */
+    kill: (propertyId: string, key: string, reason: string) =>
+      this.request<{ key: string; killed_at: string | null; reason: string }>("POST", "/flags/kill", {
+        query: { propertyId, key },
+        body: { reason },
+      }),
   };
 
   /** Recommendation catalog (REC-1 shape today: id, slot, taxonomy weights). */

@@ -68,8 +68,8 @@ describe("background queue", () => {
 
   it("applies the remote kill switch and sampling before sending", async () => {
     const f = vi.fn<typeof fetch>(async (u) =>
-      String(u).endsWith("/v1/config")
-        ? new Response(JSON.stringify({ deny: ["debug_*"], redact: ["email"] }), { status: 200 })
+      String(u).endsWith("/v1/sdk-config")
+        ? new Response(JSON.stringify({ denyEvents: ["debug_*"], redact: ["email"] }), { status: 200 })
         : ok(),
     );
     const c = new Bivrotha({ ...base, remoteConfig: true, fetch: f, flushAt: 10 });

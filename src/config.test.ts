@@ -3,15 +3,18 @@ import { admits, redact } from "./config.js";
 import { parseRetryAfter } from "./errors.js";
 import { purposeName, purposeWire } from "./purposes.js";
 
-it("admits applies kill switch, allow, deny and sampling", () => {
+it("admits applies the browser document: kill switch, disabled, allow, deny and sampling", () => {
   expect(admits(undefined, "a")).toBe(true);
-  expect(admits({ killSwitch: true }, "a")).toBe(false);
-  expect(admits({ allow: ["a", "b_*"] }, "b_x")).toBe(true);
-  expect(admits({ allow: ["a"] }, "c")).toBe(false);
-  expect(admits({ deny: ["debug_*"] }, "debug_1")).toBe(false);
-  expect(admits({ sampling: { a: 0.5 } }, "a", () => 0.4)).toBe(true);
-  expect(admits({ sampling: { a: 0.5 } }, "a", () => 0.6)).toBe(false);
-  expect(admits({ sampling: { "*": 0 } }, "z", () => 0)).toBe(false);
+  expect(admits({ enabled: false }, "a")).toBe(false);
+  expect(admits({ disabledEvents: ["a"] }, "a")).toBe(false);
+  expect(admits({ allowEvents: ["a", "b_*"] }, "b_x")).toBe(true);
+  expect(admits({ allowEvents: ["a"] }, "c")).toBe(false);
+  expect(admits({ denyEvents: ["debug_*"] }, "debug_1")).toBe(false);
+  expect(admits({ denyEvents: ["*.internal"] }, "x.internal")).toBe(false);
+  expect(admits({ sampling: { events: { a: 0.5 } } }, "a", () => 0.4)).toBe(true);
+  expect(admits({ sampling: { events: { a: 0.5 } } }, "a", () => 0.6)).toBe(false);
+  expect(admits({ sampling: { default: 0 } }, "z", () => 0)).toBe(false);
+  expect(admits({ sampling: { default: 0, events: { z: 1 } } }, "z", () => 0.99)).toBe(true);
 });
 
 it("redact removes listed keys", () => {

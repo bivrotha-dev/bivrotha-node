@@ -43,3 +43,21 @@ it("key hygiene, public-key rotation and audit routes", async () => {
   expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/properties/p1/public-key/rotate?orgId=o1&overlapHours=0");
   expect(String(f.mock.calls[3]?.[0])).toBe("https://app/api/v1/audit?orgId=o1&action=key.&limit=10");
 });
+
+it("uses the resource routes for schemas, properties and the flag kill switch", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.schemas.get("order placed", 2);
+  await a.schemas.delete("signup");
+  await a.properties.get("p1");
+  await a.flags.kill("p1", "checkout", "bad deploy");
+  const urls = f.mock.calls.map((c) => String(c[0]));
+  expect(urls).toEqual([
+    "https://app/api/v1/schemas/order%20placed?orgId=o1&version=2",
+    "https://app/api/v1/schemas/signup?orgId=o1",
+    "https://app/api/v1/properties/p1?orgId=o1",
+    "https://app/api/v1/flags/kill?orgId=o1&propertyId=p1&key=checkout",
+  ]);
+  expect(f.mock.calls[1]?.[1]?.method).toBe("DELETE");
+  expect(JSON.parse(String(f.mock.calls[3]?.[1]?.body))).toEqual({ reason: "bad deploy" });
+});

@@ -120,6 +120,7 @@ describe("client", () => {
     await c.batch([{ event: "a" }]);
     await c.recommend({ subject: "u" });
     expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/token"))).toHaveLength(1);
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://app.bivrotha.com/api/oauth/token");
     expect(hdr(f.mock.calls[1], "authorization")).toBe("Bearer jwt");
   });
 

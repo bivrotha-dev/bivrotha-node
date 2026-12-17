@@ -56,7 +56,7 @@ export function memoryEdge(): MemoryEdge {
         return json({ accepted: evs.length }, 202);
       }
       if (p === "/v1/flags") return json({ flags: edge.flags });
-      if (p === "/v1/config") return json({ error: "not_found" }, 404);
+      if (p === "/v1/sdk-config") return json({ error: "not_found" }, 404);
       let m = p.match(/^\/v1\/segments\/([^/]+)\/membership\/([^/]+)$/);
       if (m) {
         const member = !!edge.segments[decodeURIComponent(m[1] ?? "")]?.includes(decodeURIComponent(m[2] ?? ""));
