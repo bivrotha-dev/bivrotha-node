@@ -81,7 +81,7 @@ const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects s
 | Option | Default | |
 |---|---|---|
 | `baseUrl` / `region` | `https://edge.bivrotha.com` | `region`: `us`, `eu`, `uk`, `apac` |
-| `apiKey` + `propertyId`, or `clientId` + `clientSecret` | | property secret, or OAuth client credentials (`/v1/oauth/token`, cached JWT) |
+| `apiKey` + `propertyId`, or `clientId` + `clientSecret` | | property secret, or OAuth client credentials (`https://app.bivrotha.com/api/oauth/token` unless `tokenUrl` is set; cached JWT) |
 | `consent` | none (sends nothing) | |
 | `flushAt` | 20 | events per batch; `1` sends each on its own |
 | `flushIntervalMs` | 5000 | |
@@ -93,7 +93,7 @@ const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects s
 | `onError(err, { op, events })` | `logger.error` or `console.error` | failures of queued sends, flag and config refresh |
 | `beforeSend(envelope)` | | edit, or return `null` to drop |
 | `trackingPlan`, `validate` | `validate: "warn"` outside production | runtime validation of `track` |
-| `remoteConfig` | `true` (refresh 60 s) | reads `GET /v1/config` |
+| `remoteConfig` | `true` (refresh 60 s) | reads `GET /v1/sdk-config` |
 | `flags` | `{ stream: false, pollMs: 30000 }` | local flag evaluation; `bootstrap` seeds the ruleset |
 | `disabled` | `false` | accept every call, send nothing; reads return empty |
 | `fetch`, `sleep` | global | for tests and custom runtimes |
@@ -135,7 +135,7 @@ await bv.consent.get("u_1");
 await bv.consent.revoke("u_1");                   // all purposes; or pass a list
 ```
 
-Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/flags`, `/v1/flags/stream` (SSE), `/v1/config`; `GET|PUT /v1/profiles/{subject}/preferences`, `/v1/consent/{subject}`.
+Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/flags`, `/v1/flags/stream` (SSE), `/v1/sdk-config`; `GET|PUT /v1/profiles/{subject}/preferences`, `/v1/consent/{subject}`.
 
 ## Typed events
 
@@ -171,7 +171,7 @@ Every failure is a `BivrothaError`: `status` (0 for network), `code` (`invalid_e
 
 ## Remote config
 
-The SDK reads the same per-property document as the browser SDK (`GET /v1/config`): `killSwitch`, `allow`, `deny` (with `prefix*`), `sampling` per event (`"*"` default), `redact` (attribute keys). It applies at send time, so a change takes effect within `refreshMs` without a deploy. A property without a document sends everything.
+The SDK reads the same per-property document as the browser SDK (`GET /v1/sdk-config`, sent with the property secret): `enabled: false` (kill switch), `disabledEvents`, `allowEvents`, `denyEvents` (globs, `*` matches any run), `sampling.default` and `sampling.events.<name>` (keep-rate 0..1), and `redact` (attribute keys). It applies at send time, so a change takes effect within `refreshMs` without a deploy. A property without a document sends everything.
 
 ## Framework middleware
 
@@ -201,6 +201,8 @@ await admin.keys.issue({ propertyId, scopes: ["events:write"] });
 await admin.schemas.put({ eventName: "signup", jsonSchema: { type: "object" } });
 await admin.audiences.create({ name: "Trial users", definition });
 await admin.flags.put(propertyId, { key: "new_checkout", enabled: true, default_variant: "control", variants: [...], audience: null, rollout_pct: 10 });
+await admin.flags.kill(propertyId, "new_checkout", "error spike"); // off on every SDK next refresh
+await admin.schemas.get("signup");          // GET /schemas/{event}
 await admin.catalog.upsert(items);          // chunks of 1000
 await admin.request("GET", "/journeys");    // any other route
 ```

@@ -9,7 +9,9 @@
 - Subject identifiers and request context (IP, user agent, locale, page), `consentRef`, `occurredAt`, `eventId`; `forRequest`.
 - New calls: `profile`, `preferences.get/set`, `consent.get/set/revoke`, `segments.isMember`, `flag`, `flagDecision`, `flags`, `alias`, `traits`, `group`, `events.get`.
 - Local flag evaluation with a cached ruleset, SSE or polling updates, and automatic `$exposure`.
-- Remote config (`GET /v1/config`): kill switch, allow/deny, sampling, redaction.
+- Remote config (`GET /v1/sdk-config`, the browser document): `enabled: false` kill switch, `disabledEvents`/`allowEvents`/`denyEvents` globs, `sampling.default`/`sampling.events`, `redact`.
+- Client-credentials tokens default to `https://app.bivrotha.com/api/oauth/token` (the edge has no token endpoint).
+- Admin: `properties.get/update`, `audiences.get`, `flags.kill`; `schemas.get/delete` use `/schemas/{event}`.
 - Typed events (`Bivrotha<Events>`) and runtime validation against a tracking plan.
 - `BivrothaError` gains `code`, `fields`, `requestId`, `retryAfter`, `docs`, `retryable`.
 - `recommend` sends the edge `RecommendRequest` shape (`subjectId`, `purpose`, `candidateIds`, `seenIds`, `limit`); `slot` and `catalog` are no longer sent (they caused 400s).

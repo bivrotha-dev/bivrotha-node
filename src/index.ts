@@ -102,7 +102,7 @@ export interface ClientOptions {
   clientSecret?: string;
   /**
    * Token endpoint for clientId/clientSecret. The management app serves it at
-   * https://app.bivrotha.com/api/oauth/token; defaults to `${baseUrl}/v1/oauth/token` for compatibility.
+   * https://app.bivrotha.com/api/oauth/token (the default); the edge does not serve a token endpoint.
    */
   tokenUrl?: string;
   /** Granted purposes. Fail-closed: unset means nothing is sent. Per visitor, use withConsent. */
@@ -246,7 +246,7 @@ class Core {
     if (o.apiKey) return o.apiKey;
     const now = Date.now();
     if (this.#jwt && this.#jwt.exp - 30_000 > now) return this.#jwt.token;
-    const res = await (o.fetch ?? fetch)(o.tokenUrl ?? `${this.baseUrl}/v1/oauth/token`, {
+    const res = await (o.fetch ?? fetch)(o.tokenUrl ?? "https://app.bivrotha.com/api/oauth/token", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -319,7 +319,7 @@ class Core {
     const every = (typeof rc === "object" ? rc.refreshMs : undefined) ?? 60_000;
     if (!this.#configLoading && Date.now() - this.#configAt > every) {
       this.#configAt = Date.now();
-      this.#configLoading = this.raw("GET", "/v1/config")
+      this.#configLoading = this.raw("GET", "/v1/sdk-config")
         .then((r) => r.json() as Promise<RemoteConfig>)
         .then((c) => {
           this.#config = c;
