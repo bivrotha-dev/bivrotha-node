@@ -101,8 +101,8 @@ export interface ClientOptions {
   clientId?: string;
   clientSecret?: string;
   /**
-   * Token endpoint for clientId/clientSecret. The management app serves it at
-   * https://app.bivrotha.com/api/oauth/token; defaults to `${baseUrl}/v1/oauth/token` for compatibility.
+   * Token endpoint for clientId/clientSecret. Default https://app.bivrotha.com/api/oauth/token
+   * (the management app issues edge JWTs; the edge itself has no token route).
    */
   tokenUrl?: string;
   /** Granted purposes. Fail-closed: unset means nothing is sent. Per visitor, use withConsent. */
@@ -246,7 +246,7 @@ class Core {
     if (o.apiKey) return o.apiKey;
     const now = Date.now();
     if (this.#jwt && this.#jwt.exp - 30_000 > now) return this.#jwt.token;
-    const res = await (o.fetch ?? fetch)(o.tokenUrl ?? `${this.baseUrl}/v1/oauth/token`, {
+    const res = await (o.fetch ?? fetch)(o.tokenUrl ?? DEFAULT_TOKEN_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({

@@ -81,7 +81,7 @@ const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects s
 | Option | Default | |
 |---|---|---|
 | `baseUrl` / `region` | `https://edge.bivrotha.com` | `region`: `us`, `eu`, `uk`, `apac` |
-| `apiKey` + `propertyId`, or `clientId` + `clientSecret` | | property secret, or OAuth client credentials (`/v1/oauth/token`, cached JWT) |
+| `apiKey` + `propertyId`, or `clientId` + `clientSecret` | | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT) |
 | `consent` | none (sends nothing) | |
 | `flushAt` | 20 | events per batch; `1` sends each on its own |
 | `flushIntervalMs` | 5000 | |

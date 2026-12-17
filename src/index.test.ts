@@ -141,6 +141,15 @@ describe("client", () => {
     expect(hdr(f.mock.calls[1], "authorization")).toBe("Bearer jwt");
   });
 
+  it("defaults the token endpoint to the management app, not the edge (C7)", async () => {
+    const f = vi.fn<typeof fetch>(async (u) =>
+      String(u).endsWith("/token") ? json({ access_token: "jwt", expires_in: 600 }) : json({}),
+    );
+    const c = new Bivrotha({ baseUrl: "https://e", clientId: "i", clientSecret: "s", consent: ["analytics"], fetch: f, sleep: noSleep });
+    await c.batch([{ event: "a" }]);
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://app.bivrotha.com/api/oauth/token");
+  });
+
   it("identify sends normalised raw contact", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
     await mk(f).identify({ accountId: "a", contact: { email: " A@B.COM " } });
