@@ -15,7 +15,9 @@ describe("catalog.upsert", () => {
     expect(String(f.mock.calls[0]?.[0])).toBe("https://app.bivrotha.com/api/v1/catalogs/items");
     const init = f.mock.calls[0]?.[1];
     expect(init?.method).toBe("PUT");
-    expect((init?.headers as Record<string, string>).authorization).toBe("Bearer bvk_x");
+    expect((init?.headers as Record<string, string> | undefined)?.authorization).toBe(
+      "Bearer bvk_x",
+    );
     expect(JSON.parse(String(init?.body))).toMatchObject({ catalog: "shop", mode: "upsert" });
   });
 
