@@ -961,11 +961,11 @@ export interface ProfileDocument {
   purpose: string;
   access: { allowed: boolean; reason: string; network: boolean };
   asOf: string;
-  traits?: Record<string, { value: unknown; observedAt: string | null }>;
+  traits?: Record<string, { value: unknown; source: "first_party"; observedAt: string | null }>;
   preferences?: Record<string, Preference>;
   interests?: { node: string; score: number; source: "first_party" | "network"; lastSignalAt: string | null }[];
   segments?: { id: string; name: string; enteredAt: string | null }[];
-  predictions?: Record<string, { score: number; scoredAt: string | null }>;
+  predictions?: Record<string, { score: number; source: "first_party"; scoredAt: string | null }>;
   flags?: Record<string, { variant: string; exposure: boolean }>;
   consent?: { purposes: string[]; receiptRef?: string | null; jurisdiction: string | null; verified: boolean; gpc: boolean; withdrawn: boolean };
   activity?: Record<string, unknown>;
