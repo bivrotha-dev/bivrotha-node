@@ -223,16 +223,31 @@ await admin.flags.put(propertyId, { key: "new_checkout", enabled: true, default_
 await admin.flags.kill(propertyId, "new_checkout", "error spike"); // off on every SDK next refresh
 await admin.schemas.get("signup");          // GET /schemas/{event}
 await admin.catalog.upsert(items);          // chunks of 1000
+await admin.sources.list();                 // also destinations, journeys, predictions,
+await admin.destinations.catalog();         // connectors, transformations, consentSettings,
+await admin.sdkConfig.put(propertyId, cfg, { confirmProd: true }); // sdkConfig
 await admin.request("GET", "/journeys");    // any other route
 ```
+
+Catalog writes also work from the edge client with its server key:
+`await bv.catalog.upsert(items, { catalog: "shop" })` (PUT `/api/v1/catalogs/items` on
+`managementUrl`, default `https://app.bivrotha.com`, in chunks of 1000).
 
 Base URL `https://app.bivrotha.com`, paths under `/api/v1`, bearer token from `net login` or a CI token.
 
 Every other operation is typed from the app's OpenAPI document. `npm run gen:admin` (or
 `node scripts/gen-admin.mjs --from openapi.json`) writes `src/admin.gen.ts`: the request and response
 schema types, `ADMIN_OPERATIONS` (method and path by operationId) and `callAdmin(admin, id, args)`,
-which checks path parameters, query and body against the document. `--check` fails when the file is
-stale.
+which checks path parameters, query and body against the document. It ships as
+`@bivrotha/node/admin-gen`:
+
+```ts
+import { callAdmin } from "@bivrotha/node/admin-gen";
+await callAdmin(admin, "getSourcesByIdStats", { path: { id } }); // operationId
+```
+
+The monorepo gate regenerates it from the app's document (app/src/server/openapi/admin-gen.test.ts)
+and fails when the committed file is stale; `UPDATE_ADMIN_GEN=1` rewrites it.
 
 ## Testing
 
@@ -275,11 +290,11 @@ app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (re
 
 | Runtime                          | Status                                                                                    |
 | -------------------------------- | ----------------------------------------------------------------------------------------- |
-| Node.js 20.3+ (22, 24 LTS)       | supported; CI target                                                                      |
-| Bun 1.1+                         | supported (Web Crypto, fetch, AbortSignal.any)                                            |
-| Deno 1.44+ / 2                   | supported via `npm:@bivrotha/node`                                                        |
-| Cloudflare Workers               | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; `dispatcher` is ignored |
-| Vercel Edge / Next.js middleware | supported; use `nextRequest` and `waitUntil`/`after` to flush                             |
+| Node.js 20.3+ (20, 22, 24)       | supported; full test suite in CI on each                                                  |
+| Bun 1.1+                         | supported; smoke test in CI (`test/runtime-smoke.mjs`)                                    |
+| Deno 2                           | supported via `npm:@bivrotha/node`; smoke test in CI                                      |
+| Cloudflare Workers (workerd)     | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; smoke test in CI        |
+| Edge runtimes (edge-runtime VM)  | supported; use `nextRequest` and `waitUntil`/`after` to flush; smoke test in CI           |
 
 The SDK uses only `fetch`, Web Crypto, `TextEncoder`, `ReadableStream` and `AbortSignal`. Timers are `unref`'d so the queue never keeps a Node process alive; call `shutdown()` to flush on exit.
 

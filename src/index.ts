@@ -98,6 +98,25 @@ export interface Envelope {
   provenance: { sdk: string; sdkVersion: string };
 }
 
+/** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
+export interface CatalogItemInput {
+  id: string;
+  title?: string;
+  url?: string;
+  image?: string;
+  price?: number;
+  currency?: string;
+  brand?: string;
+  category?: string;
+  attributes?: Record<string, unknown>;
+  available?: boolean;
+  stock?: number;
+  owner?: string;
+  locale?: string;
+  updatedAt?: string;
+  taxonomy?: Record<string, number>;
+}
+
 export interface ClientOptions {
   /** Edge base URL. Default from `region`, else https://edge.bivrotha.com. */
   baseUrl?: string;
@@ -113,6 +132,8 @@ export interface ClientOptions {
    * (the management app issues edge JWTs; the edge itself has no token route).
    */
   tokenUrl?: string;
+  /** Management API base for catalog writes. Default https://app.bivrotha.com. */
+  managementUrl?: string;
   /** Granted purposes. Fail-closed: unset means nothing is sent. Per visitor, use withConsent. */
   consent?: readonly Purpose[];
   /** Per-attempt request timeout. Default 10s. */
@@ -305,7 +326,8 @@ class Core {
           ...(sig ? { signal: sig } : {}),
           ...(o.dispatcher ? { dispatcher: o.dispatcher } : {}),
         };
-        const res = await f(`${this.baseUrl}${path}`, init);
+        const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
+        const res = await f(url, init);
         if (res.ok) return res;
         err = await BivrothaError.from(res);
       } catch (e) {
@@ -925,6 +947,39 @@ export class Bivrotha<E extends EventMap = EventMap> {
         { subject, ...(purposes ? { purposes: purposes.map(purposeWire) } : {}), ...o },
         uuid(),
       );
+    },
+  };
+
+  readonly catalog = {
+    /**
+     * Upserts recommendation catalog items (REC-1) with this client's server key, in chunks of
+     * 1000 (the route's limit). mode "replace" deletes items not sent; it needs one chunk.
+     */
+    upsert: async (
+      items: readonly CatalogItemInput[],
+      o: { catalog?: string; mode?: "upsert" | "replace" } = {},
+    ): Promise<{ upserted: number }> => {
+      if (this.#c.o.disabled || items.length === 0) return { upserted: 0 };
+      if (o.mode === "replace" && items.length > 1000) {
+        throw new Error("mode replace takes at most 1000 items; upsert in chunks instead");
+      }
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      let upserted = 0;
+      for (let i = 0; i < items.length; i += 1000) {
+        const body = {
+          catalog: o.catalog ?? "default",
+          mode: o.mode ?? "upsert",
+          items: items.slice(i, i + 1000),
+        };
+        const r = await this.#c.send<{ upserted?: number }>(
+          "PUT",
+          `${base}/api/v1/catalogs/items`,
+          body,
+          uuid(),
+        );
+        upserted += r?.upserted ?? 0;
+      }
+      return { upserted };
     },
   };
 
