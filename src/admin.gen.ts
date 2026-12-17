@@ -6597,7 +6597,10 @@ export type EdgeFate = {
 
 export type EdgeRecommendRequest = {
   /** The id sent as the event subject (anonymous or account id). Omit for non-personal recommendations, e.g. a digest built server-side. */
-  subject?: string;
+  subject?: string | {
+    anonymousId?: string;
+    accountId?: string;
+  };
   /** Alias of subject. */
   subjectId?: string;
   /** A slot defined with PUT /api/v1/catalogs/slots; supplies catalog, strategy, filters, rules, limit and the experiment flag. */
@@ -6748,6 +6751,47 @@ export type EdgeRecommendResponse = {
   }>;
 };
 
+export type EdgeCatalogEntry = {
+  id: string;
+  name: string;
+  kind: string;
+  category: string;
+  description?: string;
+  fields?: Array<{
+    key?: string;
+    label?: string;
+    secret?: boolean;
+    required?: boolean;
+  }>;
+  purposes?: Array<EdgePurpose>;
+  configSchema?: {
+    [key: string]: unknown;
+  };
+  mapping?: {
+    [key: string]: string;
+  };
+};
+
+export type EdgeDestination = {
+  id: string;
+  catalogId: string;
+  name: string;
+  enabled: boolean;
+  /** Secret fields are write-only and come back masked. */
+  config?: {
+    [key: string]: string;
+  };
+  /** Event-name filter; a trailing * matches a prefix; empty means all. */
+  events?: Array<string>;
+  fieldMap?: {
+    [key: string]: string;
+  };
+  lastDelivery?: {
+    status?: number;
+    at?: string;
+  };
+};
+
 /** Method and path (relative to /api/v1) of every management operation, by operationId. */
 export const ADMIN_OPERATIONS = {
   deleteAnalyticsMonitorsById: ["DELETE", "/analytics/monitors/{id}"],
@@ -6793,10 +6837,11 @@ export const ADMIN_OPERATIONS = {
   deleteWarehouseModelsById: ["DELETE", "/warehouse/models/{id}"],
   deleteWebhooksById: ["DELETE", "/webhooks/{id}"],
   edgeAlias: ["POST", "/v1/alias"],
+  edgeAnswerConnectorChallenge: ["GET", "/v1/connectors/{name}"],
   edgeBatch: ["POST", "/v1/batch"],
   edgeBenchmarks: ["GET", "/v1/benchmarks"],
-  edgeConnectorWebhook: ["POST", "/v1/connectors/{name}"],
-  edgeConsentWebhook: ["POST", "/v1/consent/webhook"],
+  edgeCreateDestination: ["POST", "/v1/destinations"],
+  edgeDeleteDestination: ["DELETE", "/v1/destinations/{id}"],
   edgeDeletePreferences: ["DELETE", "/v1/profiles/{subject}/preferences"],
   edgeGetConsent: ["GET", "/v1/consent/{subject}"],
   edgeGetEvent: ["GET", "/v1/events/{id}"],
@@ -6811,10 +6856,12 @@ export const ADMIN_OPERATIONS = {
   edgeGetProfile: ["GET", "/v1/profiles/{subject}"],
   edgeGetStatus: ["GET", "/v1/status"],
   edgeGroup: ["POST", "/v1/group"],
-  edgeHandoffIssue: ["POST", "/v1/handoff/issue"],
-  edgeHandoffRedeem: ["POST", "/v1/handoff/redeem"],
   edgeIdentify: ["POST", "/v1/identify"],
   edgeImportEvents: ["POST", "/v1/import"],
+  edgeIssueHandoff: ["POST", "/v1/handoff/issue"],
+  edgeListCatalog: ["GET", "/v1/catalog"],
+  edgeListDestinationDeliveries: ["GET", "/v1/destinations/{id}/deliveries"],
+  edgeListDestinations: ["GET", "/v1/destinations"],
   edgeListInAppMessages: ["GET", "/v1/profiles/{subject}/messages"],
   edgeListQuarantined: ["GET", "/v1/events"],
   edgeLookupProfile: ["POST", "/v1/profiles/lookup"],
@@ -6825,15 +6872,23 @@ export const ADMIN_OPERATIONS = {
   edgePutGroup: ["PUT", "/v1/groups/{group}"],
   edgePutPreferences: ["PUT", "/v1/profiles/{subject}/preferences"],
   edgeReadInAppMessages: ["POST", "/v1/profiles/{subject}/messages/read"],
+  edgeReceiveConnectorWebhook: ["POST", "/v1/connectors/{name}"],
+  edgeReceiveConsentWebhook: ["POST", "/v1/consent/webhook"],
+  edgeReceiveConsentWebhookCmp: ["POST", "/v1/consent/webhook/{cmp}"],
   edgeRecommend: ["POST", "/v1/recommend"],
+  edgeRedeemHandoff: ["POST", "/v1/handoff/redeem"],
+  edgeReplaceDestination: ["PUT", "/v1/destinations/{id}"],
+  edgeReplayDestination: ["POST", "/v1/destinations/{id}/replay"],
   edgeRevokeConsent: ["POST", "/v1/consent/revoke"],
   edgeRevokeConsentPath: ["DELETE", "/v1/consent/{subject}"],
   edgeSdkConfig: ["GET", "/v1/sdk-config"],
   edgeSetConsent: ["PUT", "/v1/consent/{subject}"],
   edgeSignals: ["GET", "/v1/signals"],
   edgeStreamFlags: ["GET", "/v1/flags/stream"],
+  edgeTestDestination: ["POST", "/v1/destinations/{id}/test"],
   edgeTrack: ["POST", "/v1/events"],
   edgeTraits: ["POST", "/v1/traits"],
+  edgeUpdateDestination: ["PATCH", "/v1/destinations/{id}"],
   getAccountExport: ["GET", "/account/export"],
   getAgentsConsent: ["GET", "/agents/consent"],
   getAgentsEvents: ["GET", "/agents/events"],
@@ -7643,6 +7698,18 @@ export interface AdminOperations {
       [key: string]: unknown;
     };
   };
+  /** GET /v1/connectors/{name}: One-time endpoint verification some sources run before sending webhooks; carries no data. 404 when the connector has no challenge or the request does not match it. */
+  edgeAnswerConnectorChallenge: {
+    path: {
+      /** The connector's catalog id. */
+      name: string;
+    };
+    query: Record<string, never>;
+    body?: undefined;
+    response: {
+      [key: string]: unknown;
+    };
+  };
   /** POST /v1/batch: Send 1 to 100 events; partial success */
   edgeBatch: {
     path: Record<string, never>;
@@ -7664,37 +7731,20 @@ export interface AdminOperations {
     body?: undefined;
     response: void;
   };
-  /** POST /v1/connectors/{name}: Receive a webhook from a third-party tool registered as a connector source */
-  edgeConnectorWebhook: {
-    path: {
-      name: string;
-    };
-    query: {
-      /** Source key, for tools that cannot send an identifying header. */
-      source?: string;
-    };
-    body: {
-      [key: string]: unknown;
-    };
-    response: void;
-  };
-  /** POST /v1/consent/webhook: Signed consent change from a consent management platform (CMP) */
-  edgeConsentWebhook: {
+  /** POST /v1/destinations: Create a destination from a catalog entry */
+  edgeCreateDestination: {
     path: Record<string, never>;
     query: Record<string, never>;
-    body: {
-      id?: string;
-      property_id: string;
-      subject: string;
-      purposes: {
-        [key: string]: boolean;
-      };
-      receipt_id?: string;
-      notice_version?: string;
-      occurred_at?: string;
-      issued_at_ms?: number;
-      signature: string;
+    body: EdgeDestination;
+    response: EdgeDestination;
+  };
+  /** DELETE /v1/destinations/{id}: Delete a destination */
+  edgeDeleteDestination: {
+    path: {
+      id: string;
     };
+    query: Record<string, never>;
+    body?: undefined;
     response: void;
   };
   /** DELETE /v1/profiles/{subject}/preferences: Clear communication preferences. */
@@ -7856,34 +7906,6 @@ export interface AdminOperations {
     body: EdgeEnvelope;
     response: void;
   };
-  /** POST /v1/handoff/issue: Issue a short-lived single-use token carrying the Network ID to another member origin */
-  edgeHandoffIssue: {
-    path: Record<string, never>;
-    query: Record<string, never>;
-    body: {
-      network_id: string;
-      /** Destination origin, e.g. https://shop.example */
-      audience: string;
-      /** IAB TCF purpose-consent bits; missing or short fails closed (403 consent_required). */
-      tcf_purposes: Array<boolean>;
-    };
-    response: {
-      token?: string;
-      expires_at?: string;
-    };
-  };
-  /** POST /v1/handoff/redeem: Redeem a handoff token once, from the audience origin it was issued for */
-  edgeHandoffRedeem: {
-    path: Record<string, never>;
-    query: Record<string, never>;
-    body: {
-      token: string;
-    };
-    response: {
-      network_id?: string;
-      source_property_id?: string;
-    };
-  };
   /** POST /v1/identify: Same envelope; eventName is forced to identify. subject.identifiers (email, phone, partner ids) need server credentials. */
   edgeIdentify: {
     path: Record<string, never>;
@@ -7899,6 +7921,50 @@ export interface AdminOperations {
       events: Array<EdgeEnvelope>;
     };
     response: void;
+  };
+  /** POST /v1/handoff/issue: Issue a one-time token that carries the visitor's identity to another property of the same org */
+  edgeIssueHandoff: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: {
+      network_id: string;
+      /** Destination origin, e.g. https://shop.example */
+      audience: string;
+      /** IAB TCF purpose-consent bits; missing or short fails closed (403 consent_required). */
+      tcf_purposes: Array<boolean>;
+      [key: string]: unknown;
+    };
+    response: {
+      token?: string;
+      expires_at?: string;
+    };
+  };
+  /** GET /v1/catalog: Integration catalog: every destination type, its config fields, purposes and default mapping */
+  edgeListCatalog: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body?: undefined;
+    response: {
+      entries?: Array<EdgeCatalogEntry>;
+    };
+  };
+  /** GET /v1/destinations/{id}/deliveries: Recent delivery attempts of a destination */
+  edgeListDestinationDeliveries: {
+    path: {
+      id: string;
+    };
+    query: Record<string, never>;
+    body?: undefined;
+    response: Array<{
+      [key: string]: unknown;
+    }>;
+  };
+  /** GET /v1/destinations: Destinations of an org */
+  edgeListDestinations: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body?: undefined;
+    response: Array<EdgeDestination>;
   };
   /** GET /v1/profiles/{subject}/messages: The visitor's unread in-app messages (journey sends to the in_app channel), newest first. */
   edgeListInAppMessages: {
@@ -8021,12 +8087,108 @@ export interface AdminOperations {
       read: number;
     };
   };
+  /** POST /v1/connectors/{name}: Inbound webhook from a connected source; {name} is the connector's catalog id. Unknown source and bad signature both answer 401. */
+  edgeReceiveConnectorWebhook: {
+    path: {
+      name: string;
+    };
+    query: {
+      /** Source key, for senders that cannot set a header. */
+      source?: string;
+    };
+    body: {
+      [key: string]: unknown;
+    };
+    response: {
+      accepted?: number;
+    };
+  };
+  /** POST /v1/consent/webhook: Consent decisions pushed by a consent management platform (CMP). Served by the consent service, not the public edge. */
+  edgeReceiveConsentWebhook: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: {
+      id?: string;
+      property_id: string;
+      subject: string;
+      purposes: {
+        [key: string]: boolean;
+      };
+      receipt_id?: string;
+      notice_version?: string;
+      occurred_at?: string;
+      issued_at_ms?: number;
+      signature: string;
+      [key: string]: unknown;
+    };
+    response: void;
+  };
+  /** POST /v1/consent/webhook/{cmp}: Consent decisions pushed by a consent management platform (CMP). Served by the consent service, not the public edge. (per consent platform) */
+  edgeReceiveConsentWebhookCmp: {
+    path: {
+      /** Consent platform id from the integrations catalog; selects the payload adapter. */
+      cmp: string;
+    };
+    query: Record<string, never>;
+    body: {
+      id?: string;
+      property_id: string;
+      subject: string;
+      purposes: {
+        [key: string]: boolean;
+      };
+      receipt_id?: string;
+      notice_version?: string;
+      occurred_at?: string;
+      issued_at_ms?: number;
+      signature: string;
+      [key: string]: unknown;
+    };
+    response: void;
+  };
   /** POST /v1/recommend: Rank catalog items for a subject */
   edgeRecommend: {
     path: Record<string, never>;
     query: Record<string, never>;
     body: EdgeRecommendRequest;
     response: EdgeRecommendResponse;
+  };
+  /** POST /v1/handoff/redeem: Redeem a handoff token once; replays and expired tokens are refused */
+  edgeRedeemHandoff: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: {
+      token: string;
+    };
+    response: {
+      network_id?: string;
+      source_property_id?: string;
+      [key: string]: unknown;
+    };
+  };
+  /** PUT /v1/destinations/{id}: Replace a destination */
+  edgeReplaceDestination: {
+    path: {
+      id: string;
+    };
+    query: Record<string, never>;
+    body: EdgeDestination;
+    response: EdgeDestination;
+  };
+  /** POST /v1/destinations/{id}/replay: Re-send the events of a time window to one destination */
+  edgeReplayDestination: {
+    path: {
+      id: string;
+    };
+    query: Record<string, never>;
+    body: {
+      from: string;
+      to: string;
+    };
+    response: {
+      jobId?: string;
+      events?: number;
+    };
   };
   /** POST /v1/consent/revoke: Withdraw consent for a subject (server credentials only) */
   edgeRevokeConsent: {
@@ -8118,6 +8280,26 @@ export interface AdminOperations {
     body?: undefined;
     response: void;
   };
+  /** POST /v1/destinations/{id}/test: Send one test event to the destination and report the result */
+  edgeTestDestination: {
+    path: {
+      id: string;
+    };
+    query: Record<string, never>;
+    body: {
+      event?: {
+        name?: string;
+        attributes?: {
+          [key: string]: unknown;
+        };
+      };
+    };
+    response: {
+      ok?: boolean;
+      status?: number;
+      error?: string;
+    };
+  };
   /** POST /v1/events: Send one event */
   edgeTrack: {
     path: Record<string, never>;
@@ -8136,6 +8318,17 @@ export interface AdminOperations {
     query: Record<string, never>;
     body: EdgeEnvelope;
     response: void;
+  };
+  /** PATCH /v1/destinations/{id}: Update some fields of a destination */
+  edgeUpdateDestination: {
+    path: {
+      id: string;
+    };
+    query: Record<string, never>;
+    body: {
+      [key: string]: unknown;
+    };
+    response: EdgeDestination;
   };
   /** GET /account/export: Full account export as NDJSON (application/x-ndjson): a manifest line, {table,row} per row for every tenant table with credentials removed, then {done,counts} */
   getAccountExport: {
