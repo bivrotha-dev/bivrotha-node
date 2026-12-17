@@ -8,7 +8,7 @@ describe("catalog.upsert", () => {
     const f = vi
       .fn<typeof fetch>()
       .mockImplementation(async (_u, i) => ok(JSON.parse(String(i?.body)).items.length));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "bvk_x", fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "bvk_x", propertyId: "p1", fetch: f });
     const items = Array.from({ length: 1500 }, (_, i) => ({ id: `i${i}` }));
     expect(await c.catalog.upsert(items, { catalog: "shop" })).toEqual({ upserted: 1500 });
     expect(f).toHaveBeenCalledTimes(2);

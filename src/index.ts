@@ -310,9 +310,11 @@ class Core {
     for (let attempt = 0; ; attempt++) {
       let err: BivrothaError;
       try {
-        const headers: Record<string, string> = o.propertyId
-          ? { "x-bivrotha-property": o.propertyId, "x-bivrotha-secret": o.apiKey as string }
-          : { authorization: `Bearer ${await this.token()}` };
+        // Absolute URLs are management API calls: those take the key as a bearer token, never the property headers.
+        const headers: Record<string, string> =
+          o.propertyId && !/^https?:\/\//.test(path)
+            ? { "x-bivrotha-property": o.propertyId, "x-bivrotha-secret": o.apiKey as string }
+            : { authorization: `Bearer ${await this.token()}` };
         headers["user-agent"] = `bivrotha-node/${SDK_VERSION}`;
         if (body !== undefined) headers["content-type"] = "application/json";
         if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;

@@ -16,7 +16,9 @@ const doc = (s, indent) =>
 /** JSON Schema to a TypeScript type (the subset zod emits; mirrors app openapi/docs.ts tsOf). */
 export function tsOf(s, indent = "") {
   if (!s || Object.keys(s).length === 0) return "unknown";
-  if (typeof s.$ref === "string") return s.$ref.split("/").pop() ?? "unknown";
+  // shortcut: local $defs refs (zod recursive types, e.g. the audience AST) are typed unknown; emit per-schema $defs if callers need them.
+  if (typeof s.$ref === "string")
+    return s.$ref.startsWith("#/$defs/") ? "unknown" : (s.$ref.split("/").pop() ?? "unknown");
   if (s.const !== undefined) return JSON.stringify(s.const);
   if (Array.isArray(s.enum)) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
   for (const k of ["anyOf", "oneOf"]) {
@@ -57,7 +59,9 @@ export function tsOf(s, indent = "") {
 const resolveParam = (spec, p) =>
   typeof p.$ref === "string" ? (spec.components?.parameters?.[p.$ref.split("/").pop()] ?? {}) : p;
 
-function paramsType(list, indent) {
+function paramsType(all, indent) {
+  // an operation may repeat a shared parameter (e.g. limit); the last declaration wins
+  const list = [...new Map(all.map((p) => [p.name, p])).values()];
   if (!list.length) return "Record<string, never>";
   const inner = `${indent}  `;
   const lines = list.map(
@@ -181,8 +185,8 @@ export function renderAdmin(spec) {
     "    return encodeURIComponent(String(params[k]));",
     "  });",
     "  return admin.request(method, path, {",
-    "    query: args.query as Record<string, string | number | undefined> | undefined,",
-    "    body: args.body,",
+    "    ...(args.query ? { query: args.query as Record<string, string | number | undefined> } : {}),",
+    "    ...(args.body !== undefined ? { body: args.body } : {}),",
     "  });",
     "}",
     "",
