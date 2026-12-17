@@ -110,7 +110,7 @@ export class Bivrotha {
   }
 
   async #send<T>(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     body?: unknown,
     idempotencyKey?: string,
@@ -193,6 +193,79 @@ export class Bivrotha {
     return this.#send("GET", `/v1/profiles/${encodeURIComponent(subject)}/features?${q}`);
   }
 
+  /**
+   * The profile document (traits, preferences, interests, segments, predictions, flags, consent,
+   * activity, identities). `subject` is any identifier: an anonymous id, `account:<id>`,
+   * `email:<address>` (tokenised server-side, never stored raw), `contact:<token>`. An unknown
+   * subject resolves to `known: false`, never an error.
+   */
+  profile(subject: string, opts: ProfileOptions = {}): Promise<ProfileDocument> {
+    return this.#send("GET", `/v1/profiles/${encodeURIComponent(subject)}?${profileQuery(opts)}`);
+  }
+
+  /** Up to 100 subjects in one call; a failing subject carries its own `error`. */
+  lookup(
+    subjects: string[],
+    opts: ProfileOptions = {},
+  ): Promise<{ profiles: (ProfileDocument | { subject: string; error: string; message: string })[] }> {
+    const { include, keys, ...rest } = opts;
+    return this.#send("POST", "/v1/profiles/lookup", {
+      subjects,
+      ...rest,
+      ...(include ? { include: include.join(",") } : {}),
+      ...(keys ? { keys: keys.join(",") } : {}),
+    });
+  }
+
+  /** Stated preferences: inference never overwrites them. `set` takes `null` to clear one key. */
+  get preferences() {
+    const path = (s: string) => `/v1/profiles/${encodeURIComponent(s)}/preferences`;
+    return {
+      get: (subject: string): Promise<{ subject: string; preferences: Record<string, Preference> }> =>
+        this.#send("GET", path(subject)),
+      set: (
+        subject: string,
+        values: Record<string, unknown>,
+      ): Promise<{ subject: string; changed: number; preferences: Record<string, Preference> }> =>
+        this.#send("PUT", path(subject), { values }),
+      clear: (subject: string): Promise<{ subject: string; cleared: number }> =>
+        this.#send("DELETE", path(subject)),
+      history: (subject: string): Promise<{ subject: string; history: unknown[] }> =>
+        this.#send("GET", `${path(subject)}/history`),
+    };
+  }
+
+  /** Joins an anonymous id to an account at login; says whether two profiles merged. */
+  alias(
+    anonymousId: string,
+    accountId: string,
+  ): Promise<{ profileId: string; merged: boolean; accountWasKnown: boolean; eventsMoved: number }> {
+    return this.#send("POST", "/v1/alias", { anonymousId, accountId });
+  }
+
+  /** Account or group profile (a store, team or company): traits merge, `members` replace. */
+  group(
+    groupId: string,
+    body: { kind?: string; traits?: Props; members?: { subject: string; role?: string }[] },
+  ): Promise<{ groupId: string; ok: boolean }> {
+    return this.#send("PUT", `/v1/groups/${encodeURIComponent(groupId)}`, body);
+  }
+
+  getGroup(groupId: string): Promise<Record<string, unknown>> {
+    return this.#send("GET", `/v1/groups/${encodeURIComponent(groupId)}`);
+  }
+
+  /** Profile changes after `after` (segment entered, interest crossed, score moved, ...). */
+  changes(
+    opts: { after?: string; subject?: string; limit?: number } = {},
+  ): Promise<{ changes: ProfileChange[]; next: string }> {
+    const q = new URLSearchParams();
+    if (opts.after) q.set("after", opts.after);
+    if (opts.subject) q.set("subject", opts.subject);
+    if (opts.limit) q.set("limit", String(opts.limit));
+    return this.#send("GET", `/v1/profiles/changes?${q}`);
+  }
+
   recommend(req: {
     subject?: string;
     slot: string;
@@ -202,6 +275,60 @@ export class Bivrotha {
   }): Promise<{ items: unknown[] }> {
     return this.#send("POST", "/v1/recommend", req);
   }
+}
+
+export interface ProfileOptions {
+  /** `personalization` (default), `analytics`, ... or the `PURPOSE_*` form. */
+  purpose?: Purpose;
+  /** Sections to return, e.g. `["interests", "segments"]`. */
+  include?: string[];
+  /** Globs over `<section>.<key>`, e.g. `["interest.fashion/*", "trait.plan"]`. */
+  keys?: string[];
+  /** Attach the events behind each interest and the definition behind each segment. */
+  explain?: boolean;
+}
+
+export interface Preference {
+  value: unknown;
+  source: "stated" | "inferred" | "network";
+  confidence: number;
+  updatedAt: string | null;
+  setBy?: string;
+}
+
+export interface ProfileChange {
+  id: number;
+  subject: string;
+  kind: "segment_entered" | "segment_exited" | "interest_crossed" | "score_moved" | "preference_changed";
+  detail: Record<string, unknown>;
+  at: string;
+}
+
+export interface ProfileDocument {
+  subject: string;
+  known: boolean;
+  profileId?: string | null;
+  purpose: string;
+  access: { allowed: boolean; reason: string; network: boolean };
+  asOf: string;
+  traits?: Record<string, { value: unknown; observedAt: string | null }>;
+  preferences?: Record<string, Preference>;
+  interests?: { node: string; score: number; source: "first_party" | "network"; lastSignalAt: string | null }[];
+  segments?: { id: string; name: string; enteredAt: string | null }[];
+  predictions?: Record<string, { score: number; scoredAt: string | null }>;
+  flags?: Record<string, { variant: string; exposure: boolean }>;
+  consent?: { purposes: string[]; receiptRef?: string | null; jurisdiction: string | null; verified: boolean; gpc: boolean; withdrawn: boolean };
+  activity?: Record<string, unknown>;
+  identities?: { kind: string; id: string }[];
+  computed?: Record<string, unknown>;
+}
+
+export function profileQuery(o: ProfileOptions): URLSearchParams {
+  const q = new URLSearchParams({ purpose: o.purpose ?? "personalization" });
+  if (o.include?.length) q.set("include", o.include.join(","));
+  if (o.keys?.length) q.set("keys", o.keys.join(","));
+  if (o.explain) q.set("explain", "1");
+  return q;
 }
 
 /** Proto-JSON event.v1.Envelope; the scoped id falls back to anonymous/account id, then the event id. */
