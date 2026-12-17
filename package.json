@@ -1,19 +1,45 @@
 {
   "name": "@bivrotha/node",
-  "version": "0.1.1",
-  "repository": { "type": "git", "url": "git+https://github.com/bivrotha-dev/bivrotha-node.git" },
+  "version": "0.2.0",
+  "description": "Server-side Bivrotha client: consent-first events, profiles, flags, recommendations.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bivrotha-dev/bivrotha-node.git"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
+  "engines": {
+    "node": ">=20.3"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "default": "./dist/middleware.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "default": "./dist/admin.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "lint": "biome ci .",
     "test": "vitest run",
-    "build": "esbuild src/index.ts --bundle --format=esm --target=es2022 --minify --outfile=dist/index.js && tsc -p tsconfig.build.json"
+    "build": "esbuild src/index.ts src/testing.ts src/middleware.ts src/admin.ts --bundle --splitting --format=esm --target=es2022 --minify --outdir=dist && tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
