@@ -973,7 +973,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     opts: FlagOpts & { fallback?: string } = {},
   ): Promise<Decision> {
     const fallback = opts.fallback ?? "control";
-    const miss = (reason: Decision["reason"]): Decision => ({
+    const miss = (reason: NonNullable<Decision["reason"]>): Decision => ({
       key,
       variant: fallback,
       exposure: false,

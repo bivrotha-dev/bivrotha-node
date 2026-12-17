@@ -15,7 +15,7 @@ const hdr = (c: unknown[] | undefined, k: string) =>
   ((c?.[1] as RequestInit | undefined)?.headers as Record<string, string> | undefined)?.[k];
 const body = (c: unknown[] | undefined) =>
   JSON.parse(String((c?.[1] as RequestInit | undefined)?.body));
-const noSleep = async () => {};
+const noSleep = async (_ms: number) => {};
 type Overrides = { [K in keyof ClientOptions]?: ClientOptions[K] | undefined };
 const mk = (f: typeof fetch, o: Overrides = {}) =>
   new Bivrotha({
@@ -239,12 +239,12 @@ describe("client", () => {
   it("consent set and revoke use the wire purpose form", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = mk(f);
-    await c.consent.set("u", ["analytics", "personalisation"], { receipt: "rc" });
+    await c.consent.set("u", ["analytics", "personalisation"], { noticeVersion: "v1" });
     await c.consent.revoke("u", ["analytics"]);
     expect(f.mock.calls[0]?.[1]?.method).toBe("PUT");
     expect(body(f.mock.calls[0])).toEqual({
       grant: ["PURPOSE_ANALYTICS", "PURPOSE_PERSONALIZATION"],
-      receipt: "rc",
+      noticeVersion: "v1",
     });
     expect(String(f.mock.calls[1]?.[0])).toBe("https://e/v1/consent/revoke");
     expect(body(f.mock.calls[1])).toEqual({ subject: "u", purposes: ["PURPOSE_ANALYTICS"] });

@@ -35,7 +35,7 @@ const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 describe("shared conformance suite", () => {
   for (const c of cases) {
     it(c.name, async () => {
-      const seen: { path: string; body: Record<string, unknown>; idem?: string }[] = [];
+      const seen: { path: string; body: Record<string, unknown>; idem?: string | undefined }[] = [];
       const statuses = [...c.responses];
       const errors: unknown[] = [];
       const f: typeof fetch = async (u, init) => {
