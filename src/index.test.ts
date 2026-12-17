@@ -138,6 +138,13 @@ describe("webhook", () => {
     expect(await verifyWebhook("sec", "{}", h, { now: 5000 })).toBe(false);
     expect(await verifyWebhook("sec", "{}", "garbage")).toBe(false);
   });
+  it("accepts either secret during a rotation", async () => {
+    const old = await signWebhook("old", "{}", 1000);
+    const h = `${await signWebhook("new", "{}", 1000)},${old.split(",")[1]}`;
+    expect(await verifyWebhook("new", "{}", h, { now: 1000 })).toBe(true);
+    expect(await verifyWebhook("old", "{}", h, { now: 1000 })).toBe(true);
+    expect(await verifyWebhook("other", "{}", h, { now: 1000 })).toBe(false);
+  });
 });
 
 describe("bvk_ keys", () => {

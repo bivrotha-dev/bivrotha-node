@@ -26,18 +26,22 @@ export async function signWebhook(secret: string, body: string, t: number): Prom
   return `t=${t},v1=${await hmac(secret, `${t}.${body}`)}`;
 }
 
-/** Verifies signature and rejects timestamps outside `toleranceSec` (replay guard). */
+/**
+ * Verifies signature and rejects timestamps outside `toleranceSec` (replay guard). Any `v1` may
+ * match: while a destination secret is being rotated the header carries one v1 per secret.
+ */
 export async function verifyWebhook(
   secret: string,
   body: string,
   header: string,
   opts: { toleranceSec?: number; now?: number } = {},
 ): Promise<boolean> {
-  const parts = new Map(header.split(",").map((p) => p.trim().split("=") as [string, string]));
-  const t = Number(parts.get("t"));
-  const v1 = parts.get("v1");
-  if (!Number.isFinite(t) || !v1) return false;
+  const parts = header.split(",").map((p) => p.trim().split("=") as [string, string]);
+  const t = Number(parts.find(([k]) => k === "t")?.[1]);
+  const v1s = parts.filter(([k, v]) => k === "v1" && v).map(([, v]) => v);
+  if (!Number.isFinite(t) || v1s.length === 0) return false;
   const now = opts.now ?? Math.floor(Date.now() / 1000);
   if (Math.abs(now - t) > (opts.toleranceSec ?? 300)) return false;
-  return safeEqual(v1, await hmac(secret, `${t}.${body}`));
+  const want = await hmac(secret, `${t}.${body}`);
+  return v1s.some((v) => safeEqual(v, want));
 }
