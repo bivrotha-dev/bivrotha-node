@@ -1,0 +1,32 @@
+import { expect, it, vi } from "vitest";
+import { Admin } from "./admin.js";
+
+const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
+
+it("sends the bearer token and org, and maps routes", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok([]));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
+  await a.properties.list();
+  await a.flags.put("p1", { key: "f", enabled: true, default_variant: "c", variants: [{ key: "c", weight: 1 }] });
+  await a.keys.rotate("k/1");
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/properties?orgId=o1");
+  expect((f.mock.calls[0]?.[1]?.headers as Record<string, string>).authorization).toBe("Bearer t");
+  expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/flags?orgId=o1&propertyId=p1");
+  expect(f.mock.calls[1]?.[1]?.method).toBe("PUT");
+  expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/keys/k%2F1/rotate?orgId=o1");
+});
+
+it("catalog upsert chunks at 1000", async () => {
+  const f = vi.fn<typeof fetch>(async (_u, init) =>
+    ok({ upserted: JSON.parse(String(init?.body)).items.length }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f });
+  const items = Array.from({ length: 2500 }, (_, i) => ({ id: `i${i}`, slot: "shop", taxonomy: {} }));
+  expect(await a.catalog.upsert(items)).toEqual({ upserted: 2500 });
+  expect(f).toHaveBeenCalledTimes(3);
+});
+
+it("throws typed errors", async () => {
+  const f = vi.fn<typeof fetch>(async () => new Response('{"error":"forbidden","message":"no"}', { status: 403 }));
+  await expect(new Admin({ token: "t", fetch: f }).orgs.list()).rejects.toMatchObject({ status: 403, code: "forbidden" });
+});

@@ -1,3 +1,6 @@
+/** The header Bivrotha deliveries carry the signature in. */
+export const WEBHOOK_SIGNATURE_HEADER = "x-bivrotha-signature";
+
 /** Webhook header format: `t=<unix seconds>,v1=<hex hmac-sha256 of "<t>.<body>">`. */
 const enc = new TextEncoder();
 
@@ -33,9 +36,10 @@ export async function signWebhook(secret: string, body: string, t: number): Prom
 export async function verifyWebhook(
   secret: string,
   body: string,
-  header: string,
+  header: string | null | undefined,
   opts: { toleranceSec?: number; now?: number } = {},
 ): Promise<boolean> {
+  if (!header) return false;
   const parts = header.split(",").map((p) => p.trim().split("=") as [string, string]);
   const t = Number(parts.find(([k]) => k === "t")?.[1]);
   const v1s = parts.filter(([k, v]) => k === "v1" && v).map(([, v]) => v);

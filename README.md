@@ -1,17 +1,25 @@
 # Bivrotha Node SDK
 
-Server-side Node.js client for sending events to Bivrotha.
+Server-side client for Bivrotha: consent-first events, profiles, preferences, flags, segments and recommendations. Zero runtime dependencies.
 
 ```
 npm install @bivrotha/node
 ```
 
-Consent is fail-closed: a client sends nothing until it has the purposes the visitor granted.
+```ts
+import { Bivrotha } from "@bivrotha/node";
 
-```js
-const bivrotha = new Bivrotha({ baseUrl, propertyId, apiKey });
-const visitor = bivrotha.withConsent(["analytics"]); // from the visitor's stored choice
-await visitor.track("signed_up", { plan: "free" }, { accountId }); // false if not consented
+const bv = new Bivrotha({
+  apiKey: process.env.BV_SECRET!,       // bvk_...
+  propertyId: process.env.BV_PROPERTY!, // required with a bvk_ key
+  // region: "eu",                      // edge.eu.bivrotha.com; default https://edge.bivrotha.com
+});
+
+// Per request: only the purposes this visitor granted. Nothing is sent without one (fail-closed).
+const visitor = bv.withConsent(["analytics", "personalization"]);
+await visitor.track("signup", { plan: "free" }, { accountId: "u_123" }); // queued; false if not consented
+
+process.on("SIGTERM", () => bv.shutdown()); // flushes the queue
 ```
 
 Use the standard event names and money type (`{ amount: "12.30", currency: "EUR" }`) so profiles line up across sites:
@@ -30,12 +38,12 @@ One rule set per process, kept current over a stream; each decision is an in-pro
 Needs the property secret (`propertyId` + `apiKey`).
 
 ```js
-const flags = bivrotha.flags(); // mode: "stream" (default) | "poll" | "manual"
-await flags.ready();
-const user = { accountId, anonymousId, traits: { plan }, consent: ["personalization", "analytics"] };
-flags.variant("checkout_v2", user); // "control" | "b" ...; sticky per account across devices
-flags.value("checkout_limits", { maxItems: 10 }, user); // typed: boolean, number, string or JSON
+const visitor = bivrotha.withConsent(["personalization", "analytics"]);
+await visitor.flag("checkout_v2", accountId, { traits: { plan } }); // "control" | "b" ...; sticky per account
+await visitor.flagValue("checkout_limits", accountId, { maxItems: 10 }); // typed: boolean, number, string or JSON
 ```
+
+`new Bivrotha({ ..., flags: { stream: true } })` keeps the rule set current over a stream.
 
 Without the `personalization` purpose every flag returns its default and no `$exposure` is sent.
 Rule format, operators and experiments: `docs/flags.md` in the Bivrotha repository.
@@ -44,11 +52,204 @@ Rule format, operators and experiments: `docs/flags.md` in the Bivrotha reposito
 Purposes accept either form (`analytics` or `PURPOSE_ANALYTICS`). Stored consent and revoke:
 
 ```js
-await bivrotha.setConsent(userId, { grant: ["analytics"], deny: ["advertising"] });
-await bivrotha.getConsent(userId); // { found, purposes, receipts }
-const r = await bivrotha.revokeConsent(userId, { purposes: ["advertising"] }); // r.effects says what happens next
+await bivrotha.consent.set(userId, ["analytics"], { deny: ["advertising"] });
+await bivrotha.consent.get(userId); // { found, purposes, receipts }
+const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects says what happens next
 ```
 
 Docs: https://bivrotha.com/docs
+
+## Consent and purposes
+
+`Purpose` is a union. Both forms are accepted everywhere: `"analytics"` and `"PURPOSE_ANALYTICS"` (the British `"personalisation"` too). An unknown purpose throws.
+
+| Purpose | Use |
+|---|---|
+| `analytics` | product analytics, counts (default for `track`) |
+| `personalization` | profiles, preferences, flags |
+| `recommendations` | ranking items (default for `recommend`) |
+| `advertising` | ad audiences and conversion APIs |
+| `measurement` | attribution and lift |
+| `research` | aggregated research |
+| `security` | fraud and abuse |
+| `clean_room` | two-party collaboration |
+
+`withConsent(purposes)` and `forRequest({ consent, subject, context })` return light clients that share the parent's queue, token and caches.
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| `baseUrl` / `region` | `https://edge.bivrotha.com` | `region`: `us`, `eu`, `uk`, `apac` |
+| `apiKey` + `propertyId`, or `clientId` + `clientSecret` | | property secret, or OAuth client credentials (`/v1/oauth/token`, cached JWT) |
+| `consent` | none (sends nothing) | |
+| `flushAt` | 20 | events per batch; `1` sends each on its own |
+| `flushIntervalMs` | 5000 | |
+| `maxQueueSize` | 1000 | beyond it events are dropped and reported to `onError` |
+| `timeoutMs` | 10000 | per attempt |
+| `retry` | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries |
+| `dispatcher` | | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch` |
+| `logger` | | `{ debug, warn, error }` |
+| `onError(err, { op, events })` | `logger.error` or `console.error` | failures of queued sends, flag and config refresh |
+| `beforeSend(envelope)` | | edit, or return `null` to drop |
+| `trackingPlan`, `validate` | `validate: "warn"` outside production | runtime validation of `track` |
+| `remoteConfig` | `true` (refresh 60 s) | reads `GET /v1/config` |
+| `flags` | `{ stream: false, pollMs: 30000 }` | local flag evaluation; `bootstrap` seeds the ruleset |
+| `disabled` | `false` | accept every call, send nothing; reads return empty |
+| `fetch`, `sleep` | global | for tests and custom runtimes |
+
+## Calls
+
+```ts
+// Events: queued and batched. Await flush() before a serverless function returns.
+await visitor.track("purchase", { amount: 20, currency: "EUR" }, { accountId: "u_1" }, {
+  purpose: "analytics",
+  consentRef: "cmp-receipt-123",
+  occurredAt: new Date(),
+  context: { ip, userAgent, locale: "en-GB", page: { url, referrer } },
+});
+await visitor.batch([{ event: "page_view", props: { path: "/" } }]); // sent now, returns count
+await visitor.flush();
+
+// Identity
+await visitor.identify({ accountId: "u_1", contact: { email: "A@B.co" }, traits: { plan: "pro" } });
+await visitor.alias(anonymousId, "u_1");           // at login
+await visitor.traits({ accountId: "u_1" }, { stores: 3 });
+await visitor.group("store_9", { plan: "team" }, { accountId: "u_1" });
+
+// Reads
+const profile = await bv.profile("u_1", { purpose: "personalization", include: ["interests", "segments"] });
+// unknown subject -> { known: false }
+const feats = await bv.features("u_1", ["interest.*"], { purpose: "personalization" });
+const { member, since } = await bv.segments.isMember("vip", "u_1");
+const { items } = await bv.recommend({ subject: "u_1", candidateIds: ["i1", "i2"], limit: 10 });
+const fate = await bv.events.get(eventId);         // accepted / quarantined / dropped
+
+// Preferences (stated values; inference never overwrites them)
+await visitor.preferences.set("u_1", { size: "M", brands: ["acme"] });
+await bv.preferences.get("u_1");
+
+// Stored consent
+await bv.consent.set("u_1", ["analytics"], { source: "cmp", receipt: "r-123" });
+await bv.consent.get("u_1");
+await bv.consent.revoke("u_1");                   // all purposes; or pass a list
+```
+
+Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/flags`, `/v1/flags/stream` (SSE), `/v1/config`; `GET|PUT /v1/profiles/{subject}/preferences`, `/v1/consent/{subject}`.
+
+## Typed events
+
+```ts
+type Events = {
+  signup: { plan: "free" | "pro" };
+  purchase: { amount: number; currency: string };
+};
+const bv = new Bivrotha<Events>({ ..., trackingPlan: {
+  signup: { required: ["plan"], properties: { plan: "string" } },
+  purchase: { required: ["amount", "currency"], properties: { amount: "number", currency: "string" }, additional: false },
+}, validate: "throw" });
+bv.track("signup", { plan: "team" }); // compile error
+```
+
+With `validate: "warn"` (the default outside `NODE_ENV=production`) violations are logged; `"throw"` rejects with a `BivrothaError` whose `code` is `invalid_event` and `fields` lists each problem.
+
+## Flags, evaluated locally
+
+The ruleset is fetched once (`GET /v1/flags`), cached, and refreshed by a server-sent stream (`flags: { stream: true }`) or by polling. Evaluation is in memory and matches the engine and the browser SDK bucket for bucket.
+
+```ts
+const variant = await visitor.flag("new_checkout", "u_1", { fallback: "control" });
+const decision = await visitor.flagDecision("pricing", "u_1"); // { variant, value, exposure, reason }
+const all = await visitor.flags("u_1");
+```
+
+Without the `personalization` purpose a flag returns its fallback. The first time a subject is bucketed into a variant, a `$exposure` event is queued (with `analytics` consent).
+
+## Errors
+
+Every failure is a `BivrothaError`: `status` (0 for network), `code` (`invalid_envelope`, `rate_limited`, …), `message`, `fields: [{ path, rule }]`, `requestId`, `retryAfter` (seconds), `docs`, and `retryable`.
+
+## Remote config
+
+The SDK reads the same per-property document as the browser SDK (`GET /v1/config`): `killSwitch`, `allow`, `deny` (with `prefix*`), `sampling` per event (`"*"` default), `redact` (attribute keys). It applies at send time, so a change takes effect within `refreshMs` without a deploy. A property without a document sends everything.
+
+## Framework middleware
+
+```ts
+import { express, fastify, nextRequest } from "@bivrotha/node/middleware";
+
+app.use(express(bv));                       // req.bivrotha
+app.register(fastify(bv));                  // request.bivrotha; flushes on close
+
+// Next.js route handler / middleware, or any Fetch runtime
+export async function POST(req: Request) {
+  const v = nextRequest(bv, req);
+  await v.track("form_submitted", {});
+  after(() => bv.flush());                  // next/server
+}
+```
+
+Each helper reads the `bv_consent` cookie (`analytics,personalization` or a JSON array; unknown names ignored), the `bv_aid` anonymous id cookie, the client IP (first `X-Forwarded-For`, then `X-Real-IP`, then the socket; `trustProxy: false` to use only the socket), `User-Agent`, `Accept-Language` and the URL. Override with `consent(h)` and `accountId(h)`.
+
+## Management client
+
+```ts
+import { Admin } from "@bivrotha/node/admin";
+const admin = new Admin({ token: process.env.BV_TOKEN!, orgId });
+await admin.properties.list();
+await admin.keys.issue({ propertyId, scopes: ["events:write"] });
+await admin.schemas.put({ eventName: "signup", jsonSchema: { type: "object" } });
+await admin.audiences.create({ name: "Trial users", definition });
+await admin.flags.put(propertyId, { key: "new_checkout", enabled: true, default_variant: "control", variants: [...], audience: null, rollout_pct: 10 });
+await admin.catalog.upsert(items);          // chunks of 1000
+await admin.request("GET", "/journeys");    // any other route
+```
+
+Base URL `https://app.bivrotha.com`, paths under `/api/v1`, bearer token from `net login` or a CI token.
+
+## Testing
+
+```ts
+import { createTestClient } from "@bivrotha/node/testing";
+
+const { client, edge, expectTracked, expectNotTracked } = createTestClient<Events>();
+await signupHandler(client);
+await expectTracked("signup", { plan: "pro" });
+edge.flags = [...];              // serve flags
+edge.profiles.u_1 = { traits: { plan: "pro" } };
+edge.failNext(503);              // inject a failure
+```
+
+In CI without a test edge, `new Bivrotha({ disabled: true })` accepts every call and sends nothing.
+
+## Webhooks
+
+Deliveries carry `X-Bivrotha-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">` (`WEBHOOK_SIGNATURE_HEADER`). Verify against the **raw** body, before parsing; the default tolerance is 300 seconds either side.
+
+```ts
+import express from "express";
+import { verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "@bivrotha/node";
+
+app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (req, res) => {
+  const ok = await verifyWebhook(process.env.BV_WEBHOOK_SECRET!, req.body.toString("utf8"), req.get(WEBHOOK_SIGNATURE_HEADER));
+  if (!ok) return res.sendStatus(401);
+  const event = JSON.parse(req.body.toString("utf8"));
+  res.sendStatus(204);
+});
+
+// Next.js: const body = await req.text(); verifyWebhook(secret, body, req.headers.get("x-bivrotha-signature"))
+```
+
+## Runtimes
+
+| Runtime | Status |
+|---|---|
+| Node.js 20.3+ (22, 24 LTS) | supported; CI target |
+| Bun 1.1+ | supported (Web Crypto, fetch, AbortSignal.any) |
+| Deno 1.44+ / 2 | supported via `npm:@bivrotha/node` |
+| Cloudflare Workers | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; `dispatcher` is ignored |
+| Vercel Edge / Next.js middleware | supported; use `nextRequest` and `waitUntil`/`after` to flush |
+
+The SDK uses only `fetch`, Web Crypto, `TextEncoder`, `ReadableStream` and `AbortSignal`. Timers are `unref`'d so the queue never keeps a Node process alive; call `shutdown()` to flush on exit.
 
 This repository is a read-only mirror of the SDK in the Bivrotha monorepo. Open issues here; changes land upstream and sync automatically.

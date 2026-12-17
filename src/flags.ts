@@ -39,9 +39,12 @@ export interface Flag {
 }
 export interface Decision {
   variant: string;
-  value: unknown;
+  value?: unknown;
   /** True only for a random assignment: one `$exposure` event is due. */
   exposure: boolean;
+  /** The flag key and why this variant was served (set by the client's flagDecision). */
+  key?: string;
+  reason?: "evaluated" | "default" | "no_consent" | "no_subject" | "disabled" | "audience" | "rollout" | "unknown_flag";
 }
 export interface EvalContext {
   /** Account id once known (sticky across devices), else the anonymous id. */
@@ -380,4 +383,122 @@ interface Doc {
   version?: number;
   environment?: string;
   flags?: Flag[];
+}
+
+export interface FlagStoreOptions {
+  /** Fetches the flags document; resolves `{flags}`. */
+  load(signal?: AbortSignal): Promise<{ flags?: Flag[] }>;
+  /** Opens the change stream; resolves a Response whose body is text/event-stream. Optional. */
+  stream?: (signal: AbortSignal) => Promise<Response>;
+  /** Poll interval when streaming is off or down. Default 30s. 0 disables polling. */
+  pollMs?: number;
+  onError?: (e: unknown) => void;
+  onChange?: (flags: Record<string, Flag>) => void;
+}
+
+/** Cached ruleset: loaded once, refreshed by the stream (or polling), evaluated in memory. */
+export class FlagStore {
+  #flags: Record<string, Flag> | undefined;
+  #loading: Promise<Record<string, Flag>> | undefined;
+  #timer: ReturnType<typeof setInterval> | undefined;
+  #abort: AbortController | undefined;
+  #closed = false;
+
+  constructor(private readonly o: FlagStoreOptions) {}
+
+  /** Current ruleset; the first call loads it and starts live updates. */
+  async get(): Promise<Record<string, Flag>> {
+    if (this.#flags) return this.#flags;
+    this.#loading ??= this.#refresh()
+      .then((f) => {
+        this.#live();
+        return f;
+      })
+      .finally(() => {
+        this.#loading = undefined;
+      });
+    return this.#loading;
+  }
+
+  /** Replace the ruleset (tests, bootstrapping from a file). */
+  set(flags: Flag[]): void {
+    this.#flags = Object.fromEntries(flags.map((f) => [f.key, f]));
+    this.o.onChange?.(this.#flags);
+  }
+
+  async #refresh(): Promise<Record<string, Flag>> {
+    const doc = await this.o.load();
+    this.set(doc.flags ?? []);
+    return this.#flags ?? {};
+  }
+
+  #live(): void {
+    if (this.#closed || this.#timer || this.#abort) return;
+    if (this.o.stream) void this.#streamLoop();
+    else this.#poll();
+  }
+
+  #poll(): void {
+    const ms = this.o.pollMs ?? 30_000;
+    if (!ms || this.#timer || this.#closed) return;
+    this.#timer = setInterval(() => {
+      this.#refresh().catch((e) => this.o.onError?.(e));
+    }, ms);
+    (this.#timer as { unref?: () => void }).unref?.();
+  }
+
+  async #streamLoop(): Promise<void> {
+    const stream = this.o.stream;
+    if (!stream) return;
+    this.#abort = new AbortController();
+    try {
+      const res = await stream(this.#abort.signal);
+      if (!res.ok || !res.body) throw new Error(`flags stream: status ${res.status}`);
+      for await (const data of sseData(res.body)) {
+        const doc = JSON.parse(data) as { flags?: Flag[] };
+        if (Array.isArray(doc.flags)) this.set(doc.flags);
+      }
+    } catch (e) {
+      if (!this.#closed) this.o.onError?.(e);
+    }
+    // Stream ended or failed: fall back to polling so the cache never goes stale.
+    this.#abort = undefined;
+    if (!this.#closed) this.#poll();
+  }
+
+  close(): void {
+    this.#closed = true;
+    if (this.#timer) clearInterval(this.#timer);
+    this.#timer = undefined;
+    this.#abort?.abort();
+  }
+}
+
+/** Yields the `data:` payload of each server-sent event. */
+export async function* sseData(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const dec = new TextDecoder();
+  const reader = body.getReader();
+  let buf = "";
+  let data: string[] = [];
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl = buf.indexOf("\n");
+      while (nl >= 0) {
+        const line = buf.slice(0, nl).replace(/\r$/, "");
+        buf = buf.slice(nl + 1);
+        if (line === "") {
+          if (data.length) yield data.join("\n");
+          data = [];
+        } else if (line.startsWith("data:")) {
+          data.push(line.slice(5).replace(/^ /, ""));
+        }
+        nl = buf.indexOf("\n");
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }

@@ -30,13 +30,11 @@ describe("profile calls", () => {
     expect(String(f.mock.calls[1]?.[0])).toBe("https://e/v1/profiles/anon-1/preferences");
   });
 
-  it("lookup joins include and keys; alias posts both ids", async () => {
+  it("lookup joins include and keys", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({ profiles: [] }));
     const c = client(f);
     await c.lookup(["a", "b"], { include: ["traits"], purpose: "analytics" });
     expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({ subjects: ["a", "b"], purpose: "analytics", include: "traits" });
-    await c.alias("anon-1", "acct-1");
-    expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({ anonymousId: "anon-1", accountId: "acct-1" });
   });
 
   it("profileQuery defaults the purpose", () => {
