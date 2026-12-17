@@ -89,6 +89,16 @@ describe("client", () => {
     expect(b.subject.identifiers).toEqual([{ kind: "email", value: "a@b.com" }]);
   });
 
+  it("recommend posts the one body to the edge", async () => {
+    const res = { recId: "r1", catalog: "shop", strategy: "for_you", personalized: true, items: [] };
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json(res));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+    const body = { subject: "s1", slot: "home", strategy: "similar", itemId: "a" } as const;
+    expect(await c.recommend(body)).toEqual(res);
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/recommend");
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual(body);
+  });
+
   it("features builds the query", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({ intent: 1 }));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
