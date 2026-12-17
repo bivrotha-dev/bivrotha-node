@@ -24,6 +24,22 @@ await visitor.importEvents([{ event: "purchase", occurredAt: "2026-03-01T12:00:0
 
 Vocabulary, schema modes, PII guard, sampling and imports: docs/events-and-schemas.md.
 
+## Flags, evaluated locally
+
+One rule set per process, kept current over a stream; each decision is an in-process function call.
+Needs the property secret (`propertyId` + `apiKey`).
+
+```js
+const flags = bivrotha.flags(); // mode: "stream" (default) | "poll" | "manual"
+await flags.ready();
+const user = { accountId, anonymousId, traits: { plan }, consent: ["personalization", "analytics"] };
+flags.variant("checkout_v2", user); // "control" | "b" ...; sticky per account across devices
+flags.value("checkout_limits", { maxItems: 10 }, user); // typed: boolean, number, string or JSON
+```
+
+Without the `personalization` purpose every flag returns its default and no `$exposure` is sent.
+Rule format, operators and experiments: `docs/flags.md` in the Bivrotha repository.
+
 Docs: https://bivrotha.com/docs
 
 This repository is a read-only mirror of the SDK in the Bivrotha monorepo. Open issues here; changes land upstream and sync automatically.
