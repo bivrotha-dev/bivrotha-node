@@ -93,7 +93,7 @@ describe("client", () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({ intent: 1 }));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
     await c.features("s/1", ["interest.*"], { purpose: "personalization" });
-    expect(String(f.mock.calls[0]?.[0])).toContain("/v1/profiles/s%2F1/features?names=interest.*");
+    expect(String(f.mock.calls[0]?.[0])).toContain("/v1/profiles/s%2F1/features?keys=interest.*");
   });
 
   it("is fail-closed: sends nothing without consent, only granted purposes after", async () => {
@@ -127,5 +127,11 @@ describe("webhook", () => {
     expect(await verifyWebhook("other", "{}", h, { now: 1100 })).toBe(false);
     expect(await verifyWebhook("sec", "{}", h, { now: 5000 })).toBe(false);
     expect(await verifyWebhook("sec", "{}", "garbage")).toBe(false);
+  });
+});
+
+describe("bvk_ keys", () => {
+  it("require a propertyId", () => {
+    expect(() => new Bivrotha({ baseUrl: "https://e", apiKey: "bvk_x" })).toThrow(/propertyId/);
   });
 });

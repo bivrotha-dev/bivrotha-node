@@ -1,6 +1,6 @@
 {
   "name": "@bivrotha/node",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": { "type": "git", "url": "git+https://github.com/bivrotha-dev/bivrotha-node.git" },
   "license": "Apache-2.0",
   "type": "module",

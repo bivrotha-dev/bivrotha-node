@@ -72,6 +72,10 @@ export class Bivrotha {
     if (!o.apiKey && !(o.clientId && o.clientSecret)) {
       throw new Error("apiKey or clientId+clientSecret required");
     }
+    // The edge only accepts a bvk_ secret with its property id (X-Bivrotha-* headers).
+    if (o.apiKey?.startsWith("bvk_") && !o.propertyId) {
+      throw new Error("propertyId is required with a bvk_ apiKey");
+    }
     this.#o = { maxRetries: 3, ...o, baseUrl: o.baseUrl.replace(/\/+$/, "") };
   }
 
@@ -185,7 +189,7 @@ export class Bivrotha {
     patterns: string[],
     opts: { purpose: Purpose },
   ): Promise<Record<string, unknown>> {
-    const q = new URLSearchParams({ names: patterns.join(","), purpose: opts.purpose });
+    const q = new URLSearchParams({ keys: patterns.join(","), purpose: opts.purpose });
     return this.#send("GET", `/v1/profiles/${encodeURIComponent(subject)}/features?${q}`);
   }
 
