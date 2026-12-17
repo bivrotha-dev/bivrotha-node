@@ -30,6 +30,13 @@ export interface ClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
+/** Result of importEvents; skipped = events whose purpose is not in this client's consent. */
+export interface ImportResult {
+  accepted: number;
+  quarantined: number;
+  skipped: number;
+}
+
 export class BivrothaError extends Error {
   constructor(
     readonly status: number,
@@ -182,6 +189,62 @@ export class Bivrotha {
       id,
     );
     return true;
+  }
+
+  /**
+   * Associates the subject's account with a group (store, team, company) and sets the group's
+   * traits (POST /v1/group). Traits use the vocabulary's group fields (name, plan, industry, ...).
+   */
+  async group(
+    groupId: string,
+    traits: Props = {},
+    who: Subject = {},
+    purpose?: Purpose,
+  ): Promise<boolean> {
+    if (!this.#allowed(purpose)) return false;
+    const id = uuid7();
+    await this.#send(
+      "POST",
+      "/v1/group",
+      envelope(id, "group", { ...traits, group_id: groupId }, who, purpose),
+      id,
+    );
+    return true;
+  }
+
+  /**
+   * Imports historical events with their real timestamps (POST /v1/import; property secret or
+   * bearer only). Up to 395 days back, 1000 events per request, own rate limit, not billed as live,
+   * no sampling or budgets. Event ids are kept when given, so re-running an import does not duplicate.
+   */
+  async importEvents(
+    events: {
+      event: string;
+      occurredAt: string | Date;
+      props?: Props;
+      subject?: Subject;
+      purpose?: Purpose;
+      eventId?: string;
+    }[],
+  ): Promise<ImportResult> {
+    const total: ImportResult = { accepted: 0, quarantined: 0, skipped: 0 };
+    const items = events.filter((e) => this.#allowed(e.purpose));
+    total.skipped = events.length - items.length;
+    for (let i = 0; i < items.length; i += 1000) {
+      const chunk = items.slice(i, i + 1000).map((e) => ({
+        ...envelope(e.eventId ?? uuid7(), e.event, e.props ?? {}, e.subject ?? {}, e.purpose),
+        occurredAt: new Date(e.occurredAt).toISOString(),
+      }));
+      const r = await this.#send<{ accepted: number; quarantined: number }>(
+        "POST",
+        "/v1/import",
+        { events: chunk },
+        uuid(),
+      );
+      total.accepted += r.accepted;
+      total.quarantined += r.quarantined;
+    }
+    return total;
   }
 
   features(
