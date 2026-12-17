@@ -7,7 +7,7 @@ const body = (f: ReturnType<typeof vi.fn<typeof fetch>>, i = 0) =>
 
 describe("group and import (EV-9, EV-11)", () => {
   it("group posts a group event with group_id and traits", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ accepted: 1 }));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
     expect(await c.group("store-1", { name: "Acme", plan: "pro" }, { accountId: "u1" })).toBe(true);
     expect(f.mock.calls[0]?.[0]).toBe("https://e/v1/group");

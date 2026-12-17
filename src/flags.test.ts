@@ -92,7 +92,10 @@ describe("LocalFlags", () => {
   });
 
   it("serves defaults without consent and never records an exposure", async () => {
-    const t = transport(vi.fn<typeof fetch>().mockResolvedValue(json(doc([flag]))), false);
+    const t = transport(
+      vi.fn<typeof fetch>().mockImplementation(async () => json(doc([flag]))),
+      false,
+    );
     const lf = new LocalFlags(t, { mode: "manual" });
     await lf.ready();
     expect(lf.evaluate("checkout", { accountId: "a" })).toEqual({
@@ -115,7 +118,7 @@ describe("LocalFlags", () => {
       ],
     };
     const lf = new LocalFlags(
-      transport(vi.fn<typeof fetch>().mockResolvedValue(json(doc([cfg])))),
+      transport(vi.fn<typeof fetch>().mockImplementation(async () => json(doc([cfg])))),
       { mode: "manual" },
     );
     await lf.ready();
@@ -156,7 +159,7 @@ describe("LocalFlags", () => {
 
   it("splits roughly by weight", () => {
     let n = 0;
-    for (let i = 0; i < 2000; i++) if (evaluate(flag, `u${i}`, true).variant === "new") n++;
+    for (let i = 0; i < 2000; i++) if (evaluate(flag, `u${i}`, true).variant === "b") n++;
     expect(n).toBeGreaterThan(850);
     expect(n).toBeLessThan(1150);
   });

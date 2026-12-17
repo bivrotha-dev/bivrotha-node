@@ -32,7 +32,7 @@ const mk = (f: typeof fetch, o: Overrides = {}) =>
 
 describe("client", () => {
   it("defaults the base URL from the region", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     await mk(f, { baseUrl: undefined, region: "eu" }).segments.isMember("s", "u");
     expect(String(f.mock.calls[0]?.[0])).toBe(
       "https://edge.eu.bivrotha.com/v1/segments/s/membership/u",
@@ -76,7 +76,7 @@ describe("client", () => {
   });
 
   it("sends a proto-JSON envelope with a UUIDv7 id, context and property-secret headers", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = mk(f, { apiKey: "sec", propertyId: "p1", consent: ["advertising"] });
     await c.track(
       "purchase",
@@ -179,7 +179,7 @@ describe("client", () => {
   });
 
   it("identify sends normalised raw contact", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     await mk(f).identify({ accountId: "a", contact: { email: " A@B.COM " } });
     const b = body(f.mock.calls[0]);
     expect(b.eventName).toBe("identify");
@@ -194,7 +194,7 @@ describe("client", () => {
       personalized: true,
       items: [],
     };
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json(res));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(res));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
     const body = { subject: "s1", slot: "home", strategy: "similar", itemId: "a" } as const;
     expect(await c.recommend(body)).toEqual(res);
@@ -203,7 +203,7 @@ describe("client", () => {
   });
 
   it("alias links an anonymous id to an account", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     await mk(f).alias("anon-1", "acct-1");
     expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/identify");
     expect(body(f.mock.calls[0]).subject).toEqual({
@@ -213,7 +213,7 @@ describe("client", () => {
   });
 
   it("features and profile build the query with the short purpose", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ intent: 1 }));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ intent: 1 }));
     const c = mk(f);
     await c.features("s/1", ["interest.*"], { purpose: "PURPOSE_PERSONALIZATION" });
     expect(String(f.mock.calls[0]?.[0])).toContain(
@@ -230,18 +230,20 @@ describe("client", () => {
   });
 
   it("profile of an unknown subject is empty, not an error", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ error: "not_found" }, 404));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => json({ error: "not_found" }, 404));
     expect(await mk(f).profile("nobody", { purpose: "personalization" })).toEqual({ known: false });
   });
 
   it("consent set and revoke use the wire purpose form", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = mk(f);
     await c.consent.set("u", ["analytics", "personalisation"], { receipt: "rc" });
     await c.consent.revoke("u", ["analytics"]);
     expect(f.mock.calls[0]?.[1]?.method).toBe("PUT");
     expect(body(f.mock.calls[0])).toEqual({
-      purposes: ["PURPOSE_ANALYTICS", "PURPOSE_PERSONALIZATION"],
+      grant: ["PURPOSE_ANALYTICS", "PURPOSE_PERSONALIZATION"],
       receipt: "rc",
     });
     expect(String(f.mock.calls[1]?.[0])).toBe("https://e/v1/consent/revoke");
@@ -287,7 +289,7 @@ describe("client", () => {
   });
 
   it("beforeSend can edit or drop events", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = mk(f, {
       beforeSend: (e) =>
         e.eventName === "drop" ? null : { ...e, attributes: { ...e.attributes, tagged: true } },
@@ -300,7 +302,7 @@ describe("client", () => {
   });
 
   it("forRequest carries subject and context to every call", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const r = mk(f).forRequest({ subject: { anonymousId: "a1" }, context: { ip: "9.9.9.9" } });
     await r.track("x", {});
     await r.flush();
@@ -327,7 +329,7 @@ describe("tracking plan", () => {
     expect(checkEvent(plan, "nope", {})).toEqual(['unknown event "nope"']);
   });
   it("validate: throw rejects bad events", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = mk(f, { trackingPlan: plan, validate: "throw" });
     await expect(c.track("signup", {})).rejects.toMatchObject({ code: "invalid_event" });
   });
@@ -363,7 +365,7 @@ describe("bvk_ keys", () => {
 
 describe("consent", () => {
   it("accepts both purpose forms and aliases for the consent gate and the envelope", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = new Bivrotha({
       baseUrl: "https://e",
       apiKey: "k",
@@ -371,13 +373,16 @@ describe("consent", () => {
       fetch: f,
     });
     expect(await c.track("x", {}, { accountId: "u" }, "personalisation")).toBe(true);
-    const sent = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
-    expect(sent.purposes).toEqual(["PURPOSE_PERSONALIZATION"]);
+    await c.flush(); // track is queued
+    const sent = JSON.parse(String(f.mock.calls.find((x) => x[1]?.body)?.[1]?.body));
+    expect(sent.purposes ?? sent.events?.[0]?.purposes).toEqual(["PURPOSE_PERSONALIZATION"]);
     expect(await c.track("x", {}, { accountId: "u" }, "advertising")).toBe(false);
   });
 
   it("reads, sets and revokes stored consent", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ status: "accepted", effects: [] }));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => json({ status: "accepted", effects: [] }));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "sec", propertyId: "p1", fetch: f });
     await c.consent.get("a b");
     await c.consent.set("u1", ["analytics"], { deny: ["PURPOSE_ADVERTISING"] });

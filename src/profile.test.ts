@@ -13,7 +13,7 @@ const client = (f: typeof fetch) =>
 
 describe("profile calls", () => {
   it("profile() builds the lookup query and escapes the subject", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ known: false }));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ known: false }));
     const d = await client(f).profile("account:a/1", {
       include: ["interests", "segments"],
       keys: ["interest.*"],
@@ -30,8 +30,8 @@ describe("profile calls", () => {
   });
 
   it("preferences use PUT and DELETE on the same path", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
-    const c = client(f);
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const c = client(f).withConsent(["personalization"]); // stated preferences need the purpose
     await c.preferences.set("anon-1", { size: ["M"], brand: null });
     await c.preferences.clear("anon-1");
     expect(f.mock.calls[0]?.[1]?.method).toBe("PUT");
@@ -43,7 +43,7 @@ describe("profile calls", () => {
   });
 
   it("lookup joins include and keys", async () => {
-    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ profiles: [] }));
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ profiles: [] }));
     const c = client(f);
     await c.lookup(["a", "b"], { include: ["traits"], purpose: "analytics" });
     expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({

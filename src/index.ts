@@ -697,19 +697,20 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return this.#direct("/v1/traits", "traits", traits, who, this.#opts(opts));
   }
 
-  /** Associates a subject with a group (store, team) and sets the group's traits (EV-11). Queued. */
-  async group(
+  /** Associates a subject with a group (store, team) and sets the group's traits (POST /v1/group, EV-11). */
+  group(
     groupId: string,
     traits: Props = {},
     who: Subject = {},
     opts?: Purpose | SendOptions,
   ): Promise<boolean> {
-    const o = this.#opts(opts);
-    if (!this.allowed(o.purpose)) return false;
-    if (this.#c.o.disabled) return true;
-    const e = this.#prepare(this.#envelope("$group", { groupId, traits }, who, o));
-    if (e) this.#c.enqueue(e);
-    return true;
+    return this.#direct(
+      "/v1/group",
+      "group",
+      { ...traits, group_id: groupId },
+      who,
+      this.#opts(opts),
+    );
   }
 
   /** The profile document (PRO-1). An unknown subject is `{known:false}`, not an error. */
