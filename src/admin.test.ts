@@ -15,7 +15,7 @@ it("sends the bearer token and org, and maps routes", async () => {
   });
   await a.keys.rotate("k/1");
   expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/properties?orgId=o1");
-  expect((f.mock.calls[0]?.[1]?.headers as Record<string, string>).authorization).toBe("Bearer t");
+  expect((f.mock.calls[0]?.[1]?.headers as Record<string, string>)?.authorization).toBe("Bearer t");
   expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/flags?orgId=o1&propertyId=p1");
   expect(f.mock.calls[1]?.[1]?.method).toBe("PUT");
   expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/keys/k%2F1/rotate?orgId=o1");

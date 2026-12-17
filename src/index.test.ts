@@ -72,7 +72,7 @@ describe("client", () => {
       .mockResolvedValueOnce(json({}));
     await mk(f).segments.isMember("s", "u");
     expect(f).toHaveBeenCalledTimes(2);
-    expect((f.mock.calls[0]?.[1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
+    expect((f.mock.calls[0]?.[1] as RequestInit)?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("sends a proto-JSON envelope with a UUIDv7 id, context and property-secret headers", async () => {

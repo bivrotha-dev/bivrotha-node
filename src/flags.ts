@@ -78,7 +78,7 @@ export function bucket(salt: string, flag: string, subject: string): number {
   return Number(h >> 11n) / 2 ** 53;
 }
 
-const valueOf = (f: Flag, key: string): unknown =>
+const variantValue = (f: Flag, key: string): unknown =>
   f.variants.find((v) => v.key === key)?.value ?? key;
 
 /** One targeting condition; a missing attribute only satisfies the negative operators. */
@@ -133,7 +133,7 @@ export function matches(c: Condition, ctx: EvalContext): boolean {
 export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
   const decide = (variant: string, exposure: boolean): Decision => ({
     variant,
-    value: valueOf(flag, variant),
+    value: variantValue(flag, variant),
     exposure,
   });
   const def = decide(flag.default_variant, false);

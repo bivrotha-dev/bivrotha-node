@@ -248,10 +248,10 @@ class Core {
   }
 
   report(err: unknown, info: { op: string; events?: number }): void {
-    if (this.o.onError) return this.o.onError(err, info);
-    if (this.o.logger?.error)
-      return this.o.logger.error(`bivrotha: ${info.op} failed`, { err, ...info });
-    console.error(`bivrotha: ${info.op} failed`, err);
+    if (this.o.onError) this.o.onError(err, info);
+    else if (this.o.logger?.error)
+      this.o.logger.error(`bivrotha: ${info.op} failed`, { err, ...info });
+    else console.error(`bivrotha: ${info.op} failed`, err);
   }
 
   async token(): Promise<string> {
