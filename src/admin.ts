@@ -30,8 +30,12 @@ export interface Property {
 export interface ApiKey {
   id: string;
   propertyId?: string | null;
+  /** Permission scopes (ingest, read, read:features, read:recommend, read:segments) and source:/tag: labels. */
   scopes: string[];
+  allowedIps?: string[];
   expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  lastUsedIp?: string | null;
   [k: string]: unknown;
 }
 export interface IssuedKey extends ApiKey {
@@ -111,10 +115,44 @@ export class Admin {
 
   readonly keys = {
     list: (q: { propertyId?: string } = {}) => this.request<ApiKey[]>("GET", "/keys", { query: q }),
-    issue: (b: { orgId?: string; propertyId?: string; scopes?: string[]; expiresInDays?: number }) =>
-      this.request<IssuedKey>("POST", "/keys", { body: { ...b, orgId: this.#org(b.orgId) } }),
-    rotate: (id: string) => this.request<IssuedKey>("POST", `/keys/${encodeURIComponent(id)}/rotate`),
+    issue: (b: {
+      orgId?: string;
+      propertyId?: string;
+      scopes?: string[];
+      allowedIps?: string[];
+      expiresInDays?: number;
+    }) => this.request<IssuedKey>("POST", "/keys", { body: { ...b, orgId: this.#org(b.orgId) } }),
+    /** Change scopes, IP allow list or labels of a key without reissuing it. */
+    update: (id: string, b: { scopes?: string[]; allowedIps?: string[]; [k: string]: unknown }) =>
+      this.request<ApiKey>("PATCH", `/keys/${encodeURIComponent(id)}`, { body: b }),
+    /** The old key keeps working at the edge for overlapHours (default 24, 0 = revoke now). */
+    rotate: (id: string, o: { overlapHours?: number } = {}) =>
+      this.request<IssuedKey>("POST", `/keys/${encodeURIComponent(id)}/rotate`, { query: o }),
+    /** Rotate a property's public bvp_ key; the old one keeps working for overlapHours (default 24). */
+    rotatePublic: (propertyId: string, o: { overlapHours?: number } = {}) =>
+      this.request<{ publicKey: string; previousKeyValidUntil?: string | null }>(
+        "POST",
+        `/properties/${encodeURIComponent(propertyId)}/public-key/rotate`,
+        { query: o },
+      ),
     revoke: (id: string) => this.request<void>("DELETE", `/keys/${encodeURIComponent(id)}`),
+  };
+
+  readonly audit = {
+    /** One page of the org's audit log. action may be a prefix ending in "." (e.g. "key.").
+     * For the NDJSON export with a hash-chain proof use GET /audit-export directly. */
+    list: (
+      q: {
+        action?: string;
+        actor?: string;
+        target?: string;
+        subject?: string;
+        since?: string;
+        until?: string;
+        afterSeq?: number;
+        limit?: number;
+      } = {},
+    ) => this.request<unknown>("GET", "/audit", { query: q }),
   };
 
   readonly schemas = {
