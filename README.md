@@ -1,4 +1,4 @@
-# Bivrotha Node SDK
+# @bivrotha/node
 
 Server-side client for Bivrotha: consent-first events, profiles, preferences, flags, segments and recommendations. Zero runtime dependencies.
 
@@ -57,7 +57,7 @@ await bivrotha.consent.get(userId); // { found, purposes, receipts }
 const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects says what happens next
 ```
 
-Docs: https://bivrotha.com/docs
+## API
 
 ## Consent and purposes
 
