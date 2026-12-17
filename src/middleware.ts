@@ -77,7 +77,9 @@ export function requestState(
       ...(ip ? { ip } : {}),
       ...(ua ? { userAgent: ua } : {}),
       ...(locale ? { locale } : {}),
-      ...(url || referrer ? { page: { ...(url ? { url } : {}), ...(referrer ? { referrer } : {}) } } : {}),
+      ...(url || referrer
+        ? { page: { ...(url ? { url } : {}), ...(referrer ? { referrer } : {}) } }
+        : {}),
     },
   };
 }
@@ -100,7 +102,12 @@ type NodeReq = {
 /** Express/Connect: `app.use(express(client))`; then `req.bivrotha.track(...)`. */
 export function express<E extends EventMap>(client: Bivrotha<E>, o: MiddlewareOptions = {}) {
   return (req: NodeReq, _res: unknown, next: () => void) => {
-    const s = requestState(nodeHeaders(req.headers), o, req.socket?.remoteAddress, req.originalUrl ?? req.url);
+    const s = requestState(
+      nodeHeaders(req.headers),
+      o,
+      req.socket?.remoteAddress,
+      req.originalUrl ?? req.url,
+    );
     req.bivrotha = client.forRequest(s);
     next();
   };
@@ -113,7 +120,10 @@ export function express<E extends EventMap>(client: Bivrotha<E>, o: MiddlewareOp
 export function fastify<E extends EventMap>(client: Bivrotha<E>, o: MiddlewareOptions = {}) {
   type App = {
     decorateRequest(name: string, v: unknown): void;
-    addHook(name: "onRequest", fn: (req: NodeReq & { raw?: NodeReq; ip?: string }) => Promise<void>): void;
+    addHook(
+      name: "onRequest",
+      fn: (req: NodeReq & { raw?: NodeReq; ip?: string }) => Promise<void>,
+    ): void;
     addHook(name: "onClose", fn: () => Promise<void>): void;
   };
   const plugin = async (app: App) => {
@@ -131,7 +141,11 @@ export function fastify<E extends EventMap>(client: Bivrotha<E>, o: MiddlewareOp
  * Next.js route handlers, middleware and any Fetch-API runtime (Workers, Bun, Deno):
  * `const bv = nextRequest(client, request)`. Pair with `after(() => client.flush())` or `waitUntil`.
  */
-export function nextRequest<E extends EventMap>(client: Bivrotha<E>, req: Request, o: MiddlewareOptions = {}) {
+export function nextRequest<E extends EventMap>(
+  client: Bivrotha<E>,
+  req: Request,
+  o: MiddlewareOptions = {},
+) {
   const h: HeaderGetter = (n) => req.headers.get(n) ?? undefined;
   return client.forRequest(requestState(h, o, undefined, req.url));
 }

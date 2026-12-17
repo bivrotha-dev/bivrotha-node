@@ -2,8 +2,9 @@
  * Test kit (NODE-12): `import { createTestClient } from "@bivrotha/node/testing"`.
  * An in-memory edge that records every envelope and answers reads, plus assertion helpers.
  */
-import { Bivrotha, type ClientOptions, type Envelope, type EventMap, type Props } from "./index.js";
+
 import type { Flag } from "./flags.js";
+import { Bivrotha, type ClientOptions, type Envelope, type EventMap, type Props } from "./index.js";
 
 export interface MemoryEdge {
   /** Every event envelope received, in order (events, batch, identify, traits). */
@@ -59,7 +60,9 @@ export function memoryEdge(): MemoryEdge {
       if (p === "/v1/sdk-config") return json({ error: "not_found" }, 404);
       let m = p.match(/^\/v1\/segments\/([^/]+)\/membership\/([^/]+)$/);
       if (m) {
-        const member = !!edge.segments[decodeURIComponent(m[1] ?? "")]?.includes(decodeURIComponent(m[2] ?? ""));
+        const member = !!edge.segments[decodeURIComponent(m[1] ?? "")]?.includes(
+          decodeURIComponent(m[2] ?? ""),
+        );
         return json({ member });
       }
       m = p.match(/^\/v1\/profiles\/([^/]+)$/);
@@ -92,7 +95,9 @@ const includes = (a: Props, b: Props): boolean =>
   Object.entries(b).every(([k, v]) => JSON.stringify(a[k]) === JSON.stringify(v));
 
 /** A client wired to an in-memory edge, consented to every purpose unless `consent` says otherwise. */
-export function createTestClient<E extends EventMap = EventMap>(o: Partial<ClientOptions> = {}): TestClient<E> {
+export function createTestClient<E extends EventMap = EventMap>(
+  o: Partial<ClientOptions> = {},
+): TestClient<E> {
   const edge = memoryEdge();
   const client = new Bivrotha<E>({
     baseUrl: "https://edge.test",
@@ -106,7 +111,9 @@ export function createTestClient<E extends EventMap = EventMap>(o: Partial<Clien
   });
   const tracked = async (event: string, props?: Props) => {
     await client.flush();
-    return edge.events.filter((e) => e.eventName === event && (!props || includes(e.attributes, props)));
+    return edge.events.filter(
+      (e) => e.eventName === event && (!props || includes(e.attributes, props)),
+    );
   };
   return {
     client,
@@ -116,7 +123,9 @@ export function createTestClient<E extends EventMap = EventMap>(o: Partial<Clien
       const [hit] = await tracked(event, props);
       if (!hit) {
         const names = edge.events.map((e) => e.eventName).join(", ") || "none";
-        throw new Error(`expected "${event}"${props ? ` with ${JSON.stringify(props)}` : ""} to be tracked; sent: ${names}`);
+        throw new Error(
+          `expected "${event}"${props ? ` with ${JSON.stringify(props)}` : ""} to be tracked; sent: ${names}`,
+        );
       }
       return hit;
     },

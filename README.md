@@ -10,7 +10,7 @@ npm install @bivrotha/node
 import { Bivrotha } from "@bivrotha/node";
 
 const bv = new Bivrotha({
-  apiKey: process.env.BV_SECRET!,       // bvk_...
+  apiKey: process.env.BV_SECRET!, // bvk_...
   propertyId: process.env.BV_PROPERTY!, // required with a bvk_ key
   // region: "eu",                      // edge.eu.bivrotha.com; default https://edge.bivrotha.com
 });
@@ -25,9 +25,21 @@ process.on("SIGTERM", () => bv.shutdown()); // flushes the queue
 Use the standard event names and money type (`{ amount: "12.30", currency: "EUR" }`) so profiles line up across sites:
 
 ```js
-await visitor.track("purchase", { order_id: "o1", revenue: { amount: "12.30", currency: "EUR" } }, { accountId });
+await visitor.track(
+  "purchase",
+  { order_id: "o1", revenue: { amount: "12.30", currency: "EUR" } },
+  { accountId },
+);
 await visitor.group("store-9", { name: "Acme Cards", plan: "pro" }, { accountId }); // account -> store
-await visitor.importEvents([{ event: "purchase", occurredAt: "2026-03-01T12:00:00Z", props: { /* ... */ } }]); // history, up to 395 days
+await visitor.importEvents([
+  {
+    event: "purchase",
+    occurredAt: "2026-03-01T12:00:00Z",
+    props: {
+      /* ... */
+    },
+  },
+]); // history, up to 395 days
 ```
 
 Vocabulary, schema modes, PII guard, sampling and imports: docs/events-and-schemas.md.
@@ -48,7 +60,6 @@ await visitor.flagValue("checkout_limits", accountId, { maxItems: 10 }); // type
 Without the `personalization` purpose every flag returns its default and no `$exposure` is sent.
 Rule format, operators and experiments: `docs/flags.md` in the Bivrotha repository.
 
-
 Purposes accept either form (`analytics` or `PURPOSE_ANALYTICS`). Stored consent and revoke:
 
 ```js
@@ -63,67 +74,75 @@ const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects s
 
 `Purpose` is a union. Both forms are accepted everywhere: `"analytics"` and `"PURPOSE_ANALYTICS"` (the British `"personalisation"` too). An unknown purpose throws.
 
-| Purpose | Use |
-|---|---|
-| `analytics` | product analytics, counts (default for `track`) |
-| `personalization` | profiles, preferences, flags |
-| `recommendations` | ranking items (default for `recommend`) |
-| `advertising` | ad audiences and conversion APIs |
-| `measurement` | attribution and lift |
-| `research` | aggregated research |
-| `security` | fraud and abuse |
-| `clean_room` | two-party collaboration |
+| Purpose           | Use                                             |
+| ----------------- | ----------------------------------------------- |
+| `analytics`       | product analytics, counts (default for `track`) |
+| `personalization` | profiles, preferences, flags                    |
+| `recommendations` | ranking items (default for `recommend`)         |
+| `advertising`     | ad audiences and conversion APIs                |
+| `measurement`     | attribution and lift                            |
+| `research`        | aggregated research                             |
+| `security`        | fraud and abuse                                 |
+| `clean_room`      | two-party collaboration                         |
 
 `withConsent(purposes)` and `forRequest({ consent, subject, context })` return light clients that share the parent's queue, token and caches.
 
 ## Options
 
-| Option | Default | |
-|---|---|---|
-| `baseUrl` / `region` | `https://edge.bivrotha.com` | `region`: `us`, `eu`, `uk`, `apac` |
-| `apiKey` + `propertyId`, or `clientId` + `clientSecret` | | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT) |
-| `consent` | none (sends nothing) | |
-| `flushAt` | 20 | events per batch; `1` sends each on its own |
-| `flushIntervalMs` | 5000 | |
-| `maxQueueSize` | 1000 | beyond it events are dropped and reported to `onError` |
-| `timeoutMs` | 10000 | per attempt |
-| `retry` | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries |
-| `dispatcher` | | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch` |
-| `logger` | | `{ debug, warn, error }` |
-| `onError(err, { op, events })` | `logger.error` or `console.error` | failures of queued sends, flag and config refresh |
-| `beforeSend(envelope)` | | edit, or return `null` to drop |
-| `trackingPlan`, `validate` | `validate: "warn"` outside production | runtime validation of `track` |
-| `remoteConfig` | `true` (refresh 60 s) | reads `GET /v1/sdk-config` |
-| `flags` | `{ stream: false, pollMs: 30000 }` | local flag evaluation; `bootstrap` seeds the ruleset |
-| `disabled` | `false` | accept every call, send nothing; reads return empty |
-| `fetch`, `sleep` | global | for tests and custom runtimes |
+| Option                                                  | Default                                       |                                                                                                                           |
+| ------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrl` / `region`                                    | `https://edge.bivrotha.com`                   | `region`: `us`, `eu`, `uk`, `apac`                                                                                        |
+| `apiKey` + `propertyId`, or `clientId` + `clientSecret` |                                               | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT) |
+| `consent`                                               | none (sends nothing)                          |                                                                                                                           |
+| `flushAt`                                               | 20                                            | events per batch; `1` sends each on its own                                                                               |
+| `flushIntervalMs`                                       | 5000                                          |                                                                                                                           |
+| `maxQueueSize`                                          | 1000                                          | beyond it events are dropped and reported to `onError`                                                                    |
+| `timeoutMs`                                             | 10000                                         | per attempt                                                                                                               |
+| `retry`                                                 | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries    |
+| `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                 |
+| `logger`                                                |                                               | `{ debug, warn, error }`                                                                                                  |
+| `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, flag and config refresh                                                                         |
+| `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                            |
+| `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                             |
+| `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                |
+| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                      |
+| `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                       |
+| `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                             |
 
 ## Calls
 
 ```ts
 // Events: queued and batched. Await flush() before a serverless function returns.
-await visitor.track("purchase", { amount: 20, currency: "EUR" }, { accountId: "u_1" }, {
-  purpose: "analytics",
-  consentRef: "cmp-receipt-123",
-  occurredAt: new Date(),
-  context: { ip, userAgent, locale: "en-GB", page: { url, referrer } },
-});
+await visitor.track(
+  "purchase",
+  { amount: 20, currency: "EUR" },
+  { accountId: "u_1" },
+  {
+    purpose: "analytics",
+    consentRef: "cmp-receipt-123",
+    occurredAt: new Date(),
+    context: { ip, userAgent, locale: "en-GB", page: { url, referrer } },
+  },
+);
 await visitor.batch([{ event: "page_view", props: { path: "/" } }]); // sent now, returns count
 await visitor.flush();
 
 // Identity
 await visitor.identify({ accountId: "u_1", contact: { email: "A@B.co" }, traits: { plan: "pro" } });
-await visitor.alias(anonymousId, "u_1");           // at login
+await visitor.alias(anonymousId, "u_1"); // at login
 await visitor.traits({ accountId: "u_1" }, { stores: 3 });
 await visitor.group("store_9", { plan: "team" }, { accountId: "u_1" });
 
 // Reads
-const profile = await bv.profile("u_1", { purpose: "personalization", include: ["interests", "segments"] });
+const profile = await bv.profile("u_1", {
+  purpose: "personalization",
+  include: ["interests", "segments"],
+});
 // unknown subject -> { known: false }
 const feats = await bv.features("u_1", ["interest.*"], { purpose: "personalization" });
 const { member, since } = await bv.segments.isMember("vip", "u_1");
 const { items } = await bv.recommend({ subject: "u_1", candidateIds: ["i1", "i2"], limit: 10 });
-const fate = await bv.events.get(eventId);         // accepted / quarantined / dropped
+const fate = await bv.events.get(eventId); // accepted / quarantined / dropped
 
 // Preferences (stated values; inference never overwrites them)
 await visitor.preferences.set("u_1", { size: "M", brands: ["acme"] });
@@ -132,7 +151,7 @@ await bv.preferences.get("u_1");
 // Stored consent
 await bv.consent.set("u_1", ["analytics"], { source: "cmp", receipt: "r-123" });
 await bv.consent.get("u_1");
-await bv.consent.revoke("u_1");                   // all purposes; or pass a list
+await bv.consent.revoke("u_1"); // all purposes; or pass a list
 ```
 
 Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/flags`, `/v1/flags/stream` (SSE), `/v1/sdk-config`; `GET|PUT /v1/profiles/{subject}/preferences`, `/v1/consent/{subject}`.
@@ -178,14 +197,14 @@ The SDK reads the same per-property document as the browser SDK (`GET /v1/sdk-co
 ```ts
 import { express, fastify, nextRequest } from "@bivrotha/node/middleware";
 
-app.use(express(bv));                       // req.bivrotha
-app.register(fastify(bv));                  // request.bivrotha; flushes on close
+app.use(express(bv)); // req.bivrotha
+app.register(fastify(bv)); // request.bivrotha; flushes on close
 
 // Next.js route handler / middleware, or any Fetch runtime
 export async function POST(req: Request) {
   const v = nextRequest(bv, req);
   await v.track("form_submitted", {});
-  after(() => bv.flush());                  // next/server
+  after(() => bv.flush()); // next/server
 }
 ```
 
@@ -239,7 +258,11 @@ import express from "express";
 import { verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "@bivrotha/node";
 
 app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (req, res) => {
-  const ok = await verifyWebhook(process.env.BV_WEBHOOK_SECRET!, req.body.toString("utf8"), req.get(WEBHOOK_SIGNATURE_HEADER));
+  const ok = await verifyWebhook(
+    process.env.BV_WEBHOOK_SECRET!,
+    req.body.toString("utf8"),
+    req.get(WEBHOOK_SIGNATURE_HEADER),
+  );
   if (!ok) return res.sendStatus(401);
   const event = JSON.parse(req.body.toString("utf8"));
   res.sendStatus(204);
@@ -250,13 +273,13 @@ app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (re
 
 ## Runtimes
 
-| Runtime | Status |
-|---|---|
-| Node.js 20.3+ (22, 24 LTS) | supported; CI target |
-| Bun 1.1+ | supported (Web Crypto, fetch, AbortSignal.any) |
-| Deno 1.44+ / 2 | supported via `npm:@bivrotha/node` |
-| Cloudflare Workers | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; `dispatcher` is ignored |
-| Vercel Edge / Next.js middleware | supported; use `nextRequest` and `waitUntil`/`after` to flush |
+| Runtime                          | Status                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------- |
+| Node.js 20.3+ (22, 24 LTS)       | supported; CI target                                                                      |
+| Bun 1.1+                         | supported (Web Crypto, fetch, AbortSignal.any)                                            |
+| Deno 1.44+ / 2                   | supported via `npm:@bivrotha/node`                                                        |
+| Cloudflare Workers               | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; `dispatcher` is ignored |
+| Vercel Edge / Next.js middleware | supported; use `nextRequest` and `waitUntil`/`after` to flush                             |
 
 The SDK uses only `fetch`, Web Crypto, `TextEncoder`, `ReadableStream` and `AbortSignal`. Timers are `unref`'d so the queue never keeps a Node process alive; call `shutdown()` to flush on exit.
 

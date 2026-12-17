@@ -55,7 +55,7 @@ export function tsOf(s, indent = "") {
 }
 
 const resolveParam = (spec, p) =>
-  typeof p.$ref === "string" ? spec.components?.parameters?.[p.$ref.split("/").pop()] ?? {} : p;
+  typeof p.$ref === "string" ? (spec.components?.parameters?.[p.$ref.split("/").pop()] ?? {}) : p;
 
 function paramsType(list, indent) {
   if (!list.length) return "Record<string, never>";
@@ -94,8 +94,14 @@ export function operationsOf(spec) {
         method: method.toUpperCase(),
         path: path.replace(/^\/api\/v1/, ""),
         summary: op.summary ?? "",
-        path_: paramsType(params.filter((p) => p.in === "path"), "    "),
-        query: paramsType(params.filter((p) => p.in === "query"), "    "),
+        path_: paramsType(
+          params.filter((p) => p.in === "path"),
+          "    ",
+        ),
+        query: paramsType(
+          params.filter((p) => p.in === "query"),
+          "    ",
+        ),
         body: body ? tsOf(body, "    ") : "undefined",
         bodyRequired: !!op.requestBody?.required,
         response: responseType(op),

@@ -18,7 +18,10 @@ const ALIASES: Record<string, PurposeName> = { personalisation: "personalization
 
 /** Short form of any accepted spelling, or undefined when it is not a known purpose. */
 export function purposeName(p: string): PurposeName | undefined {
-  const k = p.trim().replace(/^PURPOSE_/i, "").toLowerCase();
+  const k = p
+    .trim()
+    .replace(/^PURPOSE_/i, "")
+    .toLowerCase();
   const name = ALIASES[k] ?? k;
   return (PURPOSES as readonly string[]).includes(name) ? (name as PurposeName) : undefined;
 }

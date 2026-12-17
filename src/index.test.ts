@@ -13,7 +13,8 @@ const json = (b: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(b), { status, headers });
 const hdr = (c: unknown[] | undefined, k: string) =>
   ((c?.[1] as RequestInit | undefined)?.headers as Record<string, string> | undefined)?.[k];
-const body = (c: unknown[] | undefined) => JSON.parse(String((c?.[1] as RequestInit | undefined)?.body));
+const body = (c: unknown[] | undefined) =>
+  JSON.parse(String((c?.[1] as RequestInit | undefined)?.body));
 const noSleep = async () => {};
 type Overrides = { [K in keyof ClientOptions]?: ClientOptions[K] | undefined };
 const mk = (f: typeof fetch, o: Overrides = {}) =>
@@ -33,7 +34,9 @@ describe("client", () => {
   it("defaults the base URL from the region", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
     await mk(f, { baseUrl: undefined, region: "eu" }).segments.isMember("s", "u");
-    expect(String(f.mock.calls[0]?.[0])).toBe("https://edge.eu.bivrotha.com/v1/segments/s/membership/u");
+    expect(String(f.mock.calls[0]?.[0])).toBe(
+      "https://edge.eu.bivrotha.com/v1/segments/s/membership/u",
+    );
     await mk(f, { baseUrl: undefined }).segments.isMember("s", "u");
     expect(String(f.mock.calls[1]?.[0])).toMatch(/^https:\/\/edge\.bivrotha\.com\//);
   });
@@ -63,7 +66,10 @@ describe("client", () => {
   });
 
   it("retries network errors and times out", async () => {
-    const f = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError("fetch failed")).mockResolvedValueOnce(json({}));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(json({}));
     await mk(f).segments.isMember("s", "u");
     expect(f).toHaveBeenCalledTimes(2);
     expect((f.mock.calls[0]?.[1] as RequestInit).signal).toBeInstanceOf(AbortSignal);
@@ -76,11 +82,17 @@ describe("client", () => {
       "purchase",
       { a: 1 },
       { accountId: "u" },
-      { purpose: "PURPOSE_ADVERTISING", consentRef: "r1", context: { ip: "1.2.3.4", userAgent: "UA", page: { url: "https://x/y" } } },
+      {
+        purpose: "PURPOSE_ADVERTISING",
+        consentRef: "r1",
+        context: { ip: "1.2.3.4", userAgent: "UA", page: { url: "https://x/y" } },
+      },
     );
     await c.flush();
     const b = body(f.mock.calls[0]);
-    expect(b.eventId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(b.eventId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
     expect(b).toMatchObject({
       eventName: "purchase",
       purposes: ["PURPOSE_ADVERTISING"],
@@ -95,12 +107,18 @@ describe("client", () => {
   it("parses the error shape into a typed error", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(
       json(
-        { error: "invalid_envelope", message: "bad id", fields: [{ path: "eventId", rule: "uuid_v7" }] },
+        {
+          error: "invalid_envelope",
+          message: "bad id",
+          fields: [{ path: "eventId", rule: "uuid_v7" }],
+        },
         400,
         { "x-request-id": "req-1" },
       ),
     );
-    const err = await mk(f).segments.isMember("s", "u").catch((e: unknown) => e);
+    const err = await mk(f)
+      .segments.isMember("s", "u")
+      .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(BivrothaError);
     expect(err).toMatchObject({
       status: 400,
@@ -126,7 +144,9 @@ describe("client", () => {
 
   it("asks the configured tokenUrl for the client-credentials JWT (C7)", async () => {
     const f = vi.fn<typeof fetch>(async (u) =>
-      String(u).includes("/api/oauth/token") ? json({ access_token: "jwt", expires_in: 600 }) : json({}),
+      String(u).includes("/api/oauth/token")
+        ? json({ access_token: "jwt", expires_in: 600 })
+        : json({}),
     );
     const c = new Bivrotha({
       baseUrl: "https://e",
@@ -146,7 +166,14 @@ describe("client", () => {
     const f = vi.fn<typeof fetch>(async (u) =>
       String(u).endsWith("/token") ? json({ access_token: "jwt", expires_in: 600 }) : json({}),
     );
-    const c = new Bivrotha({ baseUrl: "https://e", clientId: "i", clientSecret: "s", consent: ["analytics"], fetch: f, sleep: noSleep });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      clientId: "i",
+      clientSecret: "s",
+      consent: ["analytics"],
+      fetch: f,
+      sleep: noSleep,
+    });
     await c.batch([{ event: "a" }]);
     expect(String(f.mock.calls[0]?.[0])).toBe("https://app.bivrotha.com/api/oauth/token");
   });
@@ -160,7 +187,13 @@ describe("client", () => {
   });
 
   it("recommend posts the one body to the edge", async () => {
-    const res = { recId: "r1", catalog: "shop", strategy: "for_you", personalized: true, items: [] };
+    const res = {
+      recId: "r1",
+      catalog: "shop",
+      strategy: "for_you",
+      personalized: true,
+      items: [],
+    };
     const f = vi.fn<typeof fetch>().mockResolvedValue(json(res));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
     const body = { subject: "s1", slot: "home", strategy: "similar", itemId: "a" } as const;
@@ -173,7 +206,10 @@ describe("client", () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
     await mk(f).alias("anon-1", "acct-1");
     expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/identify");
-    expect(body(f.mock.calls[0]).subject).toEqual({ propertyIdScoped: "anon-1", accountId: "acct-1" });
+    expect(body(f.mock.calls[0]).subject).toEqual({
+      propertyIdScoped: "anon-1",
+      accountId: "acct-1",
+    });
   });
 
   it("features and profile build the query with the short purpose", async () => {
@@ -183,7 +219,11 @@ describe("client", () => {
     expect(String(f.mock.calls[0]?.[0])).toContain(
       "/v1/profiles/s%2F1/features?keys=interest.*&purpose=personalization",
     );
-    await c.profile("u", { purpose: "personalisation", include: ["interests", "segments"], explain: true });
+    await c.profile("u", {
+      purpose: "personalisation",
+      include: ["interests", "segments"],
+      explain: true,
+    });
     expect(String(f.mock.calls[1]?.[0])).toBe(
       "https://e/v1/profiles/u?purpose=personalization&include=interests%2Csegments&explain=1",
     );
@@ -200,7 +240,10 @@ describe("client", () => {
     await c.consent.set("u", ["analytics", "personalisation"], { receipt: "rc" });
     await c.consent.revoke("u", ["analytics"]);
     expect(f.mock.calls[0]?.[1]?.method).toBe("PUT");
-    expect(body(f.mock.calls[0])).toEqual({ purposes: ["PURPOSE_ANALYTICS", "PURPOSE_PERSONALIZATION"], receipt: "rc" });
+    expect(body(f.mock.calls[0])).toEqual({
+      purposes: ["PURPOSE_ANALYTICS", "PURPOSE_PERSONALIZATION"],
+      receipt: "rc",
+    });
     expect(String(f.mock.calls[1]?.[0])).toBe("https://e/v1/consent/revoke");
     expect(body(f.mock.calls[1])).toEqual({ subject: "u", purposes: ["PURPOSE_ANALYTICS"] });
   });
@@ -246,7 +289,8 @@ describe("client", () => {
   it("beforeSend can edit or drop events", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
     const c = mk(f, {
-      beforeSend: (e) => (e.eventName === "drop" ? null : { ...e, attributes: { ...e.attributes, tagged: true } }),
+      beforeSend: (e) =>
+        e.eventName === "drop" ? null : { ...e, attributes: { ...e.attributes, tagged: true } },
     });
     await c.track("drop", {});
     await c.track("keep", {});
@@ -260,17 +304,26 @@ describe("client", () => {
     const r = mk(f).forRequest({ subject: { anonymousId: "a1" }, context: { ip: "9.9.9.9" } });
     await r.track("x", {});
     await r.flush();
-    expect(body(f.mock.calls[0])).toMatchObject({ subject: { propertyIdScoped: "a1" }, context: { ip: "9.9.9.9" } });
+    expect(body(f.mock.calls[0])).toMatchObject({
+      subject: { propertyIdScoped: "a1" },
+      context: { ip: "9.9.9.9" },
+    });
   });
 });
 
 describe("tracking plan", () => {
   const plan = {
-    signup: { required: ["plan"], properties: { plan: "string" as const, seats: "number" as const } },
+    signup: {
+      required: ["plan"],
+      properties: { plan: "string" as const, seats: "number" as const },
+    },
   };
   it("checkEvent reports problems", () => {
     expect(checkEvent(plan, "signup", { plan: "free" })).toEqual([]);
-    expect(checkEvent(plan, "signup", { seats: "2" })).toEqual(["plan: required", "seats: expected number, got string"]);
+    expect(checkEvent(plan, "signup", { seats: "2" })).toEqual([
+      "plan: required",
+      "seats: expected number, got string",
+    ]);
     expect(checkEvent(plan, "nope", {})).toEqual(['unknown event "nope"']);
   });
   it("validate: throw rejects bad events", async () => {

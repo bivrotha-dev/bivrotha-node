@@ -2,11 +2,12 @@ import { admits, type RemoteConfig, redact } from "./config.js";
 import { BivrothaError, type FieldError } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
+
+export type { RemoteConfig } from "./config.js";
+export * from "./flags.js";
+export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
 export { BivrothaError, type FieldError };
-export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
-export * from "./flags.js";
-export type { RemoteConfig } from "./config.js";
 
 export const SDK_VERSION = "0.2.0";
 
@@ -85,7 +86,14 @@ export interface Envelope {
   subject: { propertyIdScoped: string; accountId?: string; identifiers?: Identifier[] };
   purposes: string[];
   consentRef?: string;
-  context?: { pageUrl?: string; referrer?: string; userAgent?: string; locale?: string; timezone?: string; ip?: string };
+  context?: {
+    pageUrl?: string;
+    referrer?: string;
+    userAgent?: string;
+    locale?: string;
+    timezone?: string;
+    ip?: string;
+  };
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
 }
@@ -183,7 +191,8 @@ export function checkEvent(plan: TrackingPlan, event: string, props: Props): str
       continue;
     }
     const actual = Array.isArray(v) ? "array" : v === null ? "null" : typeof v;
-    if (t !== "any" && v !== undefined && actual !== t) out.push(`${k}: expected ${t}, got ${actual}`);
+    if (t !== "any" && v !== undefined && actual !== t)
+      out.push(`${k}: expected ${t}, got ${actual}`);
   }
   return out;
 }
@@ -217,7 +226,10 @@ class Core {
     this.flags = new FlagStore({
       load: () => this.send("GET", "/v1/flags"),
       ...(o.flags?.stream
-        ? { stream: (signal: AbortSignal) => this.raw("GET", "/v1/flags/stream", undefined, undefined, signal, true) }
+        ? {
+            stream: (signal: AbortSignal) =>
+              this.raw("GET", "/v1/flags/stream", undefined, undefined, signal, true),
+          }
         : {}),
       ...(o.flags?.pollMs !== undefined ? { pollMs: o.flags.pollMs } : {}),
       onError: (e) => this.report(e, { op: "flags" }),
@@ -237,7 +249,8 @@ class Core {
 
   report(err: unknown, info: { op: string; events?: number }): void {
     if (this.o.onError) return this.o.onError(err, info);
-    if (this.o.logger?.error) return this.o.logger.error(`bivrotha: ${info.op} failed`, { err, ...info });
+    if (this.o.logger?.error)
+      return this.o.logger.error(`bivrotha: ${info.op} failed`, { err, ...info });
     console.error(`bivrotha: ${info.op} failed`, err);
   }
 
@@ -298,7 +311,8 @@ class Core {
       } catch (e) {
         if (e instanceof BivrothaError) err = e;
         else if (signal?.aborted) throw e;
-        else err = new BivrothaError(0, e instanceof Error ? e.message : String(e), "network_error");
+        else
+          err = new BivrothaError(0, e instanceof Error ? e.message : String(e), "network_error");
       }
       if (!err.retryable || attempt >= this.retry.maxRetries) throw err;
       const backoff = Math.random() * Math.min(this.retry.maxMs, this.retry.baseMs * 2 ** attempt);
@@ -404,13 +418,20 @@ class Core {
 // Hand-off from #child to the constructor, so children share one Core without a public constructor arg.
 let nextChild: [Core, ChildState] | undefined;
 
-type ChildState = { consent: readonly Purpose[] | undefined; subject: Subject; context: Context | undefined };
+type ChildState = {
+  consent: readonly Purpose[] | undefined;
+  subject: Subject;
+  context: Context | undefined;
+};
 
 export interface Profile {
   known?: boolean;
   asOf?: string;
   traits?: Props;
-  preferences?: Record<string, { value: unknown; source?: string; confidence?: number; updatedAt?: string }>;
+  preferences?: Record<
+    string,
+    { value: unknown; source?: string; confidence?: number; updatedAt?: string }
+  >;
   interests?: Record<string, number | { score: number; source?: string }>;
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
@@ -450,7 +471,6 @@ export interface ImportResult {
   skipped: number;
 }
 
-
 /**
  * The server client. Fail-closed on consent: nothing leaves without a granted purpose.
  * `E` types track() from your tracking plan.
@@ -485,7 +505,11 @@ export class Bivrotha<E extends EventMap = EventMap> {
   }
 
   /** A client bound to one request: consent, default subject and end-user context (IP, UA, page). */
-  forRequest(r: { consent?: readonly Purpose[]; subject?: Subject; context?: Context }): Bivrotha<E> {
+  forRequest(r: {
+    consent?: readonly Purpose[];
+    subject?: Subject;
+    context?: Context;
+  }): Bivrotha<E> {
     for (const p of r.consent ?? []) purposeWire(p);
     return this.#child({
       consent: r.consent ?? this.#s.consent,
@@ -514,7 +538,13 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return this.#c.token();
   }
 
-  #envelope(event: string, props: Props, who: Subject, o: SendOptions, ids: Identifier[] = []): Envelope {
+  #envelope(
+    event: string,
+    props: Props,
+    who: Subject,
+    o: SendOptions,
+    ids: Identifier[] = [],
+  ): Envelope {
     const id = o.eventId ?? uuid7();
     const s = { ...this.#s.subject, ...who };
     const identifiers = [...(s.identifiers ?? []), ...ids];
@@ -558,7 +588,12 @@ export class Bivrotha<E extends EventMap = EventMap> {
     const problems = checkEvent(plan, event, props);
     if (!problems.length) return;
     const fields = problems.map((p) => ({ path: p.split(":")[0] ?? "", rule: p }));
-    const err = new BivrothaError(0, `event "${event}" breaks the tracking plan: ${problems.join("; ")}`, "invalid_event", fields);
+    const err = new BivrothaError(
+      0,
+      `event "${event}" breaks the tracking plan: ${problems.join("; ")}`,
+      "invalid_event",
+      fields,
+    );
     if (mode === "throw") throw err;
     if (this.#c.o.logger?.warn) this.#c.o.logger.warn(err.message, problems);
     else console.warn(err.message);
@@ -589,13 +624,22 @@ export class Bivrotha<E extends EventMap = EventMap> {
 
   /** Sends consented events now, in one request; returns how many were sent. */
   async batch(
-    events: { event: string; props?: Props; subject?: Subject; purpose?: Purpose; options?: SendOptions }[],
+    events: {
+      event: string;
+      props?: Props;
+      subject?: Subject;
+      purpose?: Purpose;
+      options?: SendOptions;
+    }[],
   ): Promise<number> {
     const items = events
       .filter((e) => this.allowed(e.purpose ?? e.options?.purpose))
       .map((e) => {
         this.#check(e.event, e.props ?? {});
-        return this.#envelope(e.event, e.props ?? {}, e.subject ?? {}, { ...e.options, ...(e.purpose ? { purpose: e.purpose } : {}) });
+        return this.#envelope(e.event, e.props ?? {}, e.subject ?? {}, {
+          ...e.options,
+          ...(e.purpose ? { purpose: e.purpose } : {}),
+        });
       })
       .map((e) => this.#prepare(e))
       .filter((e): e is Envelope => !!e);
@@ -609,7 +653,14 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return send.length;
   }
 
-  async #direct(path: string, event: string, props: Props, who: Subject, o: SendOptions, ids: Identifier[] = []) {
+  async #direct(
+    path: string,
+    event: string,
+    props: Props,
+    who: Subject,
+    o: SendOptions,
+    ids: Identifier[] = [],
+  ) {
     if (!this.allowed(o.purpose)) return false;
     if (this.#c.o.disabled) return true;
     const e = this.#prepare(this.#envelope(event, props, who, o, ids));
@@ -618,15 +669,27 @@ export class Bivrotha<E extends EventMap = EventMap> {
   }
 
   /** Links identifiers to a subject. Server-only: sends the normalised raw contact; the edge tokenises. */
-  identify(who: Subject & { contact?: Contact; traits?: Props }, opts?: Purpose | SendOptions): Promise<boolean> {
+  identify(
+    who: Subject & { contact?: Contact; traits?: Props },
+    opts?: Purpose | SendOptions,
+  ): Promise<boolean> {
     const { contact, traits, ...subject } = who;
-    const ids = Object.entries(normalizeContact(contact ?? {})).map(([kind, value]) => ({ kind, value }));
+    const ids = Object.entries(normalizeContact(contact ?? {})).map(([kind, value]) => ({
+      kind,
+      value,
+    }));
     return this.#direct("/v1/identify", "identify", traits ?? {}, subject, this.#opts(opts), ids);
   }
 
   /** Joins an anonymous id to an account at login (ID-2). */
   alias(anonymousId: string, accountId: string, opts?: Purpose | SendOptions): Promise<boolean> {
-    return this.#direct("/v1/identify", "identify", {}, { anonymousId, accountId }, this.#opts(opts));
+    return this.#direct(
+      "/v1/identify",
+      "identify",
+      {},
+      { anonymousId, accountId },
+      this.#opts(opts),
+    );
   }
 
   /** Sets traits on a subject's profile. */
@@ -635,7 +698,12 @@ export class Bivrotha<E extends EventMap = EventMap> {
   }
 
   /** Associates a subject with a group (store, team) and sets the group's traits (EV-11). Queued. */
-  async group(groupId: string, traits: Props = {}, who: Subject = {}, opts?: Purpose | SendOptions): Promise<boolean> {
+  async group(
+    groupId: string,
+    traits: Props = {},
+    who: Subject = {},
+    opts?: Purpose | SendOptions,
+  ): Promise<boolean> {
     const o = this.#opts(opts);
     if (!this.allowed(o.purpose)) return false;
     if (this.#c.o.disabled) return true;
@@ -663,9 +731,16 @@ export class Bivrotha<E extends EventMap = EventMap> {
     }
   }
 
-  features(subject: string, patterns: string[], opts: { purpose: Purpose }): Promise<Record<string, unknown>> {
+  features(
+    subject: string,
+    patterns: string[],
+    opts: { purpose: Purpose },
+  ): Promise<Record<string, unknown>> {
     if (this.#c.o.disabled) return Promise.resolve({});
-    const q = new URLSearchParams({ keys: patterns.join(","), purpose: purposeName(opts.purpose) ?? opts.purpose });
+    const q = new URLSearchParams({
+      keys: patterns.join(","),
+      purpose: purposeName(opts.purpose) ?? opts.purpose,
+    });
     return this.#c.send("GET", `/v1/profiles/${encodeURIComponent(subject)}/features?${q}`);
   }
 
@@ -678,7 +753,12 @@ export class Bivrotha<E extends EventMap = EventMap> {
     set: async (subject: string, values: Record<string, unknown>): Promise<boolean> => {
       if (!this.allowed("personalization")) return false;
       if (this.#c.o.disabled) return true;
-      await this.#c.send("PUT", `/v1/profiles/${encodeURIComponent(subject)}/preferences`, { values }, uuid());
+      await this.#c.send(
+        "PUT",
+        `/v1/profiles/${encodeURIComponent(subject)}/preferences`,
+        { values },
+        uuid(),
+      );
       return true;
     },
     clear: (subject: string): Promise<{ subject: string; cleared: number }> =>
@@ -691,7 +771,9 @@ export class Bivrotha<E extends EventMap = EventMap> {
   lookup(
     subjects: string[],
     opts: ProfileOptions = {},
-  ): Promise<{ profiles: (ProfileDocument | { subject: string; error: string; message: string })[] }> {
+  ): Promise<{
+    profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
+  }> {
     const { include, keys, ...rest } = opts;
     return this.#c.send("POST", "/v1/profiles/lookup", {
       subjects,
@@ -782,7 +864,10 @@ export class Bivrotha<E extends EventMap = EventMap> {
 
   readonly segments = {
     /** Whether a subject is in a segment, and since when. */
-    isMember: async (segmentId: string, subject: string): Promise<{ member: boolean; since?: string }> => {
+    isMember: async (
+      segmentId: string,
+      subject: string,
+    ): Promise<{ member: boolean; since?: string }> => {
       if (this.#c.o.disabled) return { member: false };
       const r = await this.#c.send<{ member?: boolean; since?: string }>(
         "GET",
@@ -803,14 +888,23 @@ export class Bivrotha<E extends EventMap = EventMap> {
     set: async (
       subject: string,
       purposes: readonly Purpose[],
-      o: { deny?: readonly Purpose[]; noticeVersion?: string; region?: string; bannerVariant?: string } = {},
+      o: {
+        deny?: readonly Purpose[];
+        noticeVersion?: string;
+        region?: string;
+        bannerVariant?: string;
+      } = {},
     ): Promise<{ status: "accepted"; changeId: string } | undefined> => {
       if (this.#c.o.disabled) return undefined;
       const { deny, ...rest } = o;
       return this.#c.send(
         "PUT",
         `/v1/consent/${encodeURIComponent(subject)}`,
-        { grant: purposes.map(purposeWire), ...(deny ? { deny: deny.map(purposeWire) } : {}), ...rest },
+        {
+          grant: purposes.map(purposeWire),
+          ...(deny ? { deny: deny.map(purposeWire) } : {}),
+          ...rest,
+        },
         uuid(),
       );
     },
@@ -835,7 +929,9 @@ export class Bivrotha<E extends EventMap = EventMap> {
 
   readonly events = {
     /** An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). */
-    get: (eventId: string): Promise<{ eventId: string; status: string; reason?: string; [k: string]: unknown }> =>
+    get: (
+      eventId: string,
+    ): Promise<{ eventId: string; status: string; reason?: string; [k: string]: unknown }> =>
       this.#c.send("GET", `/v1/events/${encodeURIComponent(eventId)}`),
   };
 
@@ -843,12 +939,21 @@ export class Bivrotha<E extends EventMap = EventMap> {
    * A flag's variant for a subject, evaluated locally from the cached ruleset (no request per call).
    * Fails closed to `fallback` without the personalization purpose. Logs `$exposure` once per subject.
    */
-  async flag(key: string, subject: string | undefined, opts: FlagOpts & { fallback?: string } = {}): Promise<string> {
+  async flag(
+    key: string,
+    subject: string | undefined,
+    opts: FlagOpts & { fallback?: string } = {},
+  ): Promise<string> {
     return (await this.flagDecision(key, subject, opts)).variant;
   }
 
   /** Typed flag value (FLG-5): `fallback` without consent, for an unknown flag, or on a type mismatch. */
-  async flagValue<T>(key: string, subject: string | undefined, fallback: T, opts: FlagOpts = {}): Promise<T> {
+  async flagValue<T>(
+    key: string,
+    subject: string | undefined,
+    fallback: T,
+    opts: FlagOpts = {},
+  ): Promise<T> {
     const d = await this.flagDecision(key, subject, opts);
     const v = d.reason === "evaluated" || d.reason === "default" ? d.value : undefined;
     if (v === undefined || v === null) return fallback;
@@ -867,7 +972,12 @@ export class Bivrotha<E extends EventMap = EventMap> {
     opts: FlagOpts & { fallback?: string } = {},
   ): Promise<Decision> {
     const fallback = opts.fallback ?? "control";
-    const miss = (reason: Decision["reason"]): Decision => ({ key, variant: fallback, exposure: false, reason });
+    const miss = (reason: Decision["reason"]): Decision => ({
+      key,
+      variant: fallback,
+      exposure: false,
+      reason,
+    });
     if (this.#c.o.disabled) return miss("disabled");
     const granted = this.allowed("personalization");
     if (!granted) return miss("no_consent");
@@ -888,8 +998,20 @@ export class Bivrotha<E extends EventMap = EventMap> {
       now: Date.now(),
     });
     const d: Decision = { ...out, key, reason: out.exposure ? "evaluated" : "default" };
-    if (d.exposure && subject && this.allowed("analytics") && this.#c.firstExposure(key, subject, d.variant)) {
-      const e = this.#prepare(this.#envelope("$exposure", { flag: key, variant: d.variant }, { anonymousId: subject }, {}));
+    if (
+      d.exposure &&
+      subject &&
+      this.allowed("analytics") &&
+      this.#c.firstExposure(key, subject, d.variant)
+    ) {
+      const e = this.#prepare(
+        this.#envelope(
+          "$exposure",
+          { flag: key, variant: d.variant },
+          { anonymousId: subject },
+          {},
+        ),
+      );
       if (e) this.#c.enqueue(e);
     }
     return d;
@@ -949,7 +1071,12 @@ export interface Preference {
 export interface ProfileChange {
   id: number;
   subject: string;
-  kind: "segment_entered" | "segment_exited" | "interest_crossed" | "score_moved" | "preference_changed";
+  kind:
+    | "segment_entered"
+    | "segment_exited"
+    | "interest_crossed"
+    | "score_moved"
+    | "preference_changed";
   detail: Record<string, unknown>;
   at: string;
 }
@@ -963,11 +1090,23 @@ export interface ProfileDocument {
   asOf: string;
   traits?: Record<string, { value: unknown; source: "first_party"; observedAt: string | null }>;
   preferences?: Record<string, Preference>;
-  interests?: { node: string; score: number; source: "first_party" | "network"; lastSignalAt: string | null }[];
+  interests?: {
+    node: string;
+    score: number;
+    source: "first_party" | "network";
+    lastSignalAt: string | null;
+  }[];
   segments?: { id: string; name: string; enteredAt: string | null }[];
   predictions?: Record<string, { score: number; source: "first_party"; scoredAt: string | null }>;
   flags?: Record<string, { variant: string; exposure: boolean }>;
-  consent?: { purposes: string[]; receiptRef?: string | null; jurisdiction: string | null; verified: boolean; gpc: boolean; withdrawn: boolean };
+  consent?: {
+    purposes: string[];
+    receiptRef?: string | null;
+    jurisdiction: string | null;
+    verified: boolean;
+    gpc: boolean;
+    withdrawn: boolean;
+  };
   activity?: Record<string, unknown>;
   identities?: { kind: string; id: string }[];
   computed?: Record<string, unknown>;

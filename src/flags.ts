@@ -44,7 +44,15 @@ export interface Decision {
   exposure: boolean;
   /** The flag key and why this variant was served (set by the client's flagDecision). */
   key?: string;
-  reason?: "evaluated" | "default" | "no_consent" | "no_subject" | "disabled" | "audience" | "rollout" | "unknown_flag";
+  reason?:
+    | "evaluated"
+    | "default"
+    | "no_consent"
+    | "no_subject"
+    | "disabled"
+    | "audience"
+    | "rollout"
+    | "unknown_flag";
 }
 export interface EvalContext {
   /** Account id once known (sticky across devices), else the anonymous id. */

@@ -171,7 +171,7 @@ describe("sseData", () => {
     const enc = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       start(c) {
-        c.enqueue(enc.encode("event: flags\ndata: {\"a\":"));
+        c.enqueue(enc.encode('event: flags\ndata: {"a":'));
         c.enqueue(enc.encode("1}\n\n: ping\n\ndata: x\r\ndata: y\n\n"));
         c.close();
       },
