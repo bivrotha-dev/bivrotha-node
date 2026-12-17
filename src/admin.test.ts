@@ -81,3 +81,29 @@ it("uses the resource routes for schemas, properties and the flag kill switch", 
   expect(f.mock.calls[1]?.[1]?.method).toBe("DELETE");
   expect(JSON.parse(String(f.mock.calls[3]?.[1]?.body))).toEqual({ reason: "bad deploy" });
 });
+
+it("covers sources, destinations, journeys, predictions, connectors and sdk-config", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.sources.patch("s/1", { name: "web" });
+  await a.destinations.test("d1");
+  await a.journeys.setStatus("j1", "paused");
+  await a.predictions.delete("churn");
+  await a.connectors.delete("crm", "k 1");
+  await a.transformations.activate("t1", 3);
+  await a.consentSettings.put({ regions: [] });
+  await a.sdkConfig.put("p1", { killSwitch: false }, { confirmProd: true });
+  const calls = f.mock.calls.map(([u, i]) => `${i?.method} ${String(u)}`);
+  expect(calls).toEqual([
+    "PATCH https://app/api/v1/sources/s%2F1?orgId=o1",
+    "POST https://app/api/v1/destinations/d1/test?orgId=o1",
+    "POST https://app/api/v1/journeys/j1/status?orgId=o1",
+    "DELETE https://app/api/v1/predictions/churn?orgId=o1",
+    "DELETE https://app/api/v1/connectors/crm/k%201?orgId=o1",
+    "POST https://app/api/v1/transformations/t1/versions/3/activate?orgId=o1",
+    "PUT https://app/api/v1/consent/settings?orgId=o1",
+    "PUT https://app/api/v1/sdk-config?orgId=o1&propertyId=p1",
+  ]);
+  const h = f.mock.calls[7]?.[1]?.headers as Record<string, string>;
+  expect(h["x-confirm-environment"]).toBe("prod");
+});
