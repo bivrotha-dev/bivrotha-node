@@ -61,8 +61,14 @@ export interface ClientOptions {
   apiKey?: string;
   /** Set with apiKey to send it as a property secret (X-Bivrotha-* headers) instead of a bearer token. */
   propertyId?: string;
+  /** OAuth2 client credentials: client id = your org id, client secret = a bvk_ server key. */
   clientId?: string;
   clientSecret?: string;
+  /**
+   * Token endpoint for clientId/clientSecret. The management app serves it at
+   * https://app.bivrotha.com/api/oauth/token; defaults to `${baseUrl}/v1/oauth/token` for compatibility.
+   */
+  tokenUrl?: string;
   maxRetries?: number;
   /** Granted purposes. Fail-closed: unset means nothing is sent. Per visitor, use withConsent. */
   consent?: Purpose[];
@@ -149,7 +155,7 @@ export class Bivrotha {
     if (o.apiKey) return o.apiKey;
     const now = Date.now();
     if (this.#jwt && this.#jwt.exp - 30_000 > now) return this.#jwt.token;
-    const res = await (o.fetch ?? fetch)(`${o.baseUrl}/v1/oauth/token`, {
+    const res = await (o.fetch ?? fetch)(o.tokenUrl ?? `${o.baseUrl}/v1/oauth/token`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({

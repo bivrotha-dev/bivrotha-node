@@ -80,6 +80,24 @@ describe("client", () => {
     expect(hdr(f.mock.calls[1], "authorization")).toBe("Bearer jwt");
   });
 
+  it("asks the configured tokenUrl for the client-credentials JWT (C7)", async () => {
+    const f = vi.fn<typeof fetch>(async (u) =>
+      String(u).includes("/api/oauth/token") ? json({ access_token: "jwt", expires_in: 600 }) : json({}),
+    );
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      clientId: "i",
+      clientSecret: "s",
+      tokenUrl: "https://app.example/api/oauth/token",
+      consent: ["analytics"],
+      fetch: f,
+      sleep: noSleep,
+    });
+    await c.batch([{ event: "a" }]);
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://app.example/api/oauth/token");
+    expect(hdr(f.mock.calls[1], "authorization")).toBe("Bearer jwt");
+  });
+
   it("identify sends normalised raw contact", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(json({}));
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
