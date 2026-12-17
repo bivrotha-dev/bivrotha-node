@@ -1478,6 +1478,7 @@ export type PostPropertiesRequest = {
   /** private: nothing leaves the organization. network: scored taxonomy interests (never raw events or identifiers) of consenting people are pooled under a k-anonymity floor; network interests come back for subjects you already know. collab: nothing row-level leaves; named two-party clean-room collaborations (/collaborations) return aggregates only. See docs/concepts/sharing-modes.md. */
   sharingMode: "private" | "network" | "collab";
   environment: "dev" | "staging" | "prod";
+  testMode?: boolean;
   /** Pins the property's data to one region: only that region's edge accepts its traffic (others answer 421 wrong_region). null follows the org region, which is informational today. */
   dataRegion?: "us" | "eu" | "uk" | "apac";
 };
