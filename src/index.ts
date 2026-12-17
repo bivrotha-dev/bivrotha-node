@@ -329,13 +329,14 @@ export class Bivrotha {
     return this.#send("GET", `/v1/profiles/changes?${q}`);
   }
 
-  recommend(req: {
-    subject?: string;
-    slot: string;
-    catalog: string;
-    limit?: number;
-    purpose?: Purpose;
-  }): Promise<{ items: unknown[] }> {
+  /**
+   * Ranks catalog items for a subject (docs/recommendations.md). The body is the same on the edge,
+   * the management API and every SDK. Never empty for a non-empty catalog: an unknown or
+   * unconsented subject gets trending, then popular, then newest, and `fallback` says why.
+   * Report `recommendation_shown` / `recommendation_clicked` / `recommendation_converted` with
+   * the returned `recId` to get the per-strategy report.
+   */
+  recommend(req: RecommendRequest): Promise<RecommendResponse> {
     return this.#send("POST", "/v1/recommend", req);
   }
 }
@@ -417,4 +418,106 @@ function envelope(
     attributes: props,
     provenance: { sdk: "bivrotha-node", sdkVersion: "0.1.0" },
   };
+}
+
+export type RecommendStrategy =
+  | "for_you"
+  | "similar"
+  | "bought_together"
+  | "viewed_together"
+  | "trending"
+  | "new_for_you"
+  | "recently_viewed"
+  | "popular_in_segment"
+  | "back_in_stock"
+  | "price_dropped"
+  | "popular"
+  | "newest";
+
+export interface RecommendRule {
+  /** id, brand, category, owner, locale, currency or attributes.<key> */
+  field: string;
+  value: string;
+  weight?: number;
+}
+
+/** The one recommend body (REC-12). */
+export interface RecommendRequest {
+  /** The id you send as the event subject; omit for anonymous (non-personal) recommendations. */
+  subject?: string;
+  /** A slot defined in config: supplies catalog, strategy, filters, rules and an experiment. */
+  slot?: string;
+  catalog?: string;
+  strategy?: RecommendStrategy;
+  /** Anchor item for similar, viewed_together and bought_together. */
+  itemId?: string;
+  segmentId?: string;
+  /** Re-rank mode: rank only these ids (search results, an email's candidates). */
+  candidateIds?: string[];
+  seenIds?: string[];
+  filters?: {
+    priceMin?: number;
+    priceMax?: number;
+    currency?: string;
+    categories?: string[];
+    brands?: string[];
+    owners?: string[];
+    locale?: string;
+    attributes?: Record<string, string>;
+    inStock?: boolean;
+    excludeSeen?: boolean;
+    excludePurchased?: boolean;
+    excludeIds?: string[];
+  };
+  rules?: {
+    pin?: string[];
+    boost?: RecommendRule[];
+    bury?: RecommendRule[];
+    diversity?: { field: string; max: number };
+  };
+  limit?: number;
+  purpose?: Purpose;
+  fields?: string[];
+}
+
+export interface RecommendedItem {
+  id: string;
+  /** Same as id (for clients of the pre-1.0 response). */
+  itemId: string;
+  score: number;
+  reason: { code: string; text: string; itemId?: string };
+  title?: string;
+  url?: string;
+  image?: string;
+  price?: number;
+  previousPrice?: number;
+  currency?: string;
+  brand?: string;
+  category?: string;
+  attributes?: Record<string, unknown>;
+  available: boolean;
+  stock?: number;
+  owner?: string;
+  locale?: string;
+  updatedAt?: string;
+}
+
+export interface RecommendResponse {
+  recId: string;
+  slot?: string;
+  catalog: string;
+  strategy: RecommendStrategy | "keep_order";
+  requestedStrategy?: RecommendStrategy;
+  fallback?:
+    | "no_subject"
+    | "no_consent"
+    | "cold_start"
+    | "unknown_item"
+    | "engine_unavailable"
+    | "empty_catalog";
+  personalized: boolean;
+  flagKey?: string;
+  variant?: string;
+  exposed?: boolean;
+  items: RecommendedItem[];
 }
