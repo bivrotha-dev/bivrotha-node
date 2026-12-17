@@ -1187,6 +1187,10 @@ export interface RecommendedItem {
   itemId: string;
   score: number;
   reason: { code: string; text: string; itemId?: string };
+  /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
+  source?: "first_party" | "profile_interests" | "catalog";
+  /** When the ranking was computed. */
+  asOf?: string;
   title?: string;
   url?: string;
   image?: string;
