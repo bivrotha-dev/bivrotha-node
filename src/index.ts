@@ -1,5 +1,7 @@
+import { type FlagUser, LocalFlags, type LocalFlagsOptions } from "./flags.js";
 import { signWebhook, verifyWebhook } from "./webhook.js";
 
+export * from "./flags.js";
 export { signWebhook, verifyWebhook };
 
 export type Props = Record<string, unknown>;
@@ -191,6 +193,35 @@ export class Bivrotha {
   ): Promise<Record<string, unknown>> {
     const q = new URLSearchParams({ keys: patterns.join(","), purpose: opts.purpose });
     return this.#send("GET", `/v1/profiles/${encodeURIComponent(subject)}/features?${q}`);
+  }
+
+  /**
+   * Local flag evaluation (FLG-6): one ruleset per process, kept current over SSE, evaluated
+   * in-process. Needs the property secret (propertyId + apiKey). Create once and reuse; per-visitor
+   * consent goes in each call's `user.consent` (default: this client's consent).
+   */
+  flags(opts: LocalFlagsOptions = {}): LocalFlags {
+    const o = this.#o;
+    if (!o.propertyId || !o.apiKey) throw new Error("flags need propertyId and apiKey");
+    const granted = (list: Purpose[], p: Purpose) =>
+      list.some((c) => purposeKey(c) === purposeKey(p));
+    return new LocalFlags(
+      {
+        baseUrl: o.baseUrl,
+        headers: { "x-bivrotha-property": o.propertyId, "x-bivrotha-secret": o.apiKey },
+        fetch: o.fetch ?? fetch,
+        sleep: o.sleep ?? defaultSleep,
+        consented: (p, u: FlagUser) => (u.consent ? granted(u.consent, p) : this.#allowed(p)),
+        exposure: (flag, variant, u: FlagUser) => {
+          const who: Subject = {};
+          if (u.accountId) who.accountId = u.accountId;
+          if (u.anonymousId) who.anonymousId = u.anonymousId;
+          const c = u.consent ? this.withConsent(u.consent) : this;
+          return c.track("$exposure", { flag, variant }, who);
+        },
+      },
+      opts,
+    );
   }
 
   recommend(req: {

@@ -1,0 +1,383 @@
+/**
+ * Server-side flag evaluation (FLG-6): the property's ruleset is fetched once, kept current over
+ * Server-Sent Events (or polling) and evaluated in-process, so a decision costs no network call.
+ * The evaluator mirrors engine/crates/experiment and the browser SDK (same hash, same vectors).
+ */
+
+export type FlagValueType = "string" | "boolean" | "number" | "json";
+export interface Variant {
+  key: string;
+  weight: number;
+  /** Typed payload; absent = the variant key. */
+  value?: unknown;
+}
+export interface Condition {
+  /** `audience`, `environment`, `subject` or `trait.<name>` */
+  attr: string;
+  op: string;
+  value?: unknown;
+}
+export interface Rule {
+  id?: string;
+  conditions?: Condition[];
+  variant?: string;
+  rollout_pct?: number;
+}
+/** Flags ruleset v2 (docs/flags.md); mirrors engine/crates/experiment `Flag`. */
+export interface Flag {
+  key: string;
+  enabled: boolean;
+  default_variant: string;
+  variants: Variant[];
+  audience?: string | null;
+  rollout_pct?: number;
+  type?: FlagValueType;
+  rules?: Rule[];
+  environments?: string[] | null;
+  start_at?: string | null;
+  end_at?: string | null;
+}
+export interface Decision {
+  variant: string;
+  value: unknown;
+  /** True only for a random assignment: one `$exposure` event is due. */
+  exposure: boolean;
+}
+export interface EvalContext {
+  /** Account id once known (sticky across devices), else the anonymous id. */
+  subject?: string | undefined;
+  /** Whether the personalization purpose is granted. */
+  personalization: boolean;
+  segments?: string[] | undefined;
+  traits?: Record<string, unknown> | undefined;
+  environment?: string | undefined;
+  /** Unix ms for the schedule check; omitted = skip it. */
+  now?: number | undefined;
+}
+
+const MASK = (1n << 64n) - 1n;
+const enc = new TextEncoder();
+
+/** FNV-1a 64, identical to engine/crates/experiment `bucket`. */
+export function bucket(salt: string, flag: string, subject: string): number {
+  let h = 0xcbf29ce484222325n;
+  for (const p of [salt, flag, subject]) {
+    for (const b of [...enc.encode(p), 0xff]) h = ((h ^ BigInt(b)) * 0x100000001b3n) & MASK;
+  }
+  return Number(h >> 11n) / 2 ** 53;
+}
+
+const valueOf = (f: Flag, key: string): unknown =>
+  f.variants.find((v) => v.key === key)?.value ?? key;
+
+/** One targeting condition; a missing attribute only satisfies the negative operators. */
+export function matches(c: Condition, ctx: EvalContext): boolean {
+  let actual: unknown;
+  if (c.attr === "audience") actual = ctx.segments ?? [];
+  else if (c.attr === "environment") actual = ctx.environment;
+  else if (c.attr === "subject") actual = ctx.subject ?? "";
+  else if (c.attr.startsWith("trait.")) actual = ctx.traits?.[c.attr.slice(6)];
+  const missing = actual === undefined || actual === null;
+  const list = Array.isArray(c.value) ? c.value : [c.value];
+  const anyIn = (a: unknown) =>
+    Array.isArray(a) ? a.some((x) => list.includes(x)) : list.includes(a);
+  const cmp = (a: unknown): number | null => {
+    const w = c.value;
+    if (typeof a === "number" && typeof w === "number") return a === w ? 0 : a < w ? -1 : 1;
+    if (typeof a === "string" && typeof w === "string") return a === w ? 0 : a < w ? -1 : 1;
+    return null;
+  };
+  switch (c.op) {
+    case "exists":
+      return !missing;
+    case "not_exists":
+      return missing;
+    case "not_in":
+    case "neq":
+      return missing || !anyIn(actual);
+  }
+  if (missing) return false;
+  const o = cmp(actual);
+  switch (c.op) {
+    case "in":
+    case "eq":
+      return anyIn(actual);
+    case "gt":
+      return o !== null && o > 0;
+    case "gte":
+      return o !== null && o >= 0;
+    case "lt":
+      return o !== null && o < 0;
+    case "lte":
+      return o !== null && o <= 0;
+    case "contains":
+      if (typeof actual !== "string") return Array.isArray(actual) && actual.includes(c.value);
+      return typeof c.value === "string" && actual.includes(c.value);
+    default:
+      return false;
+  }
+}
+
+/** Pure local evaluation of ruleset v2; mirrors the engine so server and SDK agree. */
+export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
+  const decide = (variant: string, exposure: boolean): Decision => ({
+    variant,
+    value: valueOf(flag, variant),
+    exposure,
+  });
+  const def = decide(flag.default_variant, false);
+  const total = flag.variants.reduce((s, v) => s + v.weight, 0);
+  const subject = ctx.subject;
+  if (!ctx.personalization || !flag.enabled || total === 0 || !subject) return def;
+  const envs = flag.environments ?? [];
+  if (envs.length && !(ctx.environment && envs.includes(ctx.environment))) return def;
+  if (ctx.now !== undefined) {
+    const start = flag.start_at ? Date.parse(flag.start_at) : Number.NaN;
+    const end = flag.end_at ? Date.parse(flag.end_at) : Number.NaN;
+    if (ctx.now < start || ctx.now >= end) return def; // NaN compares false: no bound
+  }
+  const split = (pct: number): Decision => {
+    if (bucket("rollout", flag.key, subject) * 100 >= Math.min(100, Math.max(0, pct))) return def;
+    let at = bucket("variant", flag.key, subject) * total;
+    for (const v of flag.variants) {
+      if (at < v.weight) return decide(v.key, true);
+      at -= v.weight;
+    }
+    return def;
+  };
+  for (const r of flag.rules ?? []) {
+    if ((r.conditions ?? []).every((c) => matches(c, ctx)))
+      return r.variant !== undefined ? decide(r.variant, false) : split(r.rollout_pct ?? 100);
+  }
+  if (flag.audience && !(ctx.segments ?? []).includes(flag.audience)) return def;
+  return split(flag.rollout_pct ?? 100);
+}
+
+/** v1 signature, kept for callers: no traits, environment or clock. */
+export function evaluate(
+  flag: Flag,
+  subject: string | undefined,
+  personalization: boolean,
+  segments: string[] = [],
+): Decision {
+  return evaluateWith(flag, { subject, personalization, segments });
+}
+
+/** Incremental Server-Sent Events parser: feed text chunks, get complete events back. */
+export class SSEParser {
+  #buf = "";
+  #event = "";
+  #data: string[] = [];
+  #id = "";
+  push(chunk: string): { event: string; data: string; id: string }[] {
+    this.#buf += chunk;
+    const out: { event: string; data: string; id: string }[] = [];
+    for (let nl = this.#buf.search(/\r?\n/); nl >= 0; nl = this.#buf.search(/\r?\n/)) {
+      const line = this.#buf.slice(0, nl);
+      this.#buf = this.#buf.slice(nl + (this.#buf[nl] === "\r" ? 2 : 1));
+      if (line === "") {
+        if (this.#data.length)
+          out.push({ event: this.#event || "message", data: this.#data.join("\n"), id: this.#id });
+        this.#event = "";
+        this.#data = [];
+        continue;
+      }
+      if (line.startsWith(":")) continue;
+      const i = line.indexOf(":");
+      const field = i < 0 ? line : line.slice(0, i);
+      const value = i < 0 ? "" : line.slice(i + 1).replace(/^ /, "");
+      if (field === "event") this.#event = value;
+      else if (field === "data") this.#data.push(value);
+      else if (field === "id") this.#id = value;
+    }
+    return out;
+  }
+}
+
+/** Who a decision is for. */
+export interface FlagUser {
+  /** Preferred: bucketing by account id keeps the variant across devices (FLG-3). */
+  accountId?: string | undefined;
+  anonymousId?: string | undefined;
+  traits?: Record<string, unknown> | undefined;
+  segments?: string[] | undefined;
+  /** This visitor's granted purposes; default: the client's. Flags need `personalization`. */
+  consent?: string[] | undefined;
+}
+
+export interface LocalFlagsOptions {
+  /** stream (default): SSE updates within seconds; poll: GET every `pollMs`; manual: refresh(). */
+  mode?: "stream" | "poll" | "manual";
+  pollMs?: number;
+  /** Overrides the property environment served in the document. */
+  environment?: string;
+  /** Send one `$exposure` event per subject and flag on random assignment (default true). */
+  exposures?: boolean;
+  onChange?(flags: Flag[]): void;
+  onError?(e: unknown): void;
+}
+
+/** What LocalFlags needs from the client; kept narrow so it can be tested alone. */
+export interface FlagsTransport {
+  baseUrl: string;
+  headers: Record<string, string>;
+  fetch: typeof fetch;
+  sleep(ms: number): Promise<void>;
+  consented(purpose: string, user: FlagUser): boolean;
+  exposure(flag: string, variant: string, user: FlagUser): Promise<unknown>;
+}
+
+const EXPOSURE_MEMORY = 50_000;
+
+export class LocalFlags {
+  readonly #t: FlagsTransport;
+  readonly #o: LocalFlagsOptions;
+  #flags = new Map<string, Flag>();
+  #env: string | undefined;
+  #etag = "";
+  #closed = false;
+  #abort = new AbortController();
+  #timer: ReturnType<typeof setInterval> | undefined;
+  #seen = new Map<string, true>();
+  readonly #ready: Promise<void>;
+
+  constructor(t: FlagsTransport, o: LocalFlagsOptions = {}) {
+    this.#t = t;
+    this.#o = o;
+    this.#ready = this.refresh();
+    this.#ready.catch((e) => this.#o.onError?.(e));
+    const mode = o.mode ?? "stream";
+    if (mode === "stream") void this.#ready.catch(() => {}).then(() => this.#stream());
+    if (mode === "poll") {
+      this.#timer = setInterval(
+        () => this.refresh().catch((e) => this.#o.onError?.(e)),
+        Math.max(1000, o.pollMs ?? 30_000),
+      );
+      (this.#timer as { unref?: () => void }).unref?.();
+    }
+  }
+
+  /** Resolves once the first document is loaded (rejects if that first fetch fails). */
+  ready(): Promise<void> {
+    return this.#ready;
+  }
+
+  /** Fetches the document now (conditional on the ETag). */
+  async refresh(): Promise<void> {
+    const res = await this.#t.fetch(`${this.#t.baseUrl}/v1/flags`, {
+      headers: { ...this.#t.headers, ...(this.#etag ? { "if-none-match": this.#etag } : {}) },
+    });
+    if (res.status === 304) return;
+    if (!res.ok) throw new Error(`flags: status ${res.status}`);
+    this.#apply((await res.json()) as Doc, res.headers.get("etag") ?? "");
+  }
+
+  #apply(doc: Doc, etag: string) {
+    this.#flags = new Map((doc.flags ?? []).map((f) => [f.key, f]));
+    this.#env = doc.environment;
+    this.#etag = etag;
+    this.#o.onChange?.([...this.#flags.values()]);
+  }
+
+  async #stream() {
+    let backoff = 1000;
+    const dec = new TextDecoder();
+    while (!this.#closed) {
+      try {
+        const res = await this.#t.fetch(`${this.#t.baseUrl}/v1/flags/stream`, {
+          headers: {
+            ...this.#t.headers,
+            accept: "text/event-stream",
+            ...(this.#etag ? { "last-event-id": this.#etag } : {}),
+          },
+          signal: this.#abort.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`flags stream: status ${res.status}`);
+        const p = new SSEParser();
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          for (const ev of p.push(dec.decode(value, { stream: true })))
+            if (ev.event === "flags") this.#apply(JSON.parse(ev.data) as Doc, ev.id);
+          backoff = 1000; // a healthy stream resets the backoff
+        }
+      } catch (e) {
+        if (this.#closed) return;
+        this.#o.onError?.(e);
+      }
+      if (this.#closed) return;
+      // The server closes streams every few minutes on purpose; reconnect with jittered backoff.
+      await this.#t.sleep(backoff / 2 + Math.random() * backoff);
+      backoff = Math.min(backoff * 2, 30_000);
+    }
+  }
+
+  /** Evaluates `key` locally. Unknown flag: `fallback`; no consent: the flag's default variant. */
+  evaluate(key: string, user: FlagUser, fallback = "control"): Decision {
+    const flag = this.#flags.get(key);
+    const subject = user.accountId ?? user.anonymousId;
+    if (!flag) return { variant: fallback, value: fallback, exposure: false };
+    const d = evaluateWith(flag, {
+      subject,
+      personalization: this.#t.consented("personalization", user),
+      segments: user.segments,
+      traits: user.traits,
+      environment: this.#o.environment ?? this.#env,
+      now: Date.now(),
+    });
+    if (d.exposure && subject && this.#o.exposures !== false)
+      this.#expose(key, d.variant, subject, user);
+    return d;
+  }
+
+  #expose(key: string, variant: string, subject: string, user: FlagUser) {
+    const id = `${key}\u0000${variant}\u0000${subject}`;
+    if (this.#seen.has(id)) return;
+    this.#seen.set(id, true);
+    // Bounded memory: forget the oldest; at worst one duplicate exposure, which readouts dedupe.
+    const oldest = this.#seen.keys().next().value;
+    if (this.#seen.size > EXPOSURE_MEMORY && oldest !== undefined) this.#seen.delete(oldest);
+    this.#t.exposure(key, variant, user).catch((e) => this.#o.onError?.(e));
+  }
+
+  variant(key: string, user: FlagUser, fallback = "control"): string {
+    return this.evaluate(key, user, fallback).variant;
+  }
+
+  /** Typed value (FLG-5); `fallback` when unknown, not consented or of another type. */
+  value<T>(key: string, fallback: T, user: FlagUser): T {
+    if (!this.#flags.has(key)) return fallback;
+    const v = this.evaluate(key, user).value;
+    if (v === undefined || v === null) return fallback;
+    const same =
+      fallback === null || fallback === undefined
+        ? true
+        : Array.isArray(fallback)
+          ? Array.isArray(v)
+          : typeof v === typeof fallback;
+    return same ? (v as T) : fallback;
+  }
+
+  /** Every flag's decision for one user (e.g. to bootstrap a page). Records exposures. */
+  all(user: FlagUser): Record<string, Decision> {
+    return Object.fromEntries([...this.#flags.keys()].map((k) => [k, this.evaluate(k, user)]));
+  }
+
+  /** The current ruleset (read-only copy). */
+  flags(): Flag[] {
+    return [...this.#flags.values()];
+  }
+
+  close(): void {
+    this.#closed = true;
+    this.#abort.abort();
+    if (this.#timer) clearInterval(this.#timer);
+  }
+}
+
+interface Doc {
+  version?: number;
+  environment?: string;
+  flags?: Flag[];
+}
