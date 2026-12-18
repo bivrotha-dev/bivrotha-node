@@ -7,6 +7,12 @@
  */
 import { envDefault } from "./env.js";
 import { BivrothaError } from "./errors.js";
+import type {
+  GetBillingInvoicesResponse,
+  GetBillingResponse,
+  PostBillingRequest,
+  PostBillingResponse,
+} from "./admin.gen.js";
 import type { Flag } from "./flags.js";
 
 export interface AdminOptions {
@@ -408,6 +414,15 @@ export class Admin {
         body: config,
         ...(o.confirmProd ? { headers: { "x-confirm-environment": "prod" } } : {}),
       }),
+  };
+
+  /** Billing (OPS-4): plan, usage against quota, cap warnings, month-end forecast, invoices. */
+  readonly billing = {
+    get: () => this.request<GetBillingResponse>("GET", "/billing"),
+    invoices: () => this.request<GetBillingInvoicesResponse>("GET", "/billing/invoices"),
+    /** Owner only. */
+    changePlan: (plan: PostBillingRequest["plan"]) =>
+      this.request<PostBillingResponse>("POST", "/billing", { body: { plan } }),
   };
 
   /** Usage per property and event name. */

@@ -107,3 +107,18 @@ it("covers sources, destinations, journeys, predictions, connectors and sdk-conf
   const h = f.mock.calls[7]?.[1]?.headers as Record<string, string>;
   expect(h["x-confirm-environment"]).toBe("prod");
 });
+
+it("exposes billing: plan and usage, invoices, plan change", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.billing.get();
+  await a.billing.invoices();
+  await a.billing.changePlan("growth");
+  const calls = f.mock.calls.map(([u, i]) => `${i?.method} ${String(u)}`);
+  expect(calls).toEqual([
+    "GET https://app/api/v1/billing?orgId=o1",
+    "GET https://app/api/v1/billing/invoices?orgId=o1",
+    "POST https://app/api/v1/billing?orgId=o1",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ plan: "growth" });
+});
