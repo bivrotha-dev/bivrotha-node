@@ -3,6 +3,15 @@ import { BivrothaError, type FieldError } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 
+/** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
+export type PreferenceSource = {
+  source?: "stated" | "inferred" | "network";
+  /** 0..1; stated values are always 1. */
+  confidence?: number;
+  /** Who or what set the values (a person, a model id). */
+  actor?: string;
+};
+
 export type { RemoteConfig } from "./config.js";
 export * from "./flags.js";
 export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
@@ -782,22 +791,34 @@ export class Bivrotha<E extends EventMap = EventMap> {
       this.#c.o.disabled
         ? Promise.resolve({})
         : this.#c.send("GET", `/v1/profiles/${encodeURIComponent(subject)}/preferences`),
-    /** Stated preferences; inference never overwrites them (PREF-1). Needs the personalization purpose. */
-    set: async (subject: string, values: Record<string, unknown>): Promise<boolean> => {
+    /**
+     * Stated preferences by default; inference never overwrites them (PREF-1). A server may record
+     * what a model inferred or the network supplied with `source`, `confidence` and `actor` (who
+     * or what set them; kept in the history, PREF-5). Needs the personalization purpose.
+     */
+    set: async (
+      subject: string,
+      values: Record<string, unknown>,
+      opts: PreferenceSource = {},
+    ): Promise<boolean> => {
       if (!this.allowed("personalization")) return false;
       if (this.#c.o.disabled) return true;
+      const q = opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : "";
       await this.#c.send(
         "PUT",
-        `/v1/profiles/${encodeURIComponent(subject)}/preferences`,
-        { values },
+        `/v1/profiles/${encodeURIComponent(subject)}/preferences${q}`,
+        { values, source: opts.source, confidence: opts.confidence },
         uuid(),
       );
       return true;
     },
     clear: (subject: string): Promise<{ subject: string; cleared: number }> =>
       this.#c.send("DELETE", `/v1/profiles/${encodeURIComponent(subject)}/preferences`),
-    history: (subject: string): Promise<{ subject: string; history: unknown[] }> =>
-      this.#c.send("GET", `/v1/profiles/${encodeURIComponent(subject)}/preferences/history`),
+    history: (subject: string, limit = 100): Promise<{ subject: string; history: unknown[] }> =>
+      this.#c.send(
+        "GET",
+        `/v1/profiles/${encodeURIComponent(subject)}/preferences/history?limit=${limit}`,
+      ),
   };
 
   /** Up to 100 subjects in one call; a failing subject carries its own `error`. */
