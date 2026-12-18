@@ -20,4 +20,10 @@ export const ROUTES = {
   eventFate: "/v1/events/{id}",
   group: "/v1/groups/{group}",
   messages: "/v1/profiles/{subject}/messages",
+  traits: "/v1/traits",
+  groupEvent: "/v1/group",
+  profileLookup: "/v1/profiles/lookup",
+  bulkImport: "/v1/import",
+  segmentMembership: "/v1/segments/{segment}/membership/{subject}",
+  consent: "/v1/consent/{subject}",
 } as const;

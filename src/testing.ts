@@ -3,6 +3,7 @@
  * An in-memory edge that records every envelope and answers reads, plus assertion helpers.
  */
 
+import { ROUTES } from "./routes.gen.js";
 import type { Flag } from "./flags.js";
 import { Bivrotha, type ClientOptions, type Envelope, type EventMap, type Props } from "./index.js";
 
@@ -47,17 +48,17 @@ export function memoryEdge(): MemoryEdge {
       const fail = failures.shift();
       if (fail) return json({ error: `http_${fail}`, message: "injected failure" }, fail);
       const p = url.pathname;
-      if (method === "POST" && (p === "/v1/events" || p === "/v1/identify" || p === "/v1/traits")) {
+      if (method === "POST" && (p === ROUTES.events || p === ROUTES.identify || p === ROUTES.traits)) {
         edge.events.push(body as Envelope);
         return json({ accepted: 1 }, 202);
       }
-      if (method === "POST" && p === "/v1/batch") {
+      if (method === "POST" && p === ROUTES.batch) {
         const evs = (body as { events: Envelope[] }).events;
         edge.events.push(...evs);
         return json({ accepted: evs.length }, 202);
       }
-      if (p === "/v1/flags") return json({ flags: edge.flags });
-      if (p === "/v1/sdk-config") return json({ error: "not_found" }, 404);
+      if (p === ROUTES.flags) return json({ flags: edge.flags });
+      if (p === ROUTES.sdkConfig) return json({ error: "not_found" }, 404);
       let m = p.match(/^\/v1\/segments\/([^/]+)\/membership\/([^/]+)$/);
       if (m) {
         const member = !!edge.segments[decodeURIComponent(m[1] ?? "")]?.includes(
@@ -70,7 +71,7 @@ export function memoryEdge(): MemoryEdge {
         const prof = edge.profiles[decodeURIComponent(m[1] ?? "")];
         return json(prof ? { known: true, ...prof } : { known: false });
       }
-      if (p === "/v1/recommend") return json({ items: [] });
+      if (p === ROUTES.recommend) return json({ items: [] });
       return json({ ok: true });
     },
   };

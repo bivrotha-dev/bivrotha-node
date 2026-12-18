@@ -1,4 +1,5 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
+import { ROUTES } from "./routes.gen.js";
 import { envDefault } from "./env.js";
 import { BivrothaError, type FieldError } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
@@ -263,11 +264,11 @@ class Core {
     this.validate =
       o.validate !== undefined ? o.validate : env("NODE_ENV") === "production" ? false : "warn";
     this.flags = new FlagStore({
-      load: () => this.send("GET", "/v1/flags"),
+      load: () => this.send("GET", ROUTES.flags),
       ...(o.flags?.stream
         ? {
             stream: (signal: AbortSignal) =>
-              this.raw("GET", "/v1/flags/stream", undefined, undefined, signal, true),
+              this.raw("GET", ROUTES.flagsStream, undefined, undefined, signal, true),
           }
         : {}),
       ...(o.flags?.pollMs !== undefined ? { pollMs: o.flags.pollMs } : {}),
@@ -375,7 +376,7 @@ class Core {
     const every = (typeof rc === "object" ? rc.refreshMs : undefined) ?? 60_000;
     if (!this.#configLoading && Date.now() - this.#configAt > every) {
       this.#configAt = Date.now();
-      this.#configLoading = this.raw("GET", "/v1/sdk-config")
+      this.#configLoading = this.raw("GET", ROUTES.sdkConfig)
         .then((r) => r.json() as Promise<RemoteConfig>)
         .then((c) => {
           this.#config = c;
@@ -441,9 +442,9 @@ class Core {
         .map((e) => (cfg?.redact?.length ? { ...e, attributes: redact(cfg, e.attributes) } : e));
       if (!items.length) return;
       if (items.length === 1 && this.flushAt === 1) {
-        await this.send("POST", "/v1/events", items[0], items[0]?.eventId);
+        await this.send("POST", ROUTES.events, items[0], items[0]?.eventId);
       } else {
-        await this.send("POST", "/v1/batch", { events: items }, uuid());
+        await this.send("POST", ROUTES.batch, { events: items }, uuid());
       }
     } catch (e) {
       this.report(e, { op: "flush", events: chunk.length });
@@ -730,7 +731,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       .filter((e) => admits(cfg, e.eventName))
       .map((e) => (cfg?.redact?.length ? { ...e, attributes: redact(cfg, e.attributes) } : e));
     if (this.#c.o.disabled) return send.length;
-    if (send.length) await this.#c.send("POST", "/v1/batch", { events: send }, uuid());
+    if (send.length) await this.#c.send("POST", ROUTES.batch, { events: send }, uuid());
     return send.length;
   }
 
@@ -759,7 +760,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       kind,
       value,
     }));
-    return this.#direct("/v1/identify", "identify", traits ?? {}, subject, this.#opts(opts), ids);
+    return this.#direct(ROUTES.identify, "identify", traits ?? {}, subject, this.#opts(opts), ids);
   }
 
   /**
@@ -773,12 +774,12 @@ export class Bivrotha<E extends EventMap = EventMap> {
     opts?: Purpose | SendOptions,
   ): Promise<AliasResult | null> {
     if (!this.allowed(this.#opts(opts).purpose) || this.#c.o.disabled) return null;
-    return this.#c.send<AliasResult>("POST", "/v1/alias", { anonymousId, accountId });
+    return this.#c.send<AliasResult>("POST", ROUTES.alias, { anonymousId, accountId });
   }
 
   /** Sets traits on a subject's profile. */
   traits(who: Subject, traits: Props, opts?: Purpose | SendOptions): Promise<boolean> {
-    return this.#direct("/v1/traits", "traits", traits, who, this.#opts(opts));
+    return this.#direct(ROUTES.traits, "traits", traits, who, this.#opts(opts));
   }
 
   /** Associates a subject with a group (store, team) and sets the group's traits (POST /v1/group, EV-11). */
@@ -789,7 +790,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     opts?: Purpose | SendOptions,
   ): Promise<boolean> {
     return this.#direct(
-      "/v1/group",
+      ROUTES.groupEvent,
       "group",
       { ...traits, group_id: groupId },
       who,
@@ -809,7 +810,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     if (opts.keys?.length) q.set("keys", opts.keys.join(","));
     if (opts.explain) q.set("explain", "1");
     try {
-      return await this.#c.send("GET", `/v1/profiles/${encodeURIComponent(subject)}?${q}`);
+      return await this.#c.send("GET", ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`);
     } catch (e) {
       if (e instanceof BivrothaError && e.status === 404) return { known: false };
       throw e;
@@ -826,14 +827,14 @@ export class Bivrotha<E extends EventMap = EventMap> {
       keys: patterns.join(","),
       purpose: purposeName(opts.purpose) ?? opts.purpose,
     });
-    return this.#c.send("GET", `/v1/profiles/${encodeURIComponent(subject)}/features?${q}`);
+    return this.#c.send("GET", ROUTES.profileFeatures.replace("{subject}", encodeURIComponent(subject)) + `?${q}`);
   }
 
   readonly preferences = {
     get: (subject: string): Promise<Record<string, unknown>> =>
       this.#c.o.disabled
         ? Promise.resolve({})
-        : this.#c.send("GET", `/v1/profiles/${encodeURIComponent(subject)}/preferences`),
+        : this.#c.send("GET", ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject))),
     /**
      * Stated preferences by default; inference never overwrites them (PREF-1). A server may record
      * what a model inferred or the network supplied with `source`, `confidence` and `actor` (who
@@ -849,18 +850,18 @@ export class Bivrotha<E extends EventMap = EventMap> {
       const q = opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : "";
       await this.#c.send(
         "PUT",
-        `/v1/profiles/${encodeURIComponent(subject)}/preferences${q}`,
+        ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) + q,
         { values, source: opts.source, confidence: opts.confidence },
         uuid(),
       );
       return true;
     },
     clear: (subject: string): Promise<{ subject: string; cleared: number }> =>
-      this.#c.send("DELETE", `/v1/profiles/${encodeURIComponent(subject)}/preferences`),
+      this.#c.send("DELETE", ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject))),
     history: (subject: string, limit = 100): Promise<{ subject: string; history: unknown[] }> =>
       this.#c.send(
         "GET",
-        `/v1/profiles/${encodeURIComponent(subject)}/preferences/history?limit=${limit}`,
+        ROUTES.preferenceHistory.replace("{subject}", encodeURIComponent(subject)) + `?limit=${limit}`,
       ),
   };
 
@@ -872,7 +873,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
   }> {
     const { include, keys, ...rest } = opts;
-    return this.#c.send("POST", "/v1/profiles/lookup", {
+    return this.#c.send("POST", ROUTES.profileLookup, {
       subjects,
       ...rest,
       ...(include ? { include: include.join(",") } : {}),
@@ -894,7 +895,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       removeMembers?: GroupMember[];
     },
   ): Promise<{ groupId: string; ok: boolean }> {
-    return this.#c.send("PUT", `/v1/groups/${encodeURIComponent(groupId)}`, body);
+    return this.#c.send("PUT", ROUTES.group.replace("{group}", encodeURIComponent(groupId)), body);
   }
 
   /** Group rolled up from members' consent-gated documents for `purpose` (default analytics). */
@@ -907,7 +908,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     if (opts.after) q.set("after", opts.after);
     if (opts.limit) q.set("limit", String(opts.limit));
     const qs = q.toString() ? `?${q}` : "";
-    return this.#c.send("GET", `/v1/groups/${encodeURIComponent(groupId)}${qs}`);
+    return this.#c.send("GET", ROUTES.group.replace("{group}", encodeURIComponent(groupId)) + qs);
   }
 
   /**
@@ -922,7 +923,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     if (opts.after) q.set("after", opts.after);
     if (opts.subject) q.set("subject", opts.subject);
     if (opts.limit) q.set("limit", String(opts.limit));
-    return this.#c.send("GET", `/v1/profiles/changes?${q}`);
+    return this.#c.send("GET", `${ROUTES.profileChanges}?${q}`);
   }
 
   /**
@@ -952,7 +953,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       try {
         const res = await this.#c.raw(
           "GET",
-          `/v1/profiles/changes/stream?${q}`,
+          `${ROUTES.profileChangesStream}?${q}`,
           undefined,
           undefined,
           opts.signal,
@@ -1018,7 +1019,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
         .filter((e): e is Envelope => !!e);
       const r = await this.#c.send<{ accepted: number; quarantined: number }>(
         "POST",
-        "/v1/import",
+        ROUTES.bulkImport,
         { events: chunk },
         uuid(),
       );
@@ -1037,7 +1038,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
    */
   recommend(req: RecommendRequest): Promise<RecommendResponse> {
     if (this.#c.o.disabled) return Promise.resolve({ items: [] } as unknown as RecommendResponse);
-    return this.#c.send("POST", "/v1/recommend", req);
+    return this.#c.send("POST", ROUTES.recommend, req);
   }
 
   readonly segments = {
@@ -1049,7 +1050,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       if (this.#c.o.disabled) return { member: false };
       const r = await this.#c.send<{ member?: boolean; since?: string }>(
         "GET",
-        `/v1/segments/${encodeURIComponent(segmentId)}/membership/${encodeURIComponent(subject)}`,
+        ROUTES.segmentMembership.replace("{segment}", encodeURIComponent(segmentId)).replace("{subject}", encodeURIComponent(subject)),
       );
       return { member: !!r?.member, ...(r?.since ? { since: r.since } : {}) };
     },
@@ -1058,7 +1059,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
   readonly consent = {
     /** Stored consent for a subject (CON-4). */
     get: (subject: string): Promise<ConsentState> =>
-      this.#c.send("GET", `/v1/consent/${encodeURIComponent(subject)}`),
+      this.#c.send("GET", ROUTES.consent.replace("{subject}", encodeURIComponent(subject))),
     /**
      * Records the purposes a subject granted (and, optionally, denied) in your own UI. Denials
      * withdraw the purpose and what was derived from it.
@@ -1077,7 +1078,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       const { deny, ...rest } = o;
       return this.#c.send(
         "PUT",
-        `/v1/consent/${encodeURIComponent(subject)}`,
+        ROUTES.consent.replace("{subject}", encodeURIComponent(subject)),
         {
           grant: purposes.map(purposeWire),
           ...(deny ? { deny: deny.map(purposeWire) } : {}),
@@ -1098,7 +1099,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       if (this.#c.o.disabled) return undefined;
       return this.#c.send(
         "POST",
-        "/v1/consent/revoke",
+        ROUTES.consentRevoke,
         { subject, ...(purposes ? { purposes: purposes.map(purposeWire) } : {}), ...o },
         uuid(),
       );
@@ -1173,7 +1174,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
   readonly events = {
     /** An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). */
     get: (eventId: string): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
-      this.#c.send("GET", `/v1/events/${encodeURIComponent(eventId)}`),
+      this.#c.send("GET", ROUTES.eventFate.replace("{id}", encodeURIComponent(eventId))),
     /**
      * Newest events of the property in any lane, by status and subject (P0-3): for checking that
      * events arrive when you no longer have their ids.
@@ -1199,7 +1200,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       if (opts.status) q.set("status", opts.status);
       if (opts.subject) q.set("subject", opts.subject);
       if (opts.limit) q.set("limit", String(opts.limit));
-      return this.#c.send("GET", `/v1/events?${q}`);
+      return this.#c.send("GET", `${ROUTES.events}?${q}`);
     },
   };
 
@@ -1211,7 +1212,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     subject: string,
     opts: { ttlSeconds?: number } = {},
   ): Promise<{ token: string; header: string; expiresAt: string }> {
-    return this.#c.send("POST", "/v1/visitor-tokens", { subject, ...opts });
+    return this.#c.send("POST", ROUTES.visitorTokens, { subject, ...opts });
   }
 
   /**
