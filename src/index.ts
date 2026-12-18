@@ -1,4 +1,5 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
+import { envDefault } from "./env.js";
 import { BivrothaError, type FieldError } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
@@ -18,6 +19,7 @@ export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } fr
 export { type Money, money } from "./money.js";
 export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
 export { BivrothaError, type FieldError };
+export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 
 export const SDK_VERSION = "0.2.0";
 
@@ -537,15 +539,33 @@ export interface ImportResult {
  * The server client. Fail-closed on consent: nothing leaves without a granted purpose.
  * `E` types track() from your tracking plan.
  */
+/**
+ * Unset options come from BIVROTHA_API_KEY, BIVROTHA_PROPERTY_ID, BIVROTHA_EDGE_URL and
+ * BIVROTHA_API_URL (NET_* still work), the same variables the CLI and MCP server read.
+ */
+export function withEnvDefaults(o: ClientOptions): ClientOptions {
+  const out: ClientOptions = { ...o };
+  const apiKey = envDefault("API_KEY");
+  const propertyId = envDefault("PROPERTY_ID");
+  const baseUrl = envDefault("EDGE_URL");
+  const managementUrl = envDefault("API_URL");
+  if (out.apiKey === undefined && !out.clientId && apiKey) out.apiKey = apiKey;
+  if (out.propertyId === undefined && propertyId) out.propertyId = propertyId;
+  if (out.baseUrl === undefined && out.region === undefined && baseUrl) out.baseUrl = baseUrl;
+  if (out.managementUrl === undefined && managementUrl) out.managementUrl = managementUrl;
+  return out;
+}
+
 export class Bivrotha<E extends EventMap = EventMap> {
   readonly #c: Core;
   readonly #s: ChildState;
 
-  constructor(o: ClientOptions) {
+  constructor(opts: ClientOptions = {}) {
     const child = nextChild;
     nextChild = undefined;
     const core = child?.[0];
     const state = child?.[1];
+    const o = core ? opts : withEnvDefaults(opts);
     if (!core) {
       if (!o.disabled && !o.apiKey && !(o.clientId && o.clientSecret)) {
         throw new Error("apiKey or clientId+clientSecret required");
