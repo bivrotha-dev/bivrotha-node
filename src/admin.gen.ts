@@ -2478,6 +2478,8 @@ export type DeleteEventsResponse = {
   deleted: number;
   /** distinct subjects the deleted events belonged to */
   subjects: number;
+  /** every stored key ?subject resolved to (404 subject_not_found if none) */
+  subjectRefs?: Array<string>;
   /** what was taken out of derived data; absent on a dry run */
   recompute?: {
     /** profiles queued to drop the events and re-evaluate */
@@ -2488,21 +2490,26 @@ export type DeleteEventsResponse = {
     analyticsRefold: boolean;
     /** daily-active snapshots dropped for rebuild */
     activeDays: number;
+    /** refunds of the deleted events removed */
+    corrections: number;
   };
 };
 
 export type GetEventsRefundsResponse = Array<{
   id: string;
   eventId: string;
+  /** applied; pending = the purchase is not stored yet (applied when it arrives, expired after 30 days); rejected = it could not take the refund (see note) */
+  status: "applied" | "pending" | "rejected" | "expired";
+  /** null on a pending full refund; currency null on a pending one that named none */
   amount: {
     /** decimal string, e.g. "12.30" */
     amount: string;
-    /** ISO 4217, upper case */
-    currency: string;
-  };
+    currency: string | null;
+  } | null;
   reason: string;
   at: string;
   actor: string;
+  note: string;
 }>;
 
 export type PostEventsRefundsRequest = {
@@ -2515,12 +2522,14 @@ export type PostEventsRefundsRequest = {
 export type PostEventsRefundsResponse = {
   id: string;
   eventId: string;
+  /** applied; pending = the purchase is not stored yet (applied when it arrives, expired after 30 days); rejected = it could not take the refund (see note) */
+  status: "applied" | "pending" | "rejected" | "expired";
+  /** null on a pending full refund; currency null on a pending one that named none */
   amount: {
     /** decimal string, e.g. "12.30" */
     amount: string;
-    /** ISO 4217, upper case */
-    currency: string;
-  };
+    currency: string | null;
+  } | null;
   reason: string;
   at: string;
   fullyRefunded: boolean;
