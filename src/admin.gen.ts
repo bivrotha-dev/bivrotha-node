@@ -5712,6 +5712,14 @@ export type GetRecommendStrategiesResponse = Array<{
     };
     conversionTrend: number | null;
   };
+  /** Daily leave-last-out replay of the last 90 days: hit rate and MRR at k; null if none */
+  offline: {
+    k: number;
+    users: number;
+    hitRate: number | null;
+    mrr: number | null;
+    computedAt: string;
+  } | null;
 }>;
 
 export type GetCatalogsResponse = Array<{
@@ -10139,7 +10147,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetRecommendReportResponse;
   };
-  /** GET /recommend/strategies: Model cards: what each strategy uses and needs, its refresh, and 30-day quality */
+  /** GET /recommend/strategies: Model cards: what each strategy uses and needs, its refresh, 30-day and offline quality */
   getRecommendStrategies: {
     path: Record<string, never>;
     query: {
