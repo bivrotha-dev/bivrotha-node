@@ -1,5 +1,13 @@
 # @bivrotha/node changelog
 
+## [Unreleased]
+
+### Added
+
+- Lookalikes: `lookalike(context, options)` (`POST /v1/lookalike`) and `lookalikeScore(seed)`
+  (`POST /v1/lookalike/score`). Answers are aggregates over at least 50 neighbours; see
+  docs/lookalikes.md. Scoring a known user (`accountId`/`userId`) needs a server secret key.
+
 ## [0.3.0] - 2026-12-18
 
 - `new Bivrotha()` and `new Admin()` read `BIVROTHA_EDGE_URL`, `BIVROTHA_API_KEY`,
