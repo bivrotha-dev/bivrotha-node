@@ -351,15 +351,92 @@ export type GetAnalyticsReportsByIdRunResponse = {
 
 export type PostAnalyticsReportsByIdShareResponse = {
   token: string;
+  /** The result as JSON (?format=csv for CSV) */
   url: string;
+  /** Rendered read-only dashboard page */
+  pageUrl: string;
 };
 
 export type GetAnalyticsSharedByTokenResponse = {
   name: string;
   description: string;
+  /** The report kind, or "dashboard" */
   kind: string;
   updatedAt: string;
-  result: unknown;
+  /** A shared report's result */
+  result?: unknown;
+  /** A shared dashboard's reports, in order */
+  reports?: Array<{
+    id: string;
+    name: string;
+    description: string;
+    kind: string;
+    result: unknown;
+  }>;
+};
+
+export type GetAnalyticsDashboardsResponse = Array<{
+  id: string;
+  name: string;
+  description: string;
+  reportIds: Array<string>;
+  shared: boolean;
+  [key: string]: unknown;
+}>;
+
+export type PostAnalyticsDashboardsRequest = {
+  orgId?: string;
+  name: string;
+  description: string;
+  reportIds: Array<string>;
+};
+
+export type PostAnalyticsDashboardsResponse = {
+  id: string;
+  name: string;
+  description: string;
+  reportIds: Array<string>;
+  shared: boolean;
+  [key: string]: unknown;
+};
+
+export type GetAnalyticsDashboardsByIdResponse = {
+  id: string;
+  name: string;
+  description: string;
+  reportIds: Array<string>;
+  shared: boolean;
+  reports: Array<{
+    id: string;
+    name: string;
+    shared: boolean;
+    [key: string]: unknown;
+  }>;
+  [key: string]: unknown;
+};
+
+export type PatchAnalyticsDashboardsByIdRequest = {
+  orgId?: string;
+  name?: string;
+  description?: string;
+  reportIds?: Array<string>;
+};
+
+export type PatchAnalyticsDashboardsByIdResponse = {
+  id: string;
+  name: string;
+  description: string;
+  reportIds: Array<string>;
+  shared: boolean;
+  [key: string]: unknown;
+};
+
+export type PostAnalyticsDashboardsByIdShareResponse = {
+  token: string;
+  /** The result(s) as JSON (?format=csv for CSV) */
+  url: string;
+  /** Rendered read-only page */
+  pageUrl: string;
 };
 
 export type GetAnalyticsMonitorsResponse = Array<{
@@ -367,6 +444,7 @@ export type GetAnalyticsMonitorsResponse = Array<{
   name: string;
   event: string;
   state: string | null;
+  paused: boolean;
   [key: string]: unknown;
 }>;
 
@@ -375,6 +453,7 @@ export type GetAnalyticsMonitorsByIdResponse = {
   name: string;
   event: string;
   state: string | null;
+  paused: boolean;
   [key: string]: unknown;
 };
 
@@ -401,8 +480,47 @@ export type PostAnalyticsMonitorsResponse = {
   name: string;
   event: string;
   state: string | null;
+  paused: boolean;
   [key: string]: unknown;
 };
+
+export type PatchAnalyticsMonitorsByIdRequest = {
+  orgId?: string;
+  name?: string;
+  event?: string;
+  propertyId?: string | null;
+  rule?: "drop_to_zero" | "spike" | "both";
+  factor?: number;
+  windowHours?: number;
+  minBaseline?: number;
+  channels?: Array<{
+    kind: "email";
+    to: string;
+  } | {
+    kind: "webhook";
+    url: string;
+  }>;
+  paused?: boolean;
+};
+
+export type PatchAnalyticsMonitorsByIdResponse = {
+  id: string;
+  name: string;
+  event: string;
+  state: string | null;
+  paused: boolean;
+  [key: string]: unknown;
+};
+
+export type GetAnalyticsMonitorsByIdAlertsResponse = Array<{
+  id: string;
+  monitorId: string;
+  verdict: "zero" | "spike";
+  current: number;
+  baseline: number;
+  firedAt: string;
+  deliveryError: string | null;
+}>;
 
 export type GetAssistantDraftsResponse = Array<{
   id: string;
@@ -540,7 +658,7 @@ export type PostAudiencesRecommendRequest = {
   purpose?: string;
   /** Catalog fields to return; default all. */
   fields?: Array<string>;
-  /** Management API only: the property of a slot's flag. */
+  /** Management API only: the slot flag's property; its network site lists apply. */
   propertyId?: string;
 } | {
   subjectId: string;
@@ -614,8 +732,8 @@ export type PostAudiencesPreviewResponse = {
   belowKMin: boolean;
   kMin: number;
   refresh: {
-    triggers: Array<"event" | "scores">;
-    /** time-window rules move for idle profiles at their next event */
+    triggers: Array<"event" | "scores" | "preferences" | "schedule">;
+    /** deprecated: always false (idle profiles are swept on a schedule) */
     idleLag: boolean;
   };
   description: string;
@@ -644,8 +762,8 @@ export type GetAudiencesByIdResponse = {
   lastChangedAt: string | null;
   lastComputedAt: string | null;
   refresh: {
-    triggers: Array<"event" | "scores">;
-    /** time-window rules move for idle profiles at their next event */
+    triggers: Array<"event" | "scores" | "preferences" | "schedule">;
+    /** deprecated: always false (idle profiles are swept on a schedule) */
     idleLag: boolean;
   } | null;
   description: string | null;
@@ -670,6 +788,33 @@ export type GetAudiencesByIdMembersBySubjectResponse = {
   subject: string;
   member: boolean;
   enteredAt: string | null;
+};
+
+export type PostAudiencesByIdMembersRequest = {
+  orgId?: string;
+  add?: Array<string>;
+  remove?: Array<string>;
+};
+
+export type PostAudiencesByIdMembersResponse = {
+  added: number;
+  removed: number;
+  /** subjects already in (add) or already out (remove) */
+  unchanged: number;
+};
+
+export type PutAudiencesByIdMembersBySubjectResponse = {
+  added: number;
+  removed: number;
+  /** subjects already in (add) or already out (remove) */
+  unchanged: number;
+};
+
+export type DeleteAudiencesByIdMembersBySubjectResponse = {
+  added: number;
+  removed: number;
+  /** subjects already in (add) or already out (remove) */
+  unchanged: number;
 };
 
 export type PostAudiencesByIdLookalikeRequest = {
@@ -710,8 +855,8 @@ export type GetSegmentsByIdResponse = {
   lastChangedAt: string | null;
   lastComputedAt: string | null;
   refresh: {
-    triggers: Array<"event" | "scores">;
-    /** time-window rules move for idle profiles at their next event */
+    triggers: Array<"event" | "scores" | "preferences" | "schedule">;
+    /** deprecated: always false (idle profiles are swept on a schedule) */
     idleLag: boolean;
   } | null;
   description: string | null;
@@ -845,6 +990,29 @@ export type PostAudiencesCohortRequest = {
 };
 
 export type PostAudiencesCohortResponse = {
+  id: string;
+  name: string;
+  definition: {
+    version: 2;
+    root: unknown;
+  };
+  purpose: string;
+  usage: "first_party" | "export" | "advertising" | "network";
+  kMin: number;
+};
+
+export type PostAudiencesFunnelRequest = {
+  name: string;
+  steps: Array<string>;
+  reached: number;
+  windowDays: number;
+  windowSeconds: number;
+  purpose?: string;
+  usage?: "first_party" | "export" | "advertising" | "network";
+  kMin?: number;
+};
+
+export type PostAudiencesFunnelResponse = {
   id: string;
   name: string;
   definition: {
@@ -1076,6 +1244,24 @@ export type GetRightsByIdResponse = {
   [key: string]: unknown;
 };
 
+export type GetRightsPortalResponse = {
+  service: "bivrotha-rights";
+  api: number;
+  preferences: string;
+};
+
+export type GetRightsPreferencesBrandingResponse = {
+  title: string | null;
+  logoUrl: string | null;
+  accent: string | null;
+  background: string | null;
+  text: string | null;
+  theme: "light" | "dark" | "auto";
+  frameAncestors: Array<string>;
+  orgId: string;
+  name: string;
+};
+
 export type PostRightsPortalRequest = {
   type: "access" | "delete" | "opt_out";
   email: string;
@@ -1135,7 +1321,9 @@ export type PutRightsPreferencesRequest = {
   };
 };
 
-export type PutRightsPreferencesResponse = unknown;
+export type PutRightsPreferencesResponse = {
+  [key: string]: unknown;
+};
 
 export type DeleteRightsPreferencesRequest = {
   site: string;
@@ -1203,7 +1391,7 @@ export type PutConfigPolicyResponse = {
 
 export type GetConfigApprovalsResponse = Array<{
   id: string;
-  /** sha256 of the plan's changes, computed by `net plan` */
+  /** sha256 of the plan's changes, computed by `bivrotha plan` */
   planDigest: string;
   summary: Array<{
     op: string;
@@ -1221,7 +1409,7 @@ export type GetConfigApprovalsResponse = Array<{
 
 export type GetConfigApprovalsByIdResponse = {
   id: string;
-  /** sha256 of the plan's changes, computed by `net plan` */
+  /** sha256 of the plan's changes, computed by `bivrotha plan` */
   planDigest: string;
   summary: Array<{
     op: string;
@@ -1250,7 +1438,7 @@ export type PostConfigApprovalsRequest = {
 
 export type PostConfigApprovalsResponse = {
   id: string;
-  /** sha256 of the plan's changes, computed by `net plan` */
+  /** sha256 of the plan's changes, computed by `bivrotha plan` */
   planDigest: string;
   summary: Array<{
     op: string;
@@ -1273,7 +1461,7 @@ export type PostConfigApprovalsByIdRequest = {
 
 export type PostConfigApprovalsByIdResponse = {
   id: string;
-  /** sha256 of the plan's changes, computed by `net plan` */
+  /** sha256 of the plan's changes, computed by `bivrotha plan` */
   planDigest: string;
   summary: Array<{
     op: string;
@@ -1287,6 +1475,63 @@ export type PostConfigApprovalsByIdResponse = {
   comment: string;
   createdAt: string;
   decidedAt: string | null;
+};
+
+export type GetConsentPreferenceCentreResponse = {
+  title: string | null;
+  logoUrl: string | null;
+  accent: string | null;
+  background: string | null;
+  text: string | null;
+  theme: "light" | "dark" | "auto";
+  frameAncestors: Array<string>;
+  orgId: string;
+  name: string;
+};
+
+export type PutConsentPreferenceCentreRequest = {
+  title: string | null;
+  logoUrl: string | null;
+  accent: string | null;
+  background: string | null;
+  text: string | null;
+  theme: "light" | "dark" | "auto";
+  frameAncestors: Array<string>;
+  orgId?: string;
+};
+
+export type PutConsentPreferenceCentreResponse = {
+  title: string | null;
+  logoUrl: string | null;
+  accent: string | null;
+  background: string | null;
+  text: string | null;
+  theme: "light" | "dark" | "auto";
+  frameAncestors: Array<string>;
+  orgId: string;
+  name: string;
+};
+
+export type GetConsentMemberPolicyResponse = {
+  orgId: string;
+  allowedPurposes: Array<"personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room">;
+  networkSharing: boolean;
+  licensing: boolean;
+  updatedAt: string | null;
+};
+
+export type PutConsentMemberPolicyRequest = {
+  allowedPurposes: Array<string>;
+  licensing?: boolean;
+  orgId?: string;
+};
+
+export type PutConsentMemberPolicyResponse = {
+  orgId: string;
+  allowedPurposes: Array<"personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room">;
+  networkSharing: boolean;
+  licensing: boolean;
+  updatedAt: string | null;
 };
 
 export type GetConsentPurposesResponse = {
@@ -1304,25 +1549,11 @@ export type GetConsentPurposesResponse = {
   docs: string;
 };
 
-type ConsentCmp =
-  | "signed"
-  | "onetrust"
-  | "usercentrics"
-  | "didomi"
-  | "cookiebot"
-  | "consentmode"
-  | "gpp"
-  | "osano"
-  | "tcf"
-  | "termly"
-  | "cookieyes"
-  | "iubenda";
-
 export type GetConsentSettingsResponse = {
   orgId: string;
   propertyId: string | null;
   dataRegion: string;
-  cmp: ConsentCmp | null;
+  cmp: string | null;
   regions: Array<{
     region: string;
     mode: "opt_in" | "opt_out";
@@ -1355,14 +1586,14 @@ export type PutConsentSettingsRequest = {
     honorDnt: boolean;
     verifyConsentRef: boolean;
   }>;
-  cmp?: ConsentCmp | null;
+  cmp?: string | null;
 };
 
 export type PutConsentSettingsResponse = {
   orgId: string;
   propertyId: string | null;
   dataRegion: string;
-  cmp: ConsentCmp | null;
+  cmp: string | null;
   regions: Array<{
     region: string;
     mode: "opt_in" | "opt_out";
@@ -1582,6 +1813,7 @@ export type GetPropertiesResponse = Array<{
   };
   archivedAt?: string | null;
   testMode?: boolean;
+  trustedProxies?: Array<string>;
 }>;
 
 export type PostPropertiesRequest = {
@@ -1600,6 +1832,8 @@ export type PostPropertiesRequest = {
   testMode?: boolean;
   /** Pins the property's data to one region: only that region's edge accepts its traffic (others answer 421 wrong_region). null follows the org region, which is informational today. */
   dataRegion?: "us" | "eu" | "uk" | "apac";
+  /** Egress IPs or CIDRs of your own first-party proxy. The edge reads the visitor's address from its X-Forwarded-For. */
+  trustedProxies?: Array<string | string | string | string>;
 };
 
 export type PostPropertiesResponse = {
@@ -1620,6 +1854,7 @@ export type PostPropertiesResponse = {
   };
   archivedAt?: string | null;
   testMode?: boolean;
+  trustedProxies?: Array<string>;
 };
 
 export type GetPropertiesByIdVerifyResponse = {
@@ -1653,6 +1888,7 @@ export type PostPropertiesByIdVerifyResponse = {
   };
   archivedAt?: string | null;
   testMode?: boolean;
+  trustedProxies?: Array<string>;
 };
 
 export type GetKeysResponse = Array<{
@@ -1756,6 +1992,29 @@ export type PostUsersResponse = {
   ok: true;
 };
 
+export type GetUsersByIdResponse = Array<{
+  userId: string;
+  email: string;
+  role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer" | string;
+  propertyId: string | null;
+  environment?: "dev" | "staging" | "prod" | null;
+}>;
+
+export type PatchUsersByIdRequest = {
+  orgId?: string;
+  role?: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer" | string;
+  propertyId?: string | null;
+  environment?: "dev" | "staging" | "prod" | null;
+};
+
+export type PatchUsersByIdResponse = Array<{
+  userId: string;
+  email: string;
+  role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer" | string;
+  propertyId: string | null;
+  environment?: "dev" | "staging" | "prod" | null;
+}>;
+
 export type GetUsageResponse = {
   from: string;
   to: string;
@@ -1774,6 +2033,47 @@ export type GetUsageResponse = {
     propertyId: string;
     eventName: string | null;
     count: number;
+  }>;
+};
+
+export type GetDataHealthResponse = {
+  signals: Array<{
+    key: "volume" | "quarantine" | "consent_drop" | "destination_failures" | "schema_violations";
+    label: string;
+    /** Count (volume), or a rate between 0 and 1 */
+    value: number;
+    display: string;
+    level: "ok" | "warn" | "bad";
+    /** Dashboard page with the detail */
+    href: string;
+  }>;
+  /** Consent drops per reason over the same 30 days as the other signals */
+  consentDropReasons: Array<{
+    /** Why the policy step dropped the event (stable code) */
+    reason: "no_consent_signal" | "withdrawn" | "receipt_failed" | "notice_version_changed" | "not_granted" | "denied" | "member_policy" | "gpc";
+    count: number;
+    /** Debugger link with recent dropped events (kept 7 days) */
+    examples: string;
+  }>;
+  byEvent: Array<{
+    name: string;
+    count: number;
+  }>;
+};
+
+export type GetDebugTracesResponse = {
+  traces: Array<{
+    traceId: string;
+    eventId: string | null;
+    stage: string;
+    /** note, ok, duplicate, quarantined or dropped */
+    outcome: string;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    subject: string | null;
+    propertyId: string | null;
   }>;
 };
 
@@ -1828,6 +2128,15 @@ export type PostEventsResponse = {
 };
 
 export type GetIdentityResponse = {
+  subject: string;
+  known: boolean;
+  canonicalSubjectId: string | null;
+  links: Array<{
+    kind: string;
+    key: string;
+    confidence: number;
+  }>;
+} | {
   [key: string]: unknown;
 };
 
@@ -1890,7 +2199,6 @@ export type GetObservabilityChannelsByIdResponse = {
 };
 
 export type PostObservabilityChannelsRequest = {
-  /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
   kind: "slack";
   target: string;
 } | {
@@ -1900,7 +2208,6 @@ export type PostObservabilityChannelsRequest = {
   kind: "webhook";
   target: string;
 } | {
-  /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
   kind: "watchtower";
   target: string;
 };
@@ -1959,6 +2266,18 @@ export type GetFlagsByKeyResponse = {
   }>;
   startAt?: string | null;
   endAt?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrailBaselineDays?: number;
+  /** deprecated snake_case alias of guardrailBaselineDays */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of defaultVariant */
   default_variant?: string;
   /** deprecated snake_case alias of rolloutPct */
@@ -1969,41 +2288,14 @@ export type GetFlagsByKeyResponse = {
   end_at?: string | null;
   killedAt?: string | null;
   killReason?: string | null;
-  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
-  guardrails?: Array<{
-    event: string;
-    max_drop_pct: number;
-  }>;
-  /** days before the rollout that form the comparison baseline (default 7) */
-  guardrail_baseline_days?: number;
+  /** when the watched rollout began */
+  guardrailsSince?: string | null;
   /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
   /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
-  /** when the watched rollout began */
+  /** deprecated snake_case alias of guardrailsSince */
   guardrails_since?: string | null;
-  /** last before/after readout of the rollout guardrails */
-  guardrail_result?: {
-    computed_at: string;
-    before: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    after: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    guardrails: Array<{
-      event: string;
-      before_rate: number;
-      after_rate: number;
-      change: number | null;
-      breached: boolean;
-    }>;
-    breached: boolean;
-  } | null;
 };
 
 export type PutFlagsByKeyRequest = {
@@ -2040,6 +2332,18 @@ export type PutFlagsByKeyRequest = {
   }>;
   startAt?: string | null;
   endAt?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrailBaselineDays?: number;
+  /** deprecated snake_case alias of guardrailBaselineDays */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of defaultVariant */
   default_variant?: string;
   /** deprecated snake_case alias of rolloutPct */
@@ -2048,39 +2352,6 @@ export type PutFlagsByKeyRequest = {
   start_at?: string | null;
   /** deprecated snake_case alias of endAt */
   end_at?: string | null;
-  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
-  guardrails?: Array<{
-    event: string;
-    max_drop_pct: number;
-  }>;
-  /** days before the rollout that form the comparison baseline (default 7) */
-  guardrail_baseline_days?: number;
-  killed_at?: string | null;
-  kill_reason?: string | null;
-  /** when the watched rollout began */
-  guardrails_since?: string | null;
-  /** last before/after readout of the rollout guardrails */
-  guardrail_result?: {
-    computed_at: string;
-    before: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    after: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    guardrails: Array<{
-      event: string;
-      before_rate: number;
-      after_rate: number;
-      change: number | null;
-      breached: boolean;
-    }>;
-    breached: boolean;
-  } | null;
 };
 
 export type PutFlagsByKeyResponse = {
@@ -2117,6 +2388,18 @@ export type PutFlagsByKeyResponse = {
   }>;
   startAt?: string | null;
   endAt?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrailBaselineDays?: number;
+  /** deprecated snake_case alias of guardrailBaselineDays */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of defaultVariant */
   default_variant?: string;
   /** deprecated snake_case alias of rolloutPct */
@@ -2127,41 +2410,14 @@ export type PutFlagsByKeyResponse = {
   end_at?: string | null;
   killedAt?: string | null;
   killReason?: string | null;
-  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
-  guardrails?: Array<{
-    event: string;
-    max_drop_pct: number;
-  }>;
-  /** days before the rollout that form the comparison baseline (default 7) */
-  guardrail_baseline_days?: number;
+  /** when the watched rollout began */
+  guardrailsSince?: string | null;
   /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
   /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
-  /** when the watched rollout began */
+  /** deprecated snake_case alias of guardrailsSince */
   guardrails_since?: string | null;
-  /** last before/after readout of the rollout guardrails */
-  guardrail_result?: {
-    computed_at: string;
-    before: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    after: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    guardrails: Array<{
-      event: string;
-      before_rate: number;
-      after_rate: number;
-      change: number | null;
-      breached: boolean;
-    }>;
-    breached: boolean;
-  } | null;
 };
 
 export type GetPredictionsByNameResponse = {
@@ -2199,6 +2455,30 @@ export type GetWarehouseModelsByIdResponse = {
   propertyId: string;
   driver: string;
   [key: string]: unknown;
+};
+
+export type PutWarehouseModelsByIdRequest = {
+  propertyId: string;
+  name: string;
+  driver: "postgres" | "mysql" | "bigquery" | "snowflake" | "databricks";
+  connectionId?: string;
+  dsnEnv?: string;
+  query: string;
+  primaryKey: Array<string>;
+  watermarkColumn?: string;
+  intervalSeconds: number;
+  mapping: {
+    subjectColumn?: string;
+    accountColumn?: string;
+    timeColumn?: string;
+    eventPrefix?: string;
+    purposes?: Array<"personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | string>;
+    catalog?: string;
+  };
+};
+
+export type PutWarehouseModelsByIdResponse = {
+  id: string;
 };
 
 export type PostWarehouseModelsByIdRunResponse = {
@@ -2581,6 +2861,18 @@ export type GetFlagsResponse = Array<{
   }>;
   startAt?: string | null;
   endAt?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrailBaselineDays?: number;
+  /** deprecated snake_case alias of guardrailBaselineDays */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of defaultVariant */
   default_variant?: string;
   /** deprecated snake_case alias of rolloutPct */
@@ -2591,41 +2883,14 @@ export type GetFlagsResponse = Array<{
   end_at?: string | null;
   killedAt?: string | null;
   killReason?: string | null;
-  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
-  guardrails?: Array<{
-    event: string;
-    max_drop_pct: number;
-  }>;
-  /** days before the rollout that form the comparison baseline (default 7) */
-  guardrail_baseline_days?: number;
+  /** when the watched rollout began */
+  guardrailsSince?: string | null;
   /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
   /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
-  /** when the watched rollout began */
+  /** deprecated snake_case alias of guardrailsSince */
   guardrails_since?: string | null;
-  /** last before/after readout of the rollout guardrails */
-  guardrail_result?: {
-    computed_at: string;
-    before: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    after: {
-      subjects: number;
-      from: string;
-      to: string;
-    };
-    guardrails: Array<{
-      event: string;
-      before_rate: number;
-      after_rate: number;
-      change: number | null;
-      breached: boolean;
-    }>;
-    breached: boolean;
-  } | null;
 }>;
 
 export type PutFlagsRequest = {
@@ -2662,6 +2927,18 @@ export type PutFlagsRequest = {
   }>;
   startAt?: string | null;
   endAt?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrailBaselineDays?: number;
+  /** deprecated snake_case alias of guardrailBaselineDays */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of defaultVariant */
   default_variant?: string;
   /** deprecated snake_case alias of rolloutPct */
@@ -2670,13 +2947,6 @@ export type PutFlagsRequest = {
   start_at?: string | null;
   /** deprecated snake_case alias of endAt */
   end_at?: string | null;
-  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
-  guardrails?: Array<{
-    event: string;
-    max_drop_pct: number;
-  }>;
-  /** days before the rollout that form the comparison baseline (default 7) */
-  guardrail_baseline_days?: number;
 };
 
 export type PutFlagsResponse = {
@@ -2708,7 +2978,10 @@ export type GetExperimentsResponse = Array<{
   primaryMetric: string;
   guardrails: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   controlVariant: string;
   baselineRate: number;
@@ -2734,7 +3007,10 @@ export type PostExperimentsRequest = {
   primaryMetric: string;
   guardrails: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   controlVariant?: string;
   baselineRate: number;
@@ -2755,7 +3031,10 @@ export type PostExperimentsResponse = {
   primaryMetric: string;
   guardrails: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   controlVariant: string;
   baselineRate: number;
@@ -2783,7 +3062,10 @@ export type GetExperimentsByIdResponse = {
   primaryMetric: string;
   guardrails: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   controlVariant: string;
   baselineRate: number;
@@ -2809,7 +3091,10 @@ export type PatchExperimentsByIdRequest = {
   primaryMetric?: string;
   guardrails?: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   /** default: the flag's default_variant */
   controlVariant?: string;
@@ -2830,7 +3115,10 @@ export type PatchExperimentsByIdResponse = {
   primaryMetric: string;
   guardrails: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   controlVariant: string;
   baselineRate: number;
@@ -2862,7 +3150,10 @@ export type PostExperimentsByIdStartResponse = {
   primaryMetric: string;
   guardrails: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   controlVariant: string;
   baselineRate: number;
@@ -2894,7 +3185,10 @@ export type PostExperimentsByIdStopResponse = {
   primaryMetric: string;
   guardrails: Array<{
     event: string;
-    max_drop_pct: number;
+    /** largest tolerated relative drop against the control, in percent */
+    maxDropPct?: number;
+    /** deprecated snake_case alias of maxDropPct */
+    max_drop_pct?: number;
   }>;
   controlVariant: string;
   baselineRate: number;
@@ -2965,12 +3259,16 @@ export type GetExperimentsByIdResultsResponse = {
     shown: number;
     clicked: number;
     converted: number;
+    /** Net revenue (gross minus refunds), a decimal string */
     revenue: string;
+    /** Revenue as converted, before refunds; decimal string */
     grossRevenue: string;
+    /** Refunds recorded against conversion events; decimal string */
     refunded: string;
     currency: string | null;
     ctr: number | null;
     conversionRate: number | null;
+    /** Net revenue per shown item, decimal string */
     revenuePerShown: string | null;
     lift: {
       vs: string;
@@ -3048,6 +3346,69 @@ export type GetConnectorsByConnectorResponse = Array<{
   disabled: boolean;
   preset?: string | null;
 }>;
+
+export type GetHostnamesResponse = {
+  hostnames: Array<{
+    hostname: string;
+    propertyId: string | null;
+    region: string;
+    status: "pending" | "active" | "failed" | "provider_unconfigured";
+    sslStatus: string;
+    cnameTarget: string;
+    verification: Array<{
+      type: string;
+      name: string;
+      value: string;
+    }>;
+    errors: Array<string>;
+    checkedAt: string | null;
+    createdAt: string;
+  }>;
+};
+
+export type PostHostnamesRequest = {
+  hostname: string;
+  propertyId?: string;
+  region?: string;
+};
+
+export type PostHostnamesResponse = {
+  hostname: string;
+  propertyId: string | null;
+  region: string;
+  status: "pending" | "active" | "failed" | "provider_unconfigured";
+  sslStatus: string;
+  cnameTarget: string;
+  verification: Array<{
+    type: string;
+    name: string;
+    value: string;
+  }>;
+  errors: Array<string>;
+  checkedAt: string | null;
+  createdAt: string;
+};
+
+export type GetHostnamesByHostnameResponse = {
+  hostname: string;
+  propertyId: string | null;
+  region: string;
+  status: "pending" | "active" | "failed" | "provider_unconfigured";
+  sslStatus: string;
+  cnameTarget: string;
+  verification: Array<{
+    type: string;
+    name: string;
+    value: string;
+  }>;
+  errors: Array<string>;
+  checkedAt: string | null;
+  createdAt: string;
+};
+
+export type DeleteHostnamesByHostnameResponse = {
+  deleted: string;
+};
 
 export type GetIdentityRulesResponse = {
   rules: {
@@ -3800,6 +4161,7 @@ export type PostJourneysResponse = {
 
 export type PostJourneysByIdRequest = {
   orgId?: string;
+  /** Journey definition. Every field may also be sent in camelCase (reentrySecs, quietHours.startHour, entry.segmentId, ifTrue, ...). Stored as snake_case; responses carry camelCase keys plus the snake_case ones as deprecated aliases. */
   definition: {
     entry: {
       type: "segment";
@@ -3874,6 +4236,7 @@ export type GetJourneysSchemaResponse = {
 
 export type PostJourneysByIdDryRunRequest = {
   orgId?: string;
+  /** Journey definition. Every field may also be sent in camelCase (reentrySecs, quietHours.startHour, entry.segmentId, ifTrue, ...). Stored as snake_case; responses carry camelCase keys plus the snake_case ones as deprecated aliases. */
   definition?: {
     entry: {
       type: "segment";
@@ -3945,6 +4308,7 @@ export type PostJourneysByIdDryRunRequest = {
       atSecs: number;
     }>;
     holdout?: boolean;
+    otherSendsSecs?: Array<number>;
   };
   startAt?: string;
   horizonSecs?: number;
@@ -3987,6 +4351,75 @@ export type GetJourneysByIdStatsResponse = {
     };
     converted: number | null;
   }>;
+};
+
+export type GetJourneysSettingsResponse = {
+  frequencyCap: {
+    max: number;
+    perSecs: number;
+    /** Deprecated alias of perSecs */
+    per_secs: number;
+  } | null;
+};
+
+export type PutJourneysSettingsRequest = {
+  orgId?: string;
+  frequencyCap: {
+    max: number;
+    perSecs: number;
+    /** Deprecated alias of perSecs */
+    per_secs?: number;
+  } | null;
+};
+
+export type PutJourneysSettingsResponse = {
+  frequencyCap: {
+    max: number;
+    perSecs: number;
+    /** Deprecated alias of perSecs */
+    per_secs: number;
+  } | null;
+};
+
+export type GetLabelsResponse = {
+  items: Array<{
+    kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations";
+    id: string;
+    name: string | null;
+    description: string | null;
+    labels: {
+      [key: string]: string;
+    };
+  }>;
+};
+
+export type GetLabelsByKindByIdResponse = {
+  kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations";
+  id: string;
+  name: string | null;
+  description: string | null;
+  labels: {
+    [key: string]: string;
+  };
+};
+
+export type PatchLabelsByKindByIdRequest = {
+  orgId?: string;
+  description?: string | null;
+  /** free-form key/value labels, e.g. {"team":"growth"} */
+  labels?: {
+    [key: string]: string;
+  };
+};
+
+export type PatchLabelsByKindByIdResponse = {
+  kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations";
+  id: string;
+  name: string | null;
+  description: string | null;
+  labels: {
+    [key: string]: string;
+  };
 };
 
 export type GetOrgsByIdResponse = {
@@ -4040,6 +4473,7 @@ export type GetPropertiesByIdResponse = {
   };
   archivedAt?: string | null;
   testMode?: boolean;
+  trustedProxies?: Array<string>;
 };
 
 export type PatchPropertiesByIdRequest = {
@@ -4056,6 +4490,8 @@ export type PatchPropertiesByIdRequest = {
   environment?: "dev" | "staging" | "prod";
   testMode?: boolean;
   dataRegion?: "us" | "eu" | "uk" | "apac" | null;
+  /** Egress IPs or CIDRs of your own first-party proxy. The edge reads the visitor's address from its X-Forwarded-For. */
+  trustedProxies?: Array<string | string | string | string>;
 };
 
 export type PatchPropertiesByIdResponse = {
@@ -4076,6 +4512,7 @@ export type PatchPropertiesByIdResponse = {
   };
   archivedAt?: string | null;
   testMode?: boolean;
+  trustedProxies?: Array<string>;
 };
 
 export type PutPropertiesByIdRequest = {
@@ -4092,6 +4529,8 @@ export type PutPropertiesByIdRequest = {
   environment?: "dev" | "staging" | "prod";
   testMode?: boolean;
   dataRegion?: "us" | "eu" | "uk" | "apac" | null;
+  /** Egress IPs or CIDRs of your own first-party proxy. The edge reads the visitor's address from its X-Forwarded-For. */
+  trustedProxies?: Array<string | string | string | string>;
 };
 
 export type PutPropertiesByIdResponse = {
@@ -4112,6 +4551,7 @@ export type PutPropertiesByIdResponse = {
   };
   archivedAt?: string | null;
   testMode?: boolean;
+  trustedProxies?: Array<string>;
 };
 
 export type GetKeysByIdResponse = {
@@ -4175,6 +4615,16 @@ export type GetTokensByIdResponse = {
   createdAt: string;
 };
 
+export type PutWebhooksEventNamesRequest = {
+  orgId?: string;
+  names: "current" | "legacy";
+};
+
+export type PutWebhooksEventNamesResponse = {
+  names: "current" | "legacy";
+  updated: number;
+};
+
 export type GetWebhooksResponse = Array<{
   id: string;
   orgId: string;
@@ -4209,6 +4659,45 @@ export type PostWebhooksResponse = {
   lastError: string | null;
   failures: number;
   secret: string;
+};
+
+export type PostWebhooksRelayRequest = {
+  orgId?: string;
+  /** lifetime of the relay URL */
+  hours: number;
+};
+
+export type PostWebhooksRelayResponse = {
+  id: string;
+  /** public https URL; point a destination or webhook at it */
+  url: string;
+  expiresAt: string;
+  createdAt: string;
+  /** the URL token, shown once */
+  token: string;
+};
+
+export type GetWebhooksRelayResponse = Array<{
+  id: string;
+  /** public https URL; point a destination or webhook at it */
+  url: string;
+  expiresAt: string;
+  createdAt: string;
+}> | {
+  id: number;
+  relayId: string;
+  method: string;
+  headers: {
+    [key: string]: string;
+  };
+  /** the exact body as received (what was signed) */
+  body: string;
+  receivedAt: string;
+};
+
+export type PostWebhooksRelayByTokenResponse = {
+  received: boolean;
+  id: number;
 };
 
 export type GetWebhooksByIdResponse = {
@@ -4994,6 +5483,16 @@ export type PostBillingRequest = {
 
 export type PostBillingResponse = {
   ok: true;
+  checkoutUrl?: string;
+};
+
+export type PostBillingWebhookRequest = {
+  [key: string]: unknown;
+};
+
+export type PostBillingWebhookResponse = {
+  received: true;
+  applied: boolean;
 };
 
 export type GetBillingIdentityResponse = {
@@ -5360,6 +5859,10 @@ export type GetProfilesResponse = {
       confidence: number;
       updatedAt: string | null;
       setBy?: string;
+      /** explain=1: who stated it and when, or the interest it was inferred from */
+      explain?: {
+        [key: string]: unknown;
+      };
     };
   };
   interests?: Array<{
@@ -5391,6 +5894,10 @@ export type GetProfilesResponse = {
         /** RFC 3339 UTC timestamp */
         at: string;
       }>;
+      /** each condition with the actual value (`actual`) or `evidence` */
+      predicates: Array<{
+        [key: string]: unknown;
+      }>;
     };
   }>;
   predictions?: {
@@ -5401,13 +5908,14 @@ export type GetProfilesResponse = {
       explain?: {
         /** not in the browser form */
         holdoutAuc?: number | null;
-        /** events on record when it was scored */
-        events: Array<{
-          eventId: string;
-          name: string;
-          /** RFC 3339 UTC timestamp */
-          at: string;
-        }>;
+        /** not in the browser form */
+        bias?: number | null;
+        /** the model inputs behind the score and each one's logit contribution */
+        inputs: Array<{
+          feature: string;
+          value: number | null;
+          contribution: number;
+        }> | null;
       };
     };
   };
@@ -5445,6 +5953,10 @@ export type GetProfilesResponse = {
     id: string;
   }>;
   computed?: {
+    [key: string]: unknown;
+  };
+  /** explain=1: each computed trait's definition and evidence */
+  computedExplain?: {
     [key: string]: unknown;
   };
   /** provenance of every computed value; freshness is asOf (NET-6) */
@@ -5513,6 +6025,10 @@ export type PostProfilesLookupResponse = {
         confidence: number;
         updatedAt: string | null;
         setBy?: string;
+        /** explain=1: who stated it and when, or the interest it was inferred from */
+        explain?: {
+          [key: string]: unknown;
+        };
       };
     };
     interests?: Array<{
@@ -5544,6 +6060,10 @@ export type PostProfilesLookupResponse = {
           /** RFC 3339 UTC timestamp */
           at: string;
         }>;
+        /** each condition with the actual value (`actual`) or `evidence` */
+        predicates: Array<{
+          [key: string]: unknown;
+        }>;
       };
     }>;
     predictions?: {
@@ -5554,13 +6074,14 @@ export type PostProfilesLookupResponse = {
         explain?: {
           /** not in the browser form */
           holdoutAuc?: number | null;
-          /** events on record when it was scored */
-          events: Array<{
-            eventId: string;
-            name: string;
-            /** RFC 3339 UTC timestamp */
-            at: string;
-          }>;
+          /** not in the browser form */
+          bias?: number | null;
+          /** the model inputs behind the score and each one's logit contribution */
+          inputs: Array<{
+            feature: string;
+            value: number | null;
+            contribution: number;
+          }> | null;
         };
       };
     };
@@ -5598,6 +6119,10 @@ export type PostProfilesLookupResponse = {
       id: string;
     }>;
     computed?: {
+      [key: string]: unknown;
+    };
+    /** explain=1: each computed trait's definition and evidence */
+    computedExplain?: {
       [key: string]: unknown;
     };
     /** provenance of every computed value; freshness is asOf (NET-6) */
@@ -5640,6 +6165,10 @@ export type GetProfilesExportResponse = {
         confidence: number;
         updatedAt: string | null;
         setBy?: string;
+        /** explain=1: who stated it and when, or the interest it was inferred from */
+        explain?: {
+          [key: string]: unknown;
+        };
       };
     };
     interests?: Array<{
@@ -5671,6 +6200,10 @@ export type GetProfilesExportResponse = {
           /** RFC 3339 UTC timestamp */
           at: string;
         }>;
+        /** each condition with the actual value (`actual`) or `evidence` */
+        predicates: Array<{
+          [key: string]: unknown;
+        }>;
       };
     }>;
     predictions?: {
@@ -5681,13 +6214,14 @@ export type GetProfilesExportResponse = {
         explain?: {
           /** not in the browser form */
           holdoutAuc?: number | null;
-          /** events on record when it was scored */
-          events: Array<{
-            eventId: string;
-            name: string;
-            /** RFC 3339 UTC timestamp */
-            at: string;
-          }>;
+          /** not in the browser form */
+          bias?: number | null;
+          /** the model inputs behind the score and each one's logit contribution */
+          inputs: Array<{
+            feature: string;
+            value: number | null;
+            contribution: number;
+          }> | null;
         };
       };
     };
@@ -5727,6 +6261,10 @@ export type GetProfilesExportResponse = {
     computed?: {
       [key: string]: unknown;
     };
+    /** explain=1: each computed trait's definition and evidence */
+    computedExplain?: {
+      [key: string]: unknown;
+    };
     /** provenance of every computed value; freshness is asOf (NET-6) */
     computedSource?: "first_party";
   }>;
@@ -5742,6 +6280,10 @@ export type GetProfilesPreferencesResponse = {
       confidence: number;
       updatedAt: string | null;
       setBy?: string;
+      /** explain=1: who stated it and when, or the interest it was inferred from */
+      explain?: {
+        [key: string]: unknown;
+      };
     };
   };
 } | {
@@ -5774,6 +6316,10 @@ export type PutProfilesPreferencesResponse = {
       confidence: number;
       updatedAt: string | null;
       setBy?: string;
+      /** explain=1: who stated it and when, or the interest it was inferred from */
+      explain?: {
+        [key: string]: unknown;
+      };
     };
   };
   changed: number;
@@ -5789,6 +6335,8 @@ export type GetProfilesChangesResponse = {
     id: number;
     subject: string;
     kind: "audience_entered" | "audience_exited" | "segment_entered" | "segment_exited" | "interest_crossed" | "score_moved" | "preference_changed";
+    /** deprecated name of an audience kind, kept for existing readers */
+    legacyKind?: "segment_entered" | "segment_exited";
     detail: {
       [key: string]: unknown;
     };
@@ -5800,16 +6348,26 @@ export type GetProfilesChangesResponse = {
 
 export type GetProfilesGroupsResponse = {
   groupId: string;
-  kind: string;
+  /** false = no such group; never a 404 */
+  known: boolean;
+  purpose: string;
+  kind: string | null;
   traits: {
     [key: string]: unknown;
   };
   /** RFC 3339 UTC timestamp */
-  createdAt: string;
+  createdAt?: string;
   /** RFC 3339 UTC timestamp */
-  updatedAt: string;
+  updatedAt?: string;
   rollup: {
+    /** member rows, every one (no cap) */
     members: number;
+    /** distinct resolved profiles (linked ids count once) */
+    profiles: number;
+    /** profiles whose consent allows `purpose` */
+    consented: number;
+    /** profiles left out of the aggregates by consent */
+    withheld: number;
     events7d: number;
     events30d: number;
     lastSeen: string | null;
@@ -5817,14 +6375,29 @@ export type GetProfilesGroupsResponse = {
       id: string;
       members: number;
     }>;
+    /** mean score per model */
     predictions: {
       [key: string]: number;
+    };
+    /** top 20: mean score over consented profiles */
+    interests: Array<{
+      node: string;
+      score: number;
+      members: number;
+    }>;
+    /** numeric computed traits, mean over the profiles that have them */
+    computed: {
+      [key: string]: {
+        mean: number;
+        members: number;
+      };
     };
   };
   members?: Array<{
     subject: string;
     role: string;
   }>;
+  nextMember: string | null;
 };
 
 export type PutProfilesGroupsRequest = {
@@ -5833,6 +6406,14 @@ export type PutProfilesGroupsRequest = {
     [key: string]: unknown;
   };
   members?: Array<{
+    subject: string;
+    role?: string;
+  }>;
+  addMembers?: Array<{
+    subject: string;
+    role?: string;
+  }>;
+  removeMembers?: Array<{
     subject: string;
     role?: string;
   }>;
@@ -6086,7 +6667,7 @@ export type PostRecommendRequest = {
   purpose?: string;
   /** Catalog fields to return; default all. */
   fields?: Array<string>;
-  /** Management API only: the property of a slot's flag. */
+  /** Management API only: the slot flag's property; its network site lists apply. */
   propertyId?: string;
 };
 
@@ -6145,12 +6726,16 @@ export type GetRecommendReportResponse = {
     shown: number;
     clicked: number;
     converted: number;
+    /** Net revenue (gross minus refunds), a decimal string */
     revenue: string;
+    /** Revenue as converted, before refunds; decimal string */
     grossRevenue: string;
+    /** Refunds recorded against conversion events; decimal string */
     refunded: string;
     currency: string | null;
     ctr: number | null;
     conversionRate: number | null;
+    /** Net revenue per shown item, decimal string */
     revenuePerShown: string | null;
     lift: {
       vs: string;
@@ -6307,6 +6892,33 @@ export type PutCatalogsItemsResponse = {
   staged?: number;
 };
 
+export type PostCatalogsItemsReplaceRequest = {
+  catalog: string;
+};
+
+export type PostCatalogsItemsReplaceResponse = {
+  replaceId: string;
+  catalog: string;
+  expiresAt: string;
+};
+
+export type DeleteCatalogsItemsReplaceResponse = {
+  replaceId: string;
+  aborted: boolean;
+};
+
+export type PostCatalogsItemsReplaceCommitRequest = {
+  catalog: string;
+  replaceId: string;
+};
+
+export type PostCatalogsItemsReplaceCommitResponse = {
+  catalog: string;
+  replaceId: string;
+  deleted: number;
+  kept: number;
+};
+
 export type DeleteCatalogsItemsRequest = {
   catalog: string;
   ids: Array<string>;
@@ -6400,33 +7012,6 @@ export type PostCatalogsFeedsResponse = {
   lastItems: number | null;
   createdAt: string | null;
   hookToken: string;
-};
-
-export type PostCatalogsItemsReplaceRequest = {
-  catalog: string;
-};
-
-export type PostCatalogsItemsReplaceResponse = {
-  replaceId: string;
-  catalog: string;
-  expiresAt: string;
-};
-
-export type DeleteCatalogsItemsReplaceResponse = {
-  replaceId: string;
-  aborted: boolean;
-};
-
-export type PostCatalogsItemsReplaceCommitRequest = {
-  catalog: string;
-  replaceId: string;
-};
-
-export type PostCatalogsItemsReplaceCommitResponse = {
-  catalog: string;
-  replaceId: string;
-  deleted: number;
-  kept: number;
 };
 
 export type PostCatalogsFeedsRunResponse = {
@@ -6703,9 +7288,29 @@ export type GetSdkConfigResponse = {
     slots?: {
       [key: string]: {
         enabled?: boolean;
+        type?: "recommendations" | "message";
         title?: string;
         limit?: number;
         candidates?: Array<string>;
+        slot?: string;
+        strategy?: string;
+        catalog?: string;
+        itemId?: string;
+        filters?: {
+          [key: string]: unknown;
+        };
+        rules?: {
+          [key: string]: unknown;
+        };
+        message?: {
+          id?: string;
+          title?: string;
+          body?: string;
+          url?: string;
+          image?: string;
+          cta?: string;
+        };
+        inbox?: boolean | string;
       };
     };
     pollMs?: number;
@@ -6759,9 +7364,29 @@ export type PutSdkConfigRequest = {
   slots?: {
     [key: string]: {
       enabled?: boolean;
+      type?: "recommendations" | "message";
       title?: string;
       limit?: number;
       candidates?: Array<string>;
+      slot?: string;
+      strategy?: string;
+      catalog?: string;
+      itemId?: string;
+      filters?: {
+        [key: string]: unknown;
+      };
+      rules?: {
+        [key: string]: unknown;
+      };
+      message?: {
+        id?: string;
+        title?: string;
+        body?: string;
+        url?: string;
+        image?: string;
+        cta?: string;
+      };
+      inbox?: boolean | string;
     };
   };
   pollMs?: number;
@@ -6814,9 +7439,29 @@ export type PutSdkConfigResponse = {
     slots?: {
       [key: string]: {
         enabled?: boolean;
+        type?: "recommendations" | "message";
         title?: string;
         limit?: number;
         candidates?: Array<string>;
+        slot?: string;
+        strategy?: string;
+        catalog?: string;
+        itemId?: string;
+        filters?: {
+          [key: string]: unknown;
+        };
+        rules?: {
+          [key: string]: unknown;
+        };
+        message?: {
+          id?: string;
+          title?: string;
+          body?: string;
+          url?: string;
+          image?: string;
+          cta?: string;
+        };
+        inbox?: boolean | string;
       };
     };
     pollMs?: number;
@@ -6840,8 +7485,8 @@ export type GetTokensResponse = Array<{
   id: string;
   name: string;
   readOnly: boolean;
-  /** Resource scopes (<resource>:read|write, *:read); empty or null = unrestricted */
-  scopes: Array<string> | null;
+  /** Resource scopes (<resource>:read|write, *:read, *:write); every token has one */
+  scopes: Array<string>;
   expiresAt: string;
   createdAt: string;
 }>;
@@ -6850,7 +7495,7 @@ export type PostTokensRequest = {
   name: string;
   expiresInDays: number;
   readOnly: boolean;
-  /** e.g. ["keys:write", "*:read"]; a write scope implies read on it */
+  /** Required, e.g. ["keys:write", "*:read"]; a write scope implies read on it and "*:write" is every call the user may make. A token cannot mint a wider one. */
   scopes: Array<string>;
 };
 
@@ -6859,8 +7504,8 @@ export type PostTokensResponse = {
   id: string;
   name: string;
   readOnly: boolean;
-  /** Resource scopes (<resource>:read|write, *:read); empty or null = unrestricted */
-  scopes: Array<string> | null;
+  /** Resource scopes (<resource>:read|write, *:read, *:write); every token has one */
+  scopes: Array<string>;
   expiresAt: string;
   createdAt: string;
   token: string;
@@ -6869,8 +7514,12 @@ export type PostTokensResponse = {
 export type PostPropertiesByIdPublicKeyRotateResponse = {
   propertyId: string;
   publicKey: string;
-  previousKey: { publicKey: string; validUntil: string } | null;
-  /** @deprecated Deprecated alias of previousKey.validUntil */
+  /** Same shape as POST /keys/{id}/rotate; null when overlapHours=0 */
+  previousKey: {
+    publicKey: string;
+    validUntil: string;
+  } | null;
+  /** Deprecated alias of previousKey.validUntil */
   previousKeyValidUntil: string | null;
 };
 
@@ -6946,7 +7595,7 @@ export type GetSsoResponse = {
 
 export type PutSsoRequest = {
   orgId?: string;
-  protocol?: "oidc" | "saml";
+  protocol: "oidc" | "saml";
   issuer: string;
   clientId?: string;
   clientSecret?: string;
@@ -7044,31 +7693,7 @@ export type GetWarehouseRunsResponse = Array<{
   deadLettered: number;
 }>;
 
-export type EdgePurpose =
-  | "personalization"
-  | "analytics"
-  | "advertising"
-  | "recommendations"
-  | "measurement"
-  | "research"
-  | "security"
-  | "clean_room"
-  | "PURPOSE_PERSONALIZATION"
-  | "PURPOSE_ANALYTICS"
-  | "PURPOSE_ADVERTISING"
-  | "PURPOSE_RECOMMENDATIONS"
-  | "PURPOSE_MEASUREMENT"
-  | "PURPOSE_RESEARCH"
-  | "PURPOSE_SECURITY"
-  | "PURPOSE_CLEAN_ROOM"
-  | "personalisation"
-  | "personalize"
-  | "functional"
-  | "necessary"
-  | "ads"
-  | "marketing"
-  | "recommendation"
-  | "cleanroom";
+export type EdgePurpose = "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | "PURPOSE_PERSONALIZATION" | "PURPOSE_ANALYTICS" | "PURPOSE_ADVERTISING" | "PURPOSE_RECOMMENDATIONS" | "PURPOSE_MEASUREMENT" | "PURPOSE_RESEARCH" | "PURPOSE_SECURITY" | "PURPOSE_CLEAN_ROOM" | "personalisation" | "personalize" | "functional" | "necessary" | "ads" | "marketing" | "recommendation" | "cleanroom";
 
 export type EdgeEnvelope = {
   /** Optional. Any UUID; v7 is stored as is, others map to a stable v7 (clientId in the receipt). */
@@ -7118,8 +7743,9 @@ export type EdgeReceipt = {
   id?: string;
   /** The id you sent, when it was not a UUIDv7. */
   clientId?: string;
-  status: "accepted" | "quarantined" | "duplicate" | "test" | "rejected" | "valid";
-  /** quarantined: bot:<rule>; rejected: the error code. */
+  /** anonymous: consent lane, counted but never stored or profiled (has an id; GET /v1/events/{id} answers anonymous). sampled/overBudget: dropped by the property's sampling rules or daily budget. */
+  status: "accepted" | "quarantined" | "duplicate" | "test" | "rejected" | "valid" | "anonymous" | "sampled" | "overBudget";
+  /** quarantined: bot:<rule>; rejected: the error code; anonymous: declined, no_subject, opt_in_default... */
   reason?: string;
   fields?: Array<EdgeFieldError>;
   skewMs?: number;
@@ -7130,6 +7756,14 @@ export type EdgeReceipt = {
   envelope?: {
     [key: string]: unknown;
   };
+  /** Dry run: the engine's verdict. outcome accept|quarantine, transformations applied, transformError, schema {found, version, valid, violations, unknownFields}, and the resulting attributes. */
+  engine?: {
+    [key: string]: unknown;
+  };
+  /** Dry run: enabled destinations whose event filter matches. */
+  destinations?: Array<EdgeDryDestination>;
+  /** Dry run: the engine check or destination listing could not run. */
+  engineError?: string;
 };
 
 export type EdgeReceipts = {
@@ -7149,7 +7783,8 @@ export type EdgeFate = {
   id: string;
   propertyId?: string;
   eventName?: string;
-  status: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test";
+  status: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous";
+  /** quarantined: bot:<rule>, policy:<rule> or schema:<rule>; anonymous: the consent-lane reason. */
   reason?: string;
   detail?: Array<string>;
   receivedAt?: string;
@@ -7353,13 +7988,129 @@ export type EdgeDestination = {
   };
 };
 
+export type EdgeDryDestination = {
+  id: string;
+  name: string;
+  consentPurpose?: string;
+  /** false when the event lacks the destination's consent purpose */
+  wouldSend: boolean;
+  reason?: string;
+};
+
+export type EdgeExplainEvent = {
+  eventId: string;
+  name: string;
+  at: string;
+};
+
+export type EdgeProfile = {
+  subject: string;
+  known: boolean;
+  /** Server credentials only. */
+  profileId?: string | null;
+  purpose?: string;
+  access?: {
+    allowed?: boolean;
+    reason?: string | null;
+    network?: boolean;
+  };
+  asOf?: string;
+  traits?: {
+    [key: string]: unknown;
+  };
+  interests?: Array<{
+    node?: string;
+    score?: number;
+    source?: "first_party" | "network";
+    /** explain=1: first-party: the events behind it (eventId, at, weight; newest 20); network: one {source, at} row. */
+    explain?: Array<{
+      eventId?: string;
+      at?: string;
+      weight?: number;
+      source?: string;
+    }>;
+    [key: string]: unknown;
+  }>;
+  preferences?: {
+    [key: string]: unknown;
+  };
+  segments?: Array<{
+    id?: string;
+    name?: string;
+    source?: string;
+    enteredAt?: string;
+    explain?: {
+      /** Server credentials only. */
+      definition?: {
+        [key: string]: unknown;
+      };
+      events?: Array<EdgeExplainEvent>;
+      predicates?: Array<{
+        [key: string]: unknown;
+      }>;
+    };
+  }>;
+  predictions?: {
+    [key: string]: {
+      score?: number;
+      source?: string;
+      scoredAt?: string;
+      explain?: {
+        /** Server credentials only. */
+        holdoutAuc?: number | null;
+        /** Server credentials only. */
+        bias?: number | null;
+        inputs?: Array<{
+          feature?: string;
+          value?: number;
+          contribution?: number;
+        }> | null;
+        /** The events behind the score: those its inputs count, up to scoredAt, newest 20. */
+        events?: Array<EdgeExplainEvent>;
+      };
+    };
+  };
+  flags?: {
+    [key: string]: {
+      variant?: unknown;
+      exposure?: unknown;
+    };
+  };
+  /** The browser form has only purposes. */
+  consent?: {
+    purposes?: Array<string>;
+    jurisdiction?: string | null;
+    verified?: boolean;
+    gpc?: boolean;
+    withdrawn?: boolean;
+    receiptRef?: string | null;
+  };
+  activity?: {
+    [key: string]: unknown;
+  };
+  /** Server credentials only. */
+  identities?: Array<{
+    [key: string]: unknown;
+  }>;
+  computed?: {
+    [key: string]: unknown;
+  };
+  computedExplain?: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+};
+
 /** Method and path (relative to /api/v1) of every management operation, by operationId. */
 export const ADMIN_OPERATIONS = {
+  deleteAnalyticsDashboardsById: ["DELETE", "/analytics/dashboards/{id}"],
+  deleteAnalyticsDashboardsByIdShare: ["DELETE", "/analytics/dashboards/{id}/share"],
   deleteAnalyticsMonitorsById: ["DELETE", "/analytics/monitors/{id}"],
   deleteAnalyticsReportsById: ["DELETE", "/analytics/reports/{id}"],
   deleteAnalyticsReportsByIdShare: ["DELETE", "/analytics/reports/{id}/share"],
   deleteAudiencesById: ["DELETE", "/audiences/{id}"],
   deleteAudiencesByIdDestinationsByDestId: ["DELETE", "/audiences/{id}/destinations/{destId}"],
+  deleteAudiencesByIdMembersBySubject: ["DELETE", "/audiences/{id}/members/{subject}"],
   deleteBillingIdentity: ["DELETE", "/billing/identity"],
   deleteCatalogs: ["DELETE", "/catalogs"],
   deleteCatalogsFeeds: ["DELETE", "/catalogs/feeds"],
@@ -7373,6 +8124,7 @@ export const ADMIN_OPERATIONS = {
   deleteExperimentsById: ["DELETE", "/experiments/{id}"],
   deleteFlags: ["DELETE", "/flags"],
   deleteFlagsByKey: ["DELETE", "/flags/{key}"],
+  deleteHostnamesByHostname: ["DELETE", "/hostnames/{hostname}"],
   deleteIdentityExternal: ["DELETE", "/identity/external"],
   deleteInvitationsById: ["DELETE", "/invitations/{id}"],
   deleteKeysById: ["DELETE", "/keys/{id}"],
@@ -7395,15 +8147,18 @@ export const ADMIN_OPERATIONS = {
   deleteStatusSubscriptionsById: ["DELETE", "/status/subscriptions/{id}"],
   deleteTokensById: ["DELETE", "/tokens/{id}"],
   deleteTransformationsById: ["DELETE", "/transformations/{id}"],
+  deleteUsersById: ["DELETE", "/users/{id}"],
   deleteWarehouseConnectionsById: ["DELETE", "/warehouse/connections/{id}"],
   deleteWarehouseExportsById: ["DELETE", "/warehouse/exports/{id}"],
   deleteWarehouseModels: ["DELETE", "/warehouse/models"],
   deleteWarehouseModelsById: ["DELETE", "/warehouse/models/{id}"],
   deleteWebhooksById: ["DELETE", "/webhooks/{id}"],
+  deleteWebhooksRelay: ["DELETE", "/webhooks/relay"],
   edgeAlias: ["POST", "/v1/alias"],
   edgeAnswerConnectorChallenge: ["GET", "/v1/connectors/{name}"],
   edgeBatch: ["POST", "/v1/batch"],
   edgeBenchmarks: ["GET", "/v1/benchmarks"],
+  edgeCompatIngest: ["POST", "/v1/compat/{kind}"],
   edgeCreateDestination: ["POST", "/v1/destinations"],
   edgeDeleteDestination: ["DELETE", "/v1/destinations/{id}"],
   edgeDeletePreferences: ["DELETE", "/v1/profiles/{subject}/preferences"],
@@ -7426,9 +8181,11 @@ export const ADMIN_OPERATIONS = {
   edgeListCatalog: ["GET", "/v1/catalog"],
   edgeListDestinationDeliveries: ["GET", "/v1/destinations/{id}/deliveries"],
   edgeListDestinations: ["GET", "/v1/destinations"],
+  edgeListEvents: ["GET", "/v1/events"],
   edgeListInAppMessages: ["GET", "/v1/profiles/{subject}/messages"],
-  edgeListQuarantined: ["GET", "/v1/events"],
   edgeLookupProfile: ["POST", "/v1/profiles/lookup"],
+  edgeMintVisitorToken: ["POST", "/v1/visitor-tokens"],
+  edgeOauthToken: ["POST", "/v1/oauth/token"],
   edgePixel: ["GET", "/v1/pixel"],
   edgePreferencesHistory: ["GET", "/v1/profiles/{subject}/preferences/history"],
   edgeProfileChangeStream: ["GET", "/v1/profiles/changes/stream"],
@@ -7446,6 +8203,7 @@ export const ADMIN_OPERATIONS = {
   edgeRevokeConsent: ["POST", "/v1/consent/revoke"],
   edgeRevokeConsentPath: ["DELETE", "/v1/consent/{subject}"],
   edgeSdkConfig: ["GET", "/v1/sdk-config"],
+  edgeSegmentCompat: ["POST", "/v1/segment/{kind}"],
   edgeSetConsent: ["PUT", "/v1/consent/{subject}"],
   edgeSignals: ["GET", "/v1/signals"],
   edgeStreamFlags: ["GET", "/v1/flags/stream"],
@@ -7460,11 +8218,14 @@ export const ADMIN_OPERATIONS = {
   getAnalyticsAttribution: ["GET", "/analytics/attribution"],
   getAnalyticsBreakdown: ["GET", "/analytics/breakdown"],
   getAnalyticsContent: ["GET", "/analytics/content"],
+  getAnalyticsDashboards: ["GET", "/analytics/dashboards"],
+  getAnalyticsDashboardsById: ["GET", "/analytics/dashboards/{id}"],
   getAnalyticsEvents: ["GET", "/analytics/events"],
   getAnalyticsFunnel: ["GET", "/analytics/funnel"],
   getAnalyticsLtv: ["GET", "/analytics/ltv"],
   getAnalyticsMonitors: ["GET", "/analytics/monitors"],
   getAnalyticsMonitorsById: ["GET", "/analytics/monitors/{id}"],
+  getAnalyticsMonitorsByIdAlerts: ["GET", "/analytics/monitors/{id}/alerts"],
   getAnalyticsPaths: ["GET", "/analytics/paths"],
   getAnalyticsReports: ["GET", "/analytics/reports"],
   getAnalyticsReportsById: ["GET", "/analytics/reports/{id}"],
@@ -7508,9 +8269,13 @@ export const ADMIN_OPERATIONS = {
   getConnectorsByConnectorBySourceKey: ["GET", "/connectors/{connector}/{sourceKey}"],
   getConnectorsCatalog: ["GET", "/connectors/catalog"],
   getConsentAnalytics: ["GET", "/consent/analytics"],
+  getConsentMemberPolicy: ["GET", "/consent/member-policy"],
+  getConsentPreferenceCentre: ["GET", "/consent/preference-centre"],
   getConsentPurposes: ["GET", "/consent/purposes"],
   getConsentSettings: ["GET", "/consent/settings"],
   getConsentSubject: ["GET", "/consent/subject"],
+  getDataHealth: ["GET", "/data-health"],
+  getDebugTraces: ["GET", "/debug/traces"],
   getDestinations: ["GET", "/destinations"],
   getDestinationsById: ["GET", "/destinations/{id}"],
   getDestinationsByIdDeliveries: ["GET", "/destinations/{id}/deliveries"],
@@ -7529,6 +8294,8 @@ export const ADMIN_OPERATIONS = {
   getFlags: ["GET", "/flags"],
   getFlagsByKey: ["GET", "/flags/{key}"],
   getHandoff: ["GET", "/handoff"],
+  getHostnames: ["GET", "/hostnames"],
+  getHostnamesByHostname: ["GET", "/hostnames/{hostname}"],
   getIdentity: ["GET", "/identity"],
   getIdentityDebug: ["GET", "/identity/debug"],
   getIdentityExternal: ["GET", "/identity/external"],
@@ -7541,8 +8308,11 @@ export const ADMIN_OPERATIONS = {
   getJourneysById: ["GET", "/journeys/{id}"],
   getJourneysByIdStats: ["GET", "/journeys/{id}/stats"],
   getJourneysSchema: ["GET", "/journeys/schema"],
+  getJourneysSettings: ["GET", "/journeys/settings"],
   getKeys: ["GET", "/keys"],
   getKeysById: ["GET", "/keys/{id}"],
+  getLabels: ["GET", "/labels"],
+  getLabelsByKindById: ["GET", "/labels/{kind}/{id}"],
   getLegalDpa: ["GET", "/legal/dpa"],
   getLegalSubprocessors: ["GET", "/legal/subprocessors"],
   getLicenses: ["GET", "/licenses"],
@@ -7585,7 +8355,9 @@ export const ADMIN_OPERATIONS = {
   getRetention: ["GET", "/retention"],
   getRights: ["GET", "/rights"],
   getRightsById: ["GET", "/rights/{id}"],
+  getRightsPortal: ["GET", "/rights/portal"],
   getRightsPreferences: ["GET", "/rights/preferences"],
+  getRightsPreferencesBranding: ["GET", "/rights/preferences/branding"],
   getRoles: ["GET", "/roles"],
   getRolesByName: ["GET", "/roles/{name}"],
   getSchemas: ["GET", "/schemas"],
@@ -7620,6 +8392,7 @@ export const ADMIN_OPERATIONS = {
   getTypesTs: ["GET", "/types.ts"],
   getUsage: ["GET", "/usage"],
   getUsers: ["GET", "/users"],
+  getUsersById: ["GET", "/users/{id}"],
   getWarehouseConnections: ["GET", "/warehouse/connections"],
   getWarehouseConnectionsById: ["GET", "/warehouse/connections/{id}"],
   getWarehouseExports: ["GET", "/warehouse/exports"],
@@ -7631,21 +8404,28 @@ export const ADMIN_OPERATIONS = {
   getWebhooks: ["GET", "/webhooks"],
   getWebhooksById: ["GET", "/webhooks/{id}"],
   getWebhooksByIdDeliveries: ["GET", "/webhooks/{id}/deliveries"],
+  getWebhooksRelay: ["GET", "/webhooks/relay"],
+  patchAnalyticsDashboardsById: ["PATCH", "/analytics/dashboards/{id}"],
+  patchAnalyticsMonitorsById: ["PATCH", "/analytics/monitors/{id}"],
   patchAnalyticsReportsById: ["PATCH", "/analytics/reports/{id}"],
   patchDestinationsById: ["PATCH", "/destinations/{id}"],
   patchExperimentsById: ["PATCH", "/experiments/{id}"],
   patchKeysById: ["PATCH", "/keys/{id}"],
+  patchLabelsByKindById: ["PATCH", "/labels/{kind}/{id}"],
   patchListingsById: ["PATCH", "/listings/{id}"],
   patchOrgsById: ["PATCH", "/orgs/{id}"],
   patchPropertiesById: ["PATCH", "/properties/{id}"],
   patchScimV2GroupsById: ["PATCH", "/scim/v2/Groups/{id}"],
   patchScimV2UsersById: ["PATCH", "/scim/v2/Users/{id}"],
   patchSourcesById: ["PATCH", "/sources/{id}"],
+  patchUsersById: ["PATCH", "/users/{id}"],
   patchWarehouseExportsById: ["PATCH", "/warehouse/exports/{id}"],
   patchWarehouseModels: ["PATCH", "/warehouse/models"],
   patchWebhooksById: ["PATCH", "/webhooks/{id}"],
   postAgentsPreview: ["POST", "/agents/preview"],
   postAgentsTokens: ["POST", "/agents/tokens"],
+  postAnalyticsDashboards: ["POST", "/analytics/dashboards"],
+  postAnalyticsDashboardsByIdShare: ["POST", "/analytics/dashboards/{id}/share"],
   postAnalyticsMonitors: ["POST", "/analytics/monitors"],
   postAnalyticsQuery: ["POST", "/analytics/query"],
   postAnalyticsReports: ["POST", "/analytics/reports"],
@@ -7655,7 +8435,9 @@ export const ADMIN_OPERATIONS = {
   postAudiences: ["POST", "/audiences"],
   postAudiencesByIdDestinations: ["POST", "/audiences/{id}/destinations"],
   postAudiencesByIdLookalike: ["POST", "/audiences/{id}/lookalike"],
+  postAudiencesByIdMembers: ["POST", "/audiences/{id}/members"],
   postAudiencesCohort: ["POST", "/audiences/cohort"],
+  postAudiencesFunnel: ["POST", "/audiences/funnel"],
   postAudiencesPreview: ["POST", "/audiences/preview"],
   postAudiencesRecommend: ["POST", "/audiences/recommend"],
   postAuditExport: ["POST", "/audit-export"],
@@ -7663,6 +8445,7 @@ export const ADMIN_OPERATIONS = {
   postAuthDeviceToken: ["POST", "/auth/device/token"],
   postBatch: ["POST", "/batch"],
   postBilling: ["POST", "/billing"],
+  postBillingWebhook: ["POST", "/billing/webhook"],
   postCatalogsFeeds: ["POST", "/catalogs/feeds"],
   postCatalogsFeedsHook: ["POST", "/catalogs/feeds/hook"],
   postCatalogsFeedsRun: ["POST", "/catalogs/feeds/run"],
@@ -7687,6 +8470,7 @@ export const ADMIN_OPERATIONS = {
   postExperimentsByIdStart: ["POST", "/experiments/{id}/start"],
   postExperimentsByIdStop: ["POST", "/experiments/{id}/stop"],
   postFlagsKill: ["POST", "/flags/kill"],
+  postHostnames: ["POST", "/hostnames"],
   postIdentity: ["POST", "/identity"],
   postIdentityAlias: ["POST", "/identity/alias"],
   postIdentityRules: ["POST", "/identity/rules"],
@@ -7745,7 +8529,10 @@ export const ADMIN_OPERATIONS = {
   postWarehouseModelsByIdRun: ["POST", "/warehouse/models/{id}/run"],
   postWebhooks: ["POST", "/webhooks"],
   postWebhooksByIdTest: ["POST", "/webhooks/{id}/test"],
+  postWebhooksRelay: ["POST", "/webhooks/relay"],
+  postWebhooksRelayByToken: ["POST", "/webhooks/relay/{token}"],
   putAudiencesById: ["PUT", "/audiences/{id}"],
+  putAudiencesByIdMembersBySubject: ["PUT", "/audiences/{id}/members/{subject}"],
   putAudiencesCatalog: ["PUT", "/audiences/catalog"],
   putBillingIdentity: ["PUT", "/billing/identity"],
   putCatalogs: ["PUT", "/catalogs"],
@@ -7754,6 +8541,8 @@ export const ADMIN_OPERATIONS = {
   putComputedTraits: ["PUT", "/computed-traits"],
   putConfigPolicy: ["PUT", "/config/policy"],
   putConfigState: ["PUT", "/config/state"],
+  putConsentMemberPolicy: ["PUT", "/consent/member-policy"],
+  putConsentPreferenceCentre: ["PUT", "/consent/preference-centre"],
   putConsentSettings: ["PUT", "/consent/settings"],
   putDestinationsById: ["PUT", "/destinations/{id}"],
   putEventsPolicy: ["PUT", "/events/policy"],
@@ -7761,6 +8550,7 @@ export const ADMIN_OPERATIONS = {
   putFlagsByKey: ["PUT", "/flags/{key}"],
   putHandoff: ["PUT", "/handoff"],
   putIdentityExternal: ["PUT", "/identity/external"],
+  putJourneysSettings: ["PUT", "/journeys/settings"],
   putMappings: ["PUT", "/mappings"],
   putPredictionsByName: ["PUT", "/predictions/{name}"],
   putPreferencesDefinitions: ["PUT", "/preferences/definitions"],
@@ -7779,12 +8569,38 @@ export const ADMIN_OPERATIONS = {
   putSso: ["PUT", "/sso"],
   putTransformationsById: ["PUT", "/transformations/{id}"],
   putWarehouseConnectionsById: ["PUT", "/warehouse/connections/{id}"],
+  putWarehouseModelsById: ["PUT", "/warehouse/models/{id}"],
+  putWebhooksEventNames: ["PUT", "/webhooks/event-names"],
 } as const;
 
 export type AdminOperationId = keyof typeof ADMIN_OPERATIONS;
 
 /** Path parameters, query, body and response of every operation. */
 export interface AdminOperations {
+  /** DELETE /analytics/dashboards/{id}: Delete a dashboard (its reports are kept) */
+  deleteAnalyticsDashboardsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: void;
+  };
+  /** DELETE /analytics/dashboards/{id}/share: Revoke the dashboard's public link */
+  deleteAnalyticsDashboardsByIdShare: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: void;
+  };
   /** DELETE /analytics/monitors/{id}: Delete a monitor */
   deleteAnalyticsMonitorsById: {
     path: {
@@ -7822,15 +8638,6 @@ export interface AdminOperations {
     response: void;
   };
   /** DELETE /audiences/{id}: Delete an audience */
-  deleteBillingIdentity: {
-    path: Record<string, never>;
-    query: {
-      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
-      orgId?: string;
-    };
-    body?: undefined;
-    response: DeleteBillingIdentityResponse;
-  };
   deleteAudiencesById: {
     path: {
       id: string;
@@ -7854,6 +8661,29 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: void;
+  };
+  /** DELETE /audiences/{id}/members/{subject}: Remove one subject and keep it out of rule recomputation until added again */
+  deleteAudiencesByIdMembersBySubject: {
+    path: {
+      id: string;
+      subject: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteAudiencesByIdMembersBySubjectResponse;
+  };
+  /** DELETE /billing/identity: Unlink: the org pays for itself again, on its own plan. */
+  deleteBillingIdentity: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteBillingIdentityResponse;
   };
   /** DELETE /catalogs: Delete a catalog (?name=) with its items and feeds */
   deleteCatalogs: {
@@ -7951,7 +8781,7 @@ export interface AdminOperations {
     body?: undefined;
     response: DeleteDestinationsByIdResponse;
   };
-  /** DELETE /events: Delete stored events by ?eventId, ?subject (any linked identifier: every key of the person's profile is covered) or ?from&to, narrowed by ?propertyId and ?eventName; ?dryRun=1 counts only */
+  /** DELETE /events: Delete stored events by ?eventId, ?subject (any linked identifier: every key of the person's profile is covered) or ?from&to, narrowed by ?propertyId and ?eventName; ?dryRun=1 counts only. Usage, analytics, profiles and audiences built from them are recomputed */
   deleteEvents: {
     path: Record<string, never>;
     query: {
@@ -8006,6 +8836,18 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: void;
+  };
+  /** DELETE /hostnames/{hostname}: Remove a custom hostname and its certificate */
+  deleteHostnamesByHostname: {
+    path: {
+      hostname: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteHostnamesByHostnameResponse;
   };
   /** DELETE /identity/external: Remove one external id mapping */
   deleteIdentityExternal: {
@@ -8252,6 +9094,18 @@ export interface AdminOperations {
     body?: undefined;
     response: void;
   };
+  /** DELETE /users/{id}: Remove a member from the organization; 409 last_owner for the only owner */
+  deleteUsersById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: void;
+  };
   /** DELETE /warehouse/connections/{id}: Delete a connection (409 while a model or export uses it) */
   deleteWarehouseConnectionsById: {
     path: {
@@ -8311,6 +9165,17 @@ export interface AdminOperations {
     body?: undefined;
     response: void;
   };
+  /** DELETE /webhooks/relay: Close a relay and drop its stored deliveries */
+  deleteWebhooksRelay: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      relayId: string;
+    };
+    body?: undefined;
+    response: void;
+  };
   /** POST /v1/alias: Merge two identities (e.g. anonymous id into account id); server credentials only. */
   edgeAlias: {
     path: Record<string, never>;
@@ -8338,7 +9203,7 @@ export interface AdminOperations {
   edgeBatch: {
     path: Record<string, never>;
     query: {
-      /** 1: validate and return the normalised envelope and the status it would get; store nothing. */
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
       dryRun?: "1" | "true";
       /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
       test?: "1" | "true";
@@ -8353,6 +9218,17 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: Record<string, never>;
     body?: undefined;
+    response: void;
+  };
+  /** POST /v1/compat/{kind}: Spec-compatible ingest: a track, identify, page, screen, group, alias or batch payload in the common analytics spec is translated to the canonical envelope (messageId becomes a stable UUIDv7 eventId; screen becomes screen_view; group becomes a group event with attributes.group_id; alias links previousId to userId as an identify; purposes come from context.consent.categoryPreferences, granted categories only, defaulting to PURPOSE_ANALYTICS when absent) and takes the same path as POST /v1/events, /v1/group or /v1/batch. A write key may be sent as the Basic-auth user; it is read as the public key. */
+  edgeCompatIngest: {
+    path: {
+      kind: "track" | "identify" | "page" | "screen" | "group" | "alias" | "batch";
+    };
+    query: Record<string, never>;
+    body: {
+      [key: string]: unknown;
+    };
     response: void;
   };
   /** POST /v1/destinations: Create a destination from a catalog entry */
@@ -8415,8 +9291,10 @@ export interface AdminOperations {
     };
     query: {
       purpose: EdgePurpose;
-      /** Comma-separated feature keys. */
+      /** Comma-separated feature keys or globs (interest.*). The deprecated alias names= is read when keys= is absent. */
       keys?: string;
+      /** Comma-separated feature key globs (next_action*), applied after keys. */
+      names?: string;
     };
     body?: undefined;
     response: {
@@ -8433,9 +9311,15 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       k?: string;
+      /** Bucketing id; adds that subject's prediction scores as traits (PRD-4) */
+      subject?: string;
     };
     body?: undefined;
     response: {
+      subject?: string;
+      traits?: {
+        [key: string]: unknown;
+      };
       flags?: Array<EdgeFlag>;
     };
   };
@@ -8497,13 +9381,21 @@ export interface AdminOperations {
   /** GET /v1/profiles/{subject}: The subject's profile (traits, identities, consent), filtered to what the caller may read. */
   edgeGetProfile: {
     path: {
+      /** Any identifier form: anon:, account:, email:, hashed_email:, contact:, network:, ext:<namespace>:<id>, a profile id, or a bare id. A public key may name only the current visitor's anonymous id. */
       subject: string;
     };
-    query: Record<string, never>;
-    body?: undefined;
-    response: {
-      [key: string]: unknown;
+    query: {
+      /** The purpose the read is for; sections the purpose does not allow come back empty and access says why. */
+      purpose?: EdgePurpose;
+      /** Comma-separated sections: traits, interests, preferences, segments, predictions, flags, consent, activity, identities, computed. Default: all the caller may read. */
+      include?: string;
+      /** Comma-separated section.key globs, e.g. traits.plan,interests.travel*. */
+      keys?: string;
+      /** 1 adds an explain object to each value: the events behind interests, segments and scores. */
+      explain?: "0" | "1" | "true" | "false";
     };
+    body?: undefined;
+    response: EdgeProfile;
   };
   /** GET /v1/status: Region, version and whether the engine behind this edge answers */
   edgeGetStatus: {
@@ -8590,6 +9482,22 @@ export interface AdminOperations {
     body?: undefined;
     response: Array<EdgeDestination>;
   };
+  /** GET /v1/events: Newest events of the property in any lane, by status and subject (server credentials only) */
+  edgeListEvents: {
+    path: Record<string, never>;
+    query: {
+      /** One status; searched over every queued event of the property, not only the newest `limit`. */
+      status?: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous";
+      /** One person, in any form the profile API takes: anon:, account:, email:, hashed_email:, network:, ext:<namespace>:<id> or a bare id. Resolved through the identity graph, so events under any of the person's ids are listed. */
+      subject?: string;
+      limit?: number;
+    };
+    body?: undefined;
+    response: {
+      events: Array<EdgeFate>;
+      requestId: string;
+    };
+  };
   /** GET /v1/profiles/{subject}/messages: The visitor's unread in-app messages (journey sends to the in_app channel), newest first. */
   edgeListInAppMessages: {
     path: {
@@ -8611,19 +9519,6 @@ export interface AdminOperations {
       }>;
     };
   };
-  /** GET /v1/events: List quarantined events with the reason (server credentials only) */
-  edgeListQuarantined: {
-    path: Record<string, never>;
-    query: {
-      status: "quarantined";
-      limit?: number;
-    };
-    body?: undefined;
-    response: {
-      events: Array<EdgeFate>;
-      requestId: string;
-    };
-  };
   /** POST /v1/profiles/lookup: Find a profile by identifier (email, phone, external id); server credentials only. */
   edgeLookupProfile: {
     path: Record<string, never>;
@@ -8633,6 +9528,35 @@ export interface AdminOperations {
     };
     response: {
       [key: string]: unknown;
+    };
+  };
+  /** POST /v1/visitor-tokens: Mint a visitor token for one anonymous id (server credentials only) */
+  edgeMintVisitorToken: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: {
+      /** The visitor's anonymous id (anon:<id> or <id>). */
+      subject: string;
+      ttlSeconds?: number;
+    };
+    response: {
+      token: string;
+      header: "X-Bivrotha-Visitor";
+      subject?: string;
+      expiresAt: string;
+      requestId: string;
+    };
+  };
+  /** POST /v1/oauth/token: OAuth client credentials: exchange a client id and secret for a short-lived bearer JWT */
+  edgeOauthToken: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: undefined;
+    response: {
+      access_token: string;
+      token_type: string;
+      expires_in: number;
+      scope?: string;
     };
   };
   /** GET /v1/pixel: Browser image transport: one batch as base64url JSON {"events":[...]} in ?d=, public key in ?k=. Same ingest path as POST /v1/batch. */
@@ -8659,14 +9583,23 @@ export interface AdminOperations {
   /** GET /v1/profiles/changes/stream: Server-sent events of profile changes; reconnect with Last-Event-ID. Streams close after 10 minutes. */
   edgeProfileChangeStream: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** legacy returns the deprecated segment_entered / segment_exited kinds. */
+      names?: "current" | "legacy";
+      /** Change id to resume after (same as Last-Event-ID). */
+      after?: string;
+      subject?: string;
+    };
     body?: undefined;
     response: void;
   };
   /** GET /v1/profiles/changes: Profile changes since a cursor; server credentials only. */
   edgeProfileChanges: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** legacy returns the deprecated segment_entered / segment_exited kinds. */
+      names?: "current" | "legacy";
+    };
     body?: undefined;
     response: {
       [key: string]: unknown;
@@ -8685,13 +9618,24 @@ export interface AdminOperations {
       [key: string]: unknown;
     };
   };
-  /** PUT /v1/profiles/{subject}/preferences: Set communication preferences. */
+  /** PUT /v1/profiles/{subject}/preferences: Set preferences: stated by default, or inferred/network with a confidence (server only). */
   edgePutPreferences: {
     path: {
       subject: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Who or what set the values (a person, a model id); recorded in the history. Server only. */
+      actor?: string;
+    };
     body: {
+      /** key -> value; null clears the key. */
+      values: {
+        [key: string]: unknown;
+      };
+      /** inferred and network need a server credential; a stated value always wins. */
+      source?: "stated" | "inferred" | "network";
+      /** Ignored for stated values (always 1). */
+      confidence?: number;
       [key: string]: unknown;
     };
     response: {
@@ -8868,6 +9812,17 @@ export interface AdminOperations {
       [key: string]: unknown;
     };
   };
+  /** POST /v1/segment/{kind}: Deprecated alias of POST /v1/compat/{kind}; answers with Deprecation and Link headers. */
+  edgeSegmentCompat: {
+    path: {
+      kind: "track" | "identify" | "page" | "screen" | "group" | "alias" | "batch";
+    };
+    query: Record<string, never>;
+    body: {
+      [key: string]: unknown;
+    };
+    response: void;
+  };
   /** PUT /v1/consent/{subject}: Record consent: purposes map, or grant/deny lists; optional noticeVersion, region, bannerVariant. */
   edgeSetConsent: {
     path: {
@@ -8928,7 +9883,7 @@ export interface AdminOperations {
   edgeTrack: {
     path: Record<string, never>;
     query: {
-      /** 1: validate and return the normalised envelope and the status it would get; store nothing. */
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
       dryRun?: "1" | "true";
       /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
       test?: "1" | "true";
@@ -9019,41 +9974,6 @@ export interface AdminOperations {
     body?: undefined;
     response: GetAnalyticsAttributionResponse;
   };
-  /** GET /analytics/content: Best-performing content by audience: clicks per content item (e.g. post_id), stitched to the site visitor through click_ref (?bv_ref= on the landing URL), with conversions */
-  getAnalyticsContent: {
-    path: Record<string, never>;
-    query: {
-      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
-      orgId?: string;
-      /** Page size. Without it the whole list is returned. */
-      limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
-      /** Click event carrying the content key */
-      event?: string;
-      /** Attribute naming the content item */
-      contentKey?: string;
-      /** Event the stitched visitor does within windowSeconds */
-      conversion?: string;
-      /** Conversion window after the click */
-      windowSeconds?: number;
-      /** Comma-separated audience ids (default: every audience) */
-      segments?: string;
-      propertyId?: string;
-      from?: string;
-      to?: string;
-      /** csv returns text/csv instead of JSON */
-      format?: "json" | "csv";
-    };
-    body?: undefined;
-    response: GetAnalyticsContentResponse;
-  };
   /** GET /analytics/breakdown: Count or uniques of events grouped by one dimension (country, utm_source, attr.<key>, trait.<key>, flag.<key>, segment ...) */
   getAnalyticsBreakdown: {
     path: Record<string, never>;
@@ -9084,6 +10004,75 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetAnalyticsBreakdownResponse;
+  };
+  /** GET /analytics/content: Best-performing content by audience: clicks per content item (e.g. post_id), stitched to the site visitor through click_ref (?bv_ref= on the landing URL), with conversions */
+  getAnalyticsContent: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Items per audience */
+      limit?: number;
+      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+      /** Click event carrying the content key */
+      event?: string;
+      /** Attribute naming the content item */
+      contentKey?: string;
+      /** Event the stitched visitor does within windowSeconds */
+      conversion?: string;
+      /** Conversion window after the click */
+      windowSeconds?: number;
+      /** Comma-separated audience ids (default: every audience) */
+      segments?: string;
+      propertyId?: string;
+      /** Start (inclusive). Default: 7 days ago. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
+      from?: string;
+      /** End. Default: now. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
+      to?: string;
+      /** csv returns text/csv instead of JSON */
+      format?: "json" | "csv";
+    };
+    body?: undefined;
+    response: GetAnalyticsContentResponse;
+  };
+  /** GET /analytics/dashboards: Dashboards (ordered groups of saved reports) */
+  getAnalyticsDashboards: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+    };
+    body?: undefined;
+    response: GetAnalyticsDashboardsResponse;
+  };
+  /** GET /analytics/dashboards/{id}: One dashboard with its reports (deleted reports are skipped) */
+  getAnalyticsDashboardsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetAnalyticsDashboardsByIdResponse;
   };
   /** GET /analytics/events: Event names with their totals (daily rollup), most frequent first */
   getAnalyticsEvents: {
@@ -9195,6 +10184,28 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetAnalyticsMonitorsByIdResponse;
+  };
+  /** GET /analytics/monitors/{id}/alerts: The monitor's fired alerts, newest first (up to 100) */
+  getAnalyticsMonitorsByIdAlerts: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+    };
+    body?: undefined;
+    response: GetAnalyticsMonitorsByIdAlertsResponse;
   };
   /** GET /analytics/paths: What subjects did next (or before) an event: the most common 1-3 step sequences */
   getAnalyticsPaths: {
@@ -9316,7 +10327,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetAnalyticsSeriesResponse;
   };
-  /** GET /analytics/shared/{token}: Public view of a shared report (no session; the token is the credential). ?format=csv */
+  /** GET /analytics/shared/{token}: Public view of a shared report or dashboard (no session; the token is the credential). ?format=csv; for a dashboard add &report=<id> */
   getAnalyticsSharedByToken: {
     path: {
       token: string;
@@ -9554,7 +10565,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetBillingResponse;
   };
-  /** GET /billing/identity: Shared billing identity */
+  /** GET /billing/identity: Shared billing identity: the org this one pays through (null when it pays for itself), the payer and every org in its billing group. Accepts access tokens. */
   getBillingIdentity: {
     path: Record<string, never>;
     query: {
@@ -9917,6 +10928,26 @@ export interface AdminOperations {
     body?: undefined;
     response: GetConsentAnalyticsResponse;
   };
+  /** GET /consent/member-policy: The org's member policy: purposes it may process at all (events outside it are dropped) */
+  getConsentMemberPolicy: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetConsentMemberPolicyResponse;
+  };
+  /** GET /consent/preference-centre: Branding of the org's hosted preference centre and the origins that may frame it */
+  getConsentPreferenceCentre: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetConsentPreferenceCentreResponse;
+  };
   /** GET /consent/purposes: The purpose vocabulary with legal meanings; short (analytics) and long (PURPOSE_ANALYTICS) names are accepted everywhere. Public. */
   getConsentPurposes: {
     path: Record<string, never>;
@@ -9946,6 +10977,35 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetConsentSubjectResponse;
+  };
+  /** GET /data-health: Data health over 30 days for the org or one property: volume, quarantine, consent-drop, destination failure and schema violation rates, worst first */
+  getDataHealth: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      propertyId?: string;
+    };
+    body?: undefined;
+    response: GetDataHealthResponse;
+  };
+  /** GET /debug/traces: Live debugger traces (last 7 days, oldest first): every pipeline stage per event, filtered by subject and property */
+  getDebugTraces: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      propertyId?: string;
+      /** Profile subject id. */
+      subject?: string;
+      since?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      stage?: string;
+      outcome?: string;
+    };
+    body?: undefined;
+    response: GetDebugTracesResponse;
   };
   /** GET /destinations: Catalog plus the org's destinations (config values are never returned, only digests) */
   getDestinations: {
@@ -10090,7 +11150,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetEventsRefundsResponse;
   };
-  /** GET /events/revenue: Gross, refunded and net revenue per currency in [from, to) (?propertyId, ?subject for one person's lifetime value) */
+  /** GET /events/revenue: Gross, refunded and net revenue per currency in [from, to) (?propertyId, ?subject: any identifier, for one person's lifetime value). Orders and gross count purchases; refunded takes manual and connector refunds of one order off once */
   getEventsRevenue: {
     path: Record<string, never>;
     query: {
@@ -10225,7 +11285,29 @@ export interface AdminOperations {
     body?: undefined;
     response: GetHandoffResponse;
   };
-  /** GET /identity: Resolve ?subject= to its identity graph; ?decisions=1 lists merge/split decisions */
+  /** GET /hostnames: Custom edge hostnames of the org with verification and certificate status */
+  getHostnames: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetHostnamesResponse;
+  };
+  /** GET /hostnames/{hostname}: One custom hostname, refreshed from the edge provider */
+  getHostnamesByHostname: {
+    path: {
+      hostname: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetHostnamesByHostnameResponse;
+  };
+  /** GET /identity: Resolve ?subject= to its identity graph; ?decisions=1 lists merge/split decisions. subject: an anonymous id, anon:<id>, account:<id>, person:<shared person id>, contact:<token>, network:<token>, a profile id, or ext:<namespace>:<id> (an external tool's user id, mapped at /identity/external). Unknown subjects answer 200 with known=false, never 404 */
   getIdentity: {
     path: Record<string, never>;
     query: {
@@ -10375,7 +11457,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetJourneysByIdResponse;
   };
-  /** GET /journeys/{id}/stats: Per-step sends and suppressions; ?goal=<event> adds holdout lift and step conversion */
+  /** GET /journeys/{id}/stats: Per-step sends and suppressions; ?goal=<event> adds holdout lift and step conversion (goal events under any identifier of the person count) */
   getJourneysByIdStats: {
     path: {
       id: string;
@@ -10394,6 +11476,16 @@ export interface AdminOperations {
     query: Record<string, never>;
     body?: undefined;
     response: GetJourneysSchemaResponse;
+  };
+  /** GET /journeys/settings: Org-wide journey settings: the frequency cap per person across every journey */
+  getJourneysSettings: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetJourneysSettingsResponse;
   };
   /** GET /keys: List API keys with scopes, IP allow list and last use (hashes are never returned) */
   getKeys: {
@@ -10427,6 +11519,40 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetKeysByIdResponse;
+  };
+  /** GET /labels: Resources of any kind whose labels match a selector */
+  getLabels: {
+    path: Record<string, never>;
+    query: {
+      orgId?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+      selector: string;
+      kind?: string;
+    };
+    body?: undefined;
+    response: GetLabelsResponse;
+  };
+  /** GET /labels/{kind}/{id}: Name, description and labels of one resource (flags: id is `<propertyId>/<key>`) */
+  getLabelsByKindById: {
+    path: {
+      kind: string;
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetLabelsByKindByIdResponse;
   };
   /** GET /legal/dpa: The org's DPA signatures and whether the current version is signed */
   getLegalDpa: {
@@ -10764,7 +11890,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetPreferencesDefinitionsResponse;
   };
-  /** GET /profiles: Profile document for one subject (any identifier: anonymous id, account:<id>, email:<address>, contact:<token>, profile id, or ext:<namespace>:<id> for a mapped external tool id) */
+  /** GET /profiles: Profile document for one subject (any identifier: anonymous id, account:<id>, email:<address>, hashed_email:<lower-case hex SHA-256 of the normalised email>, contact:<token>, person:<shared person id>, profile id, or ext:<namespace>:<id> for a mapped external tool id). `?person=<id>` instead of `subject` resolves the shared person id (the identity provider's account id) straight to its one profile */
   getProfiles: {
     path: Record<string, never>;
     query: {
@@ -10776,13 +11902,14 @@ export interface AdminOperations {
       keys?: string;
       explain?: string;
       property?: string;
+      person?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
     };
     body?: undefined;
     response: GetProfilesResponse;
   };
-  /** GET /profiles/changes: Profile change feed: segment entered/exited, interest crossed, score moved, preference changed */
+  /** GET /profiles/changes: Profile change feed: audience entered/exited, interest crossed, score moved, preference changed. names=legacy returns the deprecated segment_entered/segment_exited kinds */
   getProfilesChanges: {
     path: Record<string, never>;
     query: {
@@ -10792,13 +11919,14 @@ export interface AdminOperations {
       subject?: string;
       /** Page size. Without it the whole list is returned. */
       limit?: number;
+      names?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
     };
     body?: undefined;
     response: GetProfilesChangesResponse;
   };
-  /** GET /profiles/export: Export consent-gated profile documents, paged by `after` (pass back `next`) */
+  /** GET /profiles/export: Export consent-gated profile documents, one per resolved profile (identity keys, features, preferences, segments or events), paged by `after` (pass back `next`) */
   getProfilesExport: {
     path: Record<string, never>;
     query: {
@@ -10816,12 +11944,16 @@ export interface AdminOperations {
     body?: undefined;
     response: GetProfilesExportResponse;
   };
-  /** GET /profiles/groups: Account or group profile with members rolled up */
+  /** GET /profiles/groups: Account or group profile: every member resolved through the identity graph and rolled up from its consent-gated document for `purpose` (default analytics). Unknown group: 200, known=false. `members` is one page (`after`, `limit`, pass back `nextMember`) */
   getProfilesGroups: {
     path: Record<string, never>;
     query: {
       org?: string;
       group?: string;
+      purpose?: string;
+      after?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
     };
@@ -11022,12 +12154,28 @@ export interface AdminOperations {
     body?: undefined;
     response: GetRightsByIdResponse;
   };
+  /** GET /rights/portal: Public probe: proves this host serves the rights API (`service` is always "bivrotha-rights"); the edge and the preference widget check it before using the host */
+  getRightsPortal: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body?: undefined;
+    response: GetRightsPortalResponse;
+  };
   /** GET /rights/preferences: Hosted preference centre (public, `Authorization: Bearer <viewToken>`): every network site holding a profile linked to the verified email, with its stated preferences and inferred interests (null when that site could not be read) */
   getRightsPreferences: {
     path: Record<string, never>;
     query: Record<string, never>;
     body?: undefined;
     response: GetRightsPreferencesResponse;
+  };
+  /** GET /rights/preferences/branding: Public branding of one org's hosted preference centre (/preferences?org=) and the https origins allowed to frame it (CSP frame-ancestors) */
+  getRightsPreferencesBranding: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+    };
+    body?: undefined;
+    response: GetRightsPreferencesBrandingResponse;
   };
   /** GET /roles: Permission matrix: every permission, every built-in role, and the org's custom roles */
   getRoles: {
@@ -11261,7 +12409,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetSourcesByIdStatsResponse;
   };
-  /** GET /sso: The organization's own OIDC identity provider (null when none) */
+  /** GET /sso: The organization's own identity provider, OIDC or SAML (null when none) */
   getSso: {
     path: Record<string, never>;
     query: {
@@ -11474,6 +12622,28 @@ export interface AdminOperations {
     body?: undefined;
     response: GetUsersResponse;
   };
+  /** GET /users/{id}: One member's memberships in the organization (one row per property scope) */
+  getUsersById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+    };
+    body?: undefined;
+    response: GetUsersByIdResponse;
+  };
   /** GET /warehouse/connections: Self-serve warehouse connections (secret values are never returned) */
   getWarehouseConnections: {
     path: Record<string, never>;
@@ -11657,6 +12827,42 @@ export interface AdminOperations {
     body?: undefined;
     response: GetWebhooksByIdDeliveriesResponse;
   };
+  /** GET /webhooks/relay: List live relays, or with relayId stream a relay's deliveries (SSE) */
+  getWebhooksRelay: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** stream this relay's deliveries as server-sent events (RelayMessage) */
+      relayId?: string;
+    };
+    body?: undefined;
+    response: string;
+  };
+  /** PATCH /analytics/dashboards/{id}: Edit a dashboard (omitted fields are kept) */
+  patchAnalyticsDashboardsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PatchAnalyticsDashboardsByIdRequest;
+    response: PatchAnalyticsDashboardsByIdResponse;
+  };
+  /** PATCH /analytics/monitors/{id}: Edit, pause (paused: true) or resume a monitor; omitted fields are kept */
+  patchAnalyticsMonitorsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PatchAnalyticsMonitorsByIdRequest;
+    response: PatchAnalyticsMonitorsByIdResponse;
+  };
   /** PATCH /analytics/reports/{id}: Edit a report (omitted fields are kept; schedule: null stops deliveries) */
   patchAnalyticsReportsById: {
     path: {
@@ -11704,6 +12910,19 @@ export interface AdminOperations {
     };
     body: PatchKeysByIdRequest;
     response: PatchKeysByIdResponse;
+  };
+  /** PATCH /labels/{kind}/{id}: Set the description and/or replace the labels of one resource */
+  patchLabelsByKindById: {
+    path: {
+      kind: string;
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PatchLabelsByKindByIdRequest;
+    response: PatchLabelsByKindByIdResponse;
   };
   /** PATCH /listings/{id}: Publish or withdraw a listing (provider only) */
   patchListingsById: {
@@ -11771,6 +12990,18 @@ export interface AdminOperations {
     body: PatchSourcesByIdRequest;
     response: PatchSourcesByIdResponse;
   };
+  /** PATCH /users/{id}: Change a member's role or scope; 409 last_owner when it would leave no owner */
+  patchUsersById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PatchUsersByIdRequest;
+    response: PatchUsersByIdResponse;
+  };
   /** PATCH /warehouse/exports/{id}: Pause/resume (active) or run on the next poll (runNow) */
   patchWarehouseExportsById: {
     path: {
@@ -11822,6 +13053,28 @@ export interface AdminOperations {
     query: Record<string, never>;
     body: PostAgentsTokensRequest;
     response: PostAgentsTokensResponse;
+  };
+  /** POST /analytics/dashboards: Create a dashboard from saved reports of this org */
+  postAnalyticsDashboards: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostAnalyticsDashboardsRequest;
+    response: PostAnalyticsDashboardsResponse;
+  };
+  /** POST /analytics/dashboards/{id}/share: Create or replace the dashboard's public read-only link (token shown once) */
+  postAnalyticsDashboardsByIdShare: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: PostAnalyticsDashboardsByIdShareResponse;
   };
   /** POST /analytics/monitors: Alert when an event drops to zero or reaches factor x its usual volume (checked every 5 minutes) */
   postAnalyticsMonitors: {
@@ -11923,6 +13176,18 @@ export interface AdminOperations {
     body: PostAudiencesByIdLookalikeRequest;
     response: PostAudiencesByIdLookalikeResponse;
   };
+  /** POST /audiences/{id}/members: Bulk membership write (up to 1000 subjects): add puts subjects in by hand; remove takes them out and keeps them out of rule recomputation until added again */
+  postAudiencesByIdMembers: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostAudiencesByIdMembersRequest;
+    response: PostAudiencesByIdMembersResponse;
+  };
   /** POST /audiences/cohort: Save an external tool's cohort as an audience: profiles with cohort_entered and no cohort_exited for that cohort (attributes.cohort) within windowDays */
   postAudiencesCohort: {
     path: Record<string, never>;
@@ -11932,6 +13197,16 @@ export interface AdminOperations {
     };
     body: PostAudiencesCohortRequest;
     response: PostAudiencesCohortResponse;
+  };
+  /** POST /audiences/funnel: Save a funnel step as an audience: completed steps 1..reached in order (each within windowSeconds of the previous) and, below steps.length, not the next step */
+  postAudiencesFunnel: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostAudiencesFunnelRequest;
+    response: PostAudiencesFunnelResponse;
   };
   /** POST /audiences/preview: Draft size estimate and 30-day backtested size curve (withheld under k), refresh mode, description, and up to 10 sample profile ids (callers with data.export only) */
   postAudiencesPreview: {
@@ -11984,7 +13259,7 @@ export interface AdminOperations {
     body: PostBatchRequest;
     response: PostBatchResponse;
   };
-  /** POST /billing: Change plan (owner) */
+  /** POST /billing: Change plan (owner). A first paid plan returns checkoutUrl: pay there and the plan changes when the payment provider confirms. Contract plans answer 409 plan_requires_contract; an org that pays through another org answers 409 billed_by_linked_org. */
   postBilling: {
     path: Record<string, never>;
     query: {
@@ -11993,6 +13268,13 @@ export interface AdminOperations {
     };
     body: PostBillingRequest;
     response: PostBillingResponse;
+  };
+  /** POST /billing/webhook: Public: the payment provider's signed webhook (paid checkout, plan change, cancellation or lapse). 400 invalid_signature when the signature does not verify. */
+  postBillingWebhook: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: PostBillingWebhookRequest;
+    response: PostBillingWebhookResponse;
   };
   /** POST /catalogs/feeds: Register a feed (JSON, CSV/TSV, product XML); hookToken is shown once */
   postCatalogsFeeds: {
@@ -12198,7 +13480,7 @@ export interface AdminOperations {
     body: PostEventsRequest;
     response: PostEventsResponse;
   };
-  /** POST /events/refunds: Refund a purchase in full (omit amount) or in part; 422 when it exceeds what is left */
+  /** POST /events/refunds: Refund a purchase in full (omit amount) or in part; 422 when it exceeds what is left (connector refunds naming the order count). A purchase not stored yet gets a pending refund */
   postEventsRefunds: {
     path: Record<string, never>;
     query: {
@@ -12253,6 +13535,16 @@ export interface AdminOperations {
     };
     body: PostFlagsKillRequest;
     response: PostFlagsKillResponse;
+  };
+  /** POST /hostnames: Register a custom hostname: CNAME it to cnameTarget, publish the verification records, then poll GET until status is active */
+  postHostnames: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostHostnamesRequest;
+    response: PostHostnamesResponse;
   };
   /** POST /identity: Merge or split an identity link, or reverse a decision */
   postIdentity: {
@@ -12381,7 +13673,7 @@ export interface AdminOperations {
     body: PostJourneysByIdStatusRequest;
     response: PostJourneysByIdStatusResponse;
   };
-  /** POST /keys: Issue an API key; the secret is shown once. scopes: ingest, read, read:features, read:recommend, read:segments (none = full key) */
+  /** POST /keys: Issue an API key; the secret is shown once. scopes (at least one required): full, ingest, read, read:features, read:recommend, read:segments */
   postKeys: {
     path: Record<string, never>;
     query: {
@@ -12401,7 +13693,7 @@ export interface AdminOperations {
       orgId?: string;
       /** Hours the old key stays valid at the edge (default 24; 0 revokes it now). */
       overlapHours?: number;
-      /** @deprecated Deprecated alias of overlapHours. */
+      /** Deprecated alias of overlapHours. */
       graceHours?: number;
     };
     body?: undefined;
@@ -12437,7 +13729,7 @@ export interface AdminOperations {
     body: PostLicensesRequest;
     response: PostLicensesResponse;
   };
-  /** POST /listings: Create a marketplace listing */
+  /** POST /listings: Create a marketplace listing (403 org_not_verified until the org is verified) */
   postListings: {
     path: Record<string, never>;
     query: {
@@ -12515,7 +13807,7 @@ export interface AdminOperations {
     body: PostProfilesLookupRequest;
     response: PostProfilesLookupResponse;
   };
-  /** POST /properties: Create a property */
+  /** POST /properties: Create a property (non-private sharingMode or a dataRegion is CFG-8 gated) */
   postProperties: {
     path: Record<string, never>;
     query: {
@@ -12535,7 +13827,7 @@ export interface AdminOperations {
       orgId?: string;
       /** Hours the old key stays valid at the edge (default 24; 0 revokes it now). */
       overlapHours?: number;
-      /** @deprecated Deprecated alias of overlapHours. */
+      /** Deprecated alias of overlapHours. */
       graceHours?: number;
     };
     body?: undefined;
@@ -12843,16 +14135,26 @@ export interface AdminOperations {
     body?: undefined;
     response: PostWebhooksByIdTestResponse;
   };
-  /** PUT /audiences/{id}: Replace an audience */
-  putBillingIdentity: {
+  /** POST /webhooks/relay: Create a relay: a public https URL whose deliveries stream to the CLI */
+  postWebhooksRelay: {
     path: Record<string, never>;
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
     };
-    body: PutBillingIdentityRequest;
-    response: PutBillingIdentityResponse;
+    body: PostWebhooksRelayRequest;
+    response: PostWebhooksRelayResponse;
   };
+  /** POST /webhooks/relay/{token}: Relay ingest (public; the URL token is the credential) */
+  postWebhooksRelayByToken: {
+    path: {
+      token: string;
+    };
+    query: Record<string, never>;
+    body?: undefined;
+    response: PostWebhooksRelayByTokenResponse;
+  };
+  /** PUT /audiences/{id}: Replace an audience */
   putAudiencesById: {
     path: {
       id: string;
@@ -12864,6 +14166,19 @@ export interface AdminOperations {
     body: PutAudiencesByIdRequest;
     response: PutAudiencesByIdResponse;
   };
+  /** PUT /audiences/{id}/members/{subject}: Add one subject to the audience by hand (lifts an earlier removal) */
+  putAudiencesByIdMembersBySubject: {
+    path: {
+      id: string;
+      subject: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: PutAudiencesByIdMembersBySubjectResponse;
+  };
   /** PUT /audiences/catalog: Upsert taste rows (1-1000); prefer PUT /catalogs/items (rich items, auto taxonomy) */
   putAudiencesCatalog: {
     path: Record<string, never>;
@@ -12873,6 +14188,16 @@ export interface AdminOperations {
     };
     body: PutAudiencesCatalogRequest;
     response: PutAudiencesCatalogResponse;
+  };
+  /** PUT /billing/identity: Link this org to pay through billingOrgId (org.manage on both). The org then uses the payer's plan; usage is pooled into the payer's quotas and invoice. 409 billing_link_self, billing_link_chain or billing_link_has_dependents. */
+  putBillingIdentity: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutBillingIdentityRequest;
+    response: PutBillingIdentityResponse;
   };
   /** PUT /catalogs: Create or describe a catalog */
   putCatalogs: {
@@ -12937,6 +14262,26 @@ export interface AdminOperations {
     };
     body: PutConfigStateRequest;
     response: PutConfigStateResponse;
+  };
+  /** PUT /consent/member-policy: Replace the org's allowed purposes (and licensing); applied within a minute */
+  putConsentMemberPolicy: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutConsentMemberPolicyRequest;
+    response: PutConsentMemberPolicyResponse;
+  };
+  /** PUT /consent/preference-centre: Replace the preference centre branding (title, logo, colours, theme, frameAncestors) */
+  putConsentPreferenceCentre: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutConsentPreferenceCentreRequest;
+    response: PutConsentPreferenceCentreResponse;
   };
   /** PUT /consent/settings: Replace the region policies of the org (propertyId null) or of one property; the edge applies them within a minute */
   putConsentSettings: {
@@ -13016,6 +14361,16 @@ export interface AdminOperations {
     body: PutIdentityExternalRequest;
     response: PutIdentityExternalResponse;
   };
+  /** PUT /journeys/settings: Set (or with null remove) the org-wide frequency cap; sends over it are suppressed with reason org_frequency_cap */
+  putJourneysSettings: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutJourneysSettingsRequest;
+    response: PutJourneysSettingsResponse;
+  };
   /** PUT /mappings: Map an event field (JSON pointer) to a taxonomy node; how events become interests */
   putMappings: {
     path: Record<string, never>;
@@ -13049,7 +14404,7 @@ export interface AdminOperations {
     body: PutPreferencesDefinitionsRequest;
     response: PutPreferencesDefinitionsResponse;
   };
-  /** PUT /profiles/groups: Create or update a group: traits merge, members replace when given */
+  /** PUT /profiles/groups: Create or update a group: traits merge; `members` replaces the list, or `addMembers` / `removeMembers` change it (up to 5000 each per call; no total cap) */
   putProfilesGroups: {
     path: Record<string, never>;
     query: {
@@ -13061,7 +14416,7 @@ export interface AdminOperations {
     body: PutProfilesGroupsRequest;
     response: PutProfilesGroupsResponse;
   };
-  /** PUT /profiles/preferences: Set stated preferences (null clears a key); inference never overwrites them */
+  /** PUT /profiles/preferences: Set preferences (null clears a key): stated by default, or what a model inferred or the network supplied (`source`, `confidence`); a stated value always wins */
   putProfilesPreferences: {
     path: Record<string, never>;
     query: {
@@ -13075,7 +14430,7 @@ export interface AdminOperations {
     body: PutProfilesPreferencesRequest;
     response: PutProfilesPreferencesResponse;
   };
-  /** PUT /properties/{id}: Same as PATCH (kept for `net apply`) */
+  /** PUT /properties/{id}: Same as PATCH (kept for `bivrotha apply`) */
   putPropertiesById: {
     path: {
       id: string;
@@ -13177,7 +14532,7 @@ export interface AdminOperations {
     body: PutSourcesByIdRequest;
     response: PutSourcesByIdResponse;
   };
-  /** PUT /sso: Configure the organization's OIDC identity provider (any IdP; 409 sso_domain_in_use) */
+  /** PUT /sso: Configure the organization's OIDC or SAML 2.0 identity provider (409 sso_domain_in_use). SAML: SP metadata at /api/oauth/sso/saml/{orgId}/metadata, ACS at .../acs */
   putSso: {
     path: Record<string, never>;
     query: {
@@ -13210,6 +14565,28 @@ export interface AdminOperations {
     };
     body: PutWarehouseConnectionsByIdRequest;
     response: void;
+  };
+  /** PUT /warehouse/models/{id}: Replace a warehouse sync model; the watermark resets when the query, primary key or watermark column changes */
+  putWarehouseModelsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutWarehouseModelsByIdRequest;
+    response: PutWarehouseModelsByIdResponse;
+  };
+  /** PUT /webhooks/event-names: Switch the org's data webhook endpoints between audience_* (current) and the deprecated segment_* (legacy) event names */
+  putWebhooksEventNames: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutWebhooksEventNamesRequest;
+    response: PutWebhooksEventNamesResponse;
   };
 }
 
