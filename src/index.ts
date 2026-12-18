@@ -846,11 +846,15 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return this.#c.send("GET", `/v1/groups/${encodeURIComponent(groupId)}${qs}`);
   }
 
-  /** Profile changes after `after` (segment entered, interest crossed, score moved, ...). */
+  /**
+   * Profile changes after `after` (audience entered, interest crossed, score moved, ...).
+   * `names: "legacy"` returns the deprecated `segment_entered` / `segment_exited` kinds.
+   */
   changes(
-    opts: { after?: string; subject?: string; limit?: number } = {},
+    opts: { after?: string; subject?: string; limit?: number; names?: "current" | "legacy" } = {},
   ): Promise<{ changes: ProfileChange[]; next: string }> {
     const q = new URLSearchParams();
+    if (opts.names) q.set("names", opts.names);
     if (opts.after) q.set("after", opts.after);
     if (opts.subject) q.set("subject", opts.subject);
     if (opts.limit) q.set("limit", String(opts.limit));
@@ -1252,6 +1256,9 @@ export interface ProfileChange {
   kind:
     | "audience_entered"
     | "audience_exited"
+    /** Deprecated names, returned only with `names: "legacy"`. */
+    | "segment_entered"
+    | "segment_exited"
     | "interest_crossed"
     | "score_moved"
     | "preference_changed";
