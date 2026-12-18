@@ -9794,7 +9794,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetNetworkResponse;
   };
-  /** GET /network-insights/benchmarks: Niche cohort benchmarks computed in-house (DP quantiles, cohorts >= minCohort only) beside the org's own values: conversion_rate, events_per_subject, retention_30d. Each row's `cohort` is the niche root when that cohort is published, else `network`. 403 consent_required (with `consent`, `grant`, `docs`) until benchmark contribution is on. Quantiles shown scale with the contribution `tier` (NET-3); `nextTier` says what unlocks more */
+  /** GET /network-insights/benchmarks: Niche cohort benchmarks computed in-house (DP quantiles, cohorts >= minCohort only) beside the org's own values: conversion_rate, events_per_subject, retention_30d, order_value (mean conversion revenue in USD). Each row's `cohort` is the niche root when that cohort is published, else `network`. 403 consent_required (with `consent`, `grant`, `docs`) until benchmark contribution is on. Quantiles shown scale with the contribution `tier` (NET-3); `nextTier` says what unlocks more */
   getNetworkInsightsBenchmarks: {
     path: Record<string, never>;
     query: {
