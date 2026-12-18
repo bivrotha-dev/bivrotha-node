@@ -290,7 +290,7 @@ app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (re
 
 | Runtime                         | Status                                                                             |
 | ------------------------------- | ---------------------------------------------------------------------------------- |
-| Node.js 20.3+ (20, 22, 24)      | supported; full test suite in CI on each                                           |
+| Node.js 20.3+ (20, 22, 24)      | supported; all tests in CI on each                                           |
 | Bun 1.1+                        | supported; smoke test in CI (`test/runtime-smoke.mjs`)                             |
 | Deno 2                          | supported via `npm:@bivrotha/node`; smoke test in CI                               |
 | Cloudflare Workers (workerd)    | supported; pass `flushAt: 1` or call `ctx.waitUntil(bv.flush())`; smoke test in CI |
