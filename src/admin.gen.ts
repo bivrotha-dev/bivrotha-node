@@ -1202,10 +1202,25 @@ export type GetConsentPurposesResponse = {
   docs: string;
 };
 
+type ConsentCmp =
+  | "signed"
+  | "onetrust"
+  | "usercentrics"
+  | "didomi"
+  | "cookiebot"
+  | "consentmode"
+  | "gpp"
+  | "osano"
+  | "tcf"
+  | "termly"
+  | "cookieyes"
+  | "iubenda";
+
 export type GetConsentSettingsResponse = {
   orgId: string;
   propertyId: string | null;
   dataRegion: string;
+  cmp: ConsentCmp | null;
   regions: Array<{
     region: string;
     mode: "opt_in" | "opt_out";
@@ -1230,7 +1245,7 @@ export type GetConsentSettingsResponse = {
 export type PutConsentSettingsRequest = {
   orgId: string;
   propertyId?: string | null;
-  regions: Array<{
+  regions?: Array<{
     region: string;
     mode: "opt_in" | "opt_out";
     defaultPurposes: Array<string>;
@@ -1238,12 +1253,14 @@ export type PutConsentSettingsRequest = {
     honorDnt: boolean;
     verifyConsentRef: boolean;
   }>;
+  cmp?: ConsentCmp | null;
 };
 
 export type PutConsentSettingsResponse = {
   orgId: string;
   propertyId: string | null;
   dataRegion: string;
+  cmp: ConsentCmp | null;
   regions: Array<{
     region: string;
     mode: "opt_in" | "opt_out";
@@ -6508,7 +6525,31 @@ export type GetWarehouseRunsResponse = Array<{
   deadLettered: number;
 }>;
 
-export type EdgePurpose = string;
+export type EdgePurpose =
+  | "personalization"
+  | "analytics"
+  | "advertising"
+  | "recommendations"
+  | "measurement"
+  | "research"
+  | "security"
+  | "clean_room"
+  | "PURPOSE_PERSONALIZATION"
+  | "PURPOSE_ANALYTICS"
+  | "PURPOSE_ADVERTISING"
+  | "PURPOSE_RECOMMENDATIONS"
+  | "PURPOSE_MEASUREMENT"
+  | "PURPOSE_RESEARCH"
+  | "PURPOSE_SECURITY"
+  | "PURPOSE_CLEAN_ROOM"
+  | "personalisation"
+  | "personalize"
+  | "functional"
+  | "necessary"
+  | "ads"
+  | "marketing"
+  | "recommendation"
+  | "cleanroom";
 
 export type EdgeEnvelope = {
   /** Optional. Any UUID; v7 is stored as is, others map to a stable v7 (clientId in the receipt). */

@@ -11,18 +11,30 @@ export const PURPOSES = [
 ] as const;
 
 export type PurposeName = (typeof PURPOSES)[number];
-/** Either form is accepted everywhere: `"analytics"` or `"PURPOSE_ANALYTICS"` (CON-1). */
-export type Purpose = PurposeName | `PURPOSE_${Uppercase<PurposeName>}` | "personalisation";
+/** Aliases accepted everywhere (same set as the edge, the app and the browser SDK; C2). */
+const ALIASES = {
+  personalisation: "personalization",
+  personalize: "personalization",
+  functional: "security",
+  necessary: "security",
+  ads: "advertising",
+  marketing: "advertising",
+  recommendation: "recommendations",
+  cleanroom: "clean_room",
+} as const satisfies Record<string, PurposeName>;
 
-const ALIASES: Record<string, PurposeName> = { personalisation: "personalization" };
+export type PurposeAlias = keyof typeof ALIASES;
+/** Either form is accepted everywhere: `"analytics"` or `"PURPOSE_ANALYTICS"` (CON-1). */
+export type Purpose = PurposeName | `PURPOSE_${Uppercase<PurposeName>}` | PurposeAlias;
 
 /** Short form of any accepted spelling, or undefined when it is not a known purpose. */
 export function purposeName(p: string): PurposeName | undefined {
   const k = p
     .trim()
     .replace(/^PURPOSE_/i, "")
-    .toLowerCase();
-  const name = ALIASES[k] ?? k;
+    .toLowerCase()
+    .replaceAll("-", "_");
+  const name: string = (ALIASES as Record<string, string>)[k] ?? k;
   return (PURPOSES as readonly string[]).includes(name) ? (name as PurposeName) : undefined;
 }
 
