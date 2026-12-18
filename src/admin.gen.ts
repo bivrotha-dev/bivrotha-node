@@ -226,6 +226,33 @@ export type GetAnalyticsAttributionResponse = {
   }>;
 };
 
+export type GetAnalyticsContentResponse = {
+  from: string;
+  to: string;
+  event: string;
+  contentKey: string;
+  segments: Array<{
+    segmentId: string | null;
+    items: Array<{
+      content: string;
+      clicks: number;
+      people: number;
+      stitched: number;
+      conversions: number;
+      conversionRate: number | null;
+    }>;
+  }>;
+  rows: Array<{
+    content: string;
+    clicks: number;
+    people: number;
+    stitched: number;
+    conversions: number;
+    conversionRate: number | null;
+    segment: string;
+  }>;
+};
+
 export type GetAnalyticsReportsResponse = Array<{
   id: string;
   name: string;
@@ -243,7 +270,7 @@ export type PostAnalyticsReportsRequest = {
       [key: string]: unknown;
     };
   } | {
-    kind: "series" | "funnel" | "retention" | "breakdown" | "paths" | "time-to-convert" | "ltv" | "attribution";
+    kind: "series" | "funnel" | "retention" | "breakdown" | "paths" | "time-to-convert" | "ltv" | "attribution" | "content";
     params: {
       [key: string]: string;
     };
@@ -257,14 +284,6 @@ export type PostAnalyticsReportsRequest = {
       to: string;
     } | {
       kind: "webhook";
-      url: string;
-    } | {
-      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
-      kind: "slack";
-      url: string;
-    } | {
-      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
-      kind: "discord";
       url: string;
     }>;
   } | null;
@@ -294,7 +313,7 @@ export type PatchAnalyticsReportsByIdRequest = {
       [key: string]: unknown;
     };
   } | {
-    kind: "series" | "funnel" | "retention" | "breakdown" | "paths" | "time-to-convert" | "ltv" | "attribution";
+    kind: "series" | "funnel" | "retention" | "breakdown" | "paths" | "time-to-convert" | "ltv" | "attribution" | "content";
     params: {
       [key: string]: string;
     };
@@ -308,14 +327,6 @@ export type PatchAnalyticsReportsByIdRequest = {
       to: string;
     } | {
       kind: "webhook";
-      url: string;
-    } | {
-      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
-      kind: "slack";
-      url: string;
-    } | {
-      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
-      kind: "discord";
       url: string;
     }>;
   } | null;
@@ -381,14 +392,6 @@ export type PostAnalyticsMonitorsRequest = {
     to: string;
   } | {
     kind: "webhook";
-    url: string;
-  } | {
-    /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
-    kind: "slack";
-    url: string;
-  } | {
-    /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
-    kind: "discord";
     url: string;
   }>;
 };
@@ -7107,6 +7110,7 @@ export const ADMIN_OPERATIONS = {
   getAgentsMe: ["GET", "/agents/me"],
   getAnalyticsAttribution: ["GET", "/analytics/attribution"],
   getAnalyticsBreakdown: ["GET", "/analytics/breakdown"],
+  getAnalyticsContent: ["GET", "/analytics/content"],
   getAnalyticsEvents: ["GET", "/analytics/events"],
   getAnalyticsFunnel: ["GET", "/analytics/funnel"],
   getAnalyticsLtv: ["GET", "/analytics/ltv"],
@@ -8631,6 +8635,41 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetAnalyticsAttributionResponse;
+  };
+  /** GET /analytics/content: Best-performing content by audience: clicks per content item (e.g. post_id), stitched to the site visitor through click_ref (?bv_ref= on the landing URL), with conversions */
+  getAnalyticsContent: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+      /** Click event carrying the content key */
+      event?: string;
+      /** Attribute naming the content item */
+      contentKey?: string;
+      /** Event the stitched visitor does within windowSeconds */
+      conversion?: string;
+      /** Conversion window after the click */
+      windowSeconds?: number;
+      /** Comma-separated audience ids (default: every audience) */
+      segments?: string;
+      propertyId?: string;
+      from?: string;
+      to?: string;
+      /** csv returns text/csv instead of JSON */
+      format?: "json" | "csv";
+    };
+    body?: undefined;
+    response: GetAnalyticsContentResponse;
   };
   /** GET /analytics/breakdown: Count or uniques of events grouped by one dimension (country, utm_source, attr.<key>, trait.<key>, flag.<key>, segment ...) */
   getAnalyticsBreakdown: {
