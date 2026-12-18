@@ -619,6 +619,19 @@ export type PostAudiencesRecommendRequest = {
   segmentId?: string;
   /** Re-rank mode: rank only these ids (unknown ids are returned with no fields). */
   candidateIds?: Array<string>;
+  /** Re-rank mode with attributes: matched against stated preferences and interests; ids join candidateIds; omitted fields come from the stored catalog. */
+  candidates?: Array<{
+    id: string;
+    brand?: string;
+    size?: string | number;
+    category?: string;
+    price?: number | {
+      amount: number;
+      currency?: string;
+    };
+    currency?: string;
+    [key: string]: unknown;
+  }>;
   seenIds?: Array<string>;
   filters?: {
     priceMin?: number;
@@ -681,6 +694,11 @@ export type PostAudiencesRecommendResponse = {
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
+  /** Re-rank mode: candidates you sent that were left out, and why. */
+  removed?: Array<{
+    id: string;
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+  }>;
   items: Array<{
     id: string;
     title: string;
@@ -7027,6 +7045,19 @@ export type PostRecommendRequest = {
   segmentId?: string;
   /** Re-rank mode: rank only these ids (unknown ids are returned with no fields). */
   candidateIds?: Array<string>;
+  /** Re-rank mode with attributes: matched against stated preferences and interests; ids join candidateIds; omitted fields come from the stored catalog. */
+  candidates?: Array<{
+    id: string;
+    brand?: string;
+    size?: string | number;
+    category?: string;
+    price?: number | {
+      amount: number;
+      currency?: string;
+    };
+    currency?: string;
+    [key: string]: unknown;
+  }>;
   seenIds?: Array<string>;
   filters?: {
     priceMin?: number;
@@ -7083,6 +7114,11 @@ export type PostRecommendResponse = {
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
+  /** Re-rank mode: candidates you sent that were left out, and why. */
+  removed?: Array<{
+    id: string;
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+  }>;
   items: Array<{
     id: string;
     title: string;
@@ -8242,6 +8278,20 @@ export type EdgeRecommendRequest = {
   segmentId?: string;
   /** Re-rank mode: rank only these ids (search results, a digest's picks). */
   candidateIds?: Array<string>;
+  /** Re-rank mode with attributes: candidate items whose brand, size, category and other attributes are matched against the subject's stated preferences and interests. Their ids join candidateIds. A field you omit is filled from the stored catalog when the item is there. */
+  candidates?: Array<{
+    id: string;
+    brand?: string;
+    size?: string | number;
+    category?: string;
+    /** A number in the item's currency, or money {amount, currency}. */
+    price?: number | {
+      amount: number;
+      currency?: string;
+    };
+    currency?: string;
+    [key: string]: unknown;
+  }>;
   /** Excluded, and the seed for co-visitation. */
   seenIds?: Array<string>;
   filters?: EdgeRecommendFilters;
@@ -8349,6 +8399,11 @@ export type EdgeRecommendResponse = {
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
+  /** Re-rank mode: candidates you sent that were left out, and why (seen, viewed, purchased, hidden, excluded, filtered). */
+  removed?: Array<{
+    id: string;
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+  }>;
   items: Array<{
     id: string;
     /** Repeats id. */

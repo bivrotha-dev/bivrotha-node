@@ -1459,6 +1459,16 @@ export interface RecommendRequest {
   segmentId?: string;
   /** Re-rank mode: rank only these ids (search results, an email's candidates). */
   candidateIds?: string[];
+  /** Re-rank with attributes: brand, size, category, price (number or {amount, currency}) and any other attribute. */
+  candidates?: Array<{
+    id: string;
+    brand?: string;
+    size?: string | number;
+    category?: string;
+    price?: number | { amount: number; currency?: string };
+    currency?: string;
+    [attr: string]: unknown;
+  }>;
   seenIds?: string[];
   filters?: {
     priceMin?: number;
@@ -1525,6 +1535,11 @@ export interface RecommendResponse {
     | "engine_unavailable"
     | "empty_catalog";
   personalized: boolean;
+  /** Re-rank mode: candidates you sent that were left out, and why. */
+  removed?: Array<{
+    id: string;
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+  }>;
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
