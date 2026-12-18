@@ -9525,7 +9525,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetIdentityDebugResponse;
   };
-  /** GET /identity/external: Resolve an external tool's user id to its subject (namespace + externalId), list a person's tool ids (subject), or list a namespace (SUITE-11) */
+  /** GET /identity/external: Resolve an external tool's user id to its subject (namespace + externalId), list a person's tool ids (subject), or list a namespace */
   getIdentityExternal: {
     path: Record<string, never>;
     query: {
