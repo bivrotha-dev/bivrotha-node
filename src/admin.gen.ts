@@ -4993,7 +4993,7 @@ export type GetLookalikeResponse = {
   };
   index: {
     scope: "site" | "network";
-    status: "none" | "queued" | "building" | "ready" | "storage_capped";
+    status: "none" | "queued" | "building" | "ready" | "storage_capped" | "failed";
     schema: string;
     rows: number;
     /** indexed / eligible profiles */
@@ -5100,7 +5100,7 @@ export type DeleteLookalikeSeedsByIdResponse = {
 
 export type GetLookalikeIndexResponse = {
   scope: "site" | "network";
-  status: "none" | "queued" | "building" | "ready" | "storage_capped";
+  status: "none" | "queued" | "building" | "ready" | "storage_capped" | "failed";
   schema: string;
   rows: number;
   /** indexed / eligible profiles */
@@ -5116,7 +5116,7 @@ export type GetLookalikeIndexResponse = {
 
 export type PostLookalikeRebuildResponse = {
   scope: "site" | "network";
-  status: "none" | "queued" | "building" | "ready" | "storage_capped";
+  status: "none" | "queued" | "building" | "ready" | "storage_capped" | "failed";
   schema: string;
   rows: number;
   /** indexed / eligible profiles */
@@ -5213,6 +5213,7 @@ export type PostLookalikeQueryRequest = {
   scope: "site" | "network" | "auto";
   outcomes?: Array<"conversion" | "aov" | "revenue" | "ltv_band" | "categories" | "brands" | "sizes" | "next_items" | "discount_responsiveness" | "return_rate" | "churn_risk" | "channel_preference" | "best_send_hour" | "segment_rates">;
   explain: boolean;
+  explainSensitive: boolean;
 };
 
 export type PostLookalikeQueryResponse = {
@@ -8504,7 +8505,7 @@ export type PostPropertiesByIdPublicKeyRotateResponse = {
 
 export type GetRolesResponse = {
   permissions: Array<{
-    id: "org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read";
+    id: "org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read" | "profiles.read_sensitive";
     description: string;
   }>;
   roles: Array<{
@@ -8512,7 +8513,7 @@ export type GetRolesResponse = {
     name: string;
     builtIn: boolean;
     description?: string;
-    permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read">;
+    permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read" | "profiles.read_sensitive">;
   }>;
 };
 
@@ -8521,14 +8522,14 @@ export type GetRolesByNameResponse = {
   name: string;
   builtIn: boolean;
   description?: string;
-  permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read">;
+  permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read" | "profiles.read_sensitive">;
 };
 
 export type PostRolesRequest = {
   orgId?: string;
   name: string;
   description?: string;
-  permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read">;
+  permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read" | "profiles.read_sensitive">;
 };
 
 export type PostRolesResponse = {
@@ -8536,7 +8537,7 @@ export type PostRolesResponse = {
   name: string;
   builtIn: boolean;
   description?: string;
-  permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read">;
+  permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read" | "profiles.read_sensitive">;
 };
 
 export type GetAuditResponse = {
