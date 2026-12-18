@@ -6448,7 +6448,7 @@ export type DeleteSsoResponse = {
 export type GetWarehouseModelsResponse = Array<{
   propertyId: string;
   name: string;
-  driver: "postgres" | "mysql" | "bigquery";
+  driver: "postgres" | "mysql" | "bigquery" | "snowflake" | "databricks";
   connectionId?: string;
   dsnEnv?: string;
   query: string;
@@ -6471,7 +6471,7 @@ export type GetWarehouseModelsResponse = Array<{
 export type PostWarehouseModelsRequest = {
   propertyId: string;
   name: string;
-  driver: "postgres" | "mysql" | "bigquery";
+  driver: "postgres" | "mysql" | "bigquery" | "snowflake" | "databricks";
   connectionId?: string;
   dsnEnv?: string;
   query: string;
