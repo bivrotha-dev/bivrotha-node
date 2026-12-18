@@ -2876,6 +2876,17 @@ export type GetExperimentsByIdResultsResponse = {
     guardrails: {
       [key: string]: number;
     };
+    /** currency -> net revenue (decimal string) after first exposure */
+    revenue?: {
+      [key: string]: string;
+    };
+    /** revenue per exposed subject per currency, lift against the control */
+    revenue_by_currency: Array<{
+      currency: string;
+      total: string;
+      per_exposed: number;
+      lift: number | null;
+    }>;
     bayes: {
       rateControl: number;
       rateVariant: number;
