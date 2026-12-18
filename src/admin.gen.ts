@@ -4383,7 +4383,7 @@ export type PutJourneysSettingsResponse = {
 
 export type GetLabelsResponse = {
   items: Array<{
-    kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations";
+    kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations" | "properties" | "api-keys" | "computed-traits" | "warehouse-connections" | "warehouse-exports" | "alert-channels" | "custom-hostnames" | "retention-policies" | "sdk-configs";
     id: string;
     name: string | null;
     description: string | null;
@@ -4394,7 +4394,7 @@ export type GetLabelsResponse = {
 };
 
 export type GetLabelsByKindByIdResponse = {
-  kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations";
+  kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations" | "properties" | "api-keys" | "computed-traits" | "warehouse-connections" | "warehouse-exports" | "alert-channels" | "custom-hostnames" | "retention-policies" | "sdk-configs";
   id: string;
   name: string | null;
   description: string | null;
@@ -4405,6 +4405,8 @@ export type GetLabelsByKindByIdResponse = {
 
 export type PatchLabelsByKindByIdRequest = {
   orgId?: string;
+  /** human name; only kinds without their own rename (flags, connectors, properties, api-keys, alert-channels) */
+  name?: string | null;
   description?: string | null;
   /** free-form key/value labels, e.g. {"team":"growth"} */
   labels?: {
@@ -4413,7 +4415,7 @@ export type PatchLabelsByKindByIdRequest = {
 };
 
 export type PatchLabelsByKindByIdResponse = {
-  kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations";
+  kind: "audiences" | "flags" | "schemas" | "webhooks" | "journeys" | "catalogs" | "destinations" | "connectors" | "predictions" | "monitors" | "reports" | "experiments" | "transformations" | "properties" | "api-keys" | "computed-traits" | "warehouse-connections" | "warehouse-exports" | "alert-channels" | "custom-hostnames" | "retention-policies" | "sdk-configs";
   id: string;
   name: string | null;
   description: string | null;
@@ -12911,7 +12913,7 @@ export interface AdminOperations {
     body: PatchKeysByIdRequest;
     response: PatchKeysByIdResponse;
   };
-  /** PATCH /labels/{kind}/{id}: Set the description and/or replace the labels of one resource */
+  /** PATCH /labels/{kind}/{id}: Set the name (flags, connectors, properties, api-keys, alert-channels), the description and/or replace the labels of one resource; api-keys need keys.manage */
   patchLabelsByKindById: {
     path: {
       kind: string;
