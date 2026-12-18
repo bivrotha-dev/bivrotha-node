@@ -202,14 +202,27 @@ describe("client", () => {
     expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual(body);
   });
 
-  it("alias links an anonymous id to an account", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
-    await mk(f).alias("anon-1", "acct-1");
-    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/identify");
-    expect(body(f.mock.calls[0]).subject).toEqual({
-      propertyIdScoped: "anon-1",
-      accountId: "acct-1",
-    });
+  it("alias posts to /v1/alias and returns the merge result (ID-2)", async () => {
+    const r = { profileId: "p1", merged: true, accountWasKnown: true, eventsMoved: 18 };
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(r));
+    expect(await mk(f).alias("anon-1", "acct-1")).toEqual(r);
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/alias");
+    expect(body(f.mock.calls[0])).toEqual({ anonymousId: "anon-1", accountId: "acct-1" });
+  });
+
+  it("alias resolves null without consent and sends nothing", async () => {
+    const f = vi.fn<typeof fetch>();
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
+    expect(await c.alias("anon-1", "acct-1")).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("events.get returns the edge's {event, clientId, requestId} shape (P0-3)", async () => {
+    const res = { event: { id: "e1", status: "quarantined", reason: "bot" }, requestId: "r" };
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(res));
+    const fate = await mk(f).events.get("e1");
+    expect(fate.event.status).toBe("quarantined");
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/events/e1");
   });
 
   it("features and profile build the query with the short purpose", async () => {

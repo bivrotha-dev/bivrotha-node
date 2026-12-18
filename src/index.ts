@@ -496,6 +496,27 @@ export interface RevokeResult {
   changeId: string;
 }
 
+/** Result of alias (POST /v1/alias). */
+export interface AliasResult {
+  profileId: string;
+  merged: boolean;
+  accountWasKnown: boolean;
+  eventsMoved: number;
+}
+
+/** One event's fate, as GET /v1/events/{id} and GET /v1/events return it. */
+export interface EventFate {
+  id: string;
+  status: string;
+  reason?: string;
+  detail?: string[];
+  propertyId?: string;
+  eventName?: string;
+  receivedAt?: string;
+  occurredAt?: string;
+  [k: string]: unknown;
+}
+
 /** Result of importEvents; skipped = events whose purpose is not in this client's consent. */
 export interface ImportResult {
   accepted: number;
@@ -713,15 +734,18 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return this.#direct("/v1/identify", "identify", traits ?? {}, subject, this.#opts(opts), ids);
   }
 
-  /** Joins an anonymous id to an account at login (ID-2). */
-  alias(anonymousId: string, accountId: string, opts?: Purpose | SendOptions): Promise<boolean> {
-    return this.#direct(
-      "/v1/identify",
-      "identify",
-      {},
-      { anonymousId, accountId },
-      this.#opts(opts),
-    );
+  /**
+   * Joins an anonymous id to an account at login (ID-2) via POST /v1/alias and says what happened.
+   * Resolves null when the purpose is not consented or the client is disabled. The edge answers
+   * 409 identity_conflict on a shared-device clash (thrown as an error).
+   */
+  async alias(
+    anonymousId: string,
+    accountId: string,
+    opts?: Purpose | SendOptions,
+  ): Promise<AliasResult | null> {
+    if (!this.allowed(this.#opts(opts).purpose) || this.#c.o.disabled) return null;
+    return this.#c.send<AliasResult>("POST", "/v1/alias", { anonymousId, accountId });
   }
 
   /** Sets traits on a subject's profile. */
@@ -1078,7 +1102,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
     /** An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). */
     get: (
       eventId: string,
-    ): Promise<{ eventId: string; status: string; reason?: string; [k: string]: unknown }> =>
+    ): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
       this.#c.send("GET", `/v1/events/${encodeURIComponent(eventId)}`),
     /**
      * Newest events of the property in any lane, by status and subject (P0-3): for checking that
@@ -1098,7 +1122,8 @@ export class Bivrotha<E extends EventMap = EventMap> {
         limit?: number;
       } = {},
     ): Promise<{
-      events: { id: string; status: string; reason?: string; [k: string]: unknown }[];
+      events: EventFate[];
+      requestId?: string;
     }> => {
       const q = new URLSearchParams();
       if (opts.status) q.set("status", opts.status);

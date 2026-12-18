@@ -129,7 +129,7 @@ await visitor.flush();
 
 // Identity
 await visitor.identify({ accountId: "u_1", contact: { email: "A@B.co" }, traits: { plan: "pro" } });
-await visitor.alias(anonymousId, "u_1"); // at login
+const linked = await visitor.alias(anonymousId, "u_1"); // at login: { profileId, merged, ... }
 await visitor.traits({ accountId: "u_1" }, { stores: 3 });
 await visitor.group("store_9", { plan: "team" }, { accountId: "u_1" });
 
@@ -142,7 +142,7 @@ const profile = await bv.profile("u_1", {
 const feats = await bv.features("u_1", ["interest.*"], { purpose: "personalization" });
 const { member, since } = await bv.segments.isMember("vip", "u_1");
 const { items } = await bv.recommend({ subject: "u_1", candidateIds: ["i1", "i2"], limit: 10 });
-const fate = await bv.events.get(eventId); // accepted / quarantined / dropped
+const { event } = await bv.events.get(eventId); // event.status: queued / stored / quarantined …
 
 // Preferences (stated values; inference never overwrites them)
 await visitor.preferences.set("u_1", { size: "M", brands: ["acme"] });
