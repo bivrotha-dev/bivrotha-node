@@ -5073,7 +5073,7 @@ export type GetLookalikeSeedsResponse = Array<{
 }>;
 
 export type PostLookalikeSeedsRequest = {
-  id: string;
+  id?: string;
   name: string;
   source: "segment" | "audience" | "list" | "predicate";
   ref: string | {
@@ -12861,7 +12861,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetLookalikeIndexResponse;
   };
-  /** GET /lookalike/seeds: Seeds (incl. built-in best_customers) with size and percentile histogram */
+  /** GET /lookalike/seeds: Seeds (incl. built-in best_customers) with size and similarity histogram */
   getLookalikeSeeds: {
     path: Record<string, never>;
     query: {
