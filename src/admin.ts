@@ -192,7 +192,12 @@ export class Admin {
       this.request<IssuedKey>("POST", `/keys/${encodeURIComponent(id)}/rotate`, { query: o }),
     /** Rotate a property's public bvp_ key; the old one keeps working for overlapHours (default 24). */
     rotatePublic: (propertyId: string, o: { overlapHours?: number } = {}) =>
-      this.request<{ publicKey: string; previousKeyValidUntil?: string | null }>(
+      this.request<{
+        publicKey: string;
+        previousKey?: { publicKey: string; validUntil: string } | null;
+        /** @deprecated use previousKey.validUntil */
+        previousKeyValidUntil?: string | null;
+      }>(
         "POST",
         `/properties/${encodeURIComponent(propertyId)}/public-key/rotate`,
         { query: o },

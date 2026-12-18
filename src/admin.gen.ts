@@ -6801,6 +6801,8 @@ export type PostTokensResponse = {
 export type PostPropertiesByIdPublicKeyRotateResponse = {
   propertyId: string;
   publicKey: string;
+  previousKey: { publicKey: string; validUntil: string } | null;
+  /** @deprecated Deprecated alias of previousKey.validUntil */
   previousKeyValidUntil: string | null;
 };
 
