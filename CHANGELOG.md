@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Breaking: `alias()` calls `POST /v1/alias` and resolves `{ profileId, merged, accountWasKnown,
+  eventsMoved }` (`AliasResult`), or `null` without consent; it used to post to `/v1/identify`.
+- Fix: `events.get()` is typed as the edge answers, `{ event: EventFate, clientId?, requestId }`
+  (it was typed `{ eventId, status }`, so `.status` read undefined). `events.list()` uses `EventFate`.
 - `catalog.upsert(items, { catalog, mode })` on the edge client: writes recommendation catalog items with the server key (`managementUrl`, chunks of 1000).
 - Admin: `sources`, `destinations`, `journeys`, `predictions`, `connectors`, `transformations`, `consentSettings`, `sdkConfig`.
 - `@bivrotha/node/admin-gen`: the generated client (`callAdmin`), checked against the app document by the monorepo gate.
