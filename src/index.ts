@@ -14,12 +14,12 @@ export type PreferenceSource = {
 };
 
 export type { RemoteConfig } from "./config.js";
+export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 export * from "./flags.js";
-export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 export { type Money, money } from "./money.js";
+export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
 export { BivrothaError, type FieldError };
-export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 
 export const SDK_VERSION = "0.2.0";
 
@@ -210,9 +210,8 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const unref = (t: unknown) => (t as { unref?: () => void } | undefined)?.unref?.();
 const env = (k: string): string | undefined => {
   try {
-    return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[
-      k
-    ];
+    return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+      ?.env?.[k];
   } catch {
     return undefined; // Deno without --allow-env throws on env reads
   }
@@ -1173,9 +1172,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
 
   readonly events = {
     /** An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). */
-    get: (
-      eventId: string,
-    ): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
+    get: (eventId: string): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
       this.#c.send("GET", `/v1/events/${encodeURIComponent(eventId)}`),
     /**
      * Newest events of the property in any lane, by status and subject (P0-3): for checking that

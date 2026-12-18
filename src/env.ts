@@ -4,9 +4,8 @@
  */
 const read = (k: string): string | undefined => {
   try {
-    return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[
-      k
-    ];
+    return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+      ?.env?.[k];
   } catch {
     return undefined; // Deno without --allow-env throws on env reads
   }
