@@ -4455,6 +4455,8 @@ export type GetCollaborationsByIdRunsResponse = Array<{
   engineRunId: string | null;
   status: string;
   budgetUsed: number;
+  overlapCount: number | null;
+  jointAudienceId: string | null;
   createdAt: string;
 }>;
 
@@ -4465,6 +4467,8 @@ export type PostCollaborationsByIdRunsResponse = {
   engineRunId: string | null;
   status: string;
   budgetUsed: number;
+  overlapCount: number | null;
+  jointAudienceId: string | null;
   createdAt: string;
 };
 
