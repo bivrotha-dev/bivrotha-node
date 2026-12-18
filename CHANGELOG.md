@@ -5,9 +5,9 @@
 - `catalog.upsert(items, { catalog, mode })` on the edge client: writes recommendation catalog items with the server key (`managementUrl`, chunks of 1000).
 - Admin: `sources`, `destinations`, `journeys`, `predictions`, `connectors`, `transformations`, `consentSettings`, `sdkConfig`.
 - `@bivrotha/node/admin-gen`: the generated client (`callAdmin`), checked against the app document by the monorepo gate.
-- CI runs the suite on Node 20, 22 and 24, and a smoke test on Node 20.3, Bun, Deno, workerd and an edge runtime.
+- CI runs the tests on Node 20, 22 and 24, and a smoke test on Node 20.3, Bun, Deno, workerd and an edge runtime.
 - `scripts/gen-admin.mjs` (`npm run gen:admin`) generates `src/admin.gen.ts` from the app OpenAPI document: schema types, `ADMIN_OPERATIONS` and a typed `callAdmin`.
-- Runs the shared server conformance suite (`conformance.json`).
+- Runs the shared server conformance tests (`conformance.json`).
 
 ## 0.2.0 (2026-12-17)
 
