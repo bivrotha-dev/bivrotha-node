@@ -6257,6 +6257,7 @@ export type PutCatalogsItemsRequest = {
     };
   }>;
   mode: "upsert" | "replace";
+  replaceId?: string;
 };
 
 export type PutCatalogsItemsResponse = {
@@ -6264,6 +6265,8 @@ export type PutCatalogsItemsResponse = {
   upserted: number;
   autoMapped: number;
   deleted?: number;
+  replaceId?: string;
+  staged?: number;
 };
 
 export type DeleteCatalogsItemsRequest = {
@@ -6359,6 +6362,33 @@ export type PostCatalogsFeedsResponse = {
   lastItems: number | null;
   createdAt: string | null;
   hookToken: string;
+};
+
+export type PostCatalogsItemsReplaceRequest = {
+  catalog: string;
+};
+
+export type PostCatalogsItemsReplaceResponse = {
+  replaceId: string;
+  catalog: string;
+  expiresAt: string;
+};
+
+export type DeleteCatalogsItemsReplaceResponse = {
+  replaceId: string;
+  aborted: boolean;
+};
+
+export type PostCatalogsItemsReplaceCommitRequest = {
+  catalog: string;
+  replaceId: string;
+};
+
+export type PostCatalogsItemsReplaceCommitResponse = {
+  catalog: string;
+  replaceId: string;
+  deleted: number;
+  kept: number;
 };
 
 export type PostCatalogsFeedsRunResponse = {
@@ -6926,7 +6956,7 @@ export type GetWarehouseModelsResponse = Array<{
     accountColumn?: string;
     timeColumn?: string;
     eventPrefix?: string;
-    purposes?: Array<string>;
+    purposes?: Array<"personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room">;
     catalog?: string;
   };
   id: string;
@@ -6949,7 +6979,7 @@ export type PostWarehouseModelsRequest = {
     accountColumn?: string;
     timeColumn?: string;
     eventPrefix?: string;
-    purposes?: Array<string>;
+    purposes?: Array<"personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | string>;
     catalog?: string;
   };
 };
@@ -7293,6 +7323,7 @@ export const ADMIN_OPERATIONS = {
   deleteCatalogs: ["DELETE", "/catalogs"],
   deleteCatalogsFeeds: ["DELETE", "/catalogs/feeds"],
   deleteCatalogsItems: ["DELETE", "/catalogs/items"],
+  deleteCatalogsItemsReplace: ["DELETE", "/catalogs/items/replace"],
   deleteCatalogsSlots: ["DELETE", "/catalogs/slots"],
   deleteComputedTraits: ["DELETE", "/computed-traits"],
   deleteConnectorsByConnectorBySourceKey: ["DELETE", "/connectors/{connector}/{sourceKey}"],
@@ -7593,6 +7624,8 @@ export const ADMIN_OPERATIONS = {
   postCatalogsFeeds: ["POST", "/catalogs/feeds"],
   postCatalogsFeedsHook: ["POST", "/catalogs/feeds/hook"],
   postCatalogsFeedsRun: ["POST", "/catalogs/feeds/run"],
+  postCatalogsItemsReplace: ["POST", "/catalogs/items/replace"],
+  postCatalogsItemsReplaceCommit: ["POST", "/catalogs/items/replace/commit"],
   postCollaborations: ["POST", "/collaborations"],
   postCollaborationsByIdDecision: ["POST", "/collaborations/{id}/decision"],
   postCollaborationsByIdRuns: ["POST", "/collaborations/{id}/runs"],
@@ -7804,6 +7837,18 @@ export interface AdminOperations {
     };
     body: DeleteCatalogsItemsRequest;
     response: DeleteCatalogsItemsResponse;
+  };
+  /** DELETE /catalogs/items/replace: Abort a replace session (?replaceId=); no item is deleted */
+  deleteCatalogsItemsReplace: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      replaceId?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteCatalogsItemsReplaceResponse;
   };
   /** DELETE /catalogs/slots: Delete a slot (?name=) */
   deleteCatalogsSlots: {
@@ -11917,6 +11962,28 @@ export interface AdminOperations {
     body?: undefined;
     response: PostCatalogsFeedsRunResponse;
   };
+  /** POST /catalogs/items/replace: Open a multi-request replace: PUT /catalogs/items {mode: replace, replaceId} any number of times, then commit. Uncommitted sessions expire after 24 hours and delete nothing */
+  postCatalogsItemsReplace: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostCatalogsItemsReplaceRequest;
+    response: PostCatalogsItemsReplaceResponse;
+  };
+  /** POST /catalogs/items/replace/commit: Commit a replace session: delete the catalog's items no request of it sent */
+  postCatalogsItemsReplaceCommit: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostCatalogsItemsReplaceCommitRequest;
+    response: PostCatalogsItemsReplaceCommitResponse;
+  };
   /** POST /collaborations: Propose a collaboration: parties, purpose, agreed fields, window (expiry), output template, k floor (>= 50). The proposer's approval is implied. 409 for a party on the proposer's blocked sites */
   postCollaborations: {
     path: Record<string, never>;
@@ -12747,7 +12814,7 @@ export interface AdminOperations {
     body: PutCatalogsRequest;
     response: PutCatalogsResponse;
   };
-  /** PUT /catalogs/items: Upsert 1-1000 items (taxonomy auto-mapped unless sent); mode replace deletes items not sent */
+  /** PUT /catalogs/items: Upsert 1-1000 items (taxonomy auto-mapped unless sent); mode replace deletes items not sent, or with replaceId stages them in a multi-request replace */
   putCatalogsItems: {
     path: Record<string, never>;
     query: {

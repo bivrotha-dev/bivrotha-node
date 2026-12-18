@@ -241,7 +241,9 @@ await admin.request("GET", "/journeys");    // any other route
 
 Catalog writes also work from the edge client with its server key:
 `await bv.catalog.upsert(items, { catalog: "shop" })` (PUT `/api/v1/catalogs/items` on
-`managementUrl`, default `https://app.bivrotha.com`, in chunks of 1000).
+`managementUrl`, default `https://app.bivrotha.com`, in chunks of 1000). With
+`{ mode: "replace" }` the items not sent are deleted; more than 1000 items go through a replace
+session (begin, chunks, commit), so nothing is deleted until every chunk is in.
 
 Base URL `https://app.bivrotha.com`, paths under `/api/v1`, bearer token from `net login` or a CI token.
 
