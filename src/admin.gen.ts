@@ -6329,6 +6329,11 @@ export type GetProfilesResponse = {
   };
   /** provenance of every computed value; freshness is asOf (NET-6) */
   computedSource?: "first_party";
+  /** groups this subject belongs to (server and tenant reads only) */
+  groups?: Array<{
+    groupId: string;
+    role: string;
+  }>;
 };
 
 export type GetProfilesPanelResponse = {
@@ -6495,6 +6500,11 @@ export type PostProfilesLookupResponse = {
     };
     /** provenance of every computed value; freshness is asOf (NET-6) */
     computedSource?: "first_party";
+    /** groups this subject belongs to (server and tenant reads only) */
+    groups?: Array<{
+      groupId: string;
+      role: string;
+    }>;
   } | {
     subject: string;
     error: string;
@@ -6635,6 +6645,11 @@ export type GetProfilesExportResponse = {
     };
     /** provenance of every computed value; freshness is asOf (NET-6) */
     computedSource?: "first_party";
+    /** groups this subject belongs to (server and tenant reads only) */
+    groups?: Array<{
+      groupId: string;
+      role: string;
+    }>;
   }>;
   next: string | null;
 };
@@ -6790,6 +6805,22 @@ export type PutProfilesGroupsRequest = {
 export type PutProfilesGroupsResponse = {
   groupId: string;
   ok: boolean;
+};
+
+export type DeleteProfilesGroupsResponse = {
+  groupId: string;
+  deleted: boolean;
+};
+
+export type GetProfilesGroupsListResponse = {
+  groups: Array<{
+    groupId: string;
+    kind: string;
+    members: number;
+    /** RFC 3339 UTC timestamp */
+    updatedAt: string;
+  }>;
+  next: string | null;
 };
 
 export type GetPreferencesDefinitionsResponse = {
@@ -8527,6 +8558,7 @@ export const ADMIN_OPERATIONS = {
   deletePredictions: ["DELETE", "/predictions"],
   deletePredictionsByName: ["DELETE", "/predictions/{name}"],
   deletePreferencesDefinitions: ["DELETE", "/preferences/definitions"],
+  deleteProfilesGroups: ["DELETE", "/profiles/groups"],
   deleteProfilesPreferences: ["DELETE", "/profiles/preferences"],
   deletePropertiesById: ["DELETE", "/properties/{id}"],
   deleteRetention: ["DELETE", "/retention"],
@@ -8556,6 +8588,7 @@ export const ADMIN_OPERATIONS = {
   edgeCompatIngest: ["POST", "/v1/compat/{kind}"],
   edgeCreateDestination: ["POST", "/v1/destinations"],
   edgeDeleteDestination: ["DELETE", "/v1/destinations/{id}"],
+  edgeDeleteGroup: ["DELETE", "/v1/groups/{group}"],
   edgeDeletePreferences: ["DELETE", "/v1/profiles/{subject}/preferences"],
   edgeGetConsent: ["GET", "/v1/consent/{subject}"],
   edgeGetEvent: ["GET", "/v1/events/{id}"],
@@ -8577,6 +8610,7 @@ export const ADMIN_OPERATIONS = {
   edgeListDestinationDeliveries: ["GET", "/v1/destinations/{id}/deliveries"],
   edgeListDestinations: ["GET", "/v1/destinations"],
   edgeListEvents: ["GET", "/v1/events"],
+  edgeListGroups: ["GET", "/v1/groups"],
   edgeListInAppMessages: ["GET", "/v1/profiles/{subject}/messages"],
   edgeLookupProfile: ["POST", "/v1/profiles/lookup"],
   edgeMintVisitorToken: ["POST", "/v1/visitor-tokens"],
@@ -8737,6 +8771,7 @@ export const ADMIN_OPERATIONS = {
   getProfilesChanges: ["GET", "/profiles/changes"],
   getProfilesExport: ["GET", "/profiles/export"],
   getProfilesGroups: ["GET", "/profiles/groups"],
+  getProfilesGroupsList: ["GET", "/profiles/groups/list"],
   getProfilesPanel: ["GET", "/profiles/panel"],
   getProfilesPreferences: ["GET", "/profiles/preferences"],
   getProperties: ["GET", "/properties"],
@@ -9366,6 +9401,18 @@ export interface AdminOperations {
     body?: undefined;
     response: DeletePreferencesDefinitionsResponse;
   };
+  /** DELETE /profiles/groups: Delete a group and its memberships (member profiles stay) */
+  deleteProfilesGroups: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      group?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteProfilesGroupsResponse;
+  };
   /** DELETE /profiles/preferences: Clear every stated preference of a subject */
   deleteProfilesPreferences: {
     path: Record<string, never>;
@@ -9681,6 +9728,17 @@ export interface AdminOperations {
     body?: undefined;
     response: void;
   };
+  /** DELETE /v1/groups/{group}: Delete a group and its memberships (member profiles stay); server credentials only. */
+  edgeDeleteGroup: {
+    path: {
+      group: string;
+    };
+    query: Record<string, never>;
+    body?: undefined;
+    response: {
+      [key: string]: unknown;
+    };
+  };
   /** DELETE /v1/profiles/{subject}/preferences: Clear communication preferences. */
   edgeDeletePreferences: {
     path: {
@@ -9930,6 +9988,18 @@ export interface AdminOperations {
     response: {
       events: Array<EdgeFate>;
       requestId: string;
+    };
+  };
+  /** GET /v1/groups: List groups by id (groupId, kind, members, updatedAt); page with after=next; server credentials only. */
+  edgeListGroups: {
+    path: Record<string, never>;
+    query: {
+      after?: string;
+      limit?: number;
+    };
+    body?: undefined;
+    response: {
+      [key: string]: unknown;
     };
   };
   /** GET /v1/profiles/{subject}/messages: The visitor's unread in-app messages (journey sends to the in_app channel), newest first. */
@@ -12394,6 +12464,20 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetProfilesGroupsResponse;
+  };
+  /** GET /profiles/groups/list: Groups of the org by id, created by PUT /profiles/groups or by `group` events; page with `after` = `next` */
+  getProfilesGroupsList: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      after?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetProfilesGroupsListResponse;
   };
   /** GET /profiles/panel: Support chat side panel for one subject: plan, top interests, last actions, scores */
   getProfilesPanel: {
