@@ -808,16 +808,34 @@ export class Bivrotha<E extends EventMap = EventMap> {
     });
   }
 
-  /** Account or group profile (a store, team or company): traits merge, `members` replace. */
+  /**
+   * Account or group profile (a store, team or company): traits merge, `members` replaces the
+   * list, `addMembers` / `removeMembers` change it (no member cap).
+   */
   setGroup(
     groupId: string,
-    body: { kind?: string; traits?: Props; members?: { subject: string; role?: string }[] },
+    body: {
+      kind?: string;
+      traits?: Props;
+      members?: GroupMember[];
+      addMembers?: GroupMember[];
+      removeMembers?: GroupMember[];
+    },
   ): Promise<{ groupId: string; ok: boolean }> {
     return this.#c.send("PUT", `/v1/groups/${encodeURIComponent(groupId)}`, body);
   }
 
-  getGroup(groupId: string): Promise<Record<string, unknown>> {
-    return this.#c.send("GET", `/v1/groups/${encodeURIComponent(groupId)}`);
+  /** Group rolled up from members' consent-gated documents for `purpose` (default analytics). */
+  getGroup(
+    groupId: string,
+    opts: { purpose?: string; after?: string; limit?: number } = {},
+  ): Promise<Record<string, unknown>> {
+    const q = new URLSearchParams();
+    if (opts.purpose) q.set("purpose", opts.purpose);
+    if (opts.after) q.set("after", opts.after);
+    if (opts.limit) q.set("limit", String(opts.limit));
+    const qs = q.toString() ? `?${q}` : "";
+    return this.#c.send("GET", `/v1/groups/${encodeURIComponent(groupId)}${qs}`);
   }
 
   /** Profile changes after `after` (segment entered, interest crossed, score moved, ...). */
@@ -1163,15 +1181,22 @@ export interface Preference {
   setBy?: string;
 }
 
+export interface GroupMember {
+  subject: string;
+  role?: string;
+}
+
 export interface ProfileChange {
   id: number;
   subject: string;
   kind:
-    | "segment_entered"
-    | "segment_exited"
+    | "audience_entered"
+    | "audience_exited"
     | "interest_crossed"
     | "score_moved"
     | "preference_changed";
+  /** Deprecated name of an audience kind. */
+  legacyKind?: "segment_entered" | "segment_exited";
   detail: Record<string, unknown>;
   at: string;
 }
