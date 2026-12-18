@@ -6856,8 +6856,15 @@ export type GetAuditResponse = {
 
 export type GetSsoResponse = {
   orgId: string;
+  protocol: "oidc" | "saml";
+  /** OIDC issuer URL, or the SAML IdP entity ID */
   issuer: string;
-  clientId: string;
+  /** OIDC only */
+  clientId: string | null;
+  /** SAML only: IdP SSO endpoint */
+  samlSsoUrl: string | null;
+  /** SAML only: pinned IdP signing certificate */
+  samlCertificate: string | null;
   /** The secret itself is write-only */
   hasClientSecret: boolean;
   emailDomains: Array<string>;
@@ -6869,9 +6876,12 @@ export type GetSsoResponse = {
 
 export type PutSsoRequest = {
   orgId?: string;
+  protocol?: "oidc" | "saml";
   issuer: string;
-  clientId: string;
+  clientId?: string;
   clientSecret?: string;
+  samlSsoUrl?: string;
+  samlCertificate?: string;
   emailDomains: Array<string>;
   defaultRole: string;
   enabled: boolean;
@@ -6879,8 +6889,15 @@ export type PutSsoRequest = {
 
 export type PutSsoResponse = {
   orgId: string;
+  protocol: "oidc" | "saml";
+  /** OIDC issuer URL, or the SAML IdP entity ID */
   issuer: string;
-  clientId: string;
+  /** OIDC only */
+  clientId: string | null;
+  /** SAML only: IdP SSO endpoint */
+  samlSsoUrl: string | null;
+  /** SAML only: pinned IdP signing certificate */
+  samlCertificate: string | null;
   /** The secret itself is write-only */
   hasClientSecret: boolean;
   emailDomains: Array<string>;
@@ -12255,7 +12272,7 @@ export interface AdminOperations {
       orgId?: string;
       /** Hours the old key stays valid at the edge (default 24; 0 revokes it now). */
       overlapHours?: number;
-      /** Alias of overlapHours. */
+      /** @deprecated Deprecated alias of overlapHours. */
       graceHours?: number;
     };
     body?: undefined;
@@ -12389,6 +12406,8 @@ export interface AdminOperations {
       orgId?: string;
       /** Hours the old key stays valid at the edge (default 24; 0 revokes it now). */
       overlapHours?: number;
+      /** @deprecated Deprecated alias of overlapHours. */
+      graceHours?: number;
     };
     body?: undefined;
     response: PostPropertiesByIdPublicKeyRotateResponse;
