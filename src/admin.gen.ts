@@ -259,9 +259,11 @@ export type PostAnalyticsReportsRequest = {
       kind: "webhook";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "slack";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "discord";
       url: string;
     }>;
@@ -308,9 +310,11 @@ export type PatchAnalyticsReportsByIdRequest = {
       kind: "webhook";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "slack";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "discord";
       url: string;
     }>;
@@ -379,9 +383,11 @@ export type PostAnalyticsMonitorsRequest = {
     kind: "webhook";
     url: string;
   } | {
+    /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
     kind: "slack";
     url: string;
   } | {
+    /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
     kind: "discord";
     url: string;
   }>;
@@ -1767,6 +1773,7 @@ export type GetObservabilityChannelsResponse = Array<{
 }>;
 
 export type PostObservabilityChannelsRequest = {
+  /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
   kind: "slack";
   target: string;
 } | {
@@ -1776,6 +1783,7 @@ export type PostObservabilityChannelsRequest = {
   kind: "webhook";
   target: string;
 } | {
+  /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
   kind: "watchtower";
   target: string;
 };
@@ -2754,7 +2762,8 @@ export type PostSuiteRequest = {
   sourceKey: string;
   /** any purpose spelling (analytics or PURPOSE_ANALYTICS); defaults to analytics */
   purposes?: Array<string>;
-  product: "atlas" | "lucida" | "chatly" | "concierge" | "forumulate" | "formflow" | "linkyhub" | "referalli" | "indrava";
+  /** deprecated alias of `integration`: an envelope entry id from GET /integrations */
+  product: string;
 };
 
 export type PostSuiteResponse = {
