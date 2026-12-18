@@ -6,6 +6,7 @@ import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purp
 export type { RemoteConfig } from "./config.js";
 export * from "./flags.js";
 export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
+export { type Money, money } from "./money.js";
 export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
 export { BivrothaError, type FieldError };
 
