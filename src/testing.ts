@@ -3,9 +3,9 @@
  * An in-memory edge that records every envelope and answers reads, plus assertion helpers.
  */
 
-import { ROUTES } from "./routes.gen.js";
 import type { Flag } from "./flags.js";
 import { Bivrotha, type ClientOptions, type Envelope, type EventMap, type Props } from "./index.js";
+import { ROUTES } from "./routes.gen.js";
 
 export interface MemoryEdge {
   /** Every event envelope received, in order (events, batch, identify, traits). */
@@ -48,7 +48,10 @@ export function memoryEdge(): MemoryEdge {
       const fail = failures.shift();
       if (fail) return json({ error: `http_${fail}`, message: "injected failure" }, fail);
       const p = url.pathname;
-      if (method === "POST" && (p === ROUTES.events || p === ROUTES.identify || p === ROUTES.traits)) {
+      if (
+        method === "POST" &&
+        (p === ROUTES.events || p === ROUTES.identify || p === ROUTES.traits)
+      ) {
         edge.events.push(body as Envelope);
         return json({ accepted: 1 }, 202);
       }

@@ -1,9 +1,9 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
-import { ROUTES } from "./routes.gen.js";
 import { envDefault } from "./env.js";
 import { BivrothaError, type FieldError } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
+import { ROUTES } from "./routes.gen.js";
 
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 export type PreferenceSource = {
@@ -810,7 +810,10 @@ export class Bivrotha<E extends EventMap = EventMap> {
     if (opts.keys?.length) q.set("keys", opts.keys.join(","));
     if (opts.explain) q.set("explain", "1");
     try {
-      return await this.#c.send("GET", ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`);
+      return await this.#c.send(
+        "GET",
+        ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
+      );
     } catch (e) {
       if (e instanceof BivrothaError && e.status === 404) return { known: false };
       throw e;
@@ -827,14 +830,20 @@ export class Bivrotha<E extends EventMap = EventMap> {
       keys: patterns.join(","),
       purpose: purposeName(opts.purpose) ?? opts.purpose,
     });
-    return this.#c.send("GET", ROUTES.profileFeatures.replace("{subject}", encodeURIComponent(subject)) + `?${q}`);
+    return this.#c.send(
+      "GET",
+      ROUTES.profileFeatures.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
+    );
   }
 
   readonly preferences = {
     get: (subject: string): Promise<Record<string, unknown>> =>
       this.#c.o.disabled
         ? Promise.resolve({})
-        : this.#c.send("GET", ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject))),
+        : this.#c.send(
+            "GET",
+            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)),
+          ),
     /**
      * Stated preferences by default; inference never overwrites them (PREF-1). A server may record
      * what a model inferred or the network supplied with `source`, `confidence` and `actor` (who
@@ -857,11 +866,15 @@ export class Bivrotha<E extends EventMap = EventMap> {
       return true;
     },
     clear: (subject: string): Promise<{ subject: string; cleared: number }> =>
-      this.#c.send("DELETE", ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject))),
+      this.#c.send(
+        "DELETE",
+        ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)),
+      ),
     history: (subject: string, limit = 100): Promise<{ subject: string; history: unknown[] }> =>
       this.#c.send(
         "GET",
-        ROUTES.preferenceHistory.replace("{subject}", encodeURIComponent(subject)) + `?limit=${limit}`,
+        ROUTES.preferenceHistory.replace("{subject}", encodeURIComponent(subject)) +
+          `?limit=${limit}`,
       ),
   };
 
@@ -1050,7 +1063,9 @@ export class Bivrotha<E extends EventMap = EventMap> {
       if (this.#c.o.disabled) return { member: false };
       const r = await this.#c.send<{ member?: boolean; since?: string }>(
         "GET",
-        ROUTES.segmentMembership.replace("{segment}", encodeURIComponent(segmentId)).replace("{subject}", encodeURIComponent(subject)),
+        ROUTES.segmentMembership
+          .replace("{segment}", encodeURIComponent(segmentId))
+          .replace("{subject}", encodeURIComponent(subject)),
       );
       return { member: !!r?.member, ...(r?.since ? { since: r.since } : {}) };
     },
