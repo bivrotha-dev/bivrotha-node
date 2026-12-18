@@ -2956,11 +2956,13 @@ export type GetExperimentsByIdResultsResponse = {
     shown: number;
     clicked: number;
     converted: number;
-    revenue: number;
+    revenue: string;
+    grossRevenue: string;
+    refunded: string;
     currency: string | null;
     ctr: number | null;
     conversionRate: number | null;
-    revenuePerShown: number | null;
+    revenuePerShown: string | null;
     lift: {
       vs: string;
       absolute: number;
@@ -6097,11 +6099,13 @@ export type GetRecommendReportResponse = {
     shown: number;
     clicked: number;
     converted: number;
-    revenue: number;
+    revenue: string;
+    grossRevenue: string;
+    refunded: string;
     currency: string | null;
     ctr: number | null;
     conversionRate: number | null;
-    revenuePerShown: number | null;
+    revenuePerShown: string | null;
     lift: {
       vs: string;
       absolute: number;
