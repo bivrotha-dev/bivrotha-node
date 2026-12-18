@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `new Bivrotha()` and `new Admin()` read `BIVROTHA_EDGE_URL`, `BIVROTHA_API_KEY`,
+  `BIVROTHA_PROPERTY_ID`, `BIVROTHA_API_URL`, `BIVROTHA_TOKEN` and `BIVROTHA_ORG` when unset
+  (`NET_*` still work); `envDefault(name)` and `withEnvDefaults(options)` are exported.
 - Breaking: `alias()` calls `POST /v1/alias` and resolves `{ profileId, merged, accountWasKnown,
   eventsMoved }` (`AliasResult`), or `null` without consent; it used to post to `/v1/identify`.
 - Fix: `events.get()` is typed as the edge answers, `{ event: EventFate, clientId?, requestId }`
