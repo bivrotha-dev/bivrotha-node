@@ -991,7 +991,44 @@ export class Bivrotha<E extends EventMap = EventMap> {
       eventId: string,
     ): Promise<{ eventId: string; status: string; reason?: string; [k: string]: unknown }> =>
       this.#c.send("GET", `/v1/events/${encodeURIComponent(eventId)}`),
+    /**
+     * Newest events of the property in any lane, by status and subject (P0-3): for checking that
+     * events arrive when you no longer have their ids.
+     */
+    list: (
+      opts: {
+        status?:
+          | "queued"
+          | "processed"
+          | "stored"
+          | "quarantined"
+          | "failed"
+          | "test"
+          | "anonymous";
+        subject?: string;
+        limit?: number;
+      } = {},
+    ): Promise<{
+      events: { id: string; status: string; reason?: string; [k: string]: unknown }[];
+    }> => {
+      const q = new URLSearchParams();
+      if (opts.status) q.set("status", opts.status);
+      if (opts.subject) q.set("subject", opts.subject);
+      if (opts.limit) q.set("limit", String(opts.limit));
+      return this.#c.send("GET", `/v1/events?${q}`);
+    },
   };
+
+  /**
+   * Mints a visitor token for one anonymous id (PRO-6). Hand it to the page (the browser SDK's
+   * `visitorToken` option) so the browser can read and change only that visitor's profile.
+   */
+  visitorToken(
+    subject: string,
+    opts: { ttlSeconds?: number } = {},
+  ): Promise<{ token: string; header: string; expiresAt: string }> {
+    return this.#c.send("POST", "/v1/visitor-tokens", { subject, ...opts });
+  }
 
   /**
    * A flag's variant for a subject, evaluated locally from the cached ruleset (no request per call).
