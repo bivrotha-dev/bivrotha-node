@@ -236,6 +236,8 @@ await admin.catalog.upsert(items);          // chunks of 1000
 await admin.sources.list();                 // also destinations, journeys, predictions,
 await admin.destinations.catalog();         // connectors, transformations, consentSettings,
 await admin.sdkConfig.put(propertyId, cfg, { confirmProd: true }); // sdkConfig
+await admin.billing.get();                  // plan, usage vs quota, warnings, forecast
+await admin.billing.invoices();             // newest first
 await admin.request("GET", "/journeys");    // any other route
 ```
 
