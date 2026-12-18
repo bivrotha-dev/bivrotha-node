@@ -5319,7 +5319,7 @@ export type GetProfilesChangesResponse = {
   changes: Array<{
     id: number;
     subject: string;
-    kind: "segment_entered" | "segment_exited" | "interest_crossed" | "score_moved" | "preference_changed";
+    kind: "audience_entered" | "audience_exited" | "segment_entered" | "segment_exited" | "interest_crossed" | "score_moved" | "preference_changed";
     detail: {
       [key: string]: unknown;
     };
