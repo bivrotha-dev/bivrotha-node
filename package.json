@@ -44,12 +44,13 @@
     "lint": "biome ci .",
     "test": "vitest run",
     "gen:admin": "node scripts/gen-admin.mjs",
-    "build": "esbuild src/index.ts src/testing.ts src/middleware.ts src/admin.ts src/admin.gen.ts --bundle --splitting --format=esm --target=es2022 --minify --outdir=dist && tsc -p tsconfig.build.json"
+    "build": "esbuild src/index.ts src/testing.ts src/middleware.ts src/admin.ts src/admin.gen.ts --bundle --splitting --format=esm --target=es2022 --minify --outdir=dist && tsc -p tsconfig.build.json",
+    "prepare": "npm run build"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:",
-    "esbuild": "catalog:",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "@biomejs/biome": "2.6.9",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }

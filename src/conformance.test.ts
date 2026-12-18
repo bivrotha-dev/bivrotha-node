@@ -1,7 +1,7 @@
 // The server section of the one conformance file (MOB-5): sdk/conformance.json, on a fake edge.
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, BivrothaError, type Purpose } from "./index.js";
 
 type Call =
