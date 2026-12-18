@@ -1104,6 +1104,49 @@ export type PostRightsVerifyResponse = {
     }>;
     checked: number;
   };
+  viewToken?: string;
+};
+
+export type GetRightsPreferencesResponse = {
+  email: string;
+  sites: Array<{
+    site: string;
+    domains: Array<string>;
+    preferences: {
+      [key: string]: {
+        value: unknown;
+        source: string;
+      };
+    } | null;
+    interests: Array<{
+      node: string;
+      source: string;
+    }> | null;
+  }>;
+  unknown: Array<{
+    domains: Array<string>;
+  }>;
+};
+
+export type PutRightsPreferencesRequest = {
+  site: string;
+  values: {
+    [key: string]: unknown;
+  };
+};
+
+export type PutRightsPreferencesResponse = unknown;
+
+export type DeleteRightsPreferencesRequest = {
+  site: string;
+};
+
+export type DeleteRightsPreferencesResponse = {
+  ok: true;
+};
+
+export type PostRightsPreferencesOptOutResponse = {
+  id: string;
 };
 
 export type GetConfigStateResponse = Array<{
@@ -3432,7 +3475,7 @@ export type GetWarehouseExportsResponse = Array<{
   dataset: "events" | "profiles" | "audience_membership" | "consent_receipts";
   format: "ndjson.gz" | "csv";
   prefix: string;
-  purpose: "analytics" | "personalization" | "advertising" | "marketing";
+  purpose: "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | "personalisation" | "personalize" | "functional" | "necessary" | "ads" | "marketing" | "recommendation" | "cleanroom";
   intervalSeconds: number;
   /** audience_membership only: export just this audience's members (AUD-5) */
   audienceId?: string;
@@ -3455,7 +3498,7 @@ export type GetWarehouseExportsByIdResponse = {
   dataset: "events" | "profiles" | "audience_membership" | "consent_receipts";
   format: "ndjson.gz" | "csv";
   prefix: string;
-  purpose: "analytics" | "personalization" | "advertising" | "marketing";
+  purpose: "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | "personalisation" | "personalize" | "functional" | "necessary" | "ads" | "marketing" | "recommendation" | "cleanroom";
   intervalSeconds: number;
   /** audience_membership only: export just this audience's members (AUD-5) */
   audienceId?: string;
@@ -3478,7 +3521,7 @@ export type PostWarehouseExportsRequest = {
   dataset: "events" | "profiles" | "audience_membership" | "consent_receipts";
   format: "ndjson.gz" | "csv";
   prefix: string;
-  purpose: "analytics" | "personalization" | "advertising" | "marketing";
+  purpose: "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | "personalisation" | "personalize" | "functional" | "necessary" | "ads" | "marketing" | "recommendation" | "cleanroom";
   intervalSeconds: number;
   /** audience_membership only: export just this audience's members (AUD-5) */
   audienceId?: string;
@@ -7228,6 +7271,7 @@ export const ADMIN_OPERATIONS = {
   deleteProfilesPreferences: ["DELETE", "/profiles/preferences"],
   deletePropertiesById: ["DELETE", "/properties/{id}"],
   deleteRetention: ["DELETE", "/retention"],
+  deleteRightsPreferences: ["DELETE", "/rights/preferences"],
   deleteRolesByName: ["DELETE", "/roles/{name}"],
   deleteSchemas: ["DELETE", "/schemas"],
   deleteSchemasByEvent: ["DELETE", "/schemas/{event}"],
@@ -7428,6 +7472,7 @@ export const ADMIN_OPERATIONS = {
   getRetention: ["GET", "/retention"],
   getRights: ["GET", "/rights"],
   getRightsById: ["GET", "/rights/{id}"],
+  getRightsPreferences: ["GET", "/rights/preferences"],
   getRoles: ["GET", "/roles"],
   getRolesByName: ["GET", "/roles/{name}"],
   getSchemas: ["GET", "/schemas"],
@@ -7558,6 +7603,7 @@ export const ADMIN_OPERATIONS = {
   postRecommend: ["POST", "/recommend"],
   postRights: ["POST", "/rights"],
   postRightsPortal: ["POST", "/rights/portal"],
+  postRightsPreferencesOptOut: ["POST", "/rights/preferences/opt-out"],
   postRightsVerify: ["POST", "/rights/verify"],
   postRoles: ["POST", "/roles"],
   postSchemasCompatibility: ["POST", "/schemas/compatibility"],
@@ -7607,6 +7653,7 @@ export const ADMIN_OPERATIONS = {
   putPropertiesById: ["PUT", "/properties/{id}"],
   putPropertiesByIdNetwork: ["PUT", "/properties/{id}/network"],
   putRetention: ["PUT", "/retention"],
+  putRightsPreferences: ["PUT", "/rights/preferences"],
   putSchemas: ["PUT", "/schemas"],
   putSchemasSettings: ["PUT", "/schemas/settings"],
   putScimV2GroupsById: ["PUT", "/scim/v2/Groups/{id}"],
@@ -7942,6 +7989,13 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: void;
+  };
+  /** DELETE /rights/preferences: Clear everything the person told one holding site (public, viewer token) */
+  deleteRightsPreferences: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: DeleteRightsPreferencesRequest;
+    response: DeleteRightsPreferencesResponse;
   };
   /** DELETE /roles/{name}: Delete a custom role (409 role_in_use while a member holds it) */
   deleteRolesByName: {
@@ -10821,6 +10875,13 @@ export interface AdminOperations {
     body?: undefined;
     response: GetRightsByIdResponse;
   };
+  /** GET /rights/preferences: Hosted preference centre (public, `Authorization: Bearer <viewToken>`): every network site holding a profile linked to the verified email, with its stated preferences and inferred interests (null when that site could not be read) */
+  getRightsPreferences: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body?: undefined;
+    response: GetRightsPreferencesResponse;
+  };
   /** GET /roles: Permission matrix: every permission, every built-in role, and the org's custom roles */
   getRoles: {
     path: Record<string, never>;
@@ -12349,7 +12410,14 @@ export interface AdminOperations {
     body: PostRightsPortalRequest;
     response: PostRightsPortalResponse;
   };
-  /** POST /rights/verify: Verify a consumer rights request with the emailed token (public). With the request's `email` (must match), `network` lists the member sites holding a network-linked profile for it (NET-11); `unknown` are members that could not be checked */
+  /** POST /rights/preferences/opt-out: Leave every network site at once: an opt_out case, already verified by the viewer token (public) */
+  postRightsPreferencesOptOut: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body?: undefined;
+    response: PostRightsPreferencesOptOutResponse;
+  };
+  /** POST /rights/verify: Verify a consumer rights request with the emailed token (public). With the request's `email` (must match), `network` lists the member sites holding a network-linked profile for it (NET-11); `unknown` are members that could not be checked. `viewToken` (30 min) is the bearer token for the hosted preference centre routes, /rights/preferences */
   postRightsVerify: {
     path: Record<string, never>;
     query: Record<string, never>;
@@ -12860,6 +12928,13 @@ export interface AdminOperations {
     };
     body: PutRetentionRequest;
     response: PutRetentionResponse;
+  };
+  /** PUT /rights/preferences: Set stated preference values (null removes one) on one site holding the person's profile (public, viewer token) */
+  putRightsPreferences: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: PutRightsPreferencesRequest;
+    response: PutRightsPreferencesResponse;
   };
   /** PUT /schemas: Register or evolve an event schema (fields in the registry format). 409 incompatible_change, with fields[] naming each breaking change, when the event's compatibility setting forbids it */
   putSchemas: {
