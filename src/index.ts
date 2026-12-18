@@ -22,7 +22,7 @@ export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } fr
 export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
 export { BivrothaError, type FieldError };
 
-export const SDK_VERSION = "0.2.0";
+export const SDK_VERSION = "0.3.0";
 
 export type Props = Record<string, unknown>;
 /** Event name to its properties. Generate it from the tracking plan (`net schemas types`) or write it. */
