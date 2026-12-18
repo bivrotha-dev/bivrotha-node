@@ -9191,7 +9191,7 @@ export interface AdminOperations {
       orgId?: string;
       /** Event name (required) */
       event: string;
-      grain?: "hour" | "day" | "h" | "d";
+      grain?: "h" | "hour" | "hourly" | "d" | "day" | "daily";
       /** Start (inclusive). Default: 7 days ago. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       from?: string;
       /** End. Default: now. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
