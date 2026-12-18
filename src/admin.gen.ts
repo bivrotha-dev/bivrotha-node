@@ -8187,6 +8187,8 @@ export type EdgeReceipt = {
   destinations?: Array<EdgeDryDestination>;
   /** Dry run: the engine check or destination listing could not run. */
   engineError?: string;
+  /** Findings on an event that was still accepted. rule no_stored_consent (path purposes): the subject has no stored consent, so the engine drops every purpose but security (no_consent_signal); record consent first. Other rules are schema, PII and sensitive-field findings. */
+  warnings?: Array<EdgeFieldError>;
 };
 
 export type EdgeReceipts = {
@@ -8200,6 +8202,12 @@ export type EdgeReceipts = {
   note?: string;
   events: Array<EdgeReceipt>;
   requestId: string;
+  /** Every event's warnings, flattened: eventId, path and rule (see Receipt.warnings). */
+  warnings?: Array<{
+    eventId?: string;
+    path?: string;
+    rule?: string;
+  }>;
 };
 
 export type EdgeFate = {
