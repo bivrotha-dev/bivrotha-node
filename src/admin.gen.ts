@@ -4464,6 +4464,8 @@ export type GetNetworkResponse = {
       blockedEvents: Array<string>;
       allowedSites: Array<string>;
       blockedSites: Array<string>;
+      allowedNiches: Array<string>;
+      blockedNiches: Array<string>;
     };
   }>;
 };
@@ -4495,6 +4497,8 @@ export type GetPropertiesByIdNetworkResponse = {
   blockedEvents: Array<string>;
   allowedSites: Array<string>;
   blockedSites: Array<string>;
+  allowedNiches: Array<string>;
+  blockedNiches: Array<string>;
 };
 
 export type PutPropertiesByIdNetworkRequest = {
@@ -4504,6 +4508,8 @@ export type PutPropertiesByIdNetworkRequest = {
   blockedEvents: Array<string>;
   allowedSites: Array<string>;
   blockedSites: Array<string>;
+  allowedNiches: Array<string>;
+  blockedNiches: Array<string>;
 };
 
 export type PutPropertiesByIdNetworkResponse = {
@@ -4513,6 +4519,8 @@ export type PutPropertiesByIdNetworkResponse = {
   blockedEvents: Array<string>;
   allowedSites: Array<string>;
   blockedSites: Array<string>;
+  allowedNiches: Array<string>;
+  blockedNiches: Array<string>;
 };
 
 export type GetNetworkInsightsBenchmarksResponse = {
