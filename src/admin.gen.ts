@@ -3802,6 +3802,9 @@ export type GetDestinationsByIdDeliveriesResponse = {
     createdAt: string;
     test: boolean;
   }>;
+  /** pass back as ?cursor= with the same sort; null on the last page */
+  nextCursor: string | null;
+  /** deprecated alias of nextCursor */
   next?: string;
 };
 
@@ -3976,16 +3979,21 @@ export type GetWarehouseRunsByIdResponse = {
   }>;
 };
 
-export type GetTransformationsByIdVersionsResponse = Array<{
-  name: string;
-  version: number;
-  eventName: string;
-  kind: "dsl" | "js";
-  spec: unknown;
-  source: string;
-  active: boolean;
-  createdAt: string;
-}>;
+export type GetTransformationsByIdVersionsResponse = {
+  items: Array<{
+    name: string;
+    version: number;
+    eventName: string;
+    kind: "dsl" | "js";
+    spec: unknown;
+    source: string;
+    active: boolean;
+    createdAt: string;
+  }>;
+  total: number;
+  /** pass back as ?cursor= with the same sort; null on the last page */
+  nextCursor: string | null;
+};
 
 export type PostTransformationsByIdVersionsByVersionActivateResponse = {
   name: string;
@@ -4733,6 +4741,9 @@ export type GetLabelsResponse = {
       [key: string]: string;
     };
   }>;
+  total: number;
+  /** pass back as ?cursor= with the same sort; null on the last page */
+  nextCursor: string | null;
 };
 
 export type GetLabelsByKindByIdResponse = {
@@ -6680,6 +6691,8 @@ export type GetProfilesPreferencesResponse = {
     /** RFC 3339 UTC timestamp */
     at: string;
   }>;
+  /** pass back as ?cursor= with the same sort; null on the last page */
+  nextCursor: string | null;
 };
 
 export type PutProfilesPreferencesRequest = {
@@ -6780,7 +6793,10 @@ export type GetProfilesGroupsResponse = {
     subject: string;
     role: string;
   }>;
+  /** legacy `after` cursor */
   nextMember: string | null;
+  /** pass back as ?cursor= with the same sort; null on the last page */
+  nextCursor: string | null;
 };
 
 export type PutProfilesGroupsRequest = {
@@ -6820,7 +6836,10 @@ export type GetProfilesGroupsListResponse = {
     /** RFC 3339 UTC timestamp */
     updatedAt: string;
   }>;
+  /** legacy `after` cursor */
   next: string | null;
+  /** pass back as ?cursor= with the same sort; null on the last page */
+  nextCursor: string | null;
 };
 
 export type GetPreferencesDefinitionsResponse = {
@@ -7958,6 +7977,9 @@ export type GetRolesResponse = {
     description?: string;
     permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read">;
   }>;
+  total: number;
+  /** pass back as ?cursor= with the same sort; null on the last page */
+  nextCursor: string | null;
 };
 
 export type GetRolesByNameResponse = {
@@ -10457,9 +10479,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10485,7 +10507,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10517,7 +10539,7 @@ export interface AdminOperations {
       orgId?: string;
       /** Items per audience */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10552,15 +10574,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, createdAt, updatedAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, createdAt, updatedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -10584,9 +10606,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10606,9 +10628,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10635,9 +10657,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10663,15 +10685,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, event, propertyId, paused, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, event. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, event, propertyId, paused, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -10697,9 +10719,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10718,7 +10740,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10746,15 +10768,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, createdAt, updatedAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, createdAt, updatedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -10792,9 +10814,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10868,15 +10890,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, status, actor, segmentId, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over prompt. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, status, actor, segmentId, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -10900,15 +10922,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, purpose, usage, kMin. Default order: id descending. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, id. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, purpose, usage, kMin. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -10934,9 +10956,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10957,9 +10979,9 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       purpose?: string;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -10991,9 +11013,9 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       slot?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11030,9 +11052,9 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       afterSeq?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
       /** Exact action, or a prefix ending in "." such as key. */
       action?: string;
@@ -11053,7 +11075,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       afterSeq?: number;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
     };
     body?: undefined;
@@ -11096,15 +11118,15 @@ export interface AdminOperations {
       org?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of name, description, items, createdAt, updatedAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, description. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of name, description, items, createdAt, updatedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11117,15 +11139,15 @@ export interface AdminOperations {
       org?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, catalog, url, format, mode, lastStatus, lastRunAt, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over catalog, url. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, catalog, url, format, mode, lastStatus, lastRunAt, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11137,9 +11159,9 @@ export interface AdminOperations {
     query: {
       org?: string;
       catalog?: string;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
       id?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
@@ -11155,15 +11177,15 @@ export interface AdminOperations {
       org?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of name, catalog, strategy, flagKey, updatedAt. Default order: newest updatedAt first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, catalog, strategy. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of name, catalog, strategy, flagKey, updatedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11182,15 +11204,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, workspaceId, status, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over status. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, workspaceId, status, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11216,9 +11238,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11236,15 +11258,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, ownerOrgId, name, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, ownerOrgId, name, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11269,15 +11291,15 @@ export interface AdminOperations {
       org?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of name, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of name, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11291,15 +11313,15 @@ export interface AdminOperations {
       orgId?: string;
       digest?: string;
       status?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, planDigest, status, requestedBy, decidedBy, createdAt, decidedAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over planDigest, requestedBy, comment. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, planDigest, status, requestedBy, decidedBy, createdAt, decidedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11333,9 +11355,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11353,15 +11375,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of connector, sourceKey, propertyId, disabled, preset, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over connector, sourceKey. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of connector, sourceKey, propertyId, disabled, preset, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11375,9 +11397,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11406,9 +11428,9 @@ export interface AdminOperations {
   getConnectorsCatalog: {
     path: Record<string, never>;
     query: {
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11503,7 +11525,7 @@ export interface AdminOperations {
       /** Profile subject id. */
       subject?: string;
       since?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
       stage?: string;
       outcome?: string;
@@ -11518,9 +11540,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11544,7 +11566,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetDestinationsByIdResponse;
   };
-  /** GET /destinations/{id}/deliveries: Delivery log, newest first (?before=<deliveryId>&limit=1..200); `next` is the following page's cursor */
+  /** GET /destinations/{id}/deliveries: Delivery log, keyset-paged by the delivery service (limit 1..200, default 50; cursor, sort, search, filter[status]); legacy ?before=<deliveryId> */
   getDestinationsByIdDeliveries: {
     path: {
       id: string;
@@ -11553,15 +11575,15 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       before?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of createdAt, status, attempts, httpStatus, durationMs. Default order: newest first (-createdAt). */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over status, error, eventName, eventId, receiptId. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** Only filter[status] (comma = any of), where the list documents it. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11571,9 +11593,9 @@ export interface AdminOperations {
   getDestinationsCatalog: {
     path: Record<string, never>;
     query: {
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11593,9 +11615,9 @@ export interface AdminOperations {
       orgId?: string;
       status?: string;
       overdue?: string;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
     };
     body?: undefined;
@@ -11641,15 +11663,15 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       eventId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, eventId, status, reason, actor, currency, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over reason, actor, note. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, eventId, status, reason, actor, currency, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11698,15 +11720,15 @@ export interface AdminOperations {
       orgId?: string;
       propertyId?: string;
       flagKey?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, propertyId, flagKey, name, primaryMetric, controlVariant, status, autoRollback, createdAt, startedAt, stoppedAt, resultAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, id, flagKey. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, propertyId, flagKey, name, primaryMetric, controlVariant, status, autoRollback, createdAt, startedAt, stoppedAt, resultAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11743,15 +11765,15 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       propertyId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of key, enabled, audience, rolloutPct, type, killedAt. Default order: newest updatedAt first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over key. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of key, enabled, audience, rolloutPct, type, killedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11776,15 +11798,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of propertyId, enabled, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over domains. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of propertyId, enabled, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11850,6 +11872,16 @@ export interface AdminOperations {
       subject?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated, - for descending; one of namespace, externalId, subject, updatedAt. Default order: newest updatedAt first. */
+      sort?: string;
+      /** Case-insensitive substring over namespace, externalId, subject. */
+      search?: string;
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of namespace, externalId, subject, updatedAt. */
+      "filter[field]"?: string;
     };
     body?: undefined;
     response: GetIdentityExternalResponse;
@@ -11882,9 +11914,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -11904,15 +11936,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, email, role, propertyId, environment, status, createdAt, expiresAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over email. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, email, role, propertyId, environment, status, createdAt, expiresAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11936,15 +11968,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, status, version, active. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, status, version, active. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -11999,15 +12031,15 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       propertyId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, prefix, propertyId, createdAt, expiresAt, revokedAt, lastUsedAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, prefix, id. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, prefix, propertyId, createdAt, expiresAt, revokedAt, lastUsedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12030,15 +12062,15 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of kind, id, name. Default order: kind, id (ascending). */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, id. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of kind, id, name. */
       "filter[field]"?: string;
       selector: string;
       kind?: string;
@@ -12082,15 +12114,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, listingId, priceCents, status, expiresAt, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over status. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, listingId, priceCents, status, expiresAt, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12121,15 +12153,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, providerOrgId, priceCents, status, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over status. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, providerOrgId, priceCents, status, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12147,21 +12179,23 @@ export interface AdminOperations {
     body?: undefined;
     response: GetListingsByIdResponse;
   };
-  /** GET /mappings: Event-field to taxonomy-node mappings (`?event=` filters by event name) */
+  /** GET /mappings: Event-field to taxonomy-node mappings (`?event=` filters by event name); with list parameters, keyset-paged by the engine */
   getMappings: {
     path: Record<string, never>;
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Event name, e.g. signup_completed. */
+      event?: string;
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of event_name, source_path, weight, id. Default order: id ascending. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over eventName, sourcePath. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** Only filter[status] (comma = any of), where the list documents it. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12184,9 +12218,9 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       propertyId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -12243,15 +12277,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, kind, target, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over target, kind. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, kind, target, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12278,9 +12312,9 @@ export interface AdminOperations {
       outcome?: string;
       endpointId?: string;
       before?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -12313,15 +12347,15 @@ export interface AdminOperations {
   getOrgs: {
     path: Record<string, never>;
     query: {
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, legalName, displayName, plan, region, verification, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over legalName, displayName, id. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, legalName, displayName, plan, region, verification, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12345,15 +12379,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of name, holdoutAuc, trainedAt, drifted. Default order: newest trainedAt first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of name, holdoutAuc, trainedAt, drifted. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12422,7 +12456,7 @@ export interface AdminOperations {
       after?: string;
       /** Profile subject id. */
       subject?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
       names?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
@@ -12440,7 +12474,7 @@ export interface AdminOperations {
       include?: string;
       keys?: string;
       after?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
       property?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
@@ -12457,10 +12491,18 @@ export interface AdminOperations {
       group?: string;
       purpose?: string;
       after?: string;
-      /** Page size. Without it the whole list is returned. */
-      limit?: number;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated, - for descending; one of subject, role. Default order: subject ascending. */
+      sort?: string;
+      /** Case-insensitive substring over member subject. */
+      search?: string;
+      /** Only filter[status] (comma = any of), where the list documents it. */
+      "filter[field]"?: string;
     };
     body?: undefined;
     response: GetProfilesGroupsResponse;
@@ -12471,10 +12513,18 @@ export interface AdminOperations {
     query: {
       org?: string;
       after?: string;
-      /** Page size. Without it the whole list is returned. */
-      limit?: number;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated, - for descending; one of groupId, kind, updatedAt, members. Default order: groupId ascending. */
+      sort?: string;
+      /** Case-insensitive substring over groupId, kind. */
+      search?: string;
+      /** Only filter[status] (comma = any of), where the list documents it. */
+      "filter[field]"?: string;
     };
     body?: undefined;
     response: GetProfilesGroupsListResponse;
@@ -12502,11 +12552,19 @@ export interface AdminOperations {
       /** Profile subject id. */
       subject?: string;
       history?: string;
-      /** Page size. Without it the whole list is returned. */
-      limit?: number;
       property?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated, - for descending; one of at, key. Default order: newest first (-at). */
+      sort?: string;
+      /** Case-insensitive substring over key (with ?history=1). */
+      search?: string;
+      /** Only filter[status] (comma = any of), where the list documents it. */
+      "filter[field]"?: string;
     };
     body?: undefined;
     response: GetProfilesPreferencesResponse;
@@ -12519,15 +12577,15 @@ export interface AdminOperations {
       orgId?: string;
       /** 1 = include archived. */
       archived?: "1";
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, environment, sharingMode, nicheNode, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, id. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, environment, sharingMode, nicheNode, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12593,9 +12651,9 @@ export interface AdminOperations {
       org?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -12625,7 +12683,7 @@ export interface AdminOperations {
       status?: string;
       source?: string;
       since?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
     };
     body?: undefined;
@@ -12647,15 +12705,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, type, channel, status, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over type, status. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, type, channel, status, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12696,12 +12754,22 @@ export interface AdminOperations {
     body?: undefined;
     response: GetRightsPreferencesBrandingResponse;
   };
-  /** GET /roles: Permission matrix: every permission, every built-in role, and the org's custom roles */
+  /** GET /roles: Permission matrix plus one page of roles (built-in first, then the org's custom roles), paged in SQL */
   getRoles: {
     path: Record<string, never>;
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated, - for descending; one of name, builtIn. Default order: built-in first, then name. */
+      sort?: string;
+      /** Case-insensitive substring over name, description. */
+      search?: string;
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of name, builtIn. */
+      "filter[field]"?: string;
     };
     body?: undefined;
     response: GetRolesResponse;
@@ -12762,15 +12830,15 @@ export interface AdminOperations {
       orgId?: string;
       /** Event name, e.g. signup_completed. */
       event?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of eventName, compatibility, updatedAt. Default order: newest updatedAt first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over eventName. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of eventName, compatibility, updatedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12857,15 +12925,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, role, propertyId, environment, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, id. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, role, propertyId, environment, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12889,15 +12957,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, prefix, propertyId, createdAt, expiresAt, revokedAt, lastUsedAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, id. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, prefix, propertyId, createdAt, expiresAt, revokedAt, lastUsedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -12974,9 +13042,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -12994,9 +13062,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -13012,15 +13080,15 @@ export interface AdminOperations {
   getTokens: {
     path: Record<string, never>;
     query: {
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, readOnly, expiresAt, createdAt, agent, sandboxOrgId. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, readOnly, expiresAt, createdAt, agent, sandboxOrgId. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13041,15 +13109,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, eventName, kind, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, eventName. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, eventName, kind, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13067,7 +13135,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetTransformationsByIdResponse;
   };
-  /** GET /transformations/{id}/versions: Every version of a transformation (id is the name), newest first */
+  /** GET /transformations/{id}/versions: Versions of a transformation (id is the name), newest first, keyset-paged in SQL */
   getTransformationsByIdVersions: {
     path: {
       id: string;
@@ -13075,15 +13143,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of version, active, kind, eventName, createdAt. Default order: newest version first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over eventName, source. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of version, active, kind, eventName, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13104,9 +13172,9 @@ export interface AdminOperations {
       orgId?: string;
       propertyId?: string;
       days?: number;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -13127,15 +13195,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over email. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13149,9 +13217,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
       /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
       sort?: string;
@@ -13169,15 +13237,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, name, driver, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, driver. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, driver, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13201,15 +13269,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, connectionId, name, dataset, format, active, nextRunAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, dataset, prefix. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, connectionId, name, dataset, format, active, nextRunAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13233,15 +13301,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, propertyId, name, driver, active. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over name, query. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, propertyId, name, driver, active. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13266,15 +13334,15 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       modelId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, modelId, status, startedAt, finishedAt. Default order: newest startedAt first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over status, error. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, modelId, status, startedAt, finishedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13298,15 +13366,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of id, url, description, enabled, createdAt, lastDeliveryAt, lastStatus, failures. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over url, description. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, url, description, enabled, createdAt, lastDeliveryAt, lastStatus, failures. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -13332,15 +13400,15 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size. Without it the whole list is returned. */
+      /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      /** Comma-separated, - for descending; one of deliveryId, status, attempts, lastStatus, createdAt. Default order: newest first. */
       sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
+      /** Case-insensitive substring over status, lastError. */
       search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of deliveryId, status, attempts, lastStatus, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
