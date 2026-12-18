@@ -3327,6 +3327,18 @@ export type PostConnectorsResponse = {
   sourceKey: string;
 };
 
+export type PatchConnectorsByConnectorBySourceKeyRequest = {
+  purposes?: Array<string>;
+  mapping?: {
+    [key: string]: string;
+  };
+};
+
+export type PatchConnectorsByConnectorBySourceKeyResponse = {
+  connector: string;
+  sourceKey: string;
+};
+
 export type GetConnectorsByConnectorBySourceKeyResponse = {
   connector: string;
   sourceKey: string;
@@ -3439,6 +3451,29 @@ export type PostIdentityRulesRequest = {
 };
 
 export type PostIdentityRulesResponse = {
+  version: number;
+  priority: Array<"property_id" | "account_id" | "contact_token" | "network_handoff">;
+  limits: {
+    [key: string]: number;
+  };
+};
+
+export type PutIdentityRulesRequest = {
+  priority: Array<"property_id" | "account_id" | "contact_token" | "network_handoff">;
+  limits: {
+    [key: string]: number;
+  };
+};
+
+export type PutIdentityRulesResponse = {
+  version: number;
+  priority: Array<"property_id" | "account_id" | "contact_token" | "network_handoff">;
+  limits: {
+    [key: string]: number;
+  };
+};
+
+export type DeleteIdentityRulesResponse = {
   version: number;
   priority: Array<"property_id" | "account_id" | "contact_token" | "network_handoff">;
   limits: {
@@ -4020,10 +4055,12 @@ export type GetJourneysResponse = Array<{
   definition: {
     entry: {
       type: "segment";
-      segment_id: string;
+      segmentId: string;
+      [key: string]: unknown;
     } | {
       type: "event";
       name: string;
+      [key: string]: unknown;
     };
     start: string;
     steps: {
@@ -4031,24 +4068,29 @@ export type GetJourneysResponse = Array<{
         type: "wait";
         secs: number;
         next: string;
+        [key: string]: unknown;
       } | {
         type: "wait_event";
         event: string;
-        timeout_secs: number;
-        on_event: string;
-        on_timeout: string;
+        timeoutSecs: number;
+        onEvent: string;
+        onTimeout: string;
+        [key: string]: unknown;
       } | {
         type: "branch";
         cond: {
           type: "in_segment";
-          segment_id: string;
+          segmentId: string;
+          [key: string]: unknown;
         } | {
           type: "feature";
           key: string;
           equals: unknown;
+          [key: string]: unknown;
         };
-        if_true: string;
-        if_false: string;
+        ifTrue: string;
+        ifFalse: string;
+        [key: string]: unknown;
       } | {
         type: "send";
         /** destination id or integration catalog slug */
@@ -4058,23 +4100,28 @@ export type GetJourneysResponse = Array<{
         /** consent purpose checked at send time, e.g. advertising */
         purpose: string;
         next: string;
+        [key: string]: unknown;
       } | {
         type: "exit";
+        [key: string]: unknown;
       };
     };
-    reentry_secs?: number;
+    reentrySecs?: number;
     /** events that end the journey at once */
-    exit_on?: Array<string>;
-    holdout_pct?: number;
-    quiet_hours?: {
-      start_hour: number;
-      end_hour: number;
-      utc_offset_minutes?: number;
+    exitOn?: Array<string>;
+    holdoutPct?: number;
+    quietHours?: {
+      startHour: number;
+      endHour: number;
+      utcOffsetMinutes?: number;
+      [key: string]: unknown;
     };
-    frequency_cap?: {
+    frequencyCap?: {
       max: number;
-      per_secs: number;
+      perSecs: number;
+      [key: string]: unknown;
     };
+    [key: string]: unknown;
   } | null;
   active: number;
   sent: number;
@@ -4089,10 +4136,12 @@ export type GetJourneysByIdResponse = {
   definition: {
     entry: {
       type: "segment";
-      segment_id: string;
+      segmentId: string;
+      [key: string]: unknown;
     } | {
       type: "event";
       name: string;
+      [key: string]: unknown;
     };
     start: string;
     steps: {
@@ -4100,24 +4149,29 @@ export type GetJourneysByIdResponse = {
         type: "wait";
         secs: number;
         next: string;
+        [key: string]: unknown;
       } | {
         type: "wait_event";
         event: string;
-        timeout_secs: number;
-        on_event: string;
-        on_timeout: string;
+        timeoutSecs: number;
+        onEvent: string;
+        onTimeout: string;
+        [key: string]: unknown;
       } | {
         type: "branch";
         cond: {
           type: "in_segment";
-          segment_id: string;
+          segmentId: string;
+          [key: string]: unknown;
         } | {
           type: "feature";
           key: string;
           equals: unknown;
+          [key: string]: unknown;
         };
-        if_true: string;
-        if_false: string;
+        ifTrue: string;
+        ifFalse: string;
+        [key: string]: unknown;
       } | {
         type: "send";
         /** destination id or integration catalog slug */
@@ -4127,23 +4181,28 @@ export type GetJourneysByIdResponse = {
         /** consent purpose checked at send time, e.g. advertising */
         purpose: string;
         next: string;
+        [key: string]: unknown;
       } | {
         type: "exit";
+        [key: string]: unknown;
       };
     };
-    reentry_secs?: number;
+    reentrySecs?: number;
     /** events that end the journey at once */
-    exit_on?: Array<string>;
-    holdout_pct?: number;
-    quiet_hours?: {
-      start_hour: number;
-      end_hour: number;
-      utc_offset_minutes?: number;
+    exitOn?: Array<string>;
+    holdoutPct?: number;
+    quietHours?: {
+      startHour: number;
+      endHour: number;
+      utcOffsetMinutes?: number;
+      [key: string]: unknown;
     };
-    frequency_cap?: {
+    frequencyCap?: {
       max: number;
-      per_secs: number;
+      perSecs: number;
+      [key: string]: unknown;
     };
+    [key: string]: unknown;
   } | null;
   active: number;
   sent: number;
@@ -4161,8 +4220,77 @@ export type PostJourneysResponse = {
 
 export type PostJourneysByIdRequest = {
   orgId?: string;
-  /** Journey definition. Every field may also be sent in camelCase (reentrySecs, quietHours.startHour, entry.segmentId, ifTrue, ...). Stored as snake_case; responses carry camelCase keys plus the snake_case ones as deprecated aliases. */
   definition: {
+    entry: {
+      type: "segment";
+      segmentId: string;
+      [key: string]: unknown;
+    } | {
+      type: "event";
+      name: string;
+      [key: string]: unknown;
+    };
+    start: string;
+    steps: {
+      [key: string]: {
+        type: "wait";
+        secs: number;
+        next: string;
+        [key: string]: unknown;
+      } | {
+        type: "wait_event";
+        event: string;
+        timeoutSecs: number;
+        onEvent: string;
+        onTimeout: string;
+        [key: string]: unknown;
+      } | {
+        type: "branch";
+        cond: {
+          type: "in_segment";
+          segmentId: string;
+          [key: string]: unknown;
+        } | {
+          type: "feature";
+          key: string;
+          equals: unknown;
+          [key: string]: unknown;
+        };
+        ifTrue: string;
+        ifFalse: string;
+        [key: string]: unknown;
+      } | {
+        type: "send";
+        /** destination id or integration catalog slug */
+        destination: string;
+        /** template or campaign key the destination renders */
+        template: string;
+        /** consent purpose checked at send time, e.g. advertising */
+        purpose: string;
+        next: string;
+        [key: string]: unknown;
+      } | {
+        type: "exit";
+        [key: string]: unknown;
+      };
+    };
+    reentrySecs?: number;
+    /** events that end the journey at once */
+    exitOn?: Array<string>;
+    holdoutPct?: number;
+    quietHours?: {
+      startHour: number;
+      endHour: number;
+      utcOffsetMinutes?: number;
+      [key: string]: unknown;
+    };
+    frequencyCap?: {
+      max: number;
+      perSecs: number;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  } | {
     entry: {
       type: "segment";
       segment_id: string;
@@ -4230,14 +4358,228 @@ export type PostJourneysByIdResponse = {
   [key: string]: unknown;
 };
 
+export type PatchJourneysByIdRequest = {
+  orgId?: string;
+  definition: {
+    entry: {
+      type: "segment";
+      segmentId: string;
+      [key: string]: unknown;
+    } | {
+      type: "event";
+      name: string;
+      [key: string]: unknown;
+    };
+    start: string;
+    steps: {
+      [key: string]: {
+        type: "wait";
+        secs: number;
+        next: string;
+        [key: string]: unknown;
+      } | {
+        type: "wait_event";
+        event: string;
+        timeoutSecs: number;
+        onEvent: string;
+        onTimeout: string;
+        [key: string]: unknown;
+      } | {
+        type: "branch";
+        cond: {
+          type: "in_segment";
+          segmentId: string;
+          [key: string]: unknown;
+        } | {
+          type: "feature";
+          key: string;
+          equals: unknown;
+          [key: string]: unknown;
+        };
+        ifTrue: string;
+        ifFalse: string;
+        [key: string]: unknown;
+      } | {
+        type: "send";
+        /** destination id or integration catalog slug */
+        destination: string;
+        /** template or campaign key the destination renders */
+        template: string;
+        /** consent purpose checked at send time, e.g. advertising */
+        purpose: string;
+        next: string;
+        [key: string]: unknown;
+      } | {
+        type: "exit";
+        [key: string]: unknown;
+      };
+    };
+    reentrySecs?: number;
+    /** events that end the journey at once */
+    exitOn?: Array<string>;
+    holdoutPct?: number;
+    quietHours?: {
+      startHour: number;
+      endHour: number;
+      utcOffsetMinutes?: number;
+      [key: string]: unknown;
+    };
+    frequencyCap?: {
+      max: number;
+      perSecs: number;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  } | {
+    entry: {
+      type: "segment";
+      segment_id: string;
+    } | {
+      type: "event";
+      name: string;
+    };
+    start: string;
+    steps: {
+      [key: string]: {
+        type: "wait";
+        secs: number;
+        next: string;
+      } | {
+        type: "wait_event";
+        event: string;
+        timeout_secs: number;
+        on_event: string;
+        on_timeout: string;
+      } | {
+        type: "branch";
+        cond: {
+          type: "in_segment";
+          segment_id: string;
+        } | {
+          type: "feature";
+          key: string;
+          equals: unknown;
+        };
+        if_true: string;
+        if_false: string;
+      } | {
+        type: "send";
+        /** destination id or integration catalog slug */
+        destination: string;
+        /** template or campaign key the destination renders */
+        template: string;
+        /** consent purpose checked at send time, e.g. advertising */
+        purpose: string;
+        next: string;
+      } | {
+        type: "exit";
+      };
+    };
+    reentry_secs?: number;
+    /** events that end the journey at once */
+    exit_on?: Array<string>;
+    holdout_pct?: number;
+    quiet_hours?: {
+      start_hour: number;
+      end_hour: number;
+      utc_offset_minutes?: number;
+    };
+    frequency_cap?: {
+      max: number;
+      per_secs: number;
+    };
+  };
+} | {
+  orgId?: string;
+  status: "draft" | "live" | "paused";
+};
+
+export type PatchJourneysByIdResponse = {
+  [key: string]: unknown;
+};
+
+export type DeleteJourneysByIdResponse = {
+  id: string;
+  deleted: true;
+};
+
 export type GetJourneysSchemaResponse = {
   [key: string]: unknown;
 };
 
 export type PostJourneysByIdDryRunRequest = {
   orgId?: string;
-  /** Journey definition. Every field may also be sent in camelCase (reentrySecs, quietHours.startHour, entry.segmentId, ifTrue, ...). Stored as snake_case; responses carry camelCase keys plus the snake_case ones as deprecated aliases. */
   definition?: {
+    entry: {
+      type: "segment";
+      segmentId: string;
+      [key: string]: unknown;
+    } | {
+      type: "event";
+      name: string;
+      [key: string]: unknown;
+    };
+    start: string;
+    steps: {
+      [key: string]: {
+        type: "wait";
+        secs: number;
+        next: string;
+        [key: string]: unknown;
+      } | {
+        type: "wait_event";
+        event: string;
+        timeoutSecs: number;
+        onEvent: string;
+        onTimeout: string;
+        [key: string]: unknown;
+      } | {
+        type: "branch";
+        cond: {
+          type: "in_segment";
+          segmentId: string;
+          [key: string]: unknown;
+        } | {
+          type: "feature";
+          key: string;
+          equals: unknown;
+          [key: string]: unknown;
+        };
+        ifTrue: string;
+        ifFalse: string;
+        [key: string]: unknown;
+      } | {
+        type: "send";
+        /** destination id or integration catalog slug */
+        destination: string;
+        /** template or campaign key the destination renders */
+        template: string;
+        /** consent purpose checked at send time, e.g. advertising */
+        purpose: string;
+        next: string;
+        [key: string]: unknown;
+      } | {
+        type: "exit";
+        [key: string]: unknown;
+      };
+    };
+    reentrySecs?: number;
+    /** events that end the journey at once */
+    exitOn?: Array<string>;
+    holdoutPct?: number;
+    quietHours?: {
+      startHour: number;
+      endHour: number;
+      utcOffsetMinutes?: number;
+      [key: string]: unknown;
+    };
+    frequencyCap?: {
+      max: number;
+      perSecs: number;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  } | {
     entry: {
       type: "segment";
       segment_id: string;
@@ -4452,6 +4794,11 @@ export type PatchOrgsByIdResponse = {
   displayName?: string | null;
 };
 
+export type DeleteOrgsByIdResponse = {
+  id: string;
+  deleted: true;
+};
+
 export type PostOrgsByIdVerificationResponse = {
   orgId: string;
   verification: "pending";
@@ -4610,6 +4957,18 @@ export type PatchKeysByIdResponse = {
 };
 
 export type GetTokensByIdResponse = {
+  /** opaque token id */
+  id: string;
+  name: string | null;
+  expiresAt: string;
+  createdAt: string;
+};
+
+export type PatchTokensByIdRequest = {
+  name: string;
+};
+
+export type PatchTokensByIdResponse = {
   /** opaque token id */
   id: string;
   name: string | null;
@@ -7023,6 +7382,30 @@ export type PostCatalogsFeedsResponse = {
   hookToken: string;
 };
 
+export type PutCatalogsFeedsRequest = {
+  catalog: string;
+  url: string;
+  format: "json" | "csv" | "product_xml";
+  mode: "replace" | "upsert";
+  everyMinutes: number;
+};
+
+export type PutCatalogsFeedsResponse = {
+  id: string;
+  catalog: string;
+  url: string;
+  format: "json" | "csv" | "product_xml";
+  mode: "replace" | "upsert";
+  everyMinutes: number;
+  lastRunAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  lastItems: number | null;
+  createdAt: string | null;
+  hookToken: string;
+  replaced: string;
+};
+
 export type PostCatalogsFeedsRunResponse = {
   feedId: string;
   status: "ok" | "failed" | "busy";
@@ -8135,9 +8518,12 @@ export const ADMIN_OPERATIONS = {
   deleteFlagsByKey: ["DELETE", "/flags/{key}"],
   deleteHostnamesByHostname: ["DELETE", "/hostnames/{hostname}"],
   deleteIdentityExternal: ["DELETE", "/identity/external"],
+  deleteIdentityRules: ["DELETE", "/identity/rules"],
   deleteInvitationsById: ["DELETE", "/invitations/{id}"],
+  deleteJourneysById: ["DELETE", "/journeys/{id}"],
   deleteKeysById: ["DELETE", "/keys/{id}"],
   deleteObservabilityChannels: ["DELETE", "/observability/channels"],
+  deleteOrgsById: ["DELETE", "/orgs/{id}"],
   deletePredictions: ["DELETE", "/predictions"],
   deletePredictionsByName: ["DELETE", "/predictions/{name}"],
   deletePreferencesDefinitions: ["DELETE", "/preferences/definitions"],
@@ -8417,8 +8803,10 @@ export const ADMIN_OPERATIONS = {
   patchAnalyticsDashboardsById: ["PATCH", "/analytics/dashboards/{id}"],
   patchAnalyticsMonitorsById: ["PATCH", "/analytics/monitors/{id}"],
   patchAnalyticsReportsById: ["PATCH", "/analytics/reports/{id}"],
+  patchConnectorsByConnectorBySourceKey: ["PATCH", "/connectors/{connector}/{sourceKey}"],
   patchDestinationsById: ["PATCH", "/destinations/{id}"],
   patchExperimentsById: ["PATCH", "/experiments/{id}"],
+  patchJourneysById: ["PATCH", "/journeys/{id}"],
   patchKeysById: ["PATCH", "/keys/{id}"],
   patchLabelsByKindById: ["PATCH", "/labels/{kind}/{id}"],
   patchListingsById: ["PATCH", "/listings/{id}"],
@@ -8427,6 +8815,7 @@ export const ADMIN_OPERATIONS = {
   patchScimV2GroupsById: ["PATCH", "/scim/v2/Groups/{id}"],
   patchScimV2UsersById: ["PATCH", "/scim/v2/Users/{id}"],
   patchSourcesById: ["PATCH", "/sources/{id}"],
+  patchTokensById: ["PATCH", "/tokens/{id}"],
   patchUsersById: ["PATCH", "/users/{id}"],
   patchWarehouseExportsById: ["PATCH", "/warehouse/exports/{id}"],
   patchWarehouseModels: ["PATCH", "/warehouse/models"],
@@ -8545,6 +8934,7 @@ export const ADMIN_OPERATIONS = {
   putAudiencesCatalog: ["PUT", "/audiences/catalog"],
   putBillingIdentity: ["PUT", "/billing/identity"],
   putCatalogs: ["PUT", "/catalogs"],
+  putCatalogsFeeds: ["PUT", "/catalogs/feeds"],
   putCatalogsItems: ["PUT", "/catalogs/items"],
   putCatalogsSlots: ["PUT", "/catalogs/slots"],
   putComputedTraits: ["PUT", "/computed-traits"],
@@ -8559,6 +8949,7 @@ export const ADMIN_OPERATIONS = {
   putFlagsByKey: ["PUT", "/flags/{key}"],
   putHandoff: ["PUT", "/handoff"],
   putIdentityExternal: ["PUT", "/identity/external"],
+  putIdentityRules: ["PUT", "/identity/rules"],
   putJourneysSettings: ["PUT", "/journeys/settings"],
   putMappings: ["PUT", "/mappings"],
   putPredictionsByName: ["PUT", "/predictions/{name}"],
@@ -8871,6 +9262,16 @@ export interface AdminOperations {
     body?: undefined;
     response: DeleteIdentityExternalResponse;
   };
+  /** DELETE /identity/rules: Reset to the default rules, saved as a new version (history is kept) */
+  deleteIdentityRules: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteIdentityRulesResponse;
+  };
   /** DELETE /invitations/{id}: Revoke a pending invitation */
   deleteInvitationsById: {
     path: {
@@ -8882,6 +9283,18 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: void;
+  };
+  /** DELETE /journeys/{id}: Delete a journey that is not live (409 pause_first); send history is kept */
+  deleteJourneysById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteJourneysByIdResponse;
   };
   /** DELETE /keys/{id}: Revoke a key */
   deleteKeysById: {
@@ -8905,6 +9318,18 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: DeleteObservabilityChannelsResponse;
+  };
+  /** DELETE /orgs/{id}: Delete an org with no properties left (owners); 409 org_not_empty otherwise */
+  deleteOrgsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteOrgsByIdResponse;
   };
   /** DELETE /predictions: Retire a model by ?name (stops training; scores and drift history are kept) */
   deletePredictions: {
@@ -9300,9 +9725,9 @@ export interface AdminOperations {
     };
     query: {
       purpose: EdgePurpose;
-      /** Comma-separated feature keys or globs (interest.*). The deprecated alias names= is read when keys= is absent. */
+      /** Comma-separated feature keys or globs (affinity:*). The deprecated alias names= is read when keys= is absent. */
       keys?: string;
-      /** Comma-separated feature key globs (next_action*), applied after keys. */
+      /** Deprecated alias for keys (SDKs <= 0.2). Read only when keys is empty; use keys. */
       names?: string;
     };
     body?: undefined;
@@ -11012,6 +11437,7 @@ export interface AdminOperations {
       limit?: number;
       stage?: string;
       outcome?: string;
+      reason?: string;
     };
     body?: undefined;
     response: GetDebugTracesResponse;
@@ -12884,6 +13310,19 @@ export interface AdminOperations {
     body: PatchAnalyticsReportsByIdRequest;
     response: PatchAnalyticsReportsByIdResponse;
   };
+  /** PATCH /connectors/{connector}/{sourceKey}: Change a source's purposes and/or mapping (POST it again to rotate secrets) */
+  patchConnectorsByConnectorBySourceKey: {
+    path: {
+      connector: string;
+      sourceKey: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PatchConnectorsByConnectorBySourceKeyRequest;
+    response: PatchConnectorsByConnectorBySourceKeyResponse;
+  };
   /** PATCH /destinations/{id}: Enable or disable */
   patchDestinationsById: {
     path: {
@@ -12907,6 +13346,18 @@ export interface AdminOperations {
     };
     body: PatchExperimentsByIdRequest;
     response: PatchExperimentsByIdResponse;
+  };
+  /** PATCH /journeys/{id}: Update a journey: {definition} publishes the next version, {status} sets draft / live / paused */
+  patchJourneysById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PatchJourneysByIdRequest;
+    response: PatchJourneysByIdResponse;
   };
   /** PATCH /keys/{id}: Name, describe or label a key, or change its scopes, IP allow list or testMode */
   patchKeysById: {
@@ -12998,6 +13449,15 @@ export interface AdminOperations {
     };
     body: PatchSourcesByIdRequest;
     response: PatchSourcesByIdResponse;
+  };
+  /** PATCH /tokens/{id}: Rename one of your tokens (scopes and read-only are fixed) */
+  patchTokensById: {
+    path: {
+      id: string;
+    };
+    query: Record<string, never>;
+    body: PatchTokensByIdRequest;
+    response: PatchTokensByIdResponse;
   };
   /** PATCH /users/{id}: Change a member's role or scope; 409 last_owner when it would leave no owner */
   patchUsersById: {
@@ -14219,6 +14679,18 @@ export interface AdminOperations {
     body: PutCatalogsRequest;
     response: PutCatalogsResponse;
   };
+  /** PUT /catalogs/feeds: Update feed ?id= by replacing it (new id and hookToken, shown once) */
+  putCatalogsFeeds: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      id?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutCatalogsFeedsRequest;
+    response: PutCatalogsFeedsResponse;
+  };
   /** PUT /catalogs/items: Upsert 1-1000 items (taxonomy auto-mapped unless sent); mode replace deletes items not sent, or with replaceId stages them in a multi-request replace */
   putCatalogsItems: {
     path: Record<string, never>;
@@ -14369,6 +14841,16 @@ export interface AdminOperations {
     };
     body: PutIdentityExternalRequest;
     response: PutIdentityExternalResponse;
+  };
+  /** PUT /identity/rules: Same as POST: save a new identity rules version */
+  putIdentityRules: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutIdentityRulesRequest;
+    response: PutIdentityRulesResponse;
   };
   /** PUT /journeys/settings: Set (or with null remove) the org-wide frequency cap; sends over it are suppressed with reason org_frequency_cap */
   putJourneysSettings: {

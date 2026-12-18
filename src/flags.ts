@@ -3,6 +3,7 @@
  * Server-Sent Events (or polling) and evaluated in-process, so a decision costs no network call.
  * The evaluator mirrors engine/crates/experiment and the browser SDK (same hash, same vectors).
  */
+import { ROUTES } from "./routes.gen.js";
 
 export type FlagValueType = "string" | "boolean" | "number" | "json";
 export interface Variant {
@@ -275,7 +276,7 @@ export class LocalFlags {
 
   /** Fetches the document now (conditional on the ETag). */
   async refresh(): Promise<void> {
-    const res = await this.#t.fetch(`${this.#t.baseUrl}/v1/flags`, {
+    const res = await this.#t.fetch(`${this.#t.baseUrl}${ROUTES.flags}`, {
       headers: { ...this.#t.headers, ...(this.#etag ? { "if-none-match": this.#etag } : {}) },
     });
     if (res.status === 304) return;
@@ -295,7 +296,7 @@ export class LocalFlags {
     const dec = new TextDecoder();
     while (!this.#closed) {
       try {
-        const res = await this.#t.fetch(`${this.#t.baseUrl}/v1/flags/stream`, {
+        const res = await this.#t.fetch(`${this.#t.baseUrl}${ROUTES.flagsStream}`, {
           headers: {
             ...this.#t.headers,
             accept: "text/event-stream",

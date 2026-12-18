@@ -1,7 +1,6 @@
 # @bivrotha/node changelog
 
-## Unreleased
-
+## [0.3.0] - 2026-12-18
 - `new Bivrotha()` and `new Admin()` read `BIVROTHA_EDGE_URL`, `BIVROTHA_API_KEY`,
   `BIVROTHA_PROPERTY_ID`, `BIVROTHA_API_URL`, `BIVROTHA_TOKEN` and `BIVROTHA_ORG` when unset
   (`NET_*` still work); `envDefault(name)` and `withEnvDefaults(options)` are exported.
