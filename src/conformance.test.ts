@@ -91,3 +91,45 @@ describe("shared conformance suite", () => {
     });
   }
 });
+
+interface LookalikeCase {
+  name: string;
+  call: {
+    op: "lookalike" | "lookalikeScore";
+    seed?: string;
+    context?: Record<string, unknown>;
+    options?: Record<string, unknown>;
+  };
+  request?: { method: string; path: string; body: Record<string, unknown> };
+  response?: unknown;
+  result?: unknown;
+  error?: boolean;
+}
+
+describe("shared conformance suite: lookalike", () => {
+  for (const c of (whole as unknown as { lookalike: { cases: LookalikeCase[] } }).lookalike.cases) {
+    it(c.name, async () => {
+      const seen: { method: string; path: string; body: unknown }[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({
+          method: String(init?.method),
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body ?? "null")),
+        });
+        return new Response(JSON.stringify(c.response ?? {}), { status: 200 });
+      };
+      const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false });
+      const run = () =>
+        c.call.op === "lookalike"
+          ? bv.lookalike(c.call.context as never, c.call.options as never)
+          : bv.lookalikeScore(c.call.seed ?? "", c.call.options as never);
+      if (c.error) {
+        await expect(run()).rejects.toThrow();
+        expect(seen).toHaveLength(0);
+        return;
+      }
+      expect(await run()).toEqual(c.result);
+      expect(seen).toEqual([c.request]);
+    });
+  }
+});

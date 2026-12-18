@@ -8,6 +8,8 @@ export const ROUTES = {
   flags: "/v1/flags",
   flagsStream: "/v1/flags/stream",
   recommend: "/v1/recommend",
+  lookalike: "/v1/lookalike",
+  lookalikeScore: "/v1/lookalike/score",
   sdkConfig: "/v1/sdk-config",
   profile: "/v1/profiles/{subject}",
   profileFeatures: "/v1/profiles/{subject}/features",

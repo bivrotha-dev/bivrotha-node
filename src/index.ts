@@ -1054,6 +1054,26 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return this.#c.send("POST", ROUTES.recommend, req);
   }
 
+  /**
+   * What visitors like this one went on to do (docs/lookalikes.md): conversion, AOV, categories,
+   * next items, channel and send hour, aggregated over at least 50 similar past visitors. Works for
+   * a visitor never seen before from `context` alone. No subject is attached unless you pass one.
+   */
+  lookalike(
+    context?: LookalikeContext,
+    options: LookalikeOptions = {},
+  ): Promise<LookalikeResponse> {
+    if (this.#c.o.disabled) return Promise.resolve({ status: "insufficient_support" });
+    return this.#c.send("POST", ROUTES.lookalike, lookalikeBody({ ...options, context }));
+  }
+
+  /** How similar a subject or context is to a seed (segment, audience, list, `best_customers`). */
+  lookalikeScore(seed: string, options: LookalikeScoreOptions = {}): Promise<LookalikeScore> {
+    if (!seed) return Promise.reject(new TypeError("lookalikeScore: seed is required"));
+    if (this.#c.o.disabled) return Promise.resolve({ score: 0, percentile: 0 });
+    return this.#c.send("POST", ROUTES.lookalikeScore, lookalikeBody({ seed, ...options }));
+  }
+
   readonly segments = {
     /** Whether a subject is in a segment, and since when. */
     isMember: async (
@@ -1444,6 +1464,69 @@ export interface RecommendRule {
   field: string;
   value: string;
   weight?: number;
+}
+
+/** First request and session of a visitor (POST /v1/lookalike `context`). */
+export interface LookalikeContext {
+  referrer?: string;
+  utm?: { source?: string; medium?: string; campaign?: string };
+  userAgent?: string;
+  landingUrl?: string;
+  /** 0-23, the visitor's local hour. */
+  localHour?: number;
+  events?: { type: string; itemId?: string }[];
+}
+
+export interface LookalikeOptions {
+  subject?: { anonymousId?: string; accountId?: string } | null;
+  /** The site's consent banner state; without it only non-personal context is used. */
+  consent?: { purposes: string[] } | null;
+  scope?: "site" | "network" | "auto";
+  outcomes?: string[];
+  explain?: boolean;
+}
+
+export interface LookalikeScoreOptions {
+  subject?: { anonymousId?: string; accountId?: string } | null;
+  context?: LookalikeContext | null;
+}
+
+export interface LookalikeResponse {
+  status: "ok" | "insufficient_support" | "no_consent" | "index_building";
+  scope?: "site" | "network";
+  schema?: string;
+  horizonDays?: number;
+  support?: number;
+  nEff?: number;
+  confidence?: number;
+  conversion?: { rate: number; low: number; high: number; baseRate?: number; lift?: number };
+  aov?: { mean: number; low: number; high: number };
+  ltvBand?: Record<string, number>;
+  categories?: { id: string; share: number }[];
+  brands?: { id: string; share: number }[];
+  sizes?: { id: string; share: number }[];
+  nextItems?: { itemId: string; score: number }[];
+  discountResponsiveness?: number;
+  returnRate?: number;
+  churnRisk?: number;
+  channelPreference?: Record<string, number>;
+  bestSendHour?: number;
+  segmentRates?: { segmentId: string; rate: number }[];
+  explain?: { dimension: string; contribution: number }[];
+  noise?: { epsilon: number | null };
+}
+
+export interface LookalikeScore {
+  score: number;
+  /** 0-100 within the org's index. */
+  percentile: number;
+}
+
+/** Request body with absent and null fields dropped (conformance `lookalike`). */
+export function lookalikeBody(fields: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, v]) => v !== undefined && v !== null),
+  );
 }
 
 /** The one recommend body (REC-12). */
