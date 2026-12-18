@@ -1,6 +1,6 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
 import { BivrothaError, type FieldError } from "./errors.js";
-import { type Decision, evaluateWith, type Flag, FlagStore } from "./flags.js";
+import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 
 export type { RemoteConfig } from "./config.js";
@@ -196,8 +196,15 @@ export function uuid7(now = Date.now()): string {
 }
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const unref = (t: unknown) => (t as { unref?: () => void } | undefined)?.unref?.();
-const env = (k: string): string | undefined =>
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[k];
+const env = (k: string): string | undefined => {
+  try {
+    return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[
+      k
+    ];
+  } catch {
+    return undefined; // Deno without --allow-env throws on env reads
+  }
+};
 
 /** Problems with props against the plan; empty when valid. */
 export function checkEvent(plan: TrackingPlan, event: string, props: Props): string[] {
@@ -829,6 +836,58 @@ export class Bivrotha<E extends EventMap = EventMap> {
     if (opts.subject) q.set("subject", opts.subject);
     if (opts.limit) q.set("limit", String(opts.limit));
     return this.#c.send("GET", `/v1/profiles/changes?${q}`);
+  }
+
+  /**
+   * Follows GET /v1/profiles/changes/stream (server-sent events). The server closes the stream
+   * every 10 minutes; this reconnects from the last change id (the edge reads `after` like
+   * Last-Event-ID) with jittered backoff, until `signal` aborts. Auth errors (4xx) throw.
+   */
+  async *changeStream(
+    opts: { after?: string; subject?: string; signal?: AbortSignal } = {},
+  ): AsyncGenerator<ProfileChange> {
+    if (this.#c.o.disabled) return;
+    const sleep = this.#c.o.sleep ?? defaultSleep;
+    const dec = new TextDecoder();
+    let after = opts.after;
+    let backoff = 1000;
+    while (!opts.signal?.aborted) {
+      const q = new URLSearchParams();
+      if (after) q.set("after", after);
+      if (opts.subject) q.set("subject", opts.subject);
+      try {
+        const res = await this.#c.raw(
+          "GET",
+          `/v1/profiles/changes/stream?${q}`,
+          undefined,
+          undefined,
+          opts.signal,
+          true,
+        );
+        if (!res.body) throw new BivrothaError(0, "change stream: empty body", "network_error");
+        const p = new SSEParser();
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          for (const ev of p.push(dec.decode(value, { stream: true }))) {
+            if (ev.event !== "change") continue;
+            const ch = JSON.parse(ev.data) as ProfileChange;
+            after = ev.id || String(ch.id);
+            yield ch;
+          }
+          backoff = 1000;
+        }
+      } catch (e) {
+        if (opts.signal?.aborted) return;
+        if (e instanceof BivrothaError && e.status >= 400 && e.status < 500 && e.status !== 429)
+          throw e;
+        this.#c.report(e, { op: "changeStream" });
+      }
+      if (opts.signal?.aborted) return;
+      await sleep(backoff / 2 + Math.random() * backoff);
+      backoff = Math.min(backoff * 2, 30_000);
+    }
   }
 
   /**
