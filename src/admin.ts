@@ -371,6 +371,19 @@ export class Admin {
     put: (body: Json) => this.request<Json>("PUT", "/consent/settings", { body }),
   };
 
+  /** Member policy (K1): purposes the org may process at all, and licensing. */
+  readonly memberPolicy = {
+    get: () => this.request<Json>("GET", "/consent/member-policy"),
+    put: (body: { allowedPurposes: string[]; licensing?: boolean }) =>
+      this.request<Json>("PUT", "/consent/member-policy", { body }),
+  };
+
+  /** Hosted preference centre branding and framing origins (PREF-4). */
+  readonly preferenceCentre = {
+    get: () => this.request<Json>("GET", "/consent/preference-centre"),
+    put: (body: Json) => this.request<Json>("PUT", "/consent/preference-centre", { body }),
+  };
+
   /** Browser SDK remote config of a property. Prod properties need confirmProd. */
   readonly sdkConfig = {
     get: (propertyId: string) =>
