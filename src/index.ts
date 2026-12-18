@@ -865,9 +865,15 @@ export class Bivrotha<E extends EventMap = EventMap> {
    * Follows GET /v1/profiles/changes/stream (server-sent events). The server closes the stream
    * every 10 minutes; this reconnects from the last change id (the edge reads `after` like
    * Last-Event-ID) with jittered backoff, until `signal` aborts. Auth errors (4xx) throw.
+   * `names: "legacy"` returns the deprecated `segment_entered` / `segment_exited` kinds.
    */
   async *changeStream(
-    opts: { after?: string; subject?: string; signal?: AbortSignal } = {},
+    opts: {
+      after?: string;
+      subject?: string;
+      names?: "current" | "legacy";
+      signal?: AbortSignal;
+    } = {},
   ): AsyncGenerator<ProfileChange> {
     if (this.#c.o.disabled) return;
     const sleep = this.#c.o.sleep ?? defaultSleep;
@@ -878,6 +884,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
       const q = new URLSearchParams();
       if (after) q.set("after", after);
       if (opts.subject) q.set("subject", opts.subject);
+      if (opts.names) q.set("names", opts.names);
       try {
         const res = await this.#c.raw(
           "GET",
