@@ -486,14 +486,6 @@ export type PutAudiencesCatalogResponse = {
   upserted: number;
 };
 
-export type PostAudiencesSessionsRequest = {
-  itemIds: Array<string>;
-};
-
-export type PostAudiencesSessionsResponse = {
-  items: number;
-};
-
 export type PostAudiencesRecommendRequest = {
   /** The id you send as the event subject (anonymous or account id). Alias: subjectId. */
   subject?: string;
@@ -5939,6 +5931,14 @@ export type GetRecommendStrategiesResponse = Array<{
     };
     conversionTrend: number | null;
   };
+  /** Daily leave-last-out replay of the last 90 days: hit rate and MRR at k; null if none */
+  offline: {
+    k: number;
+    users: number;
+    hitRate: number | null;
+    mrr: number | null;
+    computedAt: string;
+  } | null;
 }>;
 
 export type GetCatalogsResponse = Array<{
@@ -6675,7 +6675,7 @@ export type DeleteSsoResponse = {
 export type GetWarehouseModelsResponse = Array<{
   propertyId: string;
   name: string;
-  driver: "postgres" | "mysql" | "bigquery";
+  driver: "postgres" | "mysql" | "bigquery" | "snowflake" | "databricks";
   connectionId?: string;
   dsnEnv?: string;
   query: string;
@@ -6698,7 +6698,7 @@ export type GetWarehouseModelsResponse = Array<{
 export type PostWarehouseModelsRequest = {
   propertyId: string;
   name: string;
-  driver: "postgres" | "mysql" | "bigquery";
+  driver: "postgres" | "mysql" | "bigquery" | "snowflake" | "databricks";
   connectionId?: string;
   dsnEnv?: string;
   query: string;
@@ -7320,7 +7320,6 @@ export const ADMIN_OPERATIONS = {
   postAudiencesCohort: ["POST", "/audiences/cohort"],
   postAudiencesPreview: ["POST", "/audiences/preview"],
   postAudiencesRecommend: ["POST", "/audiences/recommend"],
-  postAudiencesSessions: ["POST", "/audiences/sessions"],
   postAuditExport: ["POST", "/audit-export"],
   postAuthDevice: ["POST", "/auth/device"],
   postAuthDeviceToken: ["POST", "/auth/device/token"],
@@ -10555,7 +10554,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetRecommendReportResponse;
   };
-  /** GET /recommend/strategies: Model cards: what each strategy uses and needs, its refresh, and 30-day quality */
+  /** GET /recommend/strategies: Model cards: what each strategy uses and needs, its refresh, 30-day and offline quality */
   getRecommendStrategies: {
     path: Record<string, never>;
     query: {
@@ -11565,16 +11564,6 @@ export interface AdminOperations {
     };
     body: PostAudiencesRecommendRequest;
     response: PostAudiencesRecommendResponse;
-  };
-  /** POST /audiences/sessions: Deprecated, removed 2027-03-31 (410 after; Sunset header): send item_viewed events with itemId */
-  postAudiencesSessions: {
-    path: Record<string, never>;
-    query: {
-      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
-      orgId?: string;
-    };
-    body: PostAudiencesSessionsRequest;
-    response: PostAudiencesSessionsResponse;
   };
   /** POST /audit-export: Push the audit export to an https webhook */
   postAuditExport: {
