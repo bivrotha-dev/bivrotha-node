@@ -4987,6 +4987,35 @@ export type PostBillingResponse = {
   ok: true;
 };
 
+export type GetBillingIdentityResponse = {
+  identity: {
+    billingOrgId: string;
+    platform: string | null;
+    externalRef: string | null;
+  } | null;
+  payerOrgId: string;
+  group: Array<string>;
+};
+
+export type PutBillingIdentityRequest = {
+  billingOrgId: string;
+  platform: string | null;
+  externalRef: string | null;
+};
+
+export type PutBillingIdentityResponse = {
+  ok: true;
+  identity: {
+    billingOrgId: string;
+    platform: string | null;
+    externalRef: string | null;
+  };
+};
+
+export type DeleteBillingIdentityResponse = {
+  ok: true;
+};
+
 export type GetBillingInvoicesResponse = {
   invoices: Array<{
     period: string;
@@ -7290,6 +7319,7 @@ export const ADMIN_OPERATIONS = {
   deleteAnalyticsReportsByIdShare: ["DELETE", "/analytics/reports/{id}/share"],
   deleteAudiencesById: ["DELETE", "/audiences/{id}"],
   deleteAudiencesByIdDestinationsByDestId: ["DELETE", "/audiences/{id}/destinations/{destId}"],
+  deleteBillingIdentity: ["DELETE", "/billing/identity"],
   deleteCatalogs: ["DELETE", "/catalogs"],
   deleteCatalogsFeeds: ["DELETE", "/catalogs/feeds"],
   deleteCatalogsItems: ["DELETE", "/catalogs/items"],
@@ -7414,6 +7444,7 @@ export const ADMIN_OPERATIONS = {
   getAudit: ["GET", "/audit"],
   getAuditExport: ["GET", "/audit-export"],
   getBilling: ["GET", "/billing"],
+  getBillingIdentity: ["GET", "/billing/identity"],
   getBillingInvoices: ["GET", "/billing/invoices"],
   getCatalogs: ["GET", "/catalogs"],
   getCatalogsFeeds: ["GET", "/catalogs/feeds"],
@@ -7672,6 +7703,7 @@ export const ADMIN_OPERATIONS = {
   postWebhooksByIdTest: ["POST", "/webhooks/{id}/test"],
   putAudiencesById: ["PUT", "/audiences/{id}"],
   putAudiencesCatalog: ["PUT", "/audiences/catalog"],
+  putBillingIdentity: ["PUT", "/billing/identity"],
   putCatalogs: ["PUT", "/catalogs"],
   putCatalogsItems: ["PUT", "/catalogs/items"],
   putCatalogsSlots: ["PUT", "/catalogs/slots"],
@@ -7746,6 +7778,15 @@ export interface AdminOperations {
     response: void;
   };
   /** DELETE /audiences/{id}: Delete an audience */
+  deleteBillingIdentity: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: DeleteBillingIdentityResponse;
+  };
   deleteAudiencesById: {
     path: {
       id: string;
@@ -9456,6 +9497,16 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetBillingResponse;
+  };
+  /** GET /billing/identity: Shared billing identity */
+  getBillingIdentity: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetBillingIdentityResponse;
   };
   /** GET /billing/invoices: Invoices, newest first; a past month is invoiced on first read after it closes */
   getBillingInvoices: {
@@ -12715,6 +12766,15 @@ export interface AdminOperations {
     response: PostWebhooksByIdTestResponse;
   };
   /** PUT /audiences/{id}: Replace an audience */
+  putBillingIdentity: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PutBillingIdentityRequest;
+    response: PutBillingIdentityResponse;
+  };
   putAudiencesById: {
     path: {
       id: string;
