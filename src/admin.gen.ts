@@ -786,6 +786,29 @@ export type PostAudiencesRecommendRequest = {
     [key: string]: unknown;
   }>;
   seenIds?: Array<string>;
+  /** Lookalike strategy: the visitor's first request and session, as POST /v1/lookalike. */
+  context?: {
+    referrer?: string;
+    utm?: {
+      source?: string;
+      medium?: string;
+      campaign?: string;
+      term?: string;
+      content?: string;
+    };
+    userAgent?: string;
+    landingUrl?: string;
+    localHour?: number;
+    events?: Array<{
+      type: "viewed" | "searched" | "added_to_cart";
+      itemId?: string;
+      query?: string;
+    }>;
+  };
+  /** Lookalike strategy: the purposes the visitor granted, as POST /v1/lookalike. */
+  consent?: {
+    purposes: Array<string>;
+  };
   filters?: {
     priceMin?: number;
     priceMax?: number;
@@ -7616,6 +7639,29 @@ export type PostRecommendRequest = {
     [key: string]: unknown;
   }>;
   seenIds?: Array<string>;
+  /** Lookalike strategy: the visitor's first request and session, as POST /v1/lookalike. */
+  context?: {
+    referrer?: string;
+    utm?: {
+      source?: string;
+      medium?: string;
+      campaign?: string;
+      term?: string;
+      content?: string;
+    };
+    userAgent?: string;
+    landingUrl?: string;
+    localHour?: number;
+    events?: Array<{
+      type: "viewed" | "searched" | "added_to_cart";
+      itemId?: string;
+      query?: string;
+    }>;
+  };
+  /** Lookalike strategy: the purposes the visitor granted, as POST /v1/lookalike. */
+  consent?: {
+    purposes: Array<string>;
+  };
   filters?: {
     priceMin?: number;
     priceMax?: number;
@@ -8827,8 +8873,10 @@ export type EdgeRecommendRequest = {
   slot?: string;
   /** Catalog name. Items are loaded with the management API (PUT /api/v1/catalogs/items) or a feed (POST /api/v1/catalogs/feeds); the edge only reads catalogs. */
   catalog?: string;
-  /** Kebab and long forms are accepted too (for-you, similar-to-item). */
-  strategy?: "for_you" | "similar" | "bought_together" | "viewed_together" | "trending" | "new_for_you" | "recently_viewed" | "popular_in_segment" | "back_in_stock" | "price_dropped" | "popular" | "newest";
+  /** Kebab and long forms are accepted too (for-you, similar-to-item). lookalike ranks what visitors like this one went on to buy and works from context alone. */
+  strategy?: "for_you" | "similar" | "bought_together" | "viewed_together" | "trending" | "new_for_you" | "recently_viewed" | "popular_in_segment" | "back_in_stock" | "price_dropped" | "popular" | "newest" | "lookalike";
+  context?: EdgeLookalikeContext;
+  consent?: EdgeLookalikeConsent;
   /** Anchor for similar, viewed_together, bought_together. */
   itemId?: string;
   /** For popular_in_segment. */
@@ -8907,6 +8955,27 @@ export type EdgeError = {
   region?: string;
   /** wrong_region (421): the region of the edge that refused it. */
   edgeRegion?: string;
+};
+
+export type EdgeLookalikeContext = {
+  referrer?: string;
+  utm?: {
+    source?: string;
+    medium?: string;
+    campaign?: string;
+  };
+  userAgent?: string;
+  landingUrl?: string;
+  localHour?: number;
+  events?: Array<{
+    type: "viewed" | "searched" | "added_to_cart";
+    itemId?: string;
+    query?: string;
+  }>;
+};
+
+export type EdgeLookalikeConsent = {
+  purposes?: Array<string>;
 };
 
 export type EdgeRecommendFilters = {
@@ -9234,6 +9303,8 @@ export const ADMIN_OPERATIONS = {
   edgeListEvents: ["GET", "/v1/events"],
   edgeListGroups: ["GET", "/v1/groups"],
   edgeListInAppMessages: ["GET", "/v1/profiles/{subject}/messages"],
+  edgeLookalike: ["POST", "/v1/lookalike"],
+  edgeLookalikeScore: ["POST", "/v1/lookalike/score"],
   edgeLookupProfile: ["POST", "/v1/profiles/lookup"],
   edgeMintVisitorToken: ["POST", "/v1/visitor-tokens"],
   edgeOauthToken: ["POST", "/v1/oauth/token"],
@@ -10682,6 +10753,104 @@ export interface AdminOperations {
         template: string;
         createdAt: string;
       }>;
+    };
+  };
+  /** POST /v1/lookalike: What visitors like this one went on to do */
+  edgeLookalike: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: {
+      subject?: {
+        anonymousId?: string;
+        accountId?: string;
+      } | null;
+      context?: EdgeLookalikeContext;
+      consent?: EdgeLookalikeConsent;
+      scope?: "site" | "network" | "auto";
+      outcomes?: Array<"conversion" | "aov" | "revenue" | "ltv_band" | "categories" | "brands" | "sizes" | "next_items" | "discount_responsiveness" | "return_rate" | "churn_risk" | "channel_preference" | "best_send_hour" | "segment_rates">;
+      explain?: boolean;
+    };
+    response: {
+      status: "ok" | "insufficient_support" | "no_consent" | "index_building";
+      scope?: "site" | "network";
+      schema?: string;
+      horizonDays?: number;
+      support?: number;
+      nEff?: number;
+      confidence?: number;
+      conversion?: {
+        rate?: number;
+        low?: number;
+        high?: number;
+        baseRate?: number;
+        lift?: number;
+      };
+      aov?: {
+        mean?: number;
+        low?: number;
+        high?: number;
+      };
+      revenue?: {
+        mean?: number;
+        low?: number;
+        high?: number;
+      };
+      ltvBand?: {
+        [key: string]: number;
+      };
+      categories?: Array<{
+        id?: string;
+        share?: number;
+      }>;
+      brands?: Array<{
+        id?: string;
+        share?: number;
+      }>;
+      sizes?: Array<{
+        id?: string;
+        share?: number;
+      }>;
+      nextItems?: Array<{
+        itemId?: string;
+        score?: number;
+      }>;
+      discountResponsiveness?: number;
+      returnRate?: number;
+      churnRisk?: number;
+      channelPreference?: {
+        [key: string]: number;
+      };
+      bestSendHour?: number;
+      segmentRates?: Array<{
+        segmentId?: string;
+        rate?: number;
+      }>;
+      explain?: Array<{
+        dimension?: string;
+        contribution?: number;
+      }>;
+      noise?: {
+        epsilon?: number | null;
+      };
+    };
+  };
+  /** POST /v1/lookalike/score: Similarity of a visitor to a seed */
+  edgeLookalikeScore: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: {
+      subject?: {
+        anonymousId?: string;
+        accountId?: string;
+      } | null;
+      context?: EdgeLookalikeContext;
+      consent?: EdgeLookalikeConsent;
+      seed: string;
+    };
+    response: {
+      status: "ok" | "insufficient_support" | "no_consent" | "index_building";
+      score?: number;
+      percentile?: number;
     };
   };
   /** POST /v1/profiles/lookup: Find a profile by identifier (email, phone, external id); server credentials only. */
