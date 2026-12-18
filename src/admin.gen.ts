@@ -5511,6 +5511,7 @@ export type PutBillingIdentityRequest = {
   billingOrgId: string;
   platform: string | null;
   externalRef: string | null;
+  autoConnect?: boolean;
 };
 
 export type PutBillingIdentityResponse = {
@@ -5520,6 +5521,12 @@ export type PutBillingIdentityResponse = {
     platform: string | null;
     externalRef: string | null;
   };
+  connected: {
+    connector: string;
+    sourceKey: string;
+    propertyId: string;
+    secret: string;
+  } | null;
 };
 
 export type DeleteBillingIdentityResponse = {
@@ -14191,7 +14198,7 @@ export interface AdminOperations {
     body: PutAudiencesCatalogRequest;
     response: PutAudiencesCatalogResponse;
   };
-  /** PUT /billing/identity: Link this org to pay through billingOrgId (org.manage on both). The org then uses the payer's plan; usage is pooled into the payer's quotas and invoice. 409 billing_link_self, billing_link_chain or billing_link_has_dependents. */
+  /** PUT /billing/identity: Link this org to pay through billingOrgId (org.manage on both). The org then uses the payer's plan; usage is pooled into the payer's quotas and invoice. When platform is a product with an inbound connector, its event source is created on the org's first property (on by default; autoConnect false skips it) and connected returns its signing secret once. 409 billing_link_self, billing_link_chain or billing_link_has_dependents. */
   putBillingIdentity: {
     path: Record<string, never>;
     query: {
