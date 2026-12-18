@@ -7814,7 +7814,7 @@ export interface AdminOperations {
     body?: undefined;
     response: DeleteDestinationsByIdResponse;
   };
-  /** DELETE /events: Delete stored events by ?eventId, ?subject or ?from&to, narrowed by ?propertyId and ?eventName; ?dryRun=1 counts only */
+  /** DELETE /events: Delete stored events by ?eventId, ?subject (any linked identifier: every key of the person's profile is covered) or ?from&to, narrowed by ?propertyId and ?eventName; ?dryRun=1 counts only */
   deleteEvents: {
     path: Record<string, never>;
     query: {
