@@ -1909,10 +1909,41 @@ export type GetFlagsByKeyResponse = {
   end_at?: string | null;
   killedAt?: string | null;
   killReason?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    max_drop_pct: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
   /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
+  /** when the watched rollout began */
+  guardrails_since?: string | null;
+  /** last before/after readout of the rollout guardrails */
+  guardrail_result?: {
+    computed_at: string;
+    before: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    after: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    guardrails: Array<{
+      event: string;
+      before_rate: number;
+      after_rate: number;
+      change: number | null;
+      breached: boolean;
+    }>;
+    breached: boolean;
+  } | null;
 };
 
 export type PutFlagsByKeyRequest = {
@@ -1957,6 +1988,39 @@ export type PutFlagsByKeyRequest = {
   start_at?: string | null;
   /** deprecated snake_case alias of endAt */
   end_at?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    max_drop_pct: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrail_baseline_days?: number;
+  killed_at?: string | null;
+  kill_reason?: string | null;
+  /** when the watched rollout began */
+  guardrails_since?: string | null;
+  /** last before/after readout of the rollout guardrails */
+  guardrail_result?: {
+    computed_at: string;
+    before: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    after: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    guardrails: Array<{
+      event: string;
+      before_rate: number;
+      after_rate: number;
+      change: number | null;
+      breached: boolean;
+    }>;
+    breached: boolean;
+  } | null;
 };
 
 export type PutFlagsByKeyResponse = {
@@ -2003,10 +2067,41 @@ export type PutFlagsByKeyResponse = {
   end_at?: string | null;
   killedAt?: string | null;
   killReason?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    max_drop_pct: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
   /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
+  /** when the watched rollout began */
+  guardrails_since?: string | null;
+  /** last before/after readout of the rollout guardrails */
+  guardrail_result?: {
+    computed_at: string;
+    before: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    after: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    guardrails: Array<{
+      event: string;
+      before_rate: number;
+      after_rate: number;
+      change: number | null;
+      breached: boolean;
+    }>;
+    breached: boolean;
+  } | null;
 };
 
 export type GetPredictionsByNameResponse = {
@@ -2427,10 +2522,41 @@ export type GetFlagsResponse = Array<{
   end_at?: string | null;
   killedAt?: string | null;
   killReason?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    max_drop_pct: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrail_baseline_days?: number;
   /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
   /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
+  /** when the watched rollout began */
+  guardrails_since?: string | null;
+  /** last before/after readout of the rollout guardrails */
+  guardrail_result?: {
+    computed_at: string;
+    before: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    after: {
+      subjects: number;
+      from: string;
+      to: string;
+    };
+    guardrails: Array<{
+      event: string;
+      before_rate: number;
+      after_rate: number;
+      change: number | null;
+      breached: boolean;
+    }>;
+    breached: boolean;
+  } | null;
 }>;
 
 export type PutFlagsRequest = {
@@ -2475,6 +2601,13 @@ export type PutFlagsRequest = {
   start_at?: string | null;
   /** deprecated snake_case alias of endAt */
   end_at?: string | null;
+  /** rollout guardrails without an experiment (FLG-7): event rate before vs after */
+  guardrails?: Array<{
+    event: string;
+    max_drop_pct: number;
+  }>;
+  /** days before the rollout that form the comparison baseline (default 7) */
+  guardrail_baseline_days?: number;
 };
 
 export type PutFlagsResponse = {
