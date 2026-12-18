@@ -2329,6 +2329,19 @@ export type DeleteEventsResponse = {
   dryRun: boolean;
   matched: number;
   deleted: number;
+  /** distinct subjects the deleted events belonged to */
+  subjects: number;
+  /** what was taken out of derived data; absent on a dry run */
+  recompute?: {
+    /** profiles queued to drop the events and re-evaluate */
+    subjects: number;
+    /** hourly usage rows decremented */
+    usageHours: number;
+    /** analytics rollups refold from the earliest hour */
+    analyticsRefold: boolean;
+    /** daily-active snapshots dropped for rebuild */
+    activeDays: number;
+  };
 };
 
 export type GetEventsRefundsResponse = Array<{
