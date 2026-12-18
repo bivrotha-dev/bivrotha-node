@@ -1,7 +1,7 @@
-// The shared server conformance suite (MOB-5): sdk/py/conformance.json, run against a fake edge.
+// The server section of the one conformance file (MOB-5): sdk/conformance.json, on a fake edge.
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
 import { describe, expect, it } from "vitest";
-import suite from "../../py/conformance.json";
+import whole from "../../conformance.json";
 import { Bivrotha, BivrothaError, type Purpose } from "./index.js";
 
 type Call =
@@ -29,7 +29,7 @@ interface Case {
   batchEvents?: string[];
 }
 
-const cases = (suite as unknown as { cases: Case[] }).cases;
+const cases = (whole.server as unknown as { cases: Case[] }).cases;
 const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 describe("shared conformance suite", () => {
