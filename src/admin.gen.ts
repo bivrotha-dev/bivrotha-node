@@ -5659,6 +5659,8 @@ export type PutProfilesPreferencesRequest = {
   values: {
     [key: string]: unknown;
   };
+  source?: "stated" | "inferred" | "network";
+  confidence?: number;
 };
 
 export type PutProfilesPreferencesResponse = {
