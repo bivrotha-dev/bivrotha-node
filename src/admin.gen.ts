@@ -62,7 +62,7 @@ export type GetAgentsMeResponse = {
 };
 
 export type PostAgentsPreviewRequest = {
-  orgId: string;
+  orgId?: string;
   definition: {
     [key: string]: unknown;
   };
@@ -154,7 +154,7 @@ export type GetAnalyticsBreakdownResponse = Array<{
 }>;
 
 export type PostAnalyticsQueryRequest = {
-  orgId: string;
+  orgId?: string;
   event?: string | Array<string>;
   from: string;
   to: string;
@@ -234,7 +234,7 @@ export type GetAnalyticsReportsResponse = Array<{
 }>;
 
 export type PostAnalyticsReportsRequest = {
-  orgId: string;
+  orgId?: string;
   name: string;
   description: string;
   definition: {
@@ -259,9 +259,11 @@ export type PostAnalyticsReportsRequest = {
       kind: "webhook";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "slack";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "discord";
       url: string;
     }>;
@@ -283,7 +285,7 @@ export type GetAnalyticsReportsByIdResponse = {
 };
 
 export type PatchAnalyticsReportsByIdRequest = {
-  orgId: string;
+  orgId?: string;
   name?: string;
   description?: string;
   definition?: {
@@ -308,9 +310,11 @@ export type PatchAnalyticsReportsByIdRequest = {
       kind: "webhook";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "slack";
       url: string;
     } | {
+      /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
       kind: "discord";
       url: string;
     }>;
@@ -364,7 +368,7 @@ export type GetAnalyticsMonitorsByIdResponse = {
 };
 
 export type PostAnalyticsMonitorsRequest = {
-  orgId: string;
+  orgId?: string;
   name: string;
   event: string;
   propertyId: string | null;
@@ -379,9 +383,11 @@ export type PostAnalyticsMonitorsRequest = {
     kind: "webhook";
     url: string;
   } | {
+    /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
     kind: "slack";
     url: string;
   } | {
+    /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
     kind: "discord";
     url: string;
   }>;
@@ -418,7 +424,7 @@ export type GetAssistantDraftsByIdResponse = {
 };
 
 export type PostAssistantDraftsRequest = {
-  orgId: string;
+  orgId?: string;
   description: string;
 };
 
@@ -439,7 +445,7 @@ export type PostAssistantDraftsResponse = {
 };
 
 export type PostAssistantDraftsByIdRequest = {
-  orgId: string;
+  orgId?: string;
   approve: boolean;
   purpose?: string;
 };
@@ -693,8 +699,37 @@ export type GetSegmentsResponse = {
   [key: string]: unknown;
 };
 
+export type GetSegmentsByIdResponse = {
+  id: string;
+  name: string;
+  definition: {
+    version: 2;
+    root: unknown;
+  };
+  purpose: string;
+  /** first_party may use kMin down to 1; export, advertising and network need 50+ */
+  usage: "first_party" | "export" | "advertising" | "network";
+  kMin: number;
+  size: number | null;
+  belowKMin: boolean;
+  lastChangedAt: string | null;
+  lastComputedAt: string | null;
+  refresh: {
+    triggers: Array<"event" | "scores">;
+    /** time-window rules move for idle profiles at their next event */
+    idleLag: boolean;
+  } | null;
+  description: string | null;
+  history: Array<{
+    day: string;
+    entered: number;
+    exited: number;
+    size: number | null;
+  }> | null;
+};
+
 export type PostSegmentsRequest = {
-  orgId: string;
+  orgId?: string;
   name: string;
   /** first_party may use kMin down to 1; export, advertising and network need 50+ */
   usage?: "first_party" | "export" | "advertising" | "network";
@@ -946,6 +981,31 @@ export type PostAuthDeviceTokenResponse = {
   scope: string;
 };
 
+export type PostOauthTokenRequest = {
+  grant_type: "client_credentials";
+  /** org id (omit when sent as HTTP Basic) */
+  client_id?: string;
+  /** server API key */
+  client_secret?: string;
+  /** space-separated subset of the key's scopes */
+  scope?: string;
+} | {
+  grant_type: "authorization_code";
+  code: string;
+  client_id: string;
+  redirect_uri?: string;
+  /** PKCE verifier for the code_challenge */
+  code_verifier: string;
+};
+
+export type PostOauthTokenResponse = {
+  access_token: string;
+  token_type: "Bearer";
+  /** seconds */
+  expires_in: number;
+  scope: string;
+};
+
 export type GetEventsTailResponse = string;
 
 export type GetListingsResponse = Array<{
@@ -990,6 +1050,10 @@ export type GetLicensesResponse = Array<{
   [key: string]: unknown;
 }>;
 
+export type GetLicensesByIdResponse = {
+  [key: string]: unknown;
+};
+
 export type PostLicensesRequest = {
   listingId: string;
 };
@@ -1005,7 +1069,7 @@ export type GetRightsResponse = Array<{
 export type PostRightsRequest = {
   type: "access" | "delete" | "opt_out";
   email: string;
-  orgId: string;
+  orgId?: string;
   channel: "member" | "drop";
 };
 
@@ -1228,7 +1292,7 @@ export type GetConsentSettingsResponse = {
 };
 
 export type PutConsentSettingsRequest = {
-  orgId: string;
+  orgId?: string;
   propertyId?: string | null;
   regions: Array<{
     region: string;
@@ -1321,7 +1385,7 @@ export type GetRetentionResponse = {
 };
 
 export type PutRetentionRequest = {
-  orgId: string;
+  orgId?: string;
   policy: {
     eventName: string | null;
     purpose: string | null;
@@ -1337,7 +1401,7 @@ export type PutRetentionResponse = {
 };
 
 export type PostDsrRequest = {
-  orgId: string;
+  orgId?: string;
   kind: "access" | "delete" | "opt_out";
   subject: string;
   propertyId?: string;
@@ -1466,7 +1530,7 @@ export type GetPropertiesResponse = Array<{
 }>;
 
 export type PostPropertiesRequest = {
-  orgId: string;
+  orgId?: string;
   name?: string;
   description?: string;
   /** free-form key/value labels, e.g. {"team":"growth"} */
@@ -1511,7 +1575,7 @@ export type GetPropertiesByIdVerifyResponse = {
 };
 
 export type PostPropertiesByIdVerifyRequest = {
-  orgId: string;
+  orgId?: string;
   domain: string;
   method: "dns" | "meta";
 };
@@ -1557,7 +1621,7 @@ export type GetKeysResponse = Array<{
 }>;
 
 export type PostKeysRequest = {
-  orgId: string;
+  orgId?: string;
   propertyId?: string;
   scopes: Array<string>;
   allowedIps: Array<string | string | string | string>;
@@ -1626,7 +1690,7 @@ export type GetUsersResponse = Array<{
 }>;
 
 export type PostUsersRequest = {
-  orgId: string;
+  orgId?: string;
   email: string;
   role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer" | string;
   propertyId?: string;
@@ -1750,7 +1814,7 @@ export type GetDestinationsByIdResponse = {
 export type GetAuditExportResponse = string;
 
 export type PostAuditExportRequest = {
-  orgId: string;
+  orgId?: string;
   url: string;
   afterSeq: number;
 };
@@ -1766,7 +1830,12 @@ export type GetObservabilityChannelsResponse = Array<{
   [key: string]: unknown;
 }>;
 
+export type GetObservabilityChannelsByIdResponse = {
+  [key: string]: unknown;
+};
+
 export type PostObservabilityChannelsRequest = {
+  /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
   kind: "slack";
   target: string;
 } | {
@@ -1776,6 +1845,7 @@ export type PostObservabilityChannelsRequest = {
   kind: "webhook";
   target: string;
 } | {
+  /** deprecated: legacy spelling of "webhook"; new channels should use kind "webhook" */
   kind: "watchtower";
   target: string;
 };
@@ -1803,7 +1873,6 @@ export type GetObservabilityTailResponse = string;
 export type GetFlagsByKeyResponse = {
   key: string;
   enabled: boolean;
-  default_variant: string;
   variants: Array<{
     key: string;
     weight: number;
@@ -1812,9 +1881,11 @@ export type GetFlagsByKeyResponse = {
   }>;
   /** fallthrough rule: required segment */
   audience: string | null;
-  /** fallthrough rule: share that takes part */
-  rollout_pct: number;
   type?: "string" | "boolean" | "number" | "json";
+  environments?: Array<string> | null;
+  defaultVariant: string;
+  /** fallthrough rule: share that takes part */
+  rolloutPct: number;
   /** ordered; the first match decides */
   rules?: Array<{
     id?: string;
@@ -1827,21 +1898,31 @@ export type GetFlagsByKeyResponse = {
     /** serve this variant to every match */
     variant?: string;
     /** without variant: share of matches split by weight (default 100) */
+    rolloutPct?: number;
+    /** deprecated snake_case alias of rolloutPct */
     rollout_pct?: number;
   }>;
-  environments?: Array<string> | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  /** deprecated snake_case alias of defaultVariant */
+  default_variant?: string;
+  /** deprecated snake_case alias of rolloutPct */
+  rollout_pct?: number;
+  /** deprecated snake_case alias of startAt */
   start_at?: string | null;
+  /** deprecated snake_case alias of endAt */
   end_at?: string | null;
+  killedAt?: string | null;
+  killReason?: string | null;
+  /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
+  /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
-  defaultVariant: string;
-  rolloutPct: number;
 };
 
 export type PutFlagsByKeyRequest = {
   key?: string;
   enabled: boolean;
-  default_variant: string;
   variants: Array<{
     key: string;
     weight: number;
@@ -1850,9 +1931,11 @@ export type PutFlagsByKeyRequest = {
   }>;
   /** fallthrough rule: required segment */
   audience: string | null;
-  /** fallthrough rule: share that takes part */
-  rollout_pct: number;
   type?: "string" | "boolean" | "number" | "json";
+  environments?: Array<string> | null;
+  defaultVariant: string;
+  /** fallthrough rule: share that takes part */
+  rolloutPct: number;
   /** ordered; the first match decides */
   rules?: Array<{
     id?: string;
@@ -1865,19 +1948,25 @@ export type PutFlagsByKeyRequest = {
     /** serve this variant to every match */
     variant?: string;
     /** without variant: share of matches split by weight (default 100) */
+    rolloutPct?: number;
+    /** deprecated snake_case alias of rolloutPct */
     rollout_pct?: number;
   }>;
-  environments?: Array<string> | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  /** deprecated snake_case alias of defaultVariant */
+  default_variant?: string;
+  /** deprecated snake_case alias of rolloutPct */
+  rollout_pct?: number;
+  /** deprecated snake_case alias of startAt */
   start_at?: string | null;
+  /** deprecated snake_case alias of endAt */
   end_at?: string | null;
-  killed_at?: string | null;
-  kill_reason?: string | null;
 };
 
 export type PutFlagsByKeyResponse = {
   key: string;
   enabled: boolean;
-  default_variant: string;
   variants: Array<{
     key: string;
     weight: number;
@@ -1886,9 +1975,11 @@ export type PutFlagsByKeyResponse = {
   }>;
   /** fallthrough rule: required segment */
   audience: string | null;
-  /** fallthrough rule: share that takes part */
-  rollout_pct: number;
   type?: "string" | "boolean" | "number" | "json";
+  environments?: Array<string> | null;
+  defaultVariant: string;
+  /** fallthrough rule: share that takes part */
+  rolloutPct: number;
   /** ordered; the first match decides */
   rules?: Array<{
     id?: string;
@@ -1901,15 +1992,26 @@ export type PutFlagsByKeyResponse = {
     /** serve this variant to every match */
     variant?: string;
     /** without variant: share of matches split by weight (default 100) */
+    rolloutPct?: number;
+    /** deprecated snake_case alias of rolloutPct */
     rollout_pct?: number;
   }>;
-  environments?: Array<string> | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  /** deprecated snake_case alias of defaultVariant */
+  default_variant?: string;
+  /** deprecated snake_case alias of rolloutPct */
+  rollout_pct?: number;
+  /** deprecated snake_case alias of startAt */
   start_at?: string | null;
+  /** deprecated snake_case alias of endAt */
   end_at?: string | null;
+  killedAt?: string | null;
+  killReason?: string | null;
+  /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
+  /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
-  defaultVariant: string;
-  rolloutPct: number;
 };
 
 export type GetPredictionsByNameResponse = {
@@ -1955,7 +2057,7 @@ export type PostWarehouseModelsByIdRunResponse = {
 };
 
 export type PostJourneysByIdPublishRequest = {
-  orgId: string;
+  orgId?: string;
   definition: {
     [key: string]: unknown;
   };
@@ -1966,7 +2068,7 @@ export type PostJourneysByIdPublishResponse = {
 };
 
 export type PostJourneysByIdStatusRequest = {
-  orgId: string;
+  orgId?: string;
   status: "draft" | "live" | "paused";
 };
 
@@ -2064,6 +2166,20 @@ export type PutSchemasRequest = {
     }>;
   };
   defaultSharing?: "private" | "network";
+} | {
+  schemas: Array<{
+    eventName: string;
+    jsonSchema: {
+      description?: string;
+      fields: Array<{
+        name: string;
+        type: string;
+        of?: unknown;
+        required?: boolean;
+      }>;
+    };
+    defaultSharing?: "private" | "network";
+  }>;
 };
 
 export type PutSchemasResponse = {
@@ -2080,7 +2196,31 @@ export type PutSchemasResponse = {
     }>;
   };
   defaultSharing: "private" | "network";
-} | null;
+} | null | {
+  results: Array<{
+    eventName: string;
+    ok: boolean;
+    schema?: {
+      eventName: string;
+      version: number;
+      status: string;
+      jsonSchema: {
+        description?: string;
+        fields: Array<{
+          name: string;
+          type: string;
+          of?: unknown;
+          required?: boolean;
+        }>;
+      };
+      defaultSharing: "private" | "network";
+    } | null;
+    error?: string;
+    message?: string;
+    [key: string]: unknown;
+  }>;
+  failed: number;
+};
 
 export type GetSchemasCompatibilityResponse = {
   levels: {
@@ -2238,7 +2378,6 @@ export type GetEventsRevenueResponse = {
 export type GetFlagsResponse = Array<{
   key: string;
   enabled: boolean;
-  default_variant: string;
   variants: Array<{
     key: string;
     weight: number;
@@ -2247,9 +2386,11 @@ export type GetFlagsResponse = Array<{
   }>;
   /** fallthrough rule: required segment */
   audience: string | null;
-  /** fallthrough rule: share that takes part */
-  rollout_pct: number;
   type?: "string" | "boolean" | "number" | "json";
+  environments?: Array<string> | null;
+  defaultVariant: string;
+  /** fallthrough rule: share that takes part */
+  rolloutPct: number;
   /** ordered; the first match decides */
   rules?: Array<{
     id?: string;
@@ -2262,19 +2403,31 @@ export type GetFlagsResponse = Array<{
     /** serve this variant to every match */
     variant?: string;
     /** without variant: share of matches split by weight (default 100) */
+    rolloutPct?: number;
+    /** deprecated snake_case alias of rolloutPct */
     rollout_pct?: number;
   }>;
-  environments?: Array<string> | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  /** deprecated snake_case alias of defaultVariant */
+  default_variant?: string;
+  /** deprecated snake_case alias of rolloutPct */
+  rollout_pct?: number;
+  /** deprecated snake_case alias of startAt */
   start_at?: string | null;
+  /** deprecated snake_case alias of endAt */
   end_at?: string | null;
+  killedAt?: string | null;
+  killReason?: string | null;
+  /** deprecated snake_case alias of killedAt */
   killed_at?: string | null;
+  /** deprecated snake_case alias of killReason */
   kill_reason?: string | null;
 }>;
 
 export type PutFlagsRequest = {
   key: string;
   enabled: boolean;
-  default_variant: string;
   variants: Array<{
     key: string;
     weight: number;
@@ -2283,9 +2436,11 @@ export type PutFlagsRequest = {
   }>;
   /** fallthrough rule: required segment */
   audience: string | null;
-  /** fallthrough rule: share that takes part */
-  rollout_pct: number;
   type?: "string" | "boolean" | "number" | "json";
+  environments?: Array<string> | null;
+  defaultVariant: string;
+  /** fallthrough rule: share that takes part */
+  rolloutPct: number;
   /** ordered; the first match decides */
   rules?: Array<{
     id?: string;
@@ -2298,10 +2453,19 @@ export type PutFlagsRequest = {
     /** serve this variant to every match */
     variant?: string;
     /** without variant: share of matches split by weight (default 100) */
+    rolloutPct?: number;
+    /** deprecated snake_case alias of rolloutPct */
     rollout_pct?: number;
   }>;
-  environments?: Array<string> | null;
+  startAt?: string | null;
+  endAt?: string | null;
+  /** deprecated snake_case alias of defaultVariant */
+  default_variant?: string;
+  /** deprecated snake_case alias of rolloutPct */
+  rollout_pct?: number;
+  /** deprecated snake_case alias of startAt */
   start_at?: string | null;
+  /** deprecated snake_case alias of endAt */
   end_at?: string | null;
 };
 
@@ -2319,8 +2483,10 @@ export type PostFlagsKillRequest = {
 
 export type PostFlagsKillResponse = {
   key: string;
-  killed_at: string | null;
+  killedAt: string | null;
   reason: string;
+  /** deprecated snake_case alias of killedAt */
+  killed_at?: string | null;
 };
 
 export type GetExperimentsResponse = Array<{
@@ -2601,7 +2767,7 @@ export type GetHandoffResponse = Array<{
 }>;
 
 export type PutHandoffRequest = {
-  orgId: string;
+  orgId?: string;
   propertyId: string;
   enabled: boolean;
 };
@@ -2619,10 +2785,11 @@ export type GetConnectorsResponse = Array<{
   purposes: Array<string>;
   createdAt: string;
   disabled: boolean;
+  preset?: string | null;
 }>;
 
 export type PostConnectorsRequest = {
-  orgId: string;
+  orgId?: string;
   connector: string;
   sourceKey: string;
   propertyId: string;
@@ -2639,6 +2806,26 @@ export type PostConnectorsResponse = {
   sourceKey: string;
 };
 
+export type GetConnectorsByConnectorBySourceKeyResponse = {
+  connector: string;
+  sourceKey: string;
+  propertyId: string;
+  purposes: Array<string>;
+  createdAt: string;
+  disabled: boolean;
+  preset?: string | null;
+};
+
+export type GetConnectorsByConnectorResponse = Array<{
+  connector: string;
+  sourceKey: string;
+  propertyId: string;
+  purposes: Array<string>;
+  createdAt: string;
+  disabled: boolean;
+  preset?: string | null;
+}>;
+
 export type GetIdentityRulesResponse = {
   rules: {
     version: number;
@@ -2650,6 +2837,14 @@ export type GetIdentityRulesResponse = {
   merges: Array<{
     [key: string]: unknown;
   }>;
+};
+
+export type GetIdentityRulesByVersionResponse = {
+  version: number;
+  priority: Array<"property_id" | "account_id" | "contact_token" | "network_handoff">;
+  limits: {
+    [key: string]: number;
+  };
 };
 
 export type PostIdentityRulesRequest = {
@@ -2694,7 +2889,7 @@ export type GetIntegrationsResponse = Array<{
 }>;
 
 export type PostIntegrationsRequest = {
-  orgId: string;
+  orgId?: string;
   propertyId: string;
   /** the platform's org or workspace id */
   sourceKey: string;
@@ -2748,13 +2943,14 @@ export type GetSuiteResponse = Array<{
 }>;
 
 export type PostSuiteRequest = {
-  orgId: string;
+  orgId?: string;
   propertyId: string;
   /** the platform's org or workspace id */
   sourceKey: string;
   /** any purpose spelling (analytics or PURPOSE_ANALYTICS); defaults to analytics */
   purposes?: Array<string>;
-  product: "atlas" | "lucida" | "chatly" | "concierge" | "forumulate" | "formflow" | "linkyhub" | "referalli" | "indrava";
+  /** deprecated alias of `integration`: an envelope entry id from GET /integrations */
+  product: string;
 };
 
 export type PostSuiteResponse = {
@@ -3371,7 +3567,7 @@ export type GetJourneysByIdResponse = {
 };
 
 export type PostJourneysRequest = {
-  orgId: string;
+  orgId?: string;
   name: string;
 };
 
@@ -3380,7 +3576,7 @@ export type PostJourneysResponse = {
 };
 
 export type PostJourneysByIdRequest = {
-  orgId: string;
+  orgId?: string;
   definition: {
     entry: {
       type: "segment";
@@ -3441,7 +3637,7 @@ export type PostJourneysByIdRequest = {
     };
   };
 } | {
-  orgId: string;
+  orgId?: string;
   status: "draft" | "live" | "paused";
 };
 
@@ -3454,7 +3650,7 @@ export type GetJourneysSchemaResponse = {
 };
 
 export type PostJourneysByIdDryRunRequest = {
-  orgId: string;
+  orgId?: string;
   definition?: {
     entry: {
       type: "segment";
@@ -3771,7 +3967,7 @@ export type GetWebhooksResponse = Array<{
 }>;
 
 export type PostWebhooksRequest = {
-  orgId: string;
+  orgId?: string;
   url: string;
   events: Array<string>;
   description?: string;
@@ -3870,7 +4066,7 @@ export type GetInvitationsByIdResponse = {
 };
 
 export type PostInvitationsRequest = {
-  orgId: string;
+  orgId?: string;
   email: string;
   role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer";
   propertyId?: string;
@@ -3913,7 +4109,7 @@ export type GetServiceAccountsResponse = Array<{
 }>;
 
 export type PostServiceAccountsRequest = {
-  orgId: string;
+  orgId?: string;
   name: string;
   role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer";
   propertyId?: string;
@@ -4028,7 +4224,7 @@ export type GetLegalDpaResponse = {
 };
 
 export type PostLegalDpaRequest = {
-  orgId: string;
+  orgId?: string;
   version: string;
   signerName: string;
   signerTitle: string;
@@ -4262,6 +4458,13 @@ export type GetCollaborationsWorkspacesResponse = Array<{
   createdAt: string;
 }>;
 
+export type GetCollaborationsWorkspacesByIdResponse = {
+  id: string;
+  ownerOrgId: string;
+  name: string;
+  createdAt: string;
+};
+
 export type PostCollaborationsWorkspacesRequest = {
   name: string;
 };
@@ -4469,7 +4672,7 @@ export type PostCollaborationsByIdRunsResponse = {
 };
 
 export type PostNetworkInsightsContributeRequest = {
-  orgId: string;
+  orgId?: string;
   enabled: boolean;
 };
 
@@ -4805,7 +5008,7 @@ export type GetPredictionsResponse = Array<{
 }>;
 
 export type PostPredictionsRequest = {
-  orgId: string;
+  orgId?: string;
   template: {
     kind: "likely_to_buy" | "likely_to_churn" | "likely_to_upgrade" | "likely_to_convert";
     name?: string;
@@ -4814,7 +5017,7 @@ export type PostPredictionsRequest = {
     purpose?: string;
   };
 } | {
-  orgId: string;
+  orgId?: string;
   spec: {
     name: string;
     features: Array<string>;
@@ -5945,7 +6148,7 @@ export type PostCatalogsFeedsHookResponse = {
 };
 
 export type PostScimTokensRequest = {
-  orgId: string;
+  orgId?: string;
 };
 
 export type PostScimTokensResponse = {
@@ -6377,8 +6580,16 @@ export type GetRolesResponse = {
   }>;
 };
 
+export type GetRolesByNameResponse = {
+  /** Built-in name, or custom:<name> */
+  name: string;
+  builtIn: boolean;
+  description?: string;
+  permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read">;
+};
+
 export type PostRolesRequest = {
-  orgId: string;
+  orgId?: string;
   name: string;
   description?: string;
   permissions: Array<"org.manage" | "members.manage" | "property.manage" | "keys.manage" | "data.read" | "data.export" | "collab.approve" | "audit.read">;
@@ -6419,7 +6630,7 @@ export type GetSsoResponse = {
 } | null;
 
 export type PutSsoRequest = {
-  orgId: string;
+  orgId?: string;
   issuer: string;
   clientId: string;
   clientSecret?: string;
@@ -6932,12 +7143,15 @@ export const ADMIN_OPERATIONS = {
   getCollaborationsById: ["GET", "/collaborations/{id}"],
   getCollaborationsByIdRuns: ["GET", "/collaborations/{id}/runs"],
   getCollaborationsWorkspaces: ["GET", "/collaborations/workspaces"],
+  getCollaborationsWorkspacesById: ["GET", "/collaborations/workspaces/{id}"],
   getComputedTraits: ["GET", "/computed-traits"],
   getConfigApprovals: ["GET", "/config/approvals"],
   getConfigApprovalsById: ["GET", "/config/approvals/{id}"],
   getConfigPolicy: ["GET", "/config/policy"],
   getConfigState: ["GET", "/config/state"],
   getConnectors: ["GET", "/connectors"],
+  getConnectorsByConnector: ["GET", "/connectors/{connector}"],
+  getConnectorsByConnectorBySourceKey: ["GET", "/connectors/{connector}/{sourceKey}"],
   getConnectorsCatalog: ["GET", "/connectors/catalog"],
   getConsentAnalytics: ["GET", "/consent/analytics"],
   getConsentPurposes: ["GET", "/consent/purposes"],
@@ -6965,6 +7179,7 @@ export const ADMIN_OPERATIONS = {
   getIdentityDebug: ["GET", "/identity/debug"],
   getIdentityExternal: ["GET", "/identity/external"],
   getIdentityRules: ["GET", "/identity/rules"],
+  getIdentityRulesByVersion: ["GET", "/identity/rules/{version}"],
   getIntegrations: ["GET", "/integrations"],
   getInvitations: ["GET", "/invitations"],
   getInvitationsById: ["GET", "/invitations/{id}"],
@@ -6977,6 +7192,7 @@ export const ADMIN_OPERATIONS = {
   getLegalDpa: ["GET", "/legal/dpa"],
   getLegalSubprocessors: ["GET", "/legal/subprocessors"],
   getLicenses: ["GET", "/licenses"],
+  getLicensesById: ["GET", "/licenses/{id}"],
   getLimits: ["GET", "/limits"],
   getListings: ["GET", "/listings"],
   getListingsById: ["GET", "/listings/{id}"],
@@ -6988,6 +7204,7 @@ export const ADMIN_OPERATIONS = {
   getNetworkMembers: ["GET", "/network/members"],
   getNetworkTaxonomy: ["GET", "/network/taxonomy"],
   getObservabilityChannels: ["GET", "/observability/channels"],
+  getObservabilityChannelsById: ["GET", "/observability/channels/{id}"],
   getObservabilityDeliveries: ["GET", "/observability/deliveries"],
   getObservabilityTail: ["GET", "/observability/tail"],
   getOpenapiJson: ["GET", "/openapi.json"],
@@ -7015,6 +7232,7 @@ export const ADMIN_OPERATIONS = {
   getRights: ["GET", "/rights"],
   getRightsById: ["GET", "/rights/{id}"],
   getRoles: ["GET", "/roles"],
+  getRolesByName: ["GET", "/roles/{name}"],
   getSchemas: ["GET", "/schemas"],
   getSchemasByEvent: ["GET", "/schemas/{event}"],
   getSchemasCompatibility: ["GET", "/schemas/compatibility"],
@@ -7026,6 +7244,7 @@ export const ADMIN_OPERATIONS = {
   getScimV2UsersById: ["GET", "/scim/v2/Users/{id}"],
   getSdkConfig: ["GET", "/sdk-config"],
   getSegments: ["GET", "/segments"],
+  getSegmentsById: ["GET", "/segments/{id}"],
   getServiceAccounts: ["GET", "/service-accounts"],
   getServiceAccountsById: ["GET", "/service-accounts/{id}"],
   getSources: ["GET", "/sources"],
@@ -7131,6 +7350,7 @@ export const ADMIN_OPERATIONS = {
   postLicenses: ["POST", "/licenses"],
   postListings: ["POST", "/listings"],
   postNetworkInsightsContribute: ["POST", "/network-insights/contribute"],
+  postOauthToken: ["POST", "/oauth/token"],
   postObservabilityChannels: ["POST", "/observability/channels"],
   postOrgs: ["POST", "/orgs"],
   postOrgsByIdVerification: ["POST", "/orgs/{id}/verification"],
@@ -7273,6 +7493,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       name?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: void;
@@ -7283,6 +7505,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       id?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: void;
@@ -7292,6 +7516,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: DeleteCatalogsItemsRequest;
     response: DeleteCatalogsItemsResponse;
@@ -7302,6 +7528,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       name?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: void;
@@ -7312,6 +7540,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       name?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: DeleteComputedTraitsResponse;
@@ -7404,6 +7634,8 @@ export interface AdminOperations {
       org?: string;
       namespace?: string;
       externalId?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: DeleteIdentityExternalResponse;
@@ -7472,6 +7704,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       key?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: DeletePreferencesDefinitionsResponse;
@@ -7484,6 +7718,8 @@ export interface AdminOperations {
       /** Profile subject id. */
       subject?: string;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: DeleteProfilesPreferencesResponse;
@@ -8911,6 +9147,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
@@ -8930,6 +9168,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
@@ -8955,6 +9195,8 @@ export interface AdminOperations {
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       id?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetCatalogsItemsResponse;
@@ -8964,6 +9206,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
@@ -9059,11 +9303,25 @@ export interface AdminOperations {
     body?: undefined;
     response: GetCollaborationsWorkspacesResponse;
   };
+  /** GET /collaborations/workspaces/{id}: One clean-room workspace this org belongs to */
+  getCollaborationsWorkspacesById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetCollaborationsWorkspacesByIdResponse;
+  };
   /** GET /computed-traits: Computed traits returned on every profile */
   getComputedTraits: {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
@@ -9161,6 +9419,41 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetConnectorsResponse;
+  };
+  /** GET /connectors/{connector}: The org's sources of one connector */
+  getConnectorsByConnector: {
+    path: {
+      connector: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Page size. Without it the whole list is returned. */
+      limit?: number;
+      /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+    };
+    body?: undefined;
+    response: GetConnectorsByConnectorResponse;
+  };
+  /** GET /connectors/{connector}/{sourceKey}: One inbound connector source (secrets are never returned) */
+  getConnectorsByConnectorBySourceKey: {
+    path: {
+      connector: string;
+      sourceKey: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetConnectorsByConnectorBySourceKeyResponse;
   };
   /** GET /connectors/catalog: Public (no sign-in): supported inbound connectors, their auth scheme and event mapping */
   getConnectorsCatalog: {
@@ -9521,11 +9814,13 @@ export interface AdminOperations {
       /** Profile subject id. */
       subject?: string;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetIdentityDebugResponse;
   };
-  /** GET /identity/external: Resolve an external tool's user id to its subject (namespace + externalId), list a person's tool ids (subject), or list a namespace (SUITE-11) */
+  /** GET /identity/external: Resolve an external tool's user id to its subject (namespace + externalId), list a person's tool ids (subject), or list a namespace */
   getIdentityExternal: {
     path: Record<string, never>;
     query: {
@@ -9534,6 +9829,8 @@ export interface AdminOperations {
       externalId?: string;
       /** Profile subject id. */
       subject?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetIdentityExternalResponse;
@@ -9541,9 +9838,24 @@ export interface AdminOperations {
   /** GET /identity/rules: Active identity rules and the edge and rule behind each merge */
   getIdentityRules: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body?: undefined;
     response: GetIdentityRulesResponse;
+  };
+  /** GET /identity/rules/{version}: One saved identity rules version (versions are append-only) */
+  getIdentityRulesByVersion: {
+    path: {
+      version: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetIdentityRulesByVersionResponse;
   };
   /** GET /integrations: Integration catalog by category, with whether this org has each one connected */
   getIntegrations: {
@@ -9721,6 +10033,18 @@ export interface AdminOperations {
     body?: undefined;
     response: GetLicensesResponse;
   };
+  /** GET /licenses/{id}: One license the org holds */
+  getLicensesById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetLicensesByIdResponse;
+  };
   /** GET /limits: Public: every plan's quotas, prices, edge rate limits, and the traffic that is never billed (test mode, quarantined, consent-dropped). With a credential, also this token's rate limit and the other published API limits. */
   getLimits: {
     path: Record<string, never>;
@@ -9870,6 +10194,18 @@ export interface AdminOperations {
     body?: undefined;
     response: GetObservabilityChannelsResponse;
   };
+  /** GET /observability/channels/{id}: One alert channel (with signingSecret when signing is on) */
+  getObservabilityChannelsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetObservabilityChannelsByIdResponse;
+  };
   /** GET /observability/deliveries: Destination delivery log and queue lag */
   getObservabilityDeliveries: {
     path: Record<string, never>;
@@ -9933,7 +10269,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body?: undefined;
     response: GetOrgsByIdResponse;
   };
@@ -9987,6 +10326,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetPreferencesDefinitionsResponse;
@@ -10003,6 +10344,8 @@ export interface AdminOperations {
       keys?: string;
       explain?: string;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetProfilesResponse;
@@ -10017,6 +10360,8 @@ export interface AdminOperations {
       subject?: string;
       /** Page size. Without it the whole list is returned. */
       limit?: number;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetProfilesChangesResponse;
@@ -10033,6 +10378,8 @@ export interface AdminOperations {
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetProfilesExportResponse;
@@ -10043,6 +10390,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       group?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetProfilesGroupsResponse;
@@ -10056,6 +10405,8 @@ export interface AdminOperations {
       subject?: string;
       purpose?: string;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetProfilesPanelResponse;
@@ -10071,6 +10422,8 @@ export interface AdminOperations {
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetProfilesPreferencesResponse;
@@ -10144,6 +10497,8 @@ export interface AdminOperations {
       /** ISO 8601 instant. */
       to?: string;
       slot?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: GetRecommendReportResponse;
@@ -10153,6 +10508,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
       /** Page size. Without it the whole list is returned. */
       limit?: number;
       /** Opaque; the nextCursor / X-Next-Cursor of the previous page. */
@@ -10242,6 +10599,18 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetRolesResponse;
+  };
+  /** GET /roles/{name}: One role: built-in (owner, admin, ...) or custom (custom:<name> or <name>) */
+  getRolesByName: {
+    path: {
+      name: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetRolesByNameResponse;
   };
   /** GET /schemas: List the org's schemas, or one with ?event (&version, 0 = latest) */
   getSchemas: {
@@ -10363,6 +10732,18 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetSegmentsResponse;
+  };
+  /** GET /segments/{id}: One segment (alias of GET /audiences/{id}): size, 30-day history, last change, refresh mode */
+  getSegmentsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetSegmentsByIdResponse;
   };
   /** GET /service-accounts: Service accounts (non-person members) of the org */
   getServiceAccounts: {
@@ -10842,7 +11223,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PatchAnalyticsReportsByIdRequest;
     response: PatchAnalyticsReportsByIdResponse;
   };
@@ -10899,7 +11283,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PatchOrgsByIdRequest;
     response: PatchOrgsByIdResponse;
   };
@@ -10983,7 +11370,10 @@ export interface AdminOperations {
   /** POST /agents/preview: Approximate size of an unsaved audience definition (k-gated) */
   postAgentsPreview: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostAgentsPreviewRequest;
     response: PostAgentsPreviewResponse;
   };
@@ -10997,7 +11387,10 @@ export interface AdminOperations {
   /** POST /analytics/monitors: Alert when an event drops to zero or reaches factor x its usual volume (checked every 5 minutes) */
   postAnalyticsMonitors: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostAnalyticsMonitorsRequest;
     response: PostAnalyticsMonitorsResponse;
   };
@@ -11005,6 +11398,8 @@ export interface AdminOperations {
   postAnalyticsQuery: {
     path: Record<string, never>;
     query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
     };
@@ -11014,7 +11409,10 @@ export interface AdminOperations {
   /** POST /analytics/reports: Save a report: {kind:"query",query:{...}} or {kind:"series"|"funnel"|...,params:{...}}; dates may be relative (-30d, today). Optional schedule delivers to email or a chat/alerting webhook. */
   postAnalyticsReports: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostAnalyticsReportsRequest;
     response: PostAnalyticsReportsResponse;
   };
@@ -11033,7 +11431,10 @@ export interface AdminOperations {
   /** POST /assistant/drafts: Draft an audience from a description (schema-only prompt, never live until approved) */
   postAssistantDrafts: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostAssistantDraftsRequest;
     response: PostAssistantDraftsResponse;
   };
@@ -11042,7 +11443,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostAssistantDraftsByIdRequest;
     response: PostAssistantDraftsByIdResponse;
   };
@@ -11123,7 +11527,10 @@ export interface AdminOperations {
   /** POST /audit-export: Push the audit export to an https webhook */
   postAuditExport: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostAuditExportRequest;
     response: PostAuditExportResponse;
   };
@@ -11163,6 +11570,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PostCatalogsFeedsRequest;
     response: PostCatalogsFeedsResponse;
@@ -11180,6 +11589,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       id?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body?: undefined;
     response: PostCatalogsFeedsRunResponse;
@@ -11275,7 +11686,10 @@ export interface AdminOperations {
   /** POST /connectors: Register (or re-enable) an inbound connector source; secrets are sealed before storage */
   postConnectors: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostConnectorsRequest;
     response: PostConnectorsResponse;
   };
@@ -11316,7 +11730,10 @@ export interface AdminOperations {
   /** POST /dsr: Data-subject request by subject id: access (export), delete (erasure, all properties when propertyId is omitted) or opt_out */
   postDsr: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostDsrRequest;
     response: PostDsrResponse;
   };
@@ -11401,6 +11818,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PostIdentityAliasRequest;
     response: PostIdentityAliasResponse;
@@ -11408,7 +11827,10 @@ export interface AdminOperations {
   /** POST /identity/rules: Save a new identity rules version (applies to future observations only) */
   postIdentityRules: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostIdentityRulesRequest;
     response: PostIdentityRulesResponse;
   };
@@ -11417,6 +11839,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PostIdentityUnmergeRequest;
     response: PostIdentityUnmergeResponse;
@@ -11424,14 +11848,20 @@ export interface AdminOperations {
   /** POST /integrations: Connect an envelope integration or any platform with a webhook preset: registers its source, returns the ingest URL and the secret once */
   postIntegrations: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostIntegrationsRequest;
     response: PostIntegrationsResponse;
   };
   /** POST /invitations: Invite a person by email (emailed when SMTP is configured; acceptUrl is returned once) */
   postInvitations: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostInvitationsRequest;
     response: PostInvitationsResponse;
   };
@@ -11445,7 +11875,10 @@ export interface AdminOperations {
   /** POST /journeys: Create a draft journey */
   postJourneys: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostJourneysRequest;
     response: PostJourneysResponse;
   };
@@ -11454,7 +11887,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostJourneysByIdRequest;
     response: PostJourneysByIdResponse;
   };
@@ -11463,7 +11899,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostJourneysByIdDryRunRequest;
     response: PostJourneysByIdDryRunResponse;
   };
@@ -11472,7 +11911,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostJourneysByIdPublishRequest;
     response: PostJourneysByIdPublishResponse;
   };
@@ -11481,14 +11923,20 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostJourneysByIdStatusRequest;
     response: PostJourneysByIdStatusResponse;
   };
   /** POST /keys: Issue an API key; the secret is shown once. scopes: ingest, read, read:features, read:recommend, read:segments (none = full key) */
   postKeys: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostKeysRequest;
     response: PostKeysResponse;
   };
@@ -11521,7 +11969,10 @@ export interface AdminOperations {
   /** POST /legal/dpa: Sign the current DPA version for the org (owners); recorded in the audit chain */
   postLegalDpa: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostLegalDpaRequest;
     response: PostLegalDpaResponse;
   };
@@ -11548,9 +11999,19 @@ export interface AdminOperations {
   /** POST /network-insights/contribute: Grant or revoke the org's benchmark contribution consent (the consent network insights need). Owner only; audited */
   postNetworkInsightsContribute: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostNetworkInsightsContributeRequest;
     response: PostNetworkInsightsContributeResponse;
+  };
+  /** POST /oauth/token: OAuth 2.0 token: client_credentials (edge JWT) or authorization_code (MCP sign-in) */
+  postOauthToken: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: PostOauthTokenRequest;
+    response: PostOauthTokenResponse;
   };
   /** POST /observability/channels: Add an alert channel: email, or kind webhook with any observability / alerting tool's incoming-webhook URL (the tool's payload shape is picked from the host) */
   postObservabilityChannels: {
@@ -11574,14 +12035,20 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body?: undefined;
     response: PostOrgsByIdVerificationResponse;
   };
   /** POST /predictions: Create a model from a {template} (likely_to_buy, likely_to_churn, ...) or edit a full {spec}; an edit retrains */
   postPredictions: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostPredictionsRequest;
     response: PostPredictionsResponse;
   };
@@ -11591,6 +12058,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PostProfilesLookupRequest;
     response: PostProfilesLookupResponse;
@@ -11598,7 +12067,10 @@ export interface AdminOperations {
   /** POST /properties: Create a property */
   postProperties: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostPropertiesRequest;
     response: PostPropertiesResponse;
   };
@@ -11621,7 +12093,10 @@ export interface AdminOperations {
     path: {
       id: string;
     };
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostPropertiesByIdVerifyRequest;
     response: PostPropertiesByIdVerifyResponse;
   };
@@ -11630,6 +12105,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PostRecommendRequest;
     response: PostRecommendResponse;
@@ -11637,7 +12114,10 @@ export interface AdminOperations {
   /** POST /rights: Open a rights case on behalf of a data subject */
   postRights: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostRightsRequest;
     response: PostRightsResponse;
   };
@@ -11658,7 +12138,10 @@ export interface AdminOperations {
   /** POST /roles: Create or replace a custom role; assign it as custom:<name>. You can only grant permissions you hold org-wide; never org.manage */
   postRoles: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostRolesRequest;
     response: PostRolesResponse;
   };
@@ -11687,7 +12170,10 @@ export interface AdminOperations {
   /** POST /scim/tokens: Mint a SCIM bearer token for the IdP (shown once) */
   postScimTokens: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostScimTokensRequest;
     response: PostScimTokensResponse;
   };
@@ -11708,14 +12194,20 @@ export interface AdminOperations {
   /** POST /segments: Save a builder audience with webhook destinations (alias of POST /audiences) */
   postSegments: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostSegmentsRequest;
     response: PostSegmentsResponse;
   };
   /** POST /service-accounts: Create a service account; tokenDays also mints its first token (shown once) */
   postServiceAccounts: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostServiceAccountsRequest;
     response: PostServiceAccountsResponse;
   };
@@ -11758,7 +12250,10 @@ export interface AdminOperations {
   /** POST /suite: Deprecated: use POST /integrations (`product` is accepted as `integration`) */
   postSuite: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostSuiteRequest;
     response: PostSuiteResponse;
   };
@@ -11817,7 +12312,10 @@ export interface AdminOperations {
   /** POST /users: Add an existing user to an organization */
   postUsers: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostUsersRequest;
     response: PostUsersResponse;
   };
@@ -11866,7 +12364,10 @@ export interface AdminOperations {
   /** POST /webhooks: Subscribe an https endpoint to management events; the signing secret is returned once */
   postWebhooks: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PostWebhooksRequest;
     response: PostWebhooksResponse;
   };
@@ -11909,6 +12410,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutCatalogsRequest;
     response: PutCatalogsResponse;
@@ -11918,6 +12421,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutCatalogsItemsRequest;
     response: PutCatalogsItemsResponse;
@@ -11927,6 +12432,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutCatalogsSlotsRequest;
     response: PutCatalogsSlotsResponse;
@@ -11936,6 +12443,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutComputedTraitsRequest;
     response: PutComputedTraitsResponse;
@@ -11963,7 +12472,10 @@ export interface AdminOperations {
   /** PUT /consent/settings: Replace the region policies of the org (propertyId null) or of one property; the edge applies them within a minute */
   putConsentSettings: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PutConsentSettingsRequest;
     response: PutConsentSettingsResponse;
   };
@@ -12017,7 +12529,10 @@ export interface AdminOperations {
   /** PUT /handoff: Enable or disable Network-ID handoff for a property. `effect` says, in plain words, what the setting does to outbound and inbound links and what the visitor sees */
   putHandoff: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PutHandoffRequest;
     response: PutHandoffResponse;
   };
@@ -12026,6 +12541,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutIdentityExternalRequest;
     response: PutIdentityExternalResponse;
@@ -12057,6 +12574,8 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutPreferencesDefinitionsRequest;
     response: PutPreferencesDefinitionsResponse;
@@ -12067,6 +12586,8 @@ export interface AdminOperations {
     query: {
       org?: string;
       group?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutProfilesGroupsRequest;
     response: PutProfilesGroupsResponse;
@@ -12079,6 +12600,8 @@ export interface AdminOperations {
       /** Profile subject id. */
       subject?: string;
       property?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
     };
     body: PutProfilesPreferencesRequest;
     response: PutProfilesPreferencesResponse;
@@ -12110,7 +12633,10 @@ export interface AdminOperations {
   /** PUT /retention: Create or change the retention policy for one (eventName, purpose) pair */
   putRetention: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PutRetentionRequest;
     response: PutRetentionResponse;
   };
@@ -12178,7 +12704,10 @@ export interface AdminOperations {
   /** PUT /sso: Configure the organization's OIDC identity provider (any IdP; 409 sso_domain_in_use) */
   putSso: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
     body: PutSsoRequest;
     response: PutSsoResponse;
   };
