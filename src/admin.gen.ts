@@ -477,14 +477,6 @@ export type PutAudiencesCatalogResponse = {
   upserted: number;
 };
 
-export type PostAudiencesSessionsRequest = {
-  itemIds: Array<string>;
-};
-
-export type PostAudiencesSessionsResponse = {
-  items: number;
-};
-
 export type PostAudiencesRecommendRequest = {
   /** The id you send as the event subject (anonymous or account id). Alias: subjectId. */
   subject?: string;
@@ -7084,7 +7076,6 @@ export const ADMIN_OPERATIONS = {
   postAudiencesCohort: ["POST", "/audiences/cohort"],
   postAudiencesPreview: ["POST", "/audiences/preview"],
   postAudiencesRecommend: ["POST", "/audiences/recommend"],
-  postAudiencesSessions: ["POST", "/audiences/sessions"],
   postAuditExport: ["POST", "/audit-export"],
   postAuthDevice: ["POST", "/auth/device"],
   postAuthDeviceToken: ["POST", "/auth/device/token"],
@@ -11109,16 +11100,6 @@ export interface AdminOperations {
     };
     body: PostAudiencesRecommendRequest;
     response: PostAudiencesRecommendResponse;
-  };
-  /** POST /audiences/sessions: Deprecated, removed 2027-03-31 (410 after; Sunset header): send item_viewed events with itemId */
-  postAudiencesSessions: {
-    path: Record<string, never>;
-    query: {
-      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
-      orgId?: string;
-    };
-    body: PostAudiencesSessionsRequest;
-    response: PostAudiencesSessionsResponse;
   };
   /** POST /audit-export: Push the audit export to an https webhook */
   postAuditExport: {
