@@ -51,10 +51,47 @@ export interface EventSchema {
   defaultSharing?: "private" | "network";
   [k: string]: unknown;
 }
+/** Comparison operators of the audience definition (GET /audiences/schema). */
+export type AudienceCmp = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+type Scalar = string | number | boolean;
+/** One rule of an audience definition; mirrors the segment AST v2 the API validates. */
+export type AudiencePredicate =
+  | { type: "interest"; node: string; min_score: number }
+  | { type: "intent"; is: "browse" | "research" | "compare" | "purchase_ready" }
+  | { type: "recency"; within_days: number }
+  | { type: "frequency"; min_events: number }
+  | { type: "affinity"; vector: Record<string, number>; min_cosine: number }
+  | {
+      type: "event";
+      name: string;
+      where: { path: string; op: AudienceCmp; value: Scalar }[];
+      op: AudienceCmp;
+      count: number;
+      window_days: number;
+    }
+  | { type: "trait"; path: string; op: AudienceCmp; value: Scalar }
+  | { type: "computed"; name: string; op: AudienceCmp; value: number }
+  | {
+      type: "sequence";
+      first: string;
+      then: string;
+      then_absent: boolean;
+      within_days: number;
+      window_days: number;
+    };
+/** A boolean tree of predicates, at most 16 levels deep. */
+export type AudienceNode =
+  | { op: "and" | "or"; children: AudienceNode[] }
+  | { op: "not"; child: AudienceNode }
+  | { op: "leaf"; predicate: AudiencePredicate };
+export interface AudienceDefinition {
+  version: 2;
+  root: AudienceNode;
+}
 export interface Audience {
   id: string;
   name: string;
-  definition: unknown;
+  definition: AudienceDefinition;
   [k: string]: unknown;
 }
 export interface CatalogItem {
@@ -197,9 +234,12 @@ export class Admin {
       this.request<Audience>("GET", `/audiences/${encodeURIComponent(id)}`, {
         query: { org: this.#o.orgId },
       }),
-    create: (b: { name: string; definition: unknown; [k: string]: unknown }) =>
+    create: (b: { name: string; definition: AudienceDefinition; [k: string]: unknown }) =>
       this.request<Audience>("POST", "/audiences", { query: { org: this.#o.orgId }, body: b }),
-    update: (id: string, b: Record<string, unknown>) =>
+    update: (
+      id: string,
+      b: { name: string; definition: AudienceDefinition; [k: string]: unknown },
+    ) =>
       this.request<Audience>("PUT", `/audiences/${encodeURIComponent(id)}`, {
         query: { org: this.#o.orgId },
         body: b,

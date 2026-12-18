@@ -152,9 +152,15 @@ await bv.preferences.get("u_1");
 await bv.consent.set("u_1", ["analytics"], { source: "cmp", receipt: "r-123" });
 await bv.consent.get("u_1");
 await bv.consent.revoke("u_1"); // all purposes; or pass a list
+
+// Profile changes: poll, or follow the SSE stream (reconnects from the last id; abort to stop)
+const { changes, next } = await bv.changes({ after: "0" });
+const ac = new AbortController();
+for await (const ch of bv.changeStream({ after: next, signal: ac.signal })) console.log(ch.kind);
 ```
 
-Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/flags`, `/v1/flags/stream` (SSE), `/v1/sdk-config`; `GET|PUT /v1/profiles/{subject}/preferences`, `/v1/consent/{subject}`.
+Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/flags`, `/v1/flags/stream` (SSE), `/v1/profiles/changes`,
+`/v1/profiles/changes/stream` (SSE), `/v1/sdk-config`; `GET|PUT /v1/profiles/{subject}/preferences`, `/v1/consent/{subject}`.
 
 ## Typed events
 
@@ -218,7 +224,11 @@ const admin = new Admin({ token: process.env.BV_TOKEN!, orgId });
 await admin.properties.list();
 await admin.keys.issue({ propertyId, scopes: ["events:write"] });
 await admin.schemas.put({ eventName: "signup", jsonSchema: { type: "object" } });
-await admin.audiences.create({ name: "Trial users", definition });
+// definition is typed (AudienceDefinition; JSON Schema at GET /audiences/schema)
+await admin.audiences.create({
+  name: "Trial users",
+  definition: { version: 2, root: { op: "leaf", predicate: { type: "recency", within_days: 7 } } },
+});
 await admin.flags.put(propertyId, { key: "new_checkout", enabled: true, default_variant: "control", variants: [...], audience: null, rollout_pct: 10 });
 await admin.flags.kill(propertyId, "new_checkout", "error spike"); // off on every SDK next refresh
 await admin.schemas.get("signup");          // GET /schemas/{event}

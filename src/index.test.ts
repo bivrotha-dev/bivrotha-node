@@ -399,3 +399,29 @@ describe("consent", () => {
     });
   });
 });
+
+describe("changeStream", () => {
+  const sse = (s: string) => new Response(s, { headers: { "content-type": "text/event-stream" } });
+  it("yields changes and reconnects from the last id", async () => {
+    const ch = (id: number) => JSON.stringify({ id, subject: "u", kind: "score_moved" });
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(sse(`id: 1\nevent: change\ndata: ${ch(1)}\n\n: keep-alive\n\n`))
+      .mockResolvedValueOnce(
+        sse(`event: error\ndata: {}\n\nid: 2\nevent: change\ndata: ${ch(2)}\n\n`),
+      );
+    const ids: number[] = [];
+    for await (const c of mk(f).changeStream({ subject: "u" })) {
+      ids.push(c.id);
+      if (ids.length === 2) break;
+    }
+    expect(ids).toEqual([1, 2]);
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/profiles/changes/stream?subject=u");
+    expect(String(f.mock.calls[1]?.[0])).toContain("after=1");
+    expect(hdr(f.mock.calls[0], "accept")).toBe("text/event-stream");
+  });
+  it("throws on a 403 instead of reconnecting", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(json({ error: "server_only" }, 403));
+    await expect(mk(f).changeStream().next()).rejects.toBeInstanceOf(BivrothaError);
+  });
+});
