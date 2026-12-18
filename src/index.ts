@@ -1109,33 +1109,65 @@ export class Bivrotha<E extends EventMap = EventMap> {
   readonly catalog = {
     /**
      * Upserts recommendation catalog items (REC-1) with this client's server key, in chunks of
-     * 1000 (the route's limit). mode "replace" deletes items not sent; it needs one chunk.
+     * 1000 (the route's limit). mode "replace" deletes the items not sent: a catalog of more than
+     * one chunk goes through a replace session (REC-3), so nothing is deleted until every chunk
+     * is in, and a failed chunk aborts the session.
      */
     upsert: async (
       items: readonly CatalogItemInput[],
       o: { catalog?: string; mode?: "upsert" | "replace" } = {},
-    ): Promise<{ upserted: number }> => {
+    ): Promise<{ upserted: number; deleted?: number }> => {
       if (this.#c.o.disabled || items.length === 0) return { upserted: 0 };
-      if (o.mode === "replace" && items.length > 1000) {
-        throw new Error("mode replace takes at most 1000 items; upsert in chunks instead");
-      }
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
-      let upserted = 0;
-      for (let i = 0; i < items.length; i += 1000) {
-        const body = {
-          catalog: o.catalog ?? "default",
-          mode: o.mode ?? "upsert",
-          items: items.slice(i, i + 1000),
-        };
-        const r = await this.#c.send<{ upserted?: number }>(
-          "PUT",
-          `${base}/api/v1/catalogs/items`,
-          body,
+      const url = `${base}/api/v1/catalogs/items`;
+      const catalog = o.catalog ?? "default";
+      const session = o.mode === "replace" && items.length > 1000;
+      let replaceId: string | undefined;
+      if (session) {
+        const r = await this.#c.send<{ replaceId: string }>(
+          "POST",
+          `${url}/replace`,
+          { catalog },
           uuid(),
         );
-        upserted += r?.upserted ?? 0;
+        replaceId = r.replaceId;
       }
-      return { upserted };
+      let upserted = 0;
+      let deleted: number | undefined;
+      try {
+        for (let i = 0; i < items.length; i += 1000) {
+          const body = {
+            catalog,
+            mode: o.mode ?? "upsert",
+            items: items.slice(i, i + 1000),
+            ...(replaceId ? { replaceId } : {}),
+          };
+          const r = await this.#c.send<{ upserted?: number; deleted?: number }>(
+            "PUT",
+            url,
+            body,
+            uuid(),
+          );
+          upserted += r?.upserted ?? 0;
+          if (r?.deleted !== undefined) deleted = r.deleted;
+        }
+        if (replaceId) {
+          const c = await this.#c.send<{ deleted: number }>(
+            "POST",
+            `${url}/replace/commit`,
+            { catalog, replaceId },
+            uuid(),
+          );
+          deleted = c.deleted;
+        }
+      } catch (e) {
+        if (replaceId) {
+          const q = `replaceId=${encodeURIComponent(replaceId)}`;
+          await this.#c.send("DELETE", `${url}/replace?${q}`, undefined, uuid()).catch(() => {});
+        }
+        throw e;
+      }
+      return deleted === undefined ? { upserted } : { upserted, deleted };
     },
   };
 
