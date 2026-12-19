@@ -4,6 +4,9 @@
 
 ### Added
 
+- `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
+  memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
+  events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

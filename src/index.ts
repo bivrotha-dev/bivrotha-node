@@ -350,6 +350,12 @@ export type ExcludeFrom =
   | "lookalike_outcomes"
   | "predictions";
 
+/** What DELETE /v1/test-data answers (testData.clear): how many rows of the test lane went. */
+export interface TestDataCleared {
+  deleted: { profiles: number; events: number; memberships: number };
+  requestId?: string;
+}
+
 /** What PATCH /v1/events/{id} answers (events.exclude). */
 export interface EventExcluded {
   id: string;
@@ -2083,6 +2089,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       return deleted === undefined ? { upserted } : { upserted, deleted };
     },
+  };
+
+  /**
+   * The test lane (DX-93): events sent in test mode run through the real pipeline under reserved ids
+   * (`bvtest:<propertyId>:<id>`) and never touch live data. `clear()` deletes everything the lane
+   * holds for the property (profiles, events, audience memberships, journey instances); it also
+   * empties itself after 7 days. Needs a server credential with the full scope.
+   */
+  readonly testData = {
+    clear: (): Promise<TestDataCleared> => this.#c.send<TestDataCleared>("DELETE", "/v1/test-data"),
   };
 
   readonly events = {
