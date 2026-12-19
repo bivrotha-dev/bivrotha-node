@@ -287,7 +287,12 @@ interface IngestCase {
         subject: Record<string, string>;
         purpose: string;
       }
-    | { op: "batch" | "import"; events: IngestEvent[]; atomic?: boolean };
+    | {
+        op: "batch" | "import";
+        events: IngestEvent[];
+        atomic?: boolean;
+        effects?: "all" | "profile_only" | "none";
+      };
   request: { path: string; query: string; subject: Record<string, string>; absent?: string[] };
   response?: unknown;
   result?: Record<string, unknown>;
@@ -315,7 +320,10 @@ describe("shared conformance suite: ingest", () => {
         flushAt: 1,
       });
       const call = c.call;
-      const opts = call.op === "track" ? {} : { atomic: call.atomic === true };
+      const opts =
+        call.op === "track"
+          ? {}
+          : { atomic: call.atomic === true, ...(call.effects ? { effects: call.effects } : {}) };
       let result: unknown;
       if (call.op === "track") {
         result = await bv.track(call.event, call.props, call.subject, call.purpose as Purpose);
