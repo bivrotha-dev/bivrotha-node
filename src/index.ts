@@ -147,6 +147,7 @@ export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
   DSR_EVIDENCE_FORMAT,
   type DsrEvidence,
+  type DsrRecipient,
   type EvidenceCheck,
   type EvidenceJwks,
   verifyDsrEvidence,

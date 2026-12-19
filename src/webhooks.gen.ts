@@ -2155,6 +2155,26 @@ export interface WebhookEvents {
     };
     createdAt: string;
   };
+  /** A person was erased: delete their data downstream. */
+  subject_erased: {
+    /** the rights request that erased the person */
+    request_id: string;
+    /** the subject whose data you must also drop */
+    subject_ref: string;
+    /** when the erasure ran */
+    erased_at: string;
+    [key: string]: unknown;
+  };
+  /** A person opted out, was restricted or objected: stop using their data. */
+  subject_suppressed: {
+    /** the rights request that ran */
+    request_id: string;
+    /** the subject to stop using */
+    subject_ref: string;
+    /** when the request ran */
+    erased_at: string;
+    [key: string]: unknown;
+  };
   /** A management webhook was created. Recorded in the audit log; not delivered to webhooks. */
   "webhook.create": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -2437,6 +2457,8 @@ export const WEBHOOK_TYPES = {
   "service_account.token": "management",
   "sso.configure": "management",
   "sso.remove": "management",
+  subject_erased: "data",
+  subject_suppressed: "data",
   "webhook.create": "management",
   "webhook.delete": "management",
   "webhook.event_names": "management",
@@ -3837,6 +3859,16 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     target: null,
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  subject_erased: {
+    request_id: "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+    subject_ref: "u_8f3a1c",
+    erased_at: "2026-12-19T12:00:00Z",
+  },
+  subject_suppressed: {
+    request_id: "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+    subject_ref: "u_8f3a1c",
+    erased_at: "2026-12-19T12:00:00Z",
   },
   "webhook.create": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
