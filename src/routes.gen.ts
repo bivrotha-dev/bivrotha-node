@@ -34,11 +34,15 @@ export const ROUTES = {
   status: "/v1/status",
   eventFates: "/v1/events/fates",
   rules: "/v1/rules",
+  limits: "/v1/limits",
   aliasBatch: "/v1/alias/batch",
+  predictionScoresLookup: "/v1/predictions/scores/lookup",
   whoami: "/v1/whoami",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
   consentChange: "/v1/consent/changes/{changeId}",
+  handoffIssue: "/v1/handoff/issue",
+  handoffRedeem: "/v1/handoff/redeem",
 } as const;
 
 /** Regional edge base URLs, by `region` option value. */
