@@ -630,12 +630,19 @@ class Core {
   }
 
   #exposed = new Set<string>();
-  /** True the first time this subject sees this variant (bounded memory). */
-  firstExposure(key: string, subject: string, variant: string): boolean {
-    const k = `${key}\u0000${subject}\u0000${variant}`;
+  /**
+   * True the first time this bucket id sees this variant of this flag (AJ-71). Bounded like
+   * LocalFlags: at most 50 000 keys, the oldest forgotten first (at worst one duplicate exposure,
+   * which readouts dedupe), never cleared wholesale.
+   */
+  firstExposure(key: string, bucketId: string, variant: string): boolean {
+    const k = `${key}\u0000${variant}\u0000${bucketId}`;
     if (this.#exposed.has(k)) return false;
-    if (this.#exposed.size >= 10_000) this.#exposed.clear();
     this.#exposed.add(k);
+    if (this.#exposed.size > 50_000) {
+      const oldest = this.#exposed.values().next().value;
+      if (oldest !== undefined) this.#exposed.delete(oldest);
+    }
     return true;
   }
 
@@ -2181,7 +2188,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /**
    * A flag's variant for a subject, evaluated locally from the cached ruleset (no request per call).
-   * Fails closed to `fallback` without the personalization purpose. Logs `$exposure` once per subject.
+   * Fails closed to `fallback` without the personalization purpose. Logs `$exposure` once per flag,
+   * variant and bucket id; pass `{ exposure: false }` to read without it and call `flagExposed()`
+   * where the variant is shown.
    */
   async flag<K extends FlagKey>(
     key: K,
@@ -2265,26 +2274,61 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       now: Date.now(),
     });
     const d: Decision = { ...out, key, reason: out.exposure ? "evaluated" : "default" };
-    if (
-      d.exposure &&
-      who &&
-      this.allowed("analytics") &&
-      this.#c.firstExposure(key, who, d.variant)
-    ) {
-      const e = this.#prepare(
-        this.#envelope(
-          "$exposure",
-          { flag: key, variant: d.variant },
-          { anonymousId: who },
-          {},
-        ),
-      );
-      if (e) this.#c.enqueue(e);
-    }
+    if (opts.exposure !== false) this.#sendExposure(f, d, who, opts);
     return d;
   }
 
-  /** Every flag's variant for a subject. */
+  /**
+   * Records the exposure of `key` for `subject` now (AJ-71): the person has just been shown the
+   * variant. Pair it with `flag(key, subject, { exposure: false })` or `flags(subject)` read
+   * earlier. Re-evaluates locally and, when the decision is a random assignment, queues one
+   * `$exposure` with the same once-per-flag-variant-and-bucket-id rule and consent checks as
+   * `flag()`. Resolves true when an event was queued now.
+   */
+  async flagExposed(
+    key: string,
+    subject: string | undefined,
+    opts: FlagOpts = {},
+  ): Promise<boolean> {
+    const d = await this.flagDecision(key, subject, { ...opts, exposure: false });
+    let f: Flag | undefined;
+    try {
+      f = (await this.#c.flags.get())[key];
+    } catch {
+      return false; // flagDecision already reported it
+    }
+    return f ? this.#sendExposure(f, d, opts.bucketId ?? subject, opts) : false;
+  }
+
+  /** Queues the `$exposure` of a random assignment once per bucket id; true when queued. */
+  #sendExposure(f: Flag, d: Decision, who: string | undefined, opts: FlagOpts): boolean {
+    if (!d.exposure || !who || !this.allowed("analytics")) return false;
+    const by = f.bucket_by ?? "subject";
+    const bucketId = by === "subject" ? who : opts.bucketId || opts.firstSeenId || who;
+    if (!this.#c.firstExposure(f.key, bucketId, d.variant)) return false;
+    const e = this.#prepare(
+      this.#envelope(
+        "$exposure",
+        {
+          flag: f.key,
+          variant: d.variant,
+          ...(d.rule_id !== undefined && { rule_id: d.rule_id }),
+          ...(by.startsWith("group:") && { group_kind: by.slice(6), group_id: bucketId }),
+        },
+        { anonymousId: who },
+        {},
+      ),
+    );
+    if (!e) return false;
+    this.#c.enqueue(e);
+    return true;
+  }
+
+  /**
+   * Every flag's variant for a subject. Records no exposures, since nothing was shown yet (AJ-71);
+   * call `flagExposed(key, subject)` as each variant is rendered, or pass `{ exposure: true }` to
+   * queue them all now (the behaviour before).
+   */
   async flags(subject: string | undefined, opts: FlagOpts = {}): Promise<Record<string, string>> {
     if (this.#c.o.disabled) return {};
     const granted = this.allowed("personalization");
@@ -2296,10 +2340,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       return {};
     }
     const out: Record<string, string> = {};
+    const each = { ...opts, exposure: opts.exposure ?? false };
     for (const [k, f] of Object.entries(all)) {
       // without the purpose only the operational flags are served
       if (granted || f.purpose === "necessary")
-        out[k] = (await this.flagDecision(k, subject, opts)).variant;
+        out[k] = (await this.flagDecision(k, subject, each)).variant;
     }
     return out;
   }
@@ -2322,6 +2367,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
 /** Targeting input of a flag decision. */
 export interface FlagOpts {
+  /**
+   * Queue the `$exposure` event of a random assignment (default true; false for `flags(subject)`).
+   * `false` reads the decision without recording that the person saw it; call `flagExposed` where
+   * the variant is shown.
+   */
+  exposure?: boolean;
   segments?: string[];
   /** Profile traits for `trait.<name>` conditions. */
   traits?: Record<string, unknown>;
