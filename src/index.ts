@@ -1538,6 +1538,10 @@ export interface EventFate {
   consent?: ReceiptConsent;
   lane?: "live" | "backfill" | "test";
   late?: boolean;
+  /** How old the event was on arrival, in seconds (EV-25). */
+  ageSeconds?: number;
+  /** What the property's late-event rule kept the event out of (EV-25). */
+  skipped?: ("journeys" | "destinations")[];
   /** The version of the property's event policy the edge judged the event by; absent for the default policy. */
   policyVersion?: number;
   receivedAt?: string;
@@ -2004,6 +2008,12 @@ export interface Receipt {
   consent?: ReceiptConsent;
   skewMs?: number;
   occurredAtClamped?: boolean;
+  /** How old the event was on arrival: receivedAt minus occurredAt, in seconds (EV-25). */
+  ageSeconds?: number;
+  /** The event is older than the property's late-event rule allows; history on the backfill lane is not late. */
+  late?: boolean;
+  /** What the late-event rule kept the event out of. */
+  skipped?: ("journeys" | "destinations")[];
   wouldBe?: string;
   /** Dry run: the engine's verdict (outcome, transformations, schema, resulting attributes). */
   engine?: DryRunEngine;
