@@ -90,6 +90,21 @@ it("key hygiene, public-key rotation and audit routes", async () => {
   );
 });
 
+it("audit reads of the data log, the action reference and replay by seq", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.audit.list({ log: "data", subject: "email:a@b.co", actorType: "key", tokenId: "k1" });
+  await a.audit.actions({ log: "admin" });
+  await a.webhooks.replay("w1", { afterSeq: 41, limit: 500 });
+  expect(String(f.mock.calls[0]?.[0])).toBe(
+    "https://app/api/v1/audit?orgId=o1&log=data&subject=email%3Aa%40b.co&actorType=key&tokenId=k1",
+  );
+  expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/audit/actions?orgId=o1&log=admin");
+  expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/webhooks/w1/replay?orgId=o1");
+  expect(f.mock.calls[2]?.[1]?.method).toBe("POST");
+  expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ afterSeq: 41, limit: 500 });
+});
+
 it("uses the resource routes for schemas, properties and the flag kill switch", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });

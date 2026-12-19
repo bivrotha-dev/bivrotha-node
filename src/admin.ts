@@ -144,6 +144,15 @@ export interface OrgContacts {
   /** Breach notices, sub-processor changes, DPA updates. */
   privacy: string[];
 }
+/** One entry of the audit action reference (GET /audit/actions). */
+export interface AuditActionInfo {
+  action: string;
+  log: "admin" | "data";
+  writtenBy: string;
+  target: string;
+  description: string;
+}
+
 export interface Org {
   id: string;
   legalName: string;
@@ -1116,11 +1125,18 @@ export class Admin {
 
   readonly audit = {
     /** One page of the org's audit log. action may be a prefix ending in "." (e.g. "key.").
+     * log is "admin" (changes, the default) or "data" (reads and decisions by the engine); actorType
+     * is user, service_account, agent, key, visitor, operator or system; tokenId and requestId match
+     * the entry's context. subject is any subject id (it is hashed for you: the log never keeps it).
      * For the NDJSON export with a hash-chain proof use GET /audit-export directly. */
     list: (
       q: {
+        log?: "admin" | "data";
         action?: string;
         actor?: string;
+        actorType?: string;
+        tokenId?: string;
+        requestId?: string;
         target?: string;
         subject?: string;
         since?: string;
@@ -1129,9 +1145,38 @@ export class Admin {
         limit?: number;
       } = {},
     ) => this.request<unknown>("GET", "/audit", { query: q }),
+    /** Every action the audit log records, with the log it is in, who writes it and what it targets. */
+    actions: (q: { log?: "admin" | "data" } = {}) =>
+      this.request<{ actions: AuditActionInfo[] }>("GET", "/audit/actions", { query: q }),
     /** Undoes one audit entry of a versioned resource: puts back what the change replaced (409 not_revertible when it has no earlier version). */
     revert: (seq: number, o: RevertOptions = {}) =>
       this.request<Reverted>("POST", `/audit/${seq}/revert`, { headers: revertHeaders(o) }),
+  };
+
+  /** Webhook endpoints: replay what one missed. */
+  readonly webhooks = {
+    /**
+     * Queue again what a webhook missed. Give `since` (a time window, at most 30 days) or
+     * `afterSeq` (every audit entry after that seq, at most `limit`, default 1000): the answer's
+     * `lastSeq` is where the next call continues. Receivers de-duplicate on the entry's `seq`.
+     */
+    replay: (
+      id: string,
+      b: {
+        since?: string;
+        until?: string;
+        types?: string[];
+        status?: "dead" | "failed" | "all";
+        afterSeq?: number;
+        limit?: number;
+      },
+    ) =>
+      this.request<{
+        queued: number;
+        skipped: number;
+        nextSince: string | null;
+        lastSeq?: number | null;
+      }>("POST", `/webhooks/${encodeURIComponent(id)}/replay`, { body: b }),
   };
 
   /**

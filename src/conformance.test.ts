@@ -248,6 +248,15 @@ describe("shared conformance suite: management", () => {
             return admin.identity.contacts.list(String(a.subject));
           case "identity.contacts.remove":
             return admin.identity.contacts.remove(String(a.subject), String(a.id));
+          case "audit.list":
+            return admin.audit.list(a as never);
+          case "audit.actions":
+            return admin.audit.actions(a as { log?: "admin" | "data" });
+          case "webhooks.replay":
+            return admin.webhooks.replay(String(a.id), {
+              afterSeq: a.afterSeq,
+              limit: a.limit,
+            } as never);
           case "billing.sla":
             return admin.billing.sla(a as { period?: string });
           case "billing.claimSla":
