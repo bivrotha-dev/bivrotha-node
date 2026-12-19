@@ -2209,6 +2209,8 @@ export class Admin {
       this.request<{ url: string; expiresAt: string }>("POST", "/destinations/connect-sessions", {
         body,
       }),
+    /** Resumes a paused destination (health.paused): the events it holds are sent at once; answers it with its new health. */
+    resume: (id: string) => this.request<Json>("POST", `/destinations/${enc(id)}/resume`),
   };
 
   /** Lifecycle journeys. */
