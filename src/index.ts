@@ -14,6 +14,12 @@ import {
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import {
+  applied,
+  type ConsentScope,
+  type ConsentWait,
+  waitQuery,
+} from "./consent-wait.js";
+import {
   type GroupListFilter,
   groupListQuery,
   sectionOptionParams,
@@ -27,8 +33,17 @@ import { pickTraceparent, validTraceparent } from "./trace.js";
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 /** The answer to `consent.set` (CS-23). */
 export interface ConsentSetResult {
-  status: "accepted";
+  /** `applied` when the write was sent with `wait` and is in force (CS-15). */
+  status: "accepted" | "applied";
   changeId: string;
+  /** Where the answer holds (CS-13): the write's scope, else the org's default. */
+  scope?: ConsentScope;
+  /** Set with `wait`: true once the change is in force. */
+  applied?: boolean;
+  /** Set with `wait`: how long it took. */
+  appliedInMs?: number;
+  /** Set with `wait`: the state per purpose after the write (CS-16). */
+  state?: ConsentPurposeStates;
   /** `pending` for a signed grant (the engine verifies it again), `no` for an unsigned write. */
   verified?: "pending" | "no";
   /** Set when signed: the receipt id the write was signed under. */
@@ -94,6 +109,7 @@ export {
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
+export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
 export {
   ambiguousPurpose,
   PURPOSES,
@@ -904,10 +920,41 @@ export interface Profile {
   [k: string]: unknown;
 }
 
+/** One purpose or scope of the consent state (CS-16). */
+export interface ConsentPurposeState {
+  /** `unset` is never asked; `default` is not asked but the person's region collects it by default. */
+  value: "granted" | "denied" | "unset" | "default";
+  at: string | null;
+  receiptId: string | null;
+  changeId: string | null;
+  basis: "consent" | "region_default" | "strictly_necessary" | null;
+  source: "api" | "webhook" | "preference_centre" | "import" | null;
+  subjectRef: string | null;
+  scope: ConsentScope | null;
+  noticeVersion: string | null;
+}
+
+/** The state per purpose, as `consent.get` and a waited write return it. */
+export type ConsentPurposeStates = Record<PurposeName, ConsentPurposeState>;
+
 export interface ConsentState {
   subject: string;
-  /** The subject and every id linked to it: consent is read for the person. */
+  /** The property the read was made as (CS-13); null when none. */
+  propertyId?: string | null;
+  /** The region the defaults were judged in. */
+  region?: string;
+  /** The region policy the `default` values came from. */
+  policy?: { region: string; mode: "opt_in" | "opt_out" };
+  /** Value per purpose: granted, denied, unset (never asked) or default (CS-16). */
+  state?: ConsentPurposeStates;
+  /** The same per consent scope (analytics, personalization_site, ...). */
+  scopes?: Record<string, ConsentPurposeState>;
+  /** Other properties of the org that hold answers of their own for the person. */
+  otherProperties?: { propertyId: string; purposes: PurposeName[]; denied: PurposeName[] }[];
+  /** The org's default scope for writes that name none. */
+  defaultScope?: ConsentScope;
   ids: string[];
+  /** The subject and every id linked to it: consent is read for the person. */
   found: boolean;
   purposes: PurposeName[];
   denied: PurposeName[];
@@ -938,7 +985,12 @@ export interface ConsentState {
 
 /** What a revoke did, as machine-readable effects (collection_stopped, audiences_exited, ...). */
 export interface RevokeResult {
-  status: "accepted";
+  status: "accepted" | "applied";
+  /** Where the revoke held (CS-13). */
+  scope?: ConsentScope;
+  applied?: boolean;
+  appliedInMs?: number;
+  state?: ConsentPurposeStates;
   subject: string;
   revoked: string[];
   erase: boolean;
@@ -1942,9 +1994,23 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   };
 
   readonly consent = {
-    /** Stored consent for a subject (CON-4). */
-    get: (subject: string): Promise<ConsentState> =>
-      this.#c.send("GET", ROUTES.consent.replace("{subject}", encodeURIComponent(subject))),
+    /**
+     * Stored consent for a subject (CON-4), with the value per purpose in `state` (CS-16).
+     * `propertyId` reads as that property sees the person (CS-13); `region` judges the defaults.
+     */
+    get: (
+      subject: string,
+      o: { propertyId?: string; region?: string } = {},
+    ): Promise<ConsentState> => {
+      const q = new URLSearchParams();
+      if (o.propertyId) q.set("propertyId", o.propertyId);
+      if (o.region) q.set("region", o.region);
+      return this.#c.send(
+        "GET",
+        ROUTES.consent.replace("{subject}", encodeURIComponent(subject)) +
+          (q.toString() ? `?${q}` : ""),
+      );
+    },
     /**
      * Records the purposes a subject granted (and, optionally, denied) in your own UI. Denials
      * withdraw the purpose and what was derived from it.
@@ -1965,6 +2031,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
          */
         gpc?: boolean;
         /**
+         * Where the answer holds (CS-13): `property` (the property of this key) or `org` (every
+         * property of the org). Without it the org's default scope applies.
+         */
+        scope?: ConsentScope;
+        /**
+         * Resolves once the change is in force (CS-15) with `state`; throws
+         * ConsentWaitTimeoutError (carrying `changeId`) if it is not within the wait. `true`
+         * waits up to 5 s, a number up to that many milliseconds (at most 10000).
+         */
+        wait?: ConsentWait;
+        /**
          * Signs the write with a key registered for the property (`PUT /api/v1/consent/cmp-keys`,
          * use `api` or `any`) so it is verified: it can lift an erasure tombstone, and what it
          * grants reaches destinations and exports that need verified consent (CS-23). The
@@ -1975,7 +2052,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       } = {},
     ): Promise<(ConsentSetResult & { gpc?: boolean }) | undefined> => {
       if (this.#c.o.disabled) return undefined;
-      const { deny, sign, ...rest } = o;
+      const { deny, sign, wait, ...rest } = o;
       // a signed write sends short names and signs exactly what it sends
       const name = (p: string) => (sign ? (purposeName(p) ?? purposeWire(p)) : purposeWire(p));
       const grant = purposes.map(name);
@@ -1988,16 +2065,19 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             ...(denied ? { deny: denied } : {}),
           })
         : {};
-      return this.#c.send(
-        "PUT",
-        ROUTES.consent.replace("{subject}", encodeURIComponent(subject)),
-        {
-          ...(purposes.length || !("gpc" in o) ? { grant } : {}),
-          ...(denied ? { deny: denied } : {}),
-          ...rest,
-          ...proof,
-        },
-        uuid(),
+      return applied(
+        await this.#c.send<(ConsentSetResult & { gpc?: boolean }) | undefined>(
+          "PUT",
+          ROUTES.consent.replace("{subject}", encodeURIComponent(subject)) + waitQuery(wait),
+          {
+            ...(purposes.length || !("gpc" in o) ? { grant } : {}),
+            ...(denied ? { deny: denied } : {}),
+            ...rest,
+            ...proof,
+          },
+          uuid(),
+        ),
+        wait,
       );
     },
     /**
@@ -2008,14 +2088,26 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       subject: string,
       purposes?: readonly Purpose[],
       // scope "group:<id>" revokes that group's opt-in receipts only (no purposes, no erase)
-      o: { erase?: boolean; scope?: "org" | `group:${string}` } = {},
+      o: {
+        erase?: boolean;
+        /** `property` revokes on this key's property only; `org` on every property (CS-13). */
+        scope?: ConsentScope | `group:${string}`;
+        /** Revokes on every property of the org, whatever the default scope (CS-Q16). */
+        allProperties?: boolean;
+        /** Resolves once the revoke is in force (CS-15); see `consent.set`. */
+        wait?: ConsentWait;
+      } = {},
     ): Promise<RevokeResult | undefined> => {
       if (this.#c.o.disabled) return undefined;
-      return this.#c.send(
-        "POST",
-        ROUTES.consentRevoke,
-        { subject, ...(purposes ? { purposes: purposes.map(purposeWire) } : {}), ...o },
-        uuid(),
+      const { wait, ...body } = o;
+      return applied(
+        await this.#c.send<RevokeResult | undefined>(
+          "POST",
+          ROUTES.consentRevoke + waitQuery(wait),
+          { subject, ...(purposes ? { purposes: purposes.map(purposeWire) } : {}), ...body },
+          uuid(),
+        ),
+        wait,
       );
     },
   };
