@@ -10,6 +10,7 @@ import {
   PlanUpgradeRequiredError,
   type Purpose,
   ServerOnlyError,
+  traitValue,
 } from "./index.js";
 
 type Call =
@@ -423,6 +424,60 @@ describe("shared conformance suite: receipts", () => {
             : await bv.events.fates(c.call.ids ?? []);
       expect(seen).toEqual(c.exchanges.map((x) => x.request));
       expect(out).toEqual(c.result);
+    });
+  }
+});
+
+interface TraitCase {
+  name: string;
+  subject: Record<string, string>;
+  traits: Record<string, unknown>;
+  attributes?: Record<string, unknown>;
+  error?: boolean;
+}
+
+/** `{"$trait": {value, ...opts}}` -> the helper's result. */
+const withHelper = (traits: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(traits).map(([k, v]) => {
+      const h = (v as { $trait?: { value: unknown } & Record<string, never> } | null)?.$trait;
+      if (!h) return [k, v];
+      const { value, ...opts } = h;
+      return [k, traitValue(value, opts)];
+    }),
+  );
+
+describe("shared conformance suite: traits", () => {
+  for (const c of (whole as unknown as { traits: { cases: TraitCase[] } }).traits.cases) {
+    it(c.name, async () => {
+      const seen: { path: string; body: Record<string, unknown> }[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body ?? "{}")),
+        });
+        return new Response("{}", { status: 202 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        consent: ["analytics"],
+        fetch: f,
+        remoteConfig: false,
+        flushAt: 1,
+      });
+      if (c.error) {
+        expect(() => withHelper(c.traits)).toThrow();
+        expect(seen).toHaveLength(0);
+        return;
+      }
+      await bv.traits(c.subject, withHelper(c.traits));
+      await bv.flush();
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.path).toBe("/v1/traits");
+      const body = seen[0]?.body ?? {};
+      const sent = (body.events as Record<string, unknown>[] | undefined)?.[0] ?? body;
+      expect(sent.attributes).toEqual(c.attributes);
     });
   }
 });

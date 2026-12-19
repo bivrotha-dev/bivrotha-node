@@ -24,6 +24,7 @@ export type { RemoteConfig } from "./config.js";
 export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
+export { type TraitOptions, type TraitSource, type TraitValue, traitValue } from "./trait.js";
 export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 export {
   type ConstructEventOptions,
@@ -1702,6 +1703,14 @@ export interface ProfileChange {
   at: string;
 }
 
+/** cold, warming (5 events) or established (30 events on 3 days); GET /v1/limits has the numbers. */
+export interface Maturity {
+  level: "cold" | "warming" | "established";
+  events: number;
+  days: number;
+  basis: ("network" | "context" | "first_party")[];
+}
+
 export interface ProfileDocument {
   subject: string;
   known: boolean;
@@ -1709,7 +1718,19 @@ export interface ProfileDocument {
   purpose: string;
   access: { allowed: boolean; reason: string; network: boolean };
   asOf: string;
-  traits?: Record<string, { value: unknown; source: "first_party"; observedAt: string | null }>;
+  traits?: Record<
+    string,
+    {
+      value: unknown;
+      source: "first_party";
+      observedAt: string | null;
+      /** declared, observed or inferred (PF-13). */
+      basis?: "declared" | "observed" | "inferred";
+      confidence?: number;
+    }
+  >;
+  /** How much this org has seen of the person (PF-15); always present. */
+  maturity?: Maturity;
   preferences?: Record<string, Preference>;
   interests?: {
     node: string;
