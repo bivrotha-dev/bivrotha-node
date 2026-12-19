@@ -2048,6 +2048,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     /** Where a change stands (CS-34): the `changeId` a revoke, a consent write or a webhook returned. Needs scope consent:read. */
     change: (changeId: string): Promise<ConsentChange> =>
       this.#c.send("GET", ROUTES.consentChange.replace("{changeId}", encodeURIComponent(changeId))),
+    /** The plan's name for `change`: every server SDK exposes it as `getConsentChange(changeId)`. */
+    getConsentChange: (changeId: string): Promise<ConsentChange> => this.consent.change(changeId),
     /**
      * Polls `change` until no effect is pending (status completed or failed) and returns it.
      * Rejects with the last read when `timeoutMs` (default 15 minutes, the longest published
