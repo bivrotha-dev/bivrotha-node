@@ -2736,7 +2736,16 @@ export type GetEventsVocabularyResponse = {
     jsonSchema: {
       [key: string]: unknown;
     };
+    /** Old attribute name -> the field the edge moves its value to. */
+    fieldAliases?: {
+      [key: string]: string;
+    };
+    /** The event's default purposes (ids of GET /consent/purposes). */
+    purposes?: Array<string>;
+    interestContext?: string;
   }>;
+  /** The closed list of revenue stream names a money field can feed through its `x-bv-revenue` annotation. */
+  streams?: Array<string>;
 };
 
 export type PostSchemasVocabularyResponse = {
@@ -8782,6 +8791,28 @@ export type GetWarehouseRunsResponse = Array<{
   deadLettered: number;
 }>;
 
+export type EdgeActor = {
+  /** person, staff, system, automation or agent. */
+  kind?: string;
+  id?: string;
+  onBehalfOf?: string;
+};
+
+export type EdgeApp = {
+  name?: string;
+  version?: string;
+  build?: string;
+  namespace?: string;
+};
+
+export type EdgeCampaign = {
+  source?: string;
+  medium?: string;
+  name?: string;
+  term?: string;
+  content?: string;
+};
+
 export type EdgeCatalogEntry = {
   id: string;
   name: string;
@@ -8823,6 +8854,12 @@ export type EdgeDestination = {
   };
 };
 
+export type EdgeDevice = {
+  model?: string;
+  manufacturer?: string;
+  type?: string;
+};
+
 export type EdgeDryDestination = {
   id: string;
   name: string;
@@ -8850,7 +8887,13 @@ export type EdgeEnvelope = {
     identifiers?: Array<{
       kind?: string;
       value?: string;
+      /** Whether the identifier was verified. */
+      verified?: boolean;
+      /** The id space the identifier belongs to. */
+      namespace?: string;
     }>;
+    /** The subject id belongs to another system. */
+    external?: boolean;
   };
   consentRef?: string;
   purposes: Array<EdgePurpose>;
@@ -8863,6 +8906,23 @@ export type EdgeEnvelope = {
     userAgent?: string;
     /** From a server only: the end user's IP, used for coarse geo, then dropped. Never stored. Ignored from browsers. */
     ip?: string;
+    surface?: string;
+    country?: string;
+    subdivision?: string;
+    /** The Global Privacy Control signal. */
+    gpc?: boolean;
+    app?: EdgeApp;
+    os?: EdgeOs;
+    device?: EdgeDevice;
+    screen?: EdgeScreen;
+    campaign?: EdgeCampaign;
+    network?: EdgeNetwork;
+    sessionId?: string;
+    role?: string;
+    /** Whether the person acted for themselves. */
+    forSelf?: boolean;
+    recipient?: string;
+    wearer?: string;
   };
   /** Strings up to 4096 characters. */
   attributes?: {
@@ -8871,6 +8931,31 @@ export type EdgeEnvelope = {
   provenance?: {
     sdk?: string;
     sdkVersion?: string;
+    /** The import a historical event came from. */
+    importId?: string;
+  };
+  /** The group (account, store, team) the event belongs to. */
+  groupId?: string;
+  /** Other subjects the event is about. */
+  parties?: Array<EdgeParty>;
+  actor?: EdgeActor;
+  /** Version of a record the event restates. */
+  revision?: number;
+  effects?: "all" | "profile_only" | "none";
+  /** Uses the event is kept out of. */
+  excludeFrom?: Array<string>;
+  /** The rate the sender sampled at. */
+  sampleRate?: number;
+  /** Group kind to group id, for example {"store":"store-1"}. */
+  groups?: {
+    [key: string]: string;
+  };
+  /** The sender's sequence number. A decimal string is accepted too. */
+  seq?: number;
+  trace?: EdgeTrace;
+  /** Metadata about the traits an event sets. */
+  traitMeta?: {
+    [key: string]: unknown;
   };
 };
 
@@ -8959,6 +9044,36 @@ export type EdgeLookalikeContext = {
     itemId?: string;
     query?: string;
   }>;
+};
+
+export type EdgeNetwork = {
+  wifi?: boolean;
+  cellular?: boolean;
+  carrier?: string;
+};
+
+export type EdgeOs = {
+  name?: string;
+  version?: string;
+};
+
+export type EdgeParty = {
+  role?: string;
+  subject?: {
+    propertyIdScoped?: string;
+    accountId?: string;
+    external?: boolean;
+    /** Server credentials only. Never stored with the event. */
+    identifiers?: Array<{
+      kind?: string;
+      value?: string;
+      /** Whether the identifier was verified. */
+      verified?: boolean;
+      /** The id space the identifier belongs to. */
+      namespace?: string;
+    }>;
+  };
+  groupId?: string;
 };
 
 export type EdgeProfile = {
@@ -9090,6 +9205,8 @@ export type EdgeReceipt = {
   engineError?: string;
   /** Findings on an event that was still accepted. rule no_stored_consent (path purposes): the subject has no stored consent, so the engine drops every purpose but security (no_consent_signal); record consent first. Other rules are schema, PII and sensitive-field findings. */
   warnings?: Array<EdgeFieldError>;
+  /** Present when the event was sent under an alias of a standard vocabulary event (for example add_to_cart): the canonical name it was checked, stored and forwarded under (item_added). A name the org registered its own schema for is never rewritten. */
+  canonicalName?: string;
 };
 
 export type EdgeReceipts = {
@@ -9238,6 +9355,17 @@ export type EdgeRecommendRules = {
     field: string;
     max: number;
   };
+};
+
+export type EdgeScreen = {
+  width?: number;
+  height?: number;
+  density?: number;
+};
+
+export type EdgeTrace = {
+  /** Trace context of the sending request. */
+  traceparent?: string;
 };
 
 /** Method and path (relative to /api/v1) of every management operation, by operationId. */
