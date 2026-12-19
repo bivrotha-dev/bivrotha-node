@@ -57,7 +57,6 @@ import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purp
 import { REGIONS, ROUTES } from "./routes.gen.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
 
-/** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 /** A person's age band (CS-62). Anything below `adult` makes them a minor. */
 export type AgeBand = "under_13" | "13_15" | "16_17" | "adult" | "unknown";
 
