@@ -205,3 +205,32 @@ describe("actor (F-P10)", () => {
     expect(body(f).events[0].actor).toEqual({ kind: "system" });
   });
 });
+
+describe("schemaVersion pinning (EV-56)", () => {
+  const sent = async (opts: Partial<ConstructorParameters<typeof Bivrotha>[0]>, send?: object) => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      consent: ["analytics"],
+      fetch: f,
+      ...opts,
+    });
+    await c.track("purchase", {}, { accountId: "u" }, send);
+    return body(f);
+  };
+  it("leaves the field off by default", async () => {
+    expect(await sent({})).not.toHaveProperty("schemaVersion");
+  });
+  it("pins from the per-event map and lets the call override it", async () => {
+    expect(await sent({ schemaVersions: { purchase: 2 } })).toHaveProperty("schemaVersion", 2);
+    expect(
+      await sent({ schemaVersions: { purchase: 2 } }, { schemaVersion: 3 }),
+    ).toHaveProperty("schemaVersion", 3);
+    expect(await sent({ schemaVersions: { other: 2 } })).not.toHaveProperty("schemaVersion");
+  });
+  it("treats 0 and non-integers as the latest", async () => {
+    expect(await sent({}, { schemaVersion: 0 })).not.toHaveProperty("schemaVersion");
+    expect(await sent({}, { schemaVersion: 1.5 })).not.toHaveProperty("schemaVersion");
+  });
+});

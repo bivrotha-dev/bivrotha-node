@@ -327,6 +327,11 @@ export interface SendOptions {
   groupId?: string;
   /** Keep the event out of these aggregates (MK-104), for example a seller's view of their own item. */
   excludeFrom?: ExcludeFrom[];
+  /**
+   * Major version of your registered schema for this event to validate against (EV-56). Omit or 0:
+   * the latest active version. Overrides `ClientOptions.schemaVersions` for this call.
+   */
+  schemaVersion?: number;
 }
 
 /**
@@ -377,7 +382,8 @@ export interface Logger {
 export interface Envelope {
   eventId: string;
   eventName: string;
-  schemaVersion: number;
+  /** Left off unless pinned (`ClientOptions.schemaVersions` or `SendOptions.schemaVersion`). */
+  schemaVersion?: number;
   occurredAt: string;
   /**
    * propertyIdScoped is the anonymous id; a server that only knows the account sends accountId
@@ -450,6 +456,12 @@ export interface CatalogItemInput {
 }
 
 export interface ClientOptions {
+  /**
+   * Schema major each event is validated against, e.g. `{ purchase: 2 }` (EV-56): pin an app
+   * version to the schema it was built for. Events not listed, and 0, use the latest active
+   * version; the field is then left off the event.
+   */
+  schemaVersions?: { readonly [event: string]: number };
   /** Edge base URL. Wins over `region`; default from `region`, else https://edge.bivrotha.com. */
   baseUrl?: string;
   /**
@@ -1320,10 +1332,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const at = o.occurredAt ?? new Date();
     const traceparent = pickTraceparent(o.traceparent, this.#s.traceparent);
     const actor = o.actor ?? this.#c.o.actor;
+    const pin = o.schemaVersion ?? this.#c.o.schemaVersions?.[event];
     return {
       eventId: id,
       eventName: event,
-      schemaVersion: 1,
+      ...(pin !== undefined && Number.isInteger(pin) && pin > 0 ? { schemaVersion: pin } : {}),
       occurredAt: typeof at === "string" ? at : at.toISOString(),
       // The anonymous id only when there is one: with accountId alone the edge stores the event
       // under the account, and an event id must never stand in for a subject.
