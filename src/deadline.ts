@@ -20,7 +20,7 @@ export interface ReadMeta {
 export const TIMEOUT_MS_MIN = 20;
 export const TIMEOUT_MS_MAX = 3000;
 /** How long past `timeoutMs` the client waits for the edge's own answer before it gives up. */
-export const ABORT_SLACK_MS = 50;
+export const ABORT_MARGIN_MS = 50;
 
 /** Throws a TypeError for a timeoutMs the edge would refuse (20..3000, an integer). */
 export function checkTimeoutMs(ms: number | undefined): number | undefined {

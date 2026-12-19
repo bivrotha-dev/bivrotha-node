@@ -17,7 +17,7 @@ import type {
 } from "./edge-types.gen.js";
 import { warnDeprecated } from "./deprecation.js";
 import {
-  ABORT_SLACK_MS,
+  ABORT_MARGIN_MS,
   checkTimeoutMs,
   type ReadMeta,
   type ServerTiming,
@@ -1333,7 +1333,7 @@ class Core {
   ): Promise<T & ReadMeta> {
     checkTimeoutMs(timeoutMs);
     const signal =
-      timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs + ABORT_SLACK_MS);
+      timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs + ABORT_MARGIN_MS);
     let res: Response;
     try {
       res = await this.raw(
@@ -1347,7 +1347,7 @@ class Core {
       if (signal?.aborted && !(e instanceof BivrothaError))
         throw new BivrothaError(
           0,
-          `no answer within timeoutMs (${timeoutMs}) + ${ABORT_SLACK_MS} ms`,
+          `no answer within timeoutMs (${timeoutMs}) + ${ABORT_MARGIN_MS} ms`,
           "timeout",
         );
       throw e;

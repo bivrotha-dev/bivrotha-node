@@ -77,7 +77,7 @@ it("onCall carries the request id the edge returned, and a custom requestId hook
     consent: ["analytics"],
     remoteConfig: false,
     fetch: edge.fetch,
-    requestId: () => "crossly-test-12345678",
+    requestId: () => "rid-test-12345678",
     onCall: (c) => calls.push(c),
   });
   await bv.recommend({});
@@ -86,10 +86,10 @@ it("onCall carries the request id the edge returned, and a custom requestId hook
     op: "recommend",
     status: 200,
     attempts: 1,
-    requestId: "crossly-test-12345678",
+    requestId: "rid-test-12345678",
   });
   expect(calls[0]?.durationMs).toBeGreaterThanOrEqual(0);
-  expect(edge.requests[0]?.headers["x-request-id"]).toBe("crossly-test-12345678");
+  expect(edge.requests[0]?.headers["x-request-id"]).toBe("rid-test-12345678");
 });
 
 it("a failed call carries the requestId on the error, a network failure the id that was sent", async () => {
