@@ -413,6 +413,43 @@ export interface BulkDsr {
   }[];
   nextCursor: string | null;
 }
+/** One step of a warehouse connection test (POST /warehouse/connections/{id}/test). */
+export interface WarehouseCheckStep {
+  name: "resolve" | "tls" | "auth" | "pull_select" | "export_write" | "export_delete";
+  ok: boolean;
+  message: string;
+  /** A passed step worth a look, such as an unencrypted connection. */
+  warning?: boolean;
+  /** The permission the credentials lack. */
+  missingGrant?: string;
+}
+export interface WarehouseConnectionTest {
+  ok: boolean;
+  checks: WarehouseCheckStep[];
+  latencyMs: number;
+}
+/** What a model preview answers (POST /warehouse/models/preview). */
+export interface WarehouseModelPreview {
+  columns: { name: string; type: "string" | "number" | "boolean" | "timestamp" | "unknown" }[];
+  /** `mapped` is the event a sync would send for the row (a catalog model: the item). */
+  rows: { pk: string; mapped: Record<string, unknown> }[];
+  rejected: { pk: string; reason: string }[];
+  /** Size of the whole result; null when counting took longer than 10 seconds. */
+  estimatedRows: number | null;
+  notes?: string[];
+}
+/** The state of a check the warehouse worker was still running when its request answered 202. */
+export interface WarehouseCheck<R> {
+  checkId: string;
+  kind: "connection_test" | "model_preview";
+  status: "pending" | "running" | "ok" | "failed";
+  result?: R;
+  error?: string;
+}
+/** A saved model to preview, or the body of POST /warehouse/models for one that is not saved. */
+export type WarehousePreviewInput =
+  | { modelId: string; limit?: number }
+  | (Json & { limit?: number });
 
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
@@ -423,6 +460,9 @@ const changesQuery = (q: AspectChangesQuery & { cursor?: string }): Query => ({
   ...q,
   affected: q.affected === undefined ? undefined : String(q.affected),
 });
+type PendingCheck = { checkId: string; status: "pending" | "running" };
+const isPending = (v: unknown): v is PendingCheck =>
+  typeof v === "object" && v !== null && "checkId" in v && !("checks" in v) && !("columns" in v);
 
 export class Admin {
   readonly #o: AdminOptions & { baseUrl: string; token: string };
@@ -787,6 +827,85 @@ export class Admin {
       }
     }
     if (buf.trim()) yield JSON.parse(buf) as SubjectExportLine;
+  }
+
+  /** Warehouse connections and models: tests and previews answered by the warehouse worker (IN-51). */
+  readonly warehouse = {
+    /**
+     * Has the warehouse worker connect with a saved connection and report each step (resolve, tls,
+     * auth, pull_select, export_write, export_delete). `ok` is false when a step failed; the failed
+     * step names the missing grant. Waits for a worker that takes longer than the API's 25 seconds.
+     */
+    testConnection: async (
+      id: string,
+      o: { uses?: ("pull" | "export")[]; intervalMs?: number } = {},
+    ): Promise<WarehouseConnectionTest> =>
+      this.#settle<WarehouseConnectionTest>(
+        await this.request<WarehouseConnectionTest | PendingCheck>(
+          "POST",
+          `/warehouse/connections/${enc(id)}/test`,
+          { body: o.uses ? { uses: o.uses } : {} },
+        ),
+        o.intervalMs,
+      ),
+    /** The same test for a connection that is not saved; its secrets are used once and never returned. */
+    testNewConnection: async (
+      b: {
+        driver: string;
+        config?: Record<string, string>;
+        secrets: Record<string, string>;
+        uses?: ("pull" | "export")[];
+      },
+      o: { intervalMs?: number } = {},
+    ): Promise<WarehouseConnectionTest> =>
+      this.#settle<WarehouseConnectionTest>(
+        await this.request<WarehouseConnectionTest | PendingCheck>(
+          "POST",
+          "/warehouse/connections/test",
+          { body: b },
+        ),
+        o.intervalMs,
+      ),
+    /**
+     * Runs a model's query for a few rows (default 20, at most 100) and shows the event each would
+     * become, the rows a sync would reject and why, and the size of the result. Nothing is staged or
+     * sent. A mapping column the query does not return rejects with 422 unknown_column.
+     */
+    previewModel: async (
+      b: WarehousePreviewInput,
+      o: { intervalMs?: number } = {},
+    ): Promise<WarehouseModelPreview> =>
+      this.#settle<WarehouseModelPreview>(
+        await this.request<WarehouseModelPreview | PendingCheck>(
+          "POST",
+          "/warehouse/models/preview",
+          { body: b },
+        ),
+        o.intervalMs,
+      ),
+    /** The state of a connection test or preview that answered 202. */
+    check: <R = WarehouseConnectionTest | WarehouseModelPreview>(id: string) =>
+      this.request<WarehouseCheck<R>>("GET", `/warehouse/checks/${enc(id)}`),
+  };
+
+  /** A 202 {checkId} answer: reads the check every 2 seconds, for up to 60 seconds, until it is done. */
+  async #settle<R>(first: R | PendingCheck, intervalMs = 2000): Promise<R> {
+    let cur = first;
+    for (let i = 0; i < 30 && isPending(cur); i++) {
+      await new Promise((r) => setTimeout(r, intervalMs));
+      const c = await this.warehouse.check<R>(cur.checkId);
+      if (c.status === "ok" && c.result !== undefined) return c.result;
+      if (c.status === "failed")
+        throw new BivrothaError(502, c.error ?? "the warehouse check failed", "check_failed");
+      cur = { checkId: c.checkId, status: c.status };
+    }
+    if (isPending(cur))
+      throw new BivrothaError(
+        0,
+        `check ${cur.checkId} is still ${cur.status}`,
+        "check_wait_timeout",
+      );
+    return cur;
   }
 
   readonly vocabulary = {
