@@ -642,7 +642,7 @@ export interface CatalogItemInput {
  * is removed); `taxonomy: null` returns the item to automatic mapping.
  */
 export type CatalogPatchInput = { id: string } & {
-  [K in Exclude<keyof CatalogItemInput, "id">]?: K extends "available"
+  [K in Exclude<keyof CatalogItemInput, "id" | "createdAt">]?: K extends "available"
     ? CatalogItemInput[K]
     : CatalogItemInput[K] | null;
 };
