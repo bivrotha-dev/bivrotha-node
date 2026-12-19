@@ -1977,6 +1977,14 @@ export class Admin {
       this.request<Json>("GET", `/destinations/${enc(id)}/deliveries/${enc(deliveryId)}`),
     replay: (id: string, body: Json = {}) =>
       this.request<Json>("POST", `/destinations/${enc(id)}/replay`, { body }),
+    /**
+     * The request(s) a sample event would produce at the destination, secrets masked; nothing is sent or
+     * logged. `event` is `{name, attributes?, context?, subject?}`; without it the synthetic event is used.
+     */
+    preview: (id: string, event?: Json) =>
+      this.request<Json>("POST", `/destinations/${enc(id)}/preview`, {
+        body: event === undefined ? {} : { event },
+      }),
   };
 
   /** Lifecycle journeys. */
