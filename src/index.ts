@@ -922,6 +922,8 @@ export interface EventFate {
   warnings?: { path: string; rule: string; message?: string }[];
   lane?: "live" | "backfill" | "test";
   late?: boolean;
+  /** The version of the property's event policy the edge judged the event by; absent for the default policy. */
+  policyVersion?: number;
   receivedAt?: string;
   occurredAt?: string;
   processedAt?: string;
@@ -1032,6 +1034,8 @@ export interface ReceiptCounters {
 /** The 202 body of every edge write route (the edge OpenAPI schema Receipts). */
 export interface Receipts extends ReceiptCounters {
   dryRun: boolean;
+  /** The version of the property's event policy the edge judged these events by (0 = no saved policy). */
+  policyVersion: number;
   note?: string;
   warnings: { eventId: string; path: string; rule: string }[];
   events: Receipt[];
