@@ -9,6 +9,7 @@ import {
   type Actor,
   Bivrotha,
   BivrothaError,
+  eventIdFrom,
   InvalidCursorError,
   PlanUpgradeRequiredError,
   type Purpose,
@@ -885,6 +886,22 @@ describe("shared conformance suite: preference warnings", () => {
       });
       expect(await bv.preferences.put(c.call.subject, c.call.values)).toEqual(c.result);
       expect(seen).toEqual([c.request]);
+    });
+  }
+});
+
+interface EventIdCase {
+  name: string;
+  namespace: string;
+  parts: string[];
+  expected: string;
+}
+
+describe("shared conformance suite: eventIdFrom", () => {
+  const section = (whole as unknown as { eventIdFrom: { cases: EventIdCase[] } }).eventIdFrom;
+  for (const c of section.cases) {
+    it(c.name, () => {
+      expect(eventIdFrom(c.namespace, ...c.parts)).toBe(c.expected);
     });
   }
 });
