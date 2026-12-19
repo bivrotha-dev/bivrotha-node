@@ -640,6 +640,38 @@ export interface WebhookEvents {
     };
     createdAt: string;
   };
+  /** A catalog feed's push token was rotated. */
+  "catalog.feed.rotate_token": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.feed.rotate_token";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
+  /** A catalog feed's settings were changed. */
+  "catalog.feed.update": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.feed.update";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the settings that were sent */
+      fields: Array<string>;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
   /** A catalog was created or its settings changed. */
   "catalog.put": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -869,6 +901,23 @@ export interface WebhookEvents {
     };
     createdAt: string;
   };
+  /** A subject's erasure tombstone was lifted, so its events are accepted again. */
+  "consent.tombstone.lift": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "consent.tombstone.lift";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the reason given when lifting, 3 to 500 characters */
+      reason: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
   /** A person's consent was withdrawn and their data was removed from what consent covered. */
   consent_revoked: {
     /** the rights request that finished */
@@ -900,6 +949,38 @@ export interface WebhookEvents {
     };
     createdAt: string;
   };
+  /** A data-subject request was completed. */
+  "dsr.completed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.completed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      requestId: string;
+      /** the case the request belongs to */
+      caseId: string | null;
+      kind: "access" | "delete" | "opt_out";
+      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      /** how the request was filed: api, member, drop or portal */
+      channel: string;
+      propertyId: string | null;
+      /** the statutory deadline */
+      dueAt: string | null;
+      completedAt: string | null;
+      /** dsr.rejected only */
+      reasonCode?: string | null;
+      /** subj_ hash as in the audit log; never the raw subject */
+      subjectHash: string;
+      /** GET it with your API token for status and signed evidence */
+      evidenceUrl: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
   /** A data subject deletion request was filed. */
   "dsr.delete": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -915,6 +996,38 @@ export interface WebhookEvents {
     };
     createdAt: string;
   };
+  /** An open data-subject request is close to its deadline. */
+  "dsr.due_soon": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.due_soon";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      requestId: string;
+      /** the case the request belongs to */
+      caseId: string | null;
+      kind: "access" | "delete" | "opt_out";
+      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      /** how the request was filed: api, member, drop or portal */
+      channel: string;
+      propertyId: string | null;
+      /** the statutory deadline */
+      dueAt: string | null;
+      completedAt: string | null;
+      /** dsr.rejected only */
+      reasonCode?: string | null;
+      /** subj_ hash as in the audit log; never the raw subject */
+      subjectHash: string;
+      /** GET it with your API token for status and signed evidence */
+      evidenceUrl: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
   /** A data subject opt-out request was filed. */
   "dsr.opt_out": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -926,6 +1039,70 @@ export interface WebhookEvents {
     /** id or name of the resource the action touched */
     target: string | null;
     detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
+  /** An open data-subject request is past its deadline. */
+  "dsr.overdue": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.overdue";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      requestId: string;
+      /** the case the request belongs to */
+      caseId: string | null;
+      kind: "access" | "delete" | "opt_out";
+      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      /** how the request was filed: api, member, drop or portal */
+      channel: string;
+      propertyId: string | null;
+      /** the statutory deadline */
+      dueAt: string | null;
+      completedAt: string | null;
+      /** dsr.rejected only */
+      reasonCode?: string | null;
+      /** subj_ hash as in the audit log; never the raw subject */
+      subjectHash: string;
+      /** GET it with your API token for status and signed evidence */
+      evidenceUrl: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
+  /** A data-subject request was rejected or cancelled. */
+  "dsr.rejected": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.rejected";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      requestId: string;
+      /** the case the request belongs to */
+      caseId: string | null;
+      kind: "access" | "delete" | "opt_out";
+      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      /** how the request was filed: api, member, drop or portal */
+      channel: string;
+      propertyId: string | null;
+      /** the statutory deadline */
+      dueAt: string | null;
+      completedAt: string | null;
+      /** dsr.rejected only */
+      reasonCode?: string | null;
+      /** subj_ hash as in the audit log; never the raw subject */
+      subjectHash: string;
+      /** GET it with your API token for status and signed evidence */
+      evidenceUrl: string;
       [key: string]: unknown;
     };
     createdAt: string;
@@ -1200,6 +1377,23 @@ export interface WebhookEvents {
     /** ISO 8601 time of the change */
     at: string;
     [key: string]: unknown;
+  };
+  /** A background job was cancelled. */
+  "job.cancel": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "job.cancel";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the kind of job, for example `export` */
+      kind: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
   };
   /** A journey was deleted. */
   "journey.delete": {
@@ -2113,6 +2307,75 @@ export interface WebhookEvents {
     };
     createdAt: string;
   };
+  /** An event source was created. */
+  "source.create": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "source.create";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** `public` for a browser source */
+      kind: string;
+      propertyId: string | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
+  /** An event source was deleted. */
+  "source.delete": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "source.delete";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
+  /** A browser source's public key was rotated. */
+  "source.public_key_rotate": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "source.public_key_rotate";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** how long the old key stays valid */
+      overlapSeconds: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
+  /** An event source was changed. */
+  "source.update": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "source.update";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      propertyId?: string | null;
+      tags?: Array<string>;
+      allowedOrigins?: Array<string>;
+      appIds?: Array<string>;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+  };
   /** Single sign-on was configured. */
   "sso.configure": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -2327,6 +2590,8 @@ export const WEBHOOK_TYPES = {
   "catalog.delete": "management",
   "catalog.feed.create": "management",
   "catalog.feed.delete": "management",
+  "catalog.feed.rotate_token": "management",
+  "catalog.feed.update": "management",
   "catalog.put": "management",
   "catalog.replace.abort": "management",
   "catalog.replace.begin": "management",
@@ -2343,11 +2608,16 @@ export const WEBHOOK_TYPES = {
   "consent.member_policy.update": "management",
   "consent.preference_centre.update": "management",
   "consent.settings.update": "management",
+  "consent.tombstone.lift": "management",
   consent_revoked: "data",
   deletion_completed: "data",
   "dsr.access": "management",
+  "dsr.completed": "management",
   "dsr.delete": "management",
+  "dsr.due_soon": "management",
   "dsr.opt_out": "management",
+  "dsr.overdue": "management",
+  "dsr.rejected": "management",
   "event.refund": "management",
   "event_policy.save": "management",
   "events.delete": "management",
@@ -2365,6 +2635,7 @@ export const WEBHOOK_TYPES = {
   "incident.resolved": "incident",
   "incident.updated": "incident",
   interest_crossed: "data",
+  "job.cancel": "management",
   "journey.delete": "management",
   "journey.message_failed": "journey",
   "journey.message_sent": "journey",
@@ -2423,6 +2694,10 @@ export const WEBHOOK_TYPES = {
   "service_account.create": "management",
   "service_account.delete": "management",
   "service_account.token": "management",
+  "source.create": "management",
+  "source.delete": "management",
+  "source.public_key_rotate": "management",
+  "source.update": "management",
   "sso.configure": "management",
   "sso.remove": "management",
   "webhook.create": "management",
@@ -2842,6 +3117,28 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "catalog.feed.rotate_token": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.feed.rotate_token",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "catalog.feed.update": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.feed.update",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      fields: [
+        "schedule",
+      ],
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "catalog.put": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "catalog.put",
@@ -2978,6 +3275,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "consent.tombstone.lift": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "consent.tombstone.lift",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "keyed hash of the subject",
+    detail: {
+      reason: "customer signed up again, ticket 123",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   consent_revoked: {
     request_id: "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
     subject_ref: "u_8f3a1c",
@@ -2995,6 +3303,26 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "dsr.completed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.completed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+    detail: {
+      requestId: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+      caseId: "0197e0a0-5a10-7b1d-8c4e-2a5f3d7b9e10",
+      kind: "delete",
+      status: "completed",
+      channel: "api",
+      propertyId: "0197e0a0-4f00-7a2c-b1d3-1e4c2b6a8d00",
+      dueAt: "2027-01-18T10:00:00.000Z",
+      completedAt: "2026-12-19T10:04:00.000Z",
+      subjectHash: "subj_3f1c9a7e5b2d4068a1c3e5f7",
+      evidenceUrl: "https://app.bivrotha.com/api/v1/dsr/0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "dsr.delete": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "dsr.delete",
@@ -3004,6 +3332,26 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "dsr.due_soon": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.due_soon",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+    detail: {
+      requestId: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+      caseId: "0197e0a0-5a10-7b1d-8c4e-2a5f3d7b9e10",
+      kind: "delete",
+      status: "in_progress",
+      channel: "api",
+      propertyId: "0197e0a0-4f00-7a2c-b1d3-1e4c2b6a8d00",
+      dueAt: "2027-01-18T10:00:00.000Z",
+      completedAt: null,
+      subjectHash: "subj_3f1c9a7e5b2d4068a1c3e5f7",
+      evidenceUrl: "https://app.bivrotha.com/api/v1/dsr/0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "dsr.opt_out": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "dsr.opt_out",
@@ -3011,6 +3359,47 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "dsr.overdue": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.overdue",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+    detail: {
+      requestId: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+      caseId: "0197e0a0-5a10-7b1d-8c4e-2a5f3d7b9e10",
+      kind: "delete",
+      status: "in_progress",
+      channel: "api",
+      propertyId: "0197e0a0-4f00-7a2c-b1d3-1e4c2b6a8d00",
+      dueAt: "2027-01-18T10:00:00.000Z",
+      completedAt: null,
+      subjectHash: "subj_3f1c9a7e5b2d4068a1c3e5f7",
+      evidenceUrl: "https://app.bivrotha.com/api/v1/dsr/0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "dsr.rejected": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.rejected",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+    detail: {
+      requestId: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+      caseId: "0197e0a0-5a10-7b1d-8c4e-2a5f3d7b9e10",
+      kind: "delete",
+      status: "rejected",
+      channel: "api",
+      propertyId: "0197e0a0-4f00-7a2c-b1d3-1e4c2b6a8d00",
+      dueAt: "2027-01-18T10:00:00.000Z",
+      completedAt: null,
+      reasonCode: "not_verified",
+      subjectHash: "subj_3f1c9a7e5b2d4068a1c3e5f7",
+      evidenceUrl: "https://app.bivrotha.com/api/v1/dsr/0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "event.refund": {
@@ -3218,6 +3607,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
       direction: "up",
     },
     at: "2026-12-19T12:00:00.000Z",
+  },
+  "job.cancel": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "job.cancel",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      kind: "export",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
   },
   "journey.delete": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
@@ -3790,6 +4190,51 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "source.create": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "source.create",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      kind: "public",
+      propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "source.delete": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "source.delete",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "source.public_key_rotate": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "source.public_key_rotate",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      overlapSeconds: 86400,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "source.update": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "source.update",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      allowedOrigins: [
+        "https://shop.example.com",
+      ],
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "sso.configure": {

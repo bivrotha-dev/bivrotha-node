@@ -7620,7 +7620,7 @@ export type PatchKeysByIdResponse = {
   eraseLimitPerHour?: number | null;
 };
 
-export type TokenScope = "*:read" | "*:write" | "account:read" | "account:write" | "agents:read" | "agents:write" | "analytics:read" | "analytics:write" | "aspects:read" | "aspects:write" | "assistant:read" | "assistant:write" | "audiences:read" | "audiences:write" | "audit:read" | "audit:write" | "audit-export:read" | "audit-export:write" | "auth:read" | "auth:write" | "batch:read" | "batch:write" | "billing:read" | "billing:write" | "catalogs:read" | "catalogs:write" | "changelog:read" | "changelog:write" | "collaborations:read" | "collaborations:write" | "computed-traits:read" | "computed-traits:write" | "config:read" | "config:write" | "connectors:read" | "connectors:write" | "consent:read" | "consent:write" | "data-health:read" | "data-health:write" | "debug:read" | "debug:write" | "destinations:read" | "destinations:write" | "dsr:read" | "dsr:write" | "events:read" | "events:write" | "experiments:read" | "experiments:write" | "flags:read" | "flags:write" | "handoff:read" | "handoff:write" | "hostnames:read" | "hostnames:write" | "identity:read" | "identity:write" | "integrations:read" | "integrations:write" | "invitations:read" | "invitations:write" | "journeys:read" | "journeys:write" | "keys:read" | "keys:write" | "labels:read" | "labels:write" | "learn:read" | "learn:write" | "legal:read" | "legal:write" | "licenses:read" | "licenses:write" | "limits:read" | "limits:write" | "listings:read" | "listings:write" | "lookalike:read" | "lookalike:write" | "mappings:read" | "mappings:write" | "network:read" | "network:write" | "network-insights:read" | "network-insights:write" | "oauth:read" | "oauth:write" | "observability:read" | "observability:write" | "orgs:read" | "orgs:write" | "predictions:read" | "predictions:write" | "preferences:read" | "preferences:write" | "profiles:read" | "profiles:write" | "properties:read" | "properties:write" | "recommend:read" | "recommend:write" | "requests:read" | "requests:write" | "retention:read" | "retention:write" | "rights:read" | "rights:write" | "roles:read" | "roles:write" | "schemas:read" | "schemas:write" | "scim:read" | "scim:write" | "sdk-config:read" | "sdk-config:write" | "segments:read" | "segments:write" | "service-accounts:read" | "service-accounts:write" | "sources:read" | "sources:write" | "sso:read" | "sso:write" | "status:read" | "status:write" | "suite:read" | "suite:write" | "taxonomy:read" | "taxonomy:write" | "tokens:read" | "tokens:write" | "transformations:read" | "transformations:write" | "usage:read" | "usage:write" | "users:read" | "users:write" | "warehouse:read" | "warehouse:write" | "webhooks:read" | "webhooks:write";
+export type TokenScope = "*:read" | "*:write" | "account:read" | "account:write" | "agents:read" | "agents:write" | "analytics:read" | "analytics:write" | "aspects:read" | "aspects:write" | "assistant:read" | "assistant:write" | "audiences:read" | "audiences:write" | "audit:read" | "audit:write" | "audit-export:read" | "audit-export:write" | "auth:read" | "auth:write" | "batch:read" | "batch:write" | "billing:read" | "billing:write" | "catalogs:read" | "catalogs:write" | "changelog:read" | "changelog:write" | "collaborations:read" | "collaborations:write" | "computed-traits:read" | "computed-traits:write" | "config:read" | "config:write" | "connectors:read" | "connectors:write" | "consent:read" | "consent:write" | "data-health:read" | "data-health:write" | "debug:read" | "debug:write" | "destinations:read" | "destinations:write" | "dsr:read" | "dsr:write" | "events:read" | "events:write" | "experiments:read" | "experiments:write" | "flags:read" | "flags:write" | "handoff:read" | "handoff:write" | "hostnames:read" | "hostnames:write" | "identity:read" | "identity:write" | "integrations:read" | "integrations:write" | "invitations:read" | "invitations:write" | "jobs:read" | "jobs:write" | "journeys:read" | "journeys:write" | "keys:read" | "keys:write" | "known-issues:read" | "known-issues:write" | "labels:read" | "labels:write" | "learn:read" | "learn:write" | "legal:read" | "legal:write" | "licenses:read" | "licenses:write" | "limits:read" | "limits:write" | "listings:read" | "listings:write" | "lookalike:read" | "lookalike:write" | "mappings:read" | "mappings:write" | "network:read" | "network:write" | "network-insights:read" | "network-insights:write" | "oauth:read" | "oauth:write" | "observability:read" | "observability:write" | "orgs:read" | "orgs:write" | "predictions:read" | "predictions:write" | "preferences:read" | "preferences:write" | "profiles:read" | "profiles:write" | "properties:read" | "properties:write" | "recommend:read" | "recommend:write" | "requests:read" | "requests:write" | "retention:read" | "retention:write" | "rights:read" | "rights:write" | "roles:read" | "roles:write" | "schemas:read" | "schemas:write" | "scim:read" | "scim:write" | "sdk-config:read" | "sdk-config:write" | "segments:read" | "segments:write" | "service-accounts:read" | "service-accounts:write" | "sources:read" | "sources:write" | "sso:read" | "sso:write" | "status:read" | "status:write" | "suite:read" | "suite:write" | "taxonomy:read" | "taxonomy:write" | "tokens:read" | "tokens:write" | "transformations:read" | "transformations:write" | "usage:read" | "usage:write" | "users:read" | "users:write" | "warehouse:read" | "warehouse:write" | "webhooks:read" | "webhooks:write";
 
 export type GetTokensByIdResponse = {
   /** Opaque id; never derived from the token */
@@ -11567,6 +11567,34 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "catalog.feed.rotate_token";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.feed.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** the settings that were sent */
+    fields: Array<string>;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "catalog.put";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -11758,6 +11786,21 @@ export type WebhookEvent = {
   /** id or name of the resource the action touched */
   target: string | null;
   detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.tombstone.lift";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** the reason given when lifting, 3 to 500 characters */
+    reason: string;
     [key: string]: unknown;
   };
   createdAt: string;
@@ -12169,6 +12212,21 @@ export type WebhookEvent = {
   /** ISO 8601 time of the change */
   at: string;
   [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "job.cancel";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** the kind of job, for example `export` */
+    kind: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
@@ -12968,6 +13026,67 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "source.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** `public` for a browser source */
+    kind: string;
+    propertyId: string | null;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "source.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "source.public_key_rotate";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** how long the old key stays valid */
+    overlapSeconds: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "source.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    propertyId?: string | null;
+    tags?: Array<string>;
+    allowedOrigins?: Array<string>;
+    appIds?: Array<string>;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "sso.configure";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -13309,12 +13428,19 @@ export type EdgeConsentSetResult = {
 };
 
 export type EdgeConsentState = {
+  /** The id asked for, as events carry it. The path also takes account:<id> and anon:<id>; other identifier forms are refused with 400 invalid_request (field subject, rule subject_form). */
   subject: string;
-  /** true when any receipt exists, live or revoked. */
+  /** The ids whose answers were read: the subject and every id linked to it. */
+  ids: Array<string>;
+  /** True when any answer or receipt exists for one of the ids. */
   found: boolean;
-  /** Purposes granted by the live receipts. */
-  purposes: Array<EdgePurpose>;
-  /** The newest receipts, newest first (at most 100). */
+  /** Purposes granted. */
+  purposes: Array<string>;
+  /** Purposes denied and not granted. A denied purpose is never collected, whatever an event claims and whatever the region default is. */
+  denied: Array<string>;
+  /** The answer that wins per consent scope. */
+  answers: Array<EdgeConsentAnswer>;
+  /** The receipts of all the ids, newest first (at most 100). */
   receipts: Array<EdgeConsentReceipt>;
 };
 
@@ -14117,23 +14243,6 @@ export type EdgeSdkConfig = {
   [key: string]: unknown;
 };
 
-export type EdgeStoredConsent = {
-  /** The id asked for, as events carry it. The path also takes account:<id> and anon:<id>; other identifier forms are refused with 400 invalid_request (field subject, rule subject_form). */
-  subject: string;
-  /** The ids whose answers were read: the subject and every id linked to it. */
-  ids: Array<string>;
-  /** True when any answer or receipt exists for one of the ids. */
-  found: boolean;
-  /** Purposes granted. */
-  purposes: Array<string>;
-  /** Purposes denied and not granted. A denied purpose is never collected, whatever an event claims and whatever the region default is. */
-  denied: Array<string>;
-  /** The answer that wins per consent scope. */
-  answers: Array<EdgeConsentAnswer>;
-  /** The receipts of all the ids, newest first (at most 100). */
-  receipts: Array<EdgeConsentReceipt>;
-};
-
 export type EdgeTrace = {
   /** Trace context of the sending request. */
   traceparent?: string;
@@ -14876,7 +14985,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
-      subject?: string;
+      subject: string;
     };
     body: DeleteConsentTombstonesRequest;
     response: DeleteConsentTombstonesResponse;
@@ -17414,7 +17523,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
-      subject?: string;
+      subject: string;
     };
     body?: undefined;
     response: GetConsentTombstonesResponse;

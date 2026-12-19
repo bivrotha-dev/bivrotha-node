@@ -94,19 +94,24 @@ const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects s
 `purpose: "inherit"` sends the event with no purposes and needs no local consent: the edge gives it the subject's stored consent purposes, else the region's default purposes, else counts it in the anonymous lane. The receipt says which (`purposes`, `purposesSource`).
 
 ```ts
-await bv.track("order_completed", { order_id: "o_1" }, { accountId: "u_1" }, { purpose: "inherit" });
+await bv.track(
+  "order_completed",
+  { order_id: "o_1" },
+  { accountId: "u_1" },
+  { purpose: "inherit" },
+);
 ```
 
 ## Subjects
 
 The third argument of `track` (and the argument of `identify`, `traits`, `group`) is `{ anonymousId?, accountId? }`.
 
-| You pass | Sent as `subject` | The edge stores it under |
-| --- | --- | --- |
-| `{ accountId }` | `{ accountId }` | the account id |
-| `{ anonymousId }` | `{ propertyIdScoped }` | the anonymous id |
-| both | `{ propertyIdScoped, accountId }` | the anonymous id, linked to the account |
-| neither | `{}` | nothing: the event is counted in the anonymous lane (`no_subject`) and reaches no profile; the client warns once |
+| You pass          | Sent as `subject`                 | The edge stores it under                                                                                         |
+| ----------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `{ accountId }`   | `{ accountId }`                   | the account id                                                                                                   |
+| `{ anonymousId }` | `{ propertyIdScoped }`            | the anonymous id                                                                                                 |
+| both              | `{ propertyIdScoped, accountId }` | the anonymous id, linked to the account                                                                          |
+| neither           | `{}`                              | nothing: the event is counted in the anonymous lane (`no_subject`) and reaches no profile; the client warns once |
 
 From a server that only knows the account, pass `{ accountId }` and nothing else. Never pass one constant `anonymousId` for many accounts: that would link them into one person. The edge ignores an anonymous id it sees with more than 3 account ids in 24 hours and the receipt warns `shared_anonymous_id`.
 

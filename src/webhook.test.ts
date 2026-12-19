@@ -46,8 +46,7 @@ async function legacySignature(secret: string, body: string): Promise<string> {
 
 async function signatureOf(c: Case): Promise<string | undefined> {
   if (c.signature === "none") return undefined;
-  if (c.signature === "sha256")
-    return legacySignature(c.secret, c.body);
+  if (c.signature === "sha256") return legacySignature(c.secret, c.body);
   const secret = c.signature === "bad" ? "another secret" : c.secret;
   return signWebhook(secret, c.body, c.now + (c.skew ?? 0));
 }
