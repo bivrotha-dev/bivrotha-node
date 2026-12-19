@@ -89,6 +89,9 @@ export class BivrothaError extends Error {
       burst?: unknown;
       retryAfterMs?: unknown;
       details?: unknown;
+      region?: unknown;
+      edgeRegion?: unknown;
+      endpoint?: unknown;
     } = {};
     try {
       const parsed: unknown = JSON.parse(text);
@@ -127,6 +130,9 @@ export class BivrothaError extends Error {
       return new InvalidCursorError(s, m, "invalid_cursor", ...rest);
     }
     if (code === "server_only") return new ServerOnlyError(...args);
+    if (res.status === 421 && code === "wrong_region") {
+      return new WrongRegionError(...args, str(j.region) ?? "", str(j.edgeRegion), str(j.endpoint));
+    }
     if (res.status === 429 && code === "rate_limited") {
       const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
       return new RateLimitError(...args, {
@@ -234,6 +240,35 @@ export class RateLimitError extends BivrothaError {
     if (detail.burst !== undefined) this.burst = detail.burst;
     if (detail.retryAfterMs !== undefined) this.retryAfterMs = detail.retryAfterMs;
     if (detail.rateLimit !== undefined) this.rateLimit = detail.rateLimit;
+  }
+}
+
+/**
+ * 421 wrong_region (CS-56): the property is pinned to another region than the edge you reached.
+ * Never retried. The client that met it stops (its flusher and queue) and fails every later edge
+ * call with this same error until you build a new client. Nothing follows `endpoint` on its own:
+ * set the `region` option to `region` and restart.
+ */
+export class WrongRegionError extends BivrothaError {
+  override readonly name: string = "WrongRegionError";
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    retryable: boolean | undefined,
+    /** The region the property is pinned to (use it as the `region` option). */
+    readonly region: string,
+    /** The region of the edge that refused the call. */
+    readonly edgeRegion?: string,
+    /** The pinned region's edge base URL. */
+    readonly endpoint?: string,
+  ) {
+    // the edge says retryable=false; an older body without it is still never worth repeating
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable ?? false);
   }
 }
 

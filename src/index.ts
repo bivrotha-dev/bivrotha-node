@@ -14,6 +14,7 @@ import {
   RateLimitError,
   type RateLimitInfo,
   ServerOnlyError,
+  WrongRegionError,
 } from "./errors.js";
 import { importEventId } from "./event-id.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
@@ -139,6 +140,7 @@ export {
   RateLimitError,
   type RateLimitInfo,
   ServerOnlyError,
+  WrongRegionError,
 };
 
 export const SDK_VERSION = "0.4.0";
@@ -655,6 +657,8 @@ class Core {
   #configAt = 0;
   #configLoading: Promise<void> | undefined;
   #closed = false;
+  /** Set by the first 421 wrong_region: the client has stopped and fails edge calls with it. */
+  #halted: WrongRegionError | undefined;
   /** The RateLimit-* headers of the last edge answer that carried them. */
   lastRateLimit: RateLimitInfo | undefined;
 
@@ -785,6 +789,7 @@ class Core {
     const o = this.o;
     const f = o.fetch ?? fetch;
     const sleep = o.sleep ?? defaultSleep;
+    if (this.#halted && !/^https?:\/\//.test(path)) throw this.#halted;
     await this.#checkRegion();
     for (let attempt = 0; ; attempt++) {
       let err: BivrothaError;
@@ -821,6 +826,7 @@ class Core {
         else
           err = new BivrothaError(0, e instanceof Error ? e.message : String(e), "network_error");
       }
+      if (err instanceof WrongRegionError && !/^https?:\/\//.test(path)) this.#halt(err);
       if (!err.retryable || attempt >= this.retry.maxRetries) throw err;
       const backoff = Math.random() * Math.min(this.retry.maxMs, this.retry.baseMs * 2 ** attempt);
       // the edge names how long until one request passes: wait that, not a shorter guess
@@ -830,6 +836,23 @@ class Core {
           : (err.retryAfter ?? 0) * 1000;
       await sleep(Math.max(backoff, waitMs));
     }
+  }
+
+  /** The first 421 wrong_region stops this client: no flusher, no queue, no flag polling. */
+  #halt(err: WrongRegionError): void {
+    if (this.#halted) return;
+    this.#halted = err;
+    const dropped = this.#queue.length;
+    this.#queue = [];
+    if (this.#timer) clearInterval(this.#timer);
+    this.#timer = undefined;
+    this.flags.close();
+    this.report(err, { op: "wrong_region", events: dropped });
+  }
+
+  /** The 421 wrong_region that stopped this client, or undefined. */
+  get halted(): WrongRegionError | undefined {
+    return this.#halted;
   }
 
   async send<T>(
@@ -874,6 +897,7 @@ class Core {
   }
 
   enqueue(e: Envelope): void {
+    if (this.#halted) return; // wrong_region: stopped, nothing is held
     const max = this.o.maxQueueSize ?? 1000;
     if (this.#queue.length >= max) {
       this.report(new BivrothaError(0, `queue full (${max}); event dropped`, "queue_full"), {
@@ -2909,6 +2933,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /** Events waiting in the queue. */
   get pending(): number {
     return this.#c.pending;
+  }
+
+  /**
+   * The 421 wrong_region that stopped this client (CS-56), or undefined. Once set, nothing is
+   * queued or sent and every edge call throws this error; build a client with `region` set to
+   * `halted.region`.
+   */
+  get halted(): WrongRegionError | undefined {
+    return this.#c.halted;
   }
 
   /** Sends everything queued. Await it before a serverless handler returns. Never rejects. */
