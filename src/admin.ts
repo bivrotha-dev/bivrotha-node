@@ -42,7 +42,37 @@ export interface Property {
   environment: Environment;
   sharingMode: SharingMode;
   nicheNode?: string | null;
+  /** Absolute dashboard URL of the property (read-only). */
+  dashboardUrl?: string;
   [k: string]: unknown;
+}
+
+/** One step of a property's readiness checklist. */
+export interface ReadinessStep {
+  id: string;
+  /** Position in the list, from 1. */
+  order: number;
+  title: string;
+  /** null only for a manual step, which the platform cannot observe. */
+  ok: boolean | null;
+  manual: boolean;
+  /** What was seen and what to do about it; key prefixes only, never a secret. */
+  detail: string;
+  /** Absolute dashboard URL where the step is fixed. */
+  fixUrl: string;
+  /** Absolute docs URL that explains the step. */
+  docsUrl: string;
+}
+
+/** `GET /properties/{id}/readiness`. */
+export interface PropertyReadiness {
+  propertyId: string;
+  /** Every non-manual step is ok. */
+  ready: boolean;
+  done: number;
+  total: number;
+  checkedAt: string;
+  steps: ReadinessStep[];
 }
 export interface ApiKey {
   id: string;
@@ -59,6 +89,8 @@ export interface ApiKey {
   expiresAt?: string | null;
   lastUsedAt?: string | null;
   lastUsedIp?: string | null;
+  /** Absolute dashboard URL of the key's property, at its keys (read-only). */
+  dashboardUrl?: string;
   [k: string]: unknown;
 }
 export interface IssuedKey extends ApiKey {
@@ -255,6 +287,15 @@ export class Admin {
       }),
     verify: (id: string, body: Record<string, unknown>) =>
       this.request<Property>("POST", `/properties/${encodeURIComponent(id)}/verify`, { body }),
+    /**
+     * The readiness checklist of a property: onboarding and operational steps, each with `ok`,
+     * `detail`, `fixUrl` and `docsUrl`. With `fail: true` a property that is not ready rejects
+     * with HTTP 424 `not_ready` (the same body), for CI.
+     */
+    readiness: (id: string, o: { orgId?: string; fail?: boolean } = {}) =>
+      this.request<PropertyReadiness>("GET", `/properties/${encodeURIComponent(id)}/readiness`, {
+        query: { ...(o.orgId ? { orgId: o.orgId } : {}), ...(o.fail ? { fail: "1" } : {}) },
+      }),
   };
 
   readonly keys = {

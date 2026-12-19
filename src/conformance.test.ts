@@ -247,6 +247,8 @@ describe("shared conformance suite: management", () => {
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
+          case "readiness.get":
+            return admin.properties.readiness(String(a.id));
           default:
             throw new Error(`unknown op ${op}`);
         }
