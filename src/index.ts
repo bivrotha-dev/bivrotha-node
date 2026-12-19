@@ -497,7 +497,20 @@ export interface TraitOps {
   remove?: Record<string, TraitScalar | TraitScalar[]>;
   /** Remove traits (the same as sending null for each). */
   unset?: string[];
+  /**
+   * Who the write is for (EV-76). `"org"` (default): the value is the person's, read from any
+   * property. `"property"`: it belongs to the property of this key; other properties and the
+   * org-wide read never show it. A property keeps one value per trait key.
+   * @since unreleased
+   */
+  scope?: TraitScope;
 }
+
+/**
+ * Who a trait write is for; see {@link TraitOps.scope}.
+ * @since unreleased
+ */
+export type TraitScope = "org" | "property";
 
 /** SendOptions of `traits` and `identify`: the send options plus the trait operators. */
 export type TraitOptions = SendOptions & TraitOps;
@@ -510,6 +523,11 @@ function traitOpFields(o: TraitOps): Record<string, unknown> {
   if (o.append) out.$append = o.append;
   if (o.remove) out.$remove = o.remove;
   if (o.unset) out.$unset = o.unset;
+  if (o.scope !== undefined) {
+    if (o.scope !== "org" && o.scope !== "property")
+      throw new RangeError('traits: scope is "org" or "property"');
+    if (o.scope === "property") out.scope = "property";
+  }
   return out;
 }
 
@@ -2256,6 +2274,53 @@ export interface ImportResult extends ReceiptCounters {
   payloadMismatches: number;
 }
 
+/**
+ * One subject's trait write in `traitsBatch` (EV-75).
+ * @since unreleased
+ */
+export interface TraitRow extends TraitOps {
+  /** Who the traits are for: an accountId, or an anonymousId (an accountId alone is stored under itself). */
+  subject: { accountId?: string; anonymousId?: string };
+  /** The traits to set; a null removes one. */
+  traits?: Props;
+  /** When the values held; default the time of the request. An older value never replaces a newer trait. */
+  occurredAt?: string | Date;
+  /** Makes a re-run of the row a duplicate. */
+  eventId?: string;
+}
+
+/**
+ * Options of `traitsBatch`.
+ * @since unreleased
+ */
+export interface TraitsBatchOptions {
+  /** The purpose of every row, default analytics. */
+  purpose?: Purpose;
+  /** All or nothing per chunk of 1000 rows. */
+  atomic?: boolean;
+  /** What a row may trigger beyond the profile: "all" makes the rows behave like live traffic. */
+  effects?: Effects;
+}
+
+/** The body row of POST /v1/traits/batch for one {@link TraitRow}; throws a RangeError on a bad row. */
+function traitBatchRow(r: TraitRow): Record<string, unknown> {
+  const { accountId, anonymousId } = r.subject ?? {};
+  if (!accountId && !anonymousId)
+    throw new RangeError("traitsBatch: every row needs subject.accountId or subject.anonymousId");
+  return {
+    subject: {
+      ...(accountId ? { accountId } : {}),
+      ...(anonymousId ? { propertyIdScoped: anonymousId } : {}),
+    },
+    ...(r.traits ? { attributes: r.traits } : {}),
+    ...traitOpFields(r),
+    ...(r.occurredAt
+      ? { occurredAt: r.occurredAt instanceof Date ? r.occurredAt.toISOString() : r.occurredAt }
+      : {}),
+    ...(r.eventId ? { eventId: r.eventId } : {}),
+  };
+}
+
 const atomicQuery = (o: BatchOptions): string => (o.atomic ? "?atomic=1" : "");
 const importQuery = (o: BatchOptions): string => {
   const q = new URLSearchParams();
@@ -2707,6 +2772,54 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     opts?: Purpose | TraitOptions,
   ): Promise<boolean | WaitedWrite> {
     return this.#direct(ROUTES.traits, "traits", traits, who, this.#opts(opts) as TraitOptions);
+  }
+
+  /**
+   * Writes traits for many subjects (POST /v1/traits/batch, EV-75; property secret or bearer only):
+   * a nightly sync. Rows go in chunks of 1000, each with its own Idempotency-Key, so a retry of a
+   * chunk never counts twice; the result adds up the counters of every chunk. Rows are stored like
+   * imported events: not billed as live, profile_only unless `effects: "all"`. A trait written with
+   * an older `occurredAt` never replaces a newer value. Each row takes the trait operators and
+   * `scope` of `traits`: `traitsBatch([{ subject: { accountId }, traits: { plan: "pro" }, inc: { logins: 1 } }])`.
+   */
+  async traitsBatch(rows: TraitRow[], opts: TraitsBatchOptions = {}): Promise<ImportResult> {
+    const total: ImportResult = {
+      accepted: 0,
+      quarantined: 0,
+      duplicate: 0,
+      test: 0,
+      rejected: 0,
+      valid: 0,
+      anonymous: 0,
+      sampled: 0,
+      overBudget: 0,
+      skipped: 0,
+      replayed: false,
+      payloadMismatches: 0,
+    };
+    const purpose = opts.purpose ?? "analytics";
+    if (!this.allowed(purpose)) return { ...total, skipped: rows.length };
+    const body = rows.map(traitBatchRow); // a bad row fails before anything is sent
+    if (this.#c.o.disabled) return { ...total, accepted: rows.length };
+    let chunks = 0;
+    let replayedChunks = 0;
+    for (let i = 0; i < body.length; i += 1000) {
+      if (i > 0) await this.#c.pause();
+      const r = await this.#c.send<
+        (Partial<ReceiptCounters> & { replayed?: boolean; payloadMismatches?: number }) | undefined
+      >(
+        "POST",
+        ROUTES.traitsBatch + importQuery(opts),
+        { purposes: [purposeWire(purpose)], traits: body.slice(i, i + 1000) },
+        uuid(),
+      );
+      for (const k of COUNTERS) total[k] += r?.[k] ?? 0;
+      total.payloadMismatches += r?.payloadMismatches ?? 0;
+      chunks++;
+      if (r?.replayed) replayedChunks++;
+    }
+    total.replayed = chunks > 0 && replayedChunks === chunks;
+    return total;
   }
 
   /** Associates a subject with a group (store, team) and sets the group's traits (POST /v1/group, EV-11). */

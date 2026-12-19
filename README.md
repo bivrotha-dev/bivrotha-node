@@ -609,6 +609,7 @@ exported symbol has no release.
 | `SchemaSettings` | `sensitive` | 0.4.0 |
 | `SchemaSettings` | `subjectMatter` | 0.4.0 |
 | `SectionOptions` | `scope` | ? |
+| `SectionOptions` | `property` | unreleased |
 | `SectionOptions` | `interests` | 0.4.0 |
 | `SectionOptions` | `lastEvents` | 0.4.0 |
 | `SendOptions` | `actor` | 0.4.0 |
