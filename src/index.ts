@@ -75,7 +75,13 @@ export interface Contact {
 }
 
 export interface SendOptions {
-  purpose?: Purpose;
+  /**
+   * The purpose the event is collected for; default analytics. "inherit" sends the event with no
+   * purposes: the edge gives it the subject's stored consent purposes, else the region's default
+   * purposes, else counts it in the anonymous lane. It passes this client's consent gate, because
+   * the stored consent decides.
+   */
+  purpose?: Purpose | "inherit";
   context?: Context;
   /** Reference to the consent receipt in your consent tool (CON-5). */
   consentRef?: string;
@@ -108,8 +114,14 @@ export interface Envelope {
   eventName: string;
   schemaVersion: number;
   occurredAt: string;
-  subject: { propertyIdScoped: string; accountId?: string; identifiers?: Identifier[] };
-  purposes: string[];
+  /**
+   * propertyIdScoped is the anonymous id; a server that only knows the account sends accountId
+   * alone and the edge stores the event under it. Empty: the edge counts the event in the
+   * anonymous lane (no_subject).
+   */
+  subject: { propertyIdScoped?: string; accountId?: string; identifiers?: Identifier[] };
+  /** Absent with the send option purpose: "inherit". */
+  purposes?: string[];
   consentRef?: string;
   context?: {
     pageUrl?: string;
@@ -297,6 +309,19 @@ class Core {
     if (this.#exposed.size >= 10_000) this.#exposed.clear();
     this.#exposed.add(k);
     return true;
+  }
+
+  #warnedNoSubject = false;
+
+  /** Warns once per client: an event with neither id reaches no profile. */
+  warnNoSubject(event: string): void {
+    if (this.#warnedNoSubject) return;
+    this.#warnedNoSubject = true;
+    const msg =
+      `event "${event}" has no anonymousId and no accountId: the edge counts it in the anonymous ` +
+      "lane (no_subject) and it reaches no profile. Pass { accountId } or { anonymousId }.";
+    if (this.o.logger?.warn) this.o.logger.warn(msg);
+    else console.warn(msg);
   }
 
   report(err: unknown, info: { op: string; events?: number }): void {
@@ -540,12 +565,92 @@ export interface EventFate {
   [k: string]: unknown;
 }
 
-/** Result of importEvents; skipped = events whose purpose is not in this client's consent. */
-export interface ImportResult {
+/** One rejected field or one warning of a receipt. */
+export interface ReceiptField {
+  path: string;
+  rule: string;
+  message?: string;
+}
+
+/** What happened to one event of a write (the edge OpenAPI schema Receipt). */
+export interface Receipt {
+  index: number;
+  id?: string;
+  clientId?: string;
+  status:
+    | "accepted"
+    | "quarantined"
+    | "duplicate"
+    | "test"
+    | "rejected"
+    | "valid"
+    | "anonymous"
+    | "sampled"
+    | "overBudget";
+  /** rejected: invalid_envelope, identifiers_server_only, schema_rejected or pii_blocked. */
+  reason?: string;
+  canonicalName?: string;
+  fields?: ReceiptField[];
+  warnings?: ReceiptField[];
+  /** The purposes the event carries after the consent step, short names. */
+  purposes?: PurposeName[];
+  /** Where they came from. */
+  purposesSource?: "claimed" | "stored" | "region_default";
+  skewMs?: number;
+  occurredAtClamped?: boolean;
+  wouldBe?: string;
+  [k: string]: unknown;
+}
+
+/** The nine counters of a 202; every one is always present. */
+export interface ReceiptCounters {
   accepted: number;
   quarantined: number;
+  duplicate: number;
+  test: number;
+  rejected: number;
+  valid: number;
+  anonymous: number;
+  sampled: number;
+  overBudget: number;
+}
+
+/** The 202 body of every edge write route (the edge OpenAPI schema Receipts). */
+export interface Receipts extends ReceiptCounters {
+  dryRun: boolean;
+  note?: string;
+  warnings: { eventId: string; path: string; rule: string }[];
+  events: Receipt[];
+  requestId: string;
+}
+
+const COUNTERS = [
+  "accepted",
+  "quarantined",
+  "duplicate",
+  "test",
+  "rejected",
+  "valid",
+  "anonymous",
+  "sampled",
+  "overBudget",
+] as const satisfies readonly (keyof ReceiptCounters)[];
+
+/** Options of the explicit batch and import calls. */
+export interface BatchOptions {
+  /** All or nothing (?atomic=1): one rejected event fails the call with a 400 and nothing is stored. */
+  atomic?: boolean;
+}
+
+/**
+ * Result of importEvents: the counters of every chunk added up; skipped = events whose purpose
+ * is not in this client's consent.
+ */
+export interface ImportResult extends ReceiptCounters {
   skipped: number;
 }
+
+const atomicQuery = (o: BatchOptions): string => (o.atomic ? "?atomic=1" : "");
 
 /**
  * The server client. Fail-closed on consent: nothing leaves without a granted purpose.
@@ -622,7 +727,9 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return (this.#s.consent ?? []).map((p) => purposeName(p)).filter((p): p is PurposeName => !!p);
   }
 
-  allowed(p: Purpose = "analytics"): boolean {
+  /** Whether this client may send for the purpose. "inherit" always may: the edge applies stored consent. */
+  allowed(p: Purpose | "inherit" = "analytics"): boolean {
+    if (p === "inherit") return true;
     const want = purposeName(p);
     return !!want && !!this.#s.consent?.some((c) => purposeName(c) === want);
   }
@@ -641,6 +748,7 @@ export class Bivrotha<E extends EventMap = EventMap> {
   ): Envelope {
     const id = o.eventId ?? uuid7();
     const s = { ...this.#s.subject, ...who };
+    if (!s.anonymousId && !s.accountId) this.#c.warnNoSubject(event);
     const identifiers = [...(s.identifiers ?? []), ...ids];
     const c = o.context ?? this.#s.context;
     const ctx = c && {
@@ -657,12 +765,14 @@ export class Bivrotha<E extends EventMap = EventMap> {
       eventName: event,
       schemaVersion: 1,
       occurredAt: typeof at === "string" ? at : at.toISOString(),
+      // The anonymous id only when there is one: with accountId alone the edge stores the event
+      // under the account, and an event id must never stand in for a subject.
       subject: {
-        propertyIdScoped: s.anonymousId ?? s.accountId ?? id,
+        ...(s.anonymousId ? { propertyIdScoped: s.anonymousId } : {}),
         ...(s.accountId ? { accountId: s.accountId } : {}),
         ...(identifiers.length ? { identifiers } : {}),
       },
-      purposes: [purposeWire(o.purpose ?? "analytics")],
+      ...(o.purpose === "inherit" ? {} : { purposes: [purposeWire(o.purpose ?? "analytics")] }),
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: props,
@@ -716,15 +826,19 @@ export class Bivrotha<E extends EventMap = EventMap> {
     return true;
   }
 
-  /** Sends consented events now, in one request; returns how many were sent. */
+  /**
+   * Sends consented events now, in one request; returns how many were sent. The edge judges each
+   * event on its own; `atomic` makes it all or nothing (a 400, thrown, when any event is rejected).
+   */
   async batch(
     events: {
       event: string;
       props?: Props;
       subject?: Subject;
-      purpose?: Purpose;
+      purpose?: Purpose | "inherit";
       options?: SendOptions;
     }[],
+    opts: BatchOptions = {},
   ): Promise<number> {
     const items = events
       .filter((e) => this.allowed(e.purpose ?? e.options?.purpose))
@@ -743,7 +857,8 @@ export class Bivrotha<E extends EventMap = EventMap> {
       .filter((e) => admits(cfg, e.eventName))
       .map((e) => (cfg?.redact?.length ? { ...e, attributes: redact(cfg, e.attributes) } : e));
     if (this.#c.o.disabled) return send.length;
-    if (send.length) await this.#c.send("POST", ROUTES.batch, { events: send }, uuid());
+    if (send.length)
+      await this.#c.send("POST", ROUTES.batch + atomicQuery(opts), { events: send }, uuid());
     return send.length;
   }
 
@@ -1014,6 +1129,8 @@ export class Bivrotha<E extends EventMap = EventMap> {
    * Imports historical events with their real timestamps (POST /v1/import; property secret or
    * bearer only). Up to 395 days back, 1000 events per request, own rate limit, not billed as live,
    * no sampling or budgets. Event ids are kept when given, so re-running an import does not duplicate.
+   * Sent in chunks of 1000; the result adds up the counters of every chunk. `atomic` is all or
+   * nothing per chunk.
    */
   async importEvents(
     events: {
@@ -1021,11 +1138,23 @@ export class Bivrotha<E extends EventMap = EventMap> {
       occurredAt: string | Date;
       props?: Props;
       subject?: Subject;
-      purpose?: Purpose;
+      purpose?: Purpose | "inherit";
       eventId?: string;
     }[],
+    opts: BatchOptions = {},
   ): Promise<ImportResult> {
-    const total: ImportResult = { accepted: 0, quarantined: 0, skipped: 0 };
+    const total: ImportResult = {
+      accepted: 0,
+      quarantined: 0,
+      duplicate: 0,
+      test: 0,
+      rejected: 0,
+      valid: 0,
+      anonymous: 0,
+      sampled: 0,
+      overBudget: 0,
+      skipped: 0,
+    };
     const items = events.filter((e) => this.allowed(e.purpose));
     total.skipped = events.length - items.length;
     if (this.#c.o.disabled) return { ...total, accepted: items.length };
@@ -1042,14 +1171,13 @@ export class Bivrotha<E extends EventMap = EventMap> {
           ),
         )
         .filter((e): e is Envelope => !!e);
-      const r = await this.#c.send<{ accepted: number; quarantined: number }>(
+      const r = await this.#c.send<Partial<ReceiptCounters> | undefined>(
         "POST",
-        ROUTES.bulkImport,
+        ROUTES.bulkImport + atomicQuery(opts),
         { events: chunk },
         uuid(),
       );
-      total.accepted += r.accepted;
-      total.quarantined += r.quarantined;
+      for (const k of COUNTERS) total[k] += r?.[k] ?? 0;
     }
     return total;
   }

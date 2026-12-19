@@ -267,3 +267,70 @@ describe("shared conformance suite: management", () => {
     });
   }
 });
+
+interface IngestEvent {
+  event: string;
+  subject?: Record<string, string>;
+}
+interface IngestCase {
+  name: string;
+  consent: string[] | null;
+  call:
+    | {
+        op: "track";
+        event: string;
+        props: Record<string, unknown>;
+        subject: Record<string, string>;
+        purpose: string;
+      }
+    | { op: "batch" | "import"; events: IngestEvent[]; atomic?: boolean };
+  request: { path: string; query: string; subject: Record<string, string>; absent?: string[] };
+  response?: unknown;
+  result?: Record<string, unknown>;
+}
+
+describe("shared conformance suite: ingest", () => {
+  for (const c of (whole as unknown as { ingest: { cases: IngestCase[] } }).ingest.cases) {
+    it(c.name, async () => {
+      const seen: { path: string; query: string; body: Record<string, unknown> }[] = [];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        seen.push({
+          path: url.pathname,
+          query: url.search.replace(/^\?/, ""),
+          body: JSON.parse(String(init?.body ?? "{}")),
+        });
+        return new Response(JSON.stringify(c.response ?? {}), { status: 202 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        ...(c.consent ? { consent: c.consent as Purpose[] } : {}),
+        fetch: f,
+        remoteConfig: false,
+        flushAt: 1,
+      });
+      const call = c.call;
+      const opts = call.op === "track" ? {} : { atomic: call.atomic === true };
+      let result: unknown;
+      if (call.op === "track") {
+        result = await bv.track(call.event, call.props, call.subject, call.purpose as Purpose);
+      } else if (call.op === "batch") {
+        result = await bv.batch(call.events, opts);
+      } else {
+        const events = call.events.map((e) => ({ ...e, occurredAt: new Date() }));
+        result = await bv.importEvents(events, opts);
+      }
+      await bv.flush();
+
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.path).toBe(c.request.path);
+      expect(seen[0]?.query).toBe(c.request.query);
+      const body = seen[0]?.body ?? {};
+      const sent = (body.events as Record<string, unknown>[] | undefined)?.[0] ?? body;
+      expect(sent.subject).toEqual(c.request.subject);
+      for (const k of c.request.absent ?? []) expect(k in sent).toBe(false);
+      if (c.result) expect(result).toMatchObject(c.result);
+    });
+  }
+});
