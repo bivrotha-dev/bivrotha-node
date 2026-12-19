@@ -242,6 +242,37 @@ export interface DeprecationReport {
   /** Nothing deprecated was used and no SDK version is below its minimum. */
   clean: boolean;
 }
+/** One version of a configurable resource (GET /versions/{kind}/{name}). */
+export interface ConfigVersion {
+  version: number;
+  /** Null on version 1 when it is the state before the first recorded edit. */
+  actor: string | null;
+  at: string;
+  requestId: string | null;
+  deleted: boolean;
+  /** The version this one put back, when it is a revert. */
+  revertedTo: number | null;
+  changedFields: string[];
+}
+/** The answer of a revert. */
+export interface Reverted {
+  kind: string;
+  name: string;
+  version: number;
+  revertedTo: number;
+  changed: boolean;
+  value?: unknown;
+}
+export interface RevertOptions {
+  /** Id of an approved config approval, for a kind the org gates (x-config-approval). */
+  approval?: string;
+  /** `prod` for a resource of a prod property (x-confirm-environment). */
+  confirmEnvironment?: string;
+}
+const revertHeaders = (o: RevertOptions): Record<string, string> => ({
+  ...(o.approval ? { "x-config-approval": o.approval } : {}),
+  ...(o.confirmEnvironment ? { "x-confirm-environment": o.confirmEnvironment } : {}),
+});
 
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
@@ -417,6 +448,40 @@ export class Admin {
         limit?: number;
       } = {},
     ) => this.request<unknown>("GET", "/audit", { query: q }),
+    /** Undoes one audit entry of a versioned resource: puts back what the change replaced (409 not_revertible when it has no earlier version). */
+    revert: (seq: number, o: RevertOptions = {}) =>
+      this.request<Reverted>("POST", `/audit/${seq}/revert`, { headers: revertHeaders(o) }),
+  };
+
+  /**
+   * Version history of configurable resources. `kind` is flags, audiences, destinations, consent,
+   * eventPolicy, sdkConfig, memberPolicy, recommendationSlots, computedTraits, connectors, handoff,
+   * journeys, schemas, identityRules or transformations; `name` is the resource's config-as-code key
+   * (a flag is `<propertyId>/<key>`, a destination its id, identity rules `default`).
+   */
+  readonly versions = {
+    /** One page of the versions, newest first; pass `nextCursor` back as `cursor`. */
+    list: (kind: string, name: string, q: { limit?: number; cursor?: string } = {}) =>
+      this.request<{ items: ConfigVersion[]; total: number; nextCursor: string | null }>(
+        "GET",
+        `/versions/${enc(kind)}/${enc(name)}`,
+        { query: q },
+      ),
+    /** One version with its value; `diff` adds the changed fields since that other version. */
+    get: (kind: string, name: string, version: number, o: { diff?: number } = {}) =>
+      this.request<ConfigVersion & { value: unknown }>(
+        "GET",
+        `/versions/${enc(kind)}/${enc(name)}/${version}`,
+        { query: o },
+      ),
+    /**
+     * Puts a version back through the resource's own endpoint (permissions, locks and approvals
+     * apply). The revert is a new version.
+     */
+    revert: (kind: string, name: string, version: number, o: RevertOptions = {}) =>
+      this.request<Reverted>("POST", `/versions/${enc(kind)}/${enc(name)}/${version}/revert`, {
+        headers: revertHeaders(o),
+      }),
   };
 
   /** The aspect vocabulary (GET /aspects) and the org's overrides of it. */
