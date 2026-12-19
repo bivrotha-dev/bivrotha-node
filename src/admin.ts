@@ -1586,8 +1586,48 @@ export class Admin {
     versions: (id: string) => this.request<Json[]>("GET", `/transformations/${enc(id)}/versions`),
     activate: (id: string, version: number) =>
       this.request<Json>("POST", `/transformations/${enc(id)}/versions/${version}/activate`),
+    /**
+     * Try a transformation without storing anything. `body` carries one of `event` (a sample) and
+     * `recent` ({ limit 1..100, eventName?, propertyId? }: the newest accepted events, answered
+     * with total, changed, failed, dropped and results), plus `version` or `draft`.
+     */
     test: (id: string, body: Json) =>
       this.request<Json>("POST", `/transformations/${enc(id)}/test`, { body }),
+    /** Events it failed on, newest first (IN-60); page with `cursor`. 30 days are kept. */
+    failures: (
+      id: string,
+      q: { version?: number; from?: string; to?: string; limit?: number; cursor?: string } = {},
+    ) => this.request<Json>("GET", `/transformations/${enc(id)}/failures`, { query: { ...q } }),
+    /** Put the events of failure ids (from `failures`) back on the intake queue. */
+    replayFailures: (id: string, ids: string[]) =>
+      this.request<Json>("POST", `/transformations/${enc(id)}/failures/replay`, {
+        body: { ids },
+      }),
+    /** Runs, failures and run time over the last `hours` (1..720, default 24). */
+    stats: (id: string, q: { hours?: number; version?: number } = {}) =>
+      this.request<Json>("GET", `/transformations/${enc(id)}/stats`, { query: { ...q } }),
+    /** Shadow runs: an inactive version on live events, never applied (IN-60). */
+    shadow: {
+      /** What the shadow runs did so far. */
+      get: (id: string, version: number) =>
+        this.request<Json>("GET", `/transformations/${enc(id)}/versions/${version}/shadow`),
+      /** Run the version for `minutes` (1..1440); 409 version_active for the active version. */
+      start: (id: string, version: number, minutes: number) =>
+        this.request<Json>("POST", `/transformations/${enc(id)}/versions/${version}/shadow`, {
+          body: { minutes },
+        }),
+      /** End the window early; the counts stay readable. */
+      stop: (id: string, version: number) =>
+        this.request<Json>("DELETE", `/transformations/${enc(id)}/versions/${version}/shadow`),
+    },
+    /** Secrets an `hmac` op names with key_ref; values are sealed and never returned. */
+    secrets: {
+      list: () => this.request<Json>("GET", "/transformation-secrets"),
+      put: (name: string, value: string) =>
+        this.request<Json>("PUT", `/transformation-secrets/${enc(name)}`, { body: { value } }),
+      delete: (name: string) =>
+        this.request<void>("DELETE", `/transformation-secrets/${enc(name)}`),
+    },
   };
 
   /** Org consent settings (purposes, regions, CMP adapter mapping). */
