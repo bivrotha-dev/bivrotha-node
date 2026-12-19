@@ -379,3 +379,24 @@ it("batch_not_atomic is a BatchNotAtomicError that names the requests", async ()
   expect(e.routes).toEqual(routes);
   expect(e.code).toBe("batch_not_atomic");
 });
+
+it("rights.viewToken posts the subject and org to /rights/view-token (CS-50)", async () => {
+  const f = vi.fn<typeof fetch>(async () =>
+    ok({
+      viewToken: "t.s",
+      expiresAt: "2026-12-19T10:15:00.000Z",
+      url: "https://x/preferences#t=t.s",
+    }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
+  const r = await a.rights.viewToken({ subject: "account:42", ttlSeconds: 600, locale: "fr" });
+  expect(r.viewToken).toBe("t.s");
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/rights/view-token");
+  expect(f.mock.calls[0]?.[1]?.method).toBe("POST");
+  expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
+    subject: "account:42",
+    ttlSeconds: 600,
+    locale: "fr",
+    orgId: "o1",
+  });
+});

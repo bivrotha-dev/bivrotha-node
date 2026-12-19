@@ -1344,7 +1344,10 @@ export class Admin {
     allTraitHistory: (subject: string, q: { key?: string; limit?: number } = {}) =>
       this.#history(subject, q),
     /** The support panel; `include`, `traits` and `top` win over the saved layout. */
-    panel: (subject: string, q: { include?: PanelSection[]; traits?: string[]; top?: number } = {}) =>
+    panel: (
+      subject: string,
+      q: { include?: PanelSection[]; traits?: string[]; top?: number } = {},
+    ) =>
       this.request<Json>("GET", "/profiles/panel", {
         query: {
           subject,
@@ -1481,6 +1484,29 @@ export class Admin {
   readonly deprecations = {
     list: (q: { days?: number } = {}) =>
       this.request<DeprecationReport>("GET", "/deprecations", { query: q }),
+  };
+
+  /** The hosted preference centre for one of your users (CS-50). */
+  readonly rights = {
+    /**
+     * A link that opens the preference centre signed in as `subject`, scoped to this org: the token
+     * is in the URL fragment (`#t=`) and reaches this org's site only. Pass `viewToken` to the
+     * `<bv-preference-centre view-token>` widget, or send the person to `url`. Needs `data.export`.
+     */
+    viewToken: (b: {
+      /** Any subject reference: an event id, `account:<id>`, `email:<address>`, `phone:<E.164>`, `ext:<ns>:<id>`. */
+      subject: string;
+      /** 60 to 1800, default 900. */
+      ttlSeconds?: number;
+      /** The language the page opens in (`fr`, `pt-BR`, ...). */
+      locale?: string;
+      orgId?: string;
+    }) =>
+      this.request<{ viewToken: string; expiresAt: string; url: string }>(
+        "POST",
+        "/rights/view-token",
+        { body: { ...b, orgId: this.#org(b.orgId) } },
+      ),
   };
 
   /** Data-subject requests: file, decide, extend, export, and bulk requests. */
