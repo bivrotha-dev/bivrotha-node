@@ -34,7 +34,7 @@ export {
   ServerOnlyError,
 };
 
-export const SDK_VERSION = "0.3.0";
+export const SDK_VERSION = "0.4.0";
 
 export type Props = Record<string, unknown>;
 /** Event name to its properties. Generate it from the tracking plan (`net schemas types`) or write it. */
