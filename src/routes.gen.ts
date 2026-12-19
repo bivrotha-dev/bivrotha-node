@@ -28,8 +28,12 @@ export const ROUTES = {
   bulkImport: "/v1/import",
   segmentMembership: "/v1/segments/{segment}/membership/{subject}",
   consent: "/v1/consent/{subject}",
+  visitorTokensRevoke: "/v1/visitor-tokens/revoke",
   status: "/v1/status",
   eventFates: "/v1/events/fates",
+  rules: "/v1/rules",
+  aliasBatch: "/v1/alias/batch",
+  whoami: "/v1/whoami",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
 } as const;
