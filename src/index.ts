@@ -4292,9 +4292,10 @@ export interface RecommendRequest {
    * events): required for a visitor with no `subject`, ignored by every other strategy. Validated
    * on every request (a bad value answers 400 by field path). `country` and `subdivision` are the
    * stated place for the region's consent default (CS-3, server credentials): the edge reads and
-   * removes them first.
+   * removes them first. `device` names the device class the answer log keeps (RC-84), for example
+   * "desktop", "mobile", "tablet" or "tv"; a server key that sends none is logged as "server".
    */
-  context?: LookalikeContext & { country?: string; subdivision?: string };
+  context?: LookalikeContext & { country?: string; subdivision?: string; device?: string };
   /**
    * Lookalike strategy only: the banner state for this visitor. `personalization_site` lets the
    * lookalike use the visitor's personal dimensions. It never grants network use and never grants
