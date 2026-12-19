@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-
+- Version guidance: after the remote config loads the SDK compares its version with `sdkVersions["bivrotha-node"]` and logs one `sdk_below_min_supported` warning or one `sdk_update_recommended` line per process (`logger.warn` / `logger.info`, else the console); sending is never stopped. `bv.sdkStatus()` returns `{ name, version, status, minSupported, recommended }`. `RemoteConfig.sdkVersions`; type `SdkStatus`; `Logger.info`.
 - Limits (OP-59, OP-62): `Admin.limits.get(orgId)` (the rate limits the org is held to, its plan's or an operator's override, and every resource-count limit with current use), `Admin.limits.requestIncrease` and `Admin.limits.increaseRequests`; a create past a plan's limit throws `PlanLimitReachedError` (`402 plan_limit_reached`: `resource`, `limit`, `used`, `plan`, `upgradeUrl`). New types `OrgLimits` and `LimitIncreaseRequest`.
 - Flags level 3: `FlagUser.groups` (`{ store: "s_9" }`) for `bucket_by: "group:<kind>"` (a person without a group of the kind gets the default and no exposure; the `$exposure` event carries `group_kind` and `group_id`; `flags.resolve` fills the groups from the profile), the operators `semver_gte`, `semver_lt`, `semver_eq`, `before` and `after`, and `min_sdk`: a flag above `FLAGS_SDK_LEVEL` (3) serves its default and is reported once through `onError`. `parseSemver` is exported.
 - `WrongRegionError` (CS-56): a `421 wrong_region` answer (code `wrong_region`, `region`, `edgeRegion`, `endpoint`; never retried). The client that met it stops: the flusher and queue are dropped, flag polling stops, `onError` is called once, and every later edge call throws the same error without a request until you build a new client. `client.halted` is that error. The SDK never follows `endpoint`; set `region`.
@@ -17,13 +17,6 @@
   request; the fallback until `await bv.flagsReady()`, and without the personalization purpose),
   `bv.flagsReady()` and `bv.flagsDocument()` (the `GET /v1/flags` body, for `bootstrap`). New type
   `FlagsDocument`, `FlagStore.peek()`. `flags-stream` is a Node feature of the support matrix.
-
-### Deprecated
-
-- `LocalFlags`, `LocalFlagsOptions` and `FlagsTransport` are `@deprecated`: use the client methods
-  `flag`, `flagValue`, `flagDecision` and `flags` (`new Bivrotha({ flags: { stream: true } })`). They
-  are removed in 0.7.0, not before 2027-03-31 (BV-DEP-0009 to BV-DEP-0011, docs/deprecation-policy.md).
-
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
@@ -38,8 +31,12 @@
 - `aliasBatch(pairs, { dryRun })` (`POST /v1/alias/batch`): up to 1000 pairs per request (longer lists are chunked), one row per pair with a status (merged, linked, noop, denied, conflict, frozen, invalid), `observedAt` per pair for back-filling history, and the counts.
 - `AliasConflictError`: a 409 `identity_conflict` or `identity_frozen` from alias carries `details` (`conflictId`, `reason`, `accounts`, `profiles`, or `profileId`, `keys`, `cap`).
 
-### Changed
+### Deprecated
+- `LocalFlags`, `LocalFlagsOptions` and `FlagsTransport` are `@deprecated`: use the client methods
+  `flag`, `flagValue`, `flagDecision` and `flags` (`new Bivrotha({ flags: { stream: true } })`). They
+  are removed in 0.7.0, not before 2027-03-31 (BV-DEP-0009 to BV-DEP-0011, docs/deprecation-policy.md).
 
+### Changed
 - `alias()` is gated on personalization consent by default (it was analytics), matching what the engine checks. Without it nothing is sent and the call resolves `null`. An explicit purpose argument is still accepted; the docs stop showing it. Callers that granted only analytics must grant personalization to alias.
 - `Register`: a generated file (`bivrotha generate --live --format ts-augment
   --register=@bivrotha/node`, `bivrotha generate flags`) types `new Bivrotha()` with no type
@@ -55,7 +52,6 @@
   `await import("@bivrotha/node")`, or `require()` on Node 22 and later.
 
 ### Changed
-
 - The middleware reads `bvr_consent` and `bvr_aid` by default (what the browser SDK writes). When `consentCookie` / `anonymousIdCookie` are not set, the old names `bv_consent` / `bv_aid` are still read if the new one is absent; the new names win when both are present.
 - Warns once when the API key does not start with `bvk_` (`expected a bvk_ secret key`). The key is never printed.
 - `new Admin({ token })` throws `BivrothaError` with code `not_a_management_token` when the token starts with `bvk_` or `bvp_`.

@@ -1,4 +1,11 @@
-import { admits, type RemoteConfig, redact } from "./config.js";
+import {
+  admits,
+  type RemoteConfig,
+  redact,
+  type SdkStatus,
+  sdkStatusOf,
+  sdkVersionNotice,
+} from "./config.js";
 import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import type {
   LookalikeResponse,
@@ -130,7 +137,7 @@ export type PreferenceWarning = {
   suggestion?: string;
 };
 
-export type { RemoteConfig } from "./config.js";
+export type { RemoteConfig, SdkStatus } from "./config.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
@@ -189,6 +196,8 @@ export {
 };
 
 export const SDK_VERSION = "0.4.0";
+/** `provenance.sdk` of every event this SDK builds. */
+const SDK_NAME = "bivrotha-node";
 
 export type Props = Record<string, unknown>;
 /**
@@ -466,6 +475,8 @@ export type TrackingPlan = Record<
 
 export interface Logger {
   debug?(msg: string, meta?: unknown): void;
+  /** Version guidance lines (`sdk_update_recommended`); console.info when absent. */
+  info?(msg: string, meta?: unknown): void;
   warn?(msg: string, meta?: unknown): void;
   error?(msg: string, meta?: unknown): void;
 }
@@ -941,6 +952,7 @@ class Core {
         .then((r) => r.json() as Promise<RemoteConfig>)
         .then((c) => {
           this.#config = c;
+          this.#noteVersion(c);
         })
         .catch((e: unknown) => {
           // 404: the property has no remote config; anything else is worth knowing.
@@ -951,6 +963,20 @@ class Core {
         });
     }
     return this.#config;
+  }
+
+  /** One warning or info line per process when this SDK is behind the guidance (DX-56). */
+  #noteVersion(c: RemoteConfig): void {
+    const n = sdkVersionNotice(c, sdkStatusOf(c, SDK_NAME, SDK_VERSION));
+    if (!n) return;
+    const l = this.o.logger;
+    const sink = n.level === "warn" ? (l?.warn ?? console.warn) : (l?.info ?? console.info);
+    sink.call(l, n.line);
+  }
+
+  /** This SDK against the remote config's `sdkVersions` guidance; `ok` before the config loaded. */
+  sdkStatus(): SdkStatus {
+    return sdkStatusOf(this.#config, SDK_NAME, SDK_VERSION);
   }
 
   /** Wait for the first config load (used by flush so a kill switch applies to queued events). */
@@ -1866,6 +1892,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
+   * This SDK against the version guidance of the remote config (`sdkVersions`): `ok`,
+   * `update_recommended` or `below_min_supported`, with the limits. `ok` until the config has
+   * loaded. The SDK itself only logs once and keeps sending.
+   */
+  sdkStatus(): SdkStatus {
+    return this.#c.sdkStatus();
+  }
+
+  /**
    * The rate-limit state the edge reported on its last answer: the tightest bucket's capacity, what
    * is left, seconds to full and its scope. Undefined before the first call or when no header came.
    */
@@ -1968,7 +2003,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.seq !== undefined ? { seq: o.seq } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: o.detection ? { ...props, detection: o.detection } : props,
-      provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },
+      provenance: { sdk: SDK_NAME, sdkVersion: SDK_VERSION },
       ...(traceparent ? { traceparent } : {}),
       ...(actor ? { actor } : {}),
     };
