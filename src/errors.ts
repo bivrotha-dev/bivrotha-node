@@ -9,7 +9,7 @@ export interface FieldError {
  * `{error, message, fields:[{path, rule}], requestId, docs}` (API-3).
  */
 export class BivrothaError extends Error {
-  override readonly name = "BivrothaError";
+  override readonly name: string = "BivrothaError";
   constructor(
     /** HTTP status; 0 for network errors and timeouts. */
     readonly status: number,
@@ -38,6 +38,8 @@ export class BivrothaError extends Error {
       fields?: unknown;
       requestId?: unknown;
       docs?: unknown;
+      requiredPlan?: unknown;
+      feature?: unknown;
     } = {};
     try {
       const parsed: unknown = JSON.parse(text);
@@ -48,7 +50,7 @@ export class BivrothaError extends Error {
     const fields = Array.isArray(j.fields)
       ? j.fields.filter((f): f is FieldError => !!f && typeof f.path === "string")
       : [];
-    return new BivrothaError(
+    const args = [
       res.status,
       str(j.message) ?? (text.slice(0, 500) || code),
       code,
@@ -56,8 +58,45 @@ export class BivrothaError extends Error {
       str(j.requestId) ?? res.headers.get("x-request-id") ?? undefined,
       parseRetryAfter(res.headers.get("retry-after")),
       str(j.docs),
-    );
+    ] as const;
+    if (code === "plan_upgrade_required") {
+      return new PlanUpgradeRequiredError(...args, str(j.requiredPlan), str(j.feature));
+    }
+    if (res.status === 400 && fields.some((f) => f.rule === "invalid_cursor")) {
+      const [s, m, , ...rest] = args;
+      return new InvalidCursorError(s, m, "invalid_cursor", ...rest);
+    }
+    if (code === "server_only") return new ServerOnlyError(...args);
+    return new BivrothaError(...args);
   }
+}
+
+/** 402 plan_upgrade_required: the org's plan lacks `feature`; upgrade to `requiredPlan`. */
+export class PlanUpgradeRequiredError extends BivrothaError {
+  override readonly name: string = "PlanUpgradeRequiredError";
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    readonly requiredPlan?: string,
+    readonly feature?: string,
+  ) {
+    super(status, message, code, fields, requestId, retryAfter, docs);
+  }
+}
+
+/** 400 whose fields carry rule invalid_cursor (code "invalid_cursor"): restart paging without a cursor. */
+export class InvalidCursorError extends BivrothaError {
+  override readonly name: string = "InvalidCursorError";
+}
+
+/** 403 server_only: a public key asked about a known user; call from the server with a secret key. */
+export class ServerOnlyError extends BivrothaError {
+  override readonly name: string = "ServerOnlyError";
 }
 
 /** Retry-After as seconds: delta-seconds or an HTTP date. */

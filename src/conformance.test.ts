@@ -2,7 +2,15 @@
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
 import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
-import { Bivrotha, BivrothaError, type Purpose } from "./index.js";
+import { Admin } from "./admin.js";
+import {
+  Bivrotha,
+  BivrothaError,
+  InvalidCursorError,
+  PlanUpgradeRequiredError,
+  type Purpose,
+  ServerOnlyError,
+} from "./index.js";
 
 type Call =
   | {
@@ -101,14 +109,17 @@ interface LookalikeCase {
     options?: Record<string, unknown>;
   };
   request?: { method: string; path: string; body: Record<string, unknown> };
+  status?: number;
   response?: unknown;
   result?: unknown;
-  error?: boolean;
+  error?: boolean | { status: number; code: string };
+  visitorToken?: string;
 }
 
 describe("shared conformance suite: lookalike", () => {
   for (const c of (whole as unknown as { lookalike: { cases: LookalikeCase[] } }).lookalike.cases) {
-    it(c.name, async () => {
+    // A server SDK sends no visitor token (browser/mobile only).
+    it.skipIf(!!c.visitorToken)(c.name, async () => {
       const seen: { method: string; path: string; body: unknown }[] = [];
       const f: typeof fetch = async (u, init) => {
         seen.push({
@@ -116,13 +127,23 @@ describe("shared conformance suite: lookalike", () => {
           path: new URL(String(u)).pathname,
           body: JSON.parse(String(init?.body ?? "null")),
         });
-        return new Response(JSON.stringify(c.response ?? {}), { status: 200 });
+        return new Response(JSON.stringify(c.response ?? {}), { status: c.status ?? 200 });
       };
       const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false });
       const run = () =>
         c.call.op === "lookalike"
           ? bv.lookalike(c.call.context as never, c.call.options as never)
           : bv.lookalikeScore(c.call.seed ?? "", c.call.options as never);
+      if (typeof c.error === "object") {
+        const e = await run().then(
+          () => null,
+          (x: unknown) => x,
+        );
+        expect(e).toBeInstanceOf(c.error.code === "server_only" ? ServerOnlyError : BivrothaError);
+        expect(e).toMatchObject(c.error);
+        expect(seen).toEqual([c.request]);
+        return;
+      }
       if (c.error) {
         await expect(run()).rejects.toThrow();
         expect(seen).toHaveLength(0);
@@ -130,6 +151,119 @@ describe("shared conformance suite: lookalike", () => {
       }
       expect(await run()).toEqual(c.result);
       expect(seen).toEqual([c.request]);
+    });
+  }
+});
+
+interface RecommendCase {
+  name: string;
+  call: { op: "recommend"; body: Record<string, unknown> };
+  request: unknown;
+  response: unknown;
+  result: unknown;
+}
+
+describe("shared conformance suite: recommend", () => {
+  for (const c of (whole as unknown as { recommend: { cases: RecommendCase[] } }).recommend.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({
+          method: init?.method,
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body)),
+        });
+        return new Response(JSON.stringify(c.response));
+      };
+      const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false });
+      expect(await bv.recommend(c.call.body as never)).toEqual(c.result);
+      expect(seen).toEqual([c.request]);
+    });
+  }
+});
+
+interface MgmtCase {
+  name: string;
+  call: { op: string } & Record<string, unknown>;
+  exchanges: {
+    request: { method: string; path: string; query?: Record<string, string>; body?: unknown };
+    status: number;
+    response: unknown;
+  }[];
+  result?: unknown;
+  error?: { status: number; code: string; requiredPlan?: string; feature?: string };
+}
+
+const collect = async <T>(g: AsyncIterable<T>) => {
+  const out: T[] = [];
+  for await (const x of g) out.push(x);
+  return out;
+};
+
+describe("shared conformance suite: management", () => {
+  for (const c of (whole as unknown as { management: { cases: MgmtCase[] } }).management.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const queue = [...c.exchanges];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        const ex = queue.shift();
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        const body = ex?.response == null ? null : JSON.stringify(ex.response);
+        return new Response(body, { status: ex?.status ?? 500 });
+      };
+      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      const { op, ...a } = c.call;
+      const q = a as Record<string, string | number>;
+      const run = (): Promise<unknown> => {
+        switch (op) {
+          case "aspects.list":
+            return admin.aspects.list(q);
+          case "aspects.all":
+            return collect(admin.aspects.all(q));
+          case "aspects.get":
+            return admin.aspects.get(String(a.key), a.depth as 1 | 2);
+          case "aspects.setOverride":
+            return admin.aspects.setOverride(String(a.key), a.override as never);
+          case "aspects.clearOverride":
+            return admin.aspects.clearOverride(String(a.key));
+          case "paginate": {
+            const query = { ...(a.query as Record<string, string>) };
+            return collect(admin.paginate(String(a.path), query)).then((r) => {
+              expect(query).toEqual(a.query); // caller's query not mutated
+              return r;
+            });
+          }
+          case "billing":
+            return admin.billing.get();
+          case "vocabulary.install":
+            return admin.vocabulary.install(a as { version?: string; merge?: boolean });
+          default:
+            throw new Error(`unknown op ${op}`);
+        }
+      };
+      const out = await run().then(
+        (r) => ({ r }),
+        (e: unknown) => ({ e }),
+      );
+      expect(seen).toEqual(c.exchanges.map((x) => ({ query: {}, ...x.request })));
+      if (c.error) {
+        const e = (out as { e: unknown }).e;
+        const cls = {
+          plan_upgrade_required: PlanUpgradeRequiredError,
+          invalid_cursor: InvalidCursorError,
+          server_only: ServerOnlyError,
+        }[c.error.code];
+        expect(e).toBeInstanceOf(cls ?? BivrothaError);
+        expect(e).toMatchObject(c.error);
+      } else {
+        expect((out as { r: unknown }).r ?? null).toEqual(c.result);
+      }
     });
   }
 });

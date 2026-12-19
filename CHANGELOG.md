@@ -1,9 +1,15 @@
 # @bivrotha/node changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-18
 
 ### Added
 
+- Admin: `aspects.list/all/get/domains/setOverride/clearOverride`, `paginate(path, query)` (async
+  generator over any keyset-paged list, items|rows|members|nodes, until nextCursor is null) and
+  `vocabulary.install({ version, merge })`. `billing.get()` is typed with `devLookups`.
+- Typed errors from `BivrothaError.from` (edge and Admin): `PlanUpgradeRequiredError` (402;
+  `requiredPlan`, `feature`), `InvalidCursorError` (code `invalid_cursor`), `ServerOnlyError` (403).
+- Runs the new conformance sections: lookalike typed 403, `recommend`, `management`.
 - Lookalikes: `lookalike(context, options)` (`POST /v1/lookalike`) and `lookalikeScore(seed)`
   (`POST /v1/lookalike/score`). Answers are aggregates over at least 50 neighbours; see
   docs/lookalikes.md. Scoring a known user (`accountId`/`userId`) needs a server secret key.

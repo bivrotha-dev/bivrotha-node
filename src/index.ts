@@ -1,6 +1,12 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
 import { envDefault } from "./env.js";
-import { BivrothaError, type FieldError } from "./errors.js";
+import {
+  BivrothaError,
+  type FieldError,
+  InvalidCursorError,
+  PlanUpgradeRequiredError,
+  ServerOnlyError,
+} from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { ROUTES } from "./routes.gen.js";
@@ -20,7 +26,13 @@ export * from "./flags.js";
 export { type Money, money } from "./money.js";
 export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
-export { BivrothaError, type FieldError };
+export {
+  BivrothaError,
+  type FieldError,
+  InvalidCursorError,
+  PlanUpgradeRequiredError,
+  ServerOnlyError,
+};
 
 export const SDK_VERSION = "0.3.0";
 

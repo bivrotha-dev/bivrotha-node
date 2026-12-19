@@ -194,6 +194,11 @@ Without the `personalization` purpose a flag returns its fallback. The first tim
 
 Every failure is a `BivrothaError`: `status` (0 for network), `code` (`invalid_envelope`, `rate_limited`, …), `message`, `fields: [{ path, rule }]`, `requestId`, `retryAfter` (seconds), `docs`, and `retryable`.
 
+Three subclasses, raised by both the edge client and `Admin`: `PlanUpgradeRequiredError` (402
+`plan_upgrade_required`; `requiredPlan`, `feature`), `InvalidCursorError` (code `invalid_cursor`:
+start paging again without a cursor) and `ServerOnlyError` (403 `server_only`: a public key asked
+about a known user).
+
 ## Remote config
 
 The SDK reads the same per-property document as the browser SDK (`GET /v1/sdk-config`, sent with the property secret): `enabled: false` (kill switch), `disabledEvents`, `allowEvents`, `denyEvents` (globs, `*` matches any run), `sampling.default` and `sampling.events.<name>` (keep-rate 0..1), and `redact` (attribute keys). It applies at send time, so a change takes effect within `refreshMs` without a deploy. A property without a document sends everything.
@@ -239,6 +244,21 @@ await admin.sdkConfig.put(propertyId, cfg, { confirmProd: true }); // sdkConfig
 await admin.billing.get();                  // plan, usage vs quota, warnings, forecast
 await admin.billing.invoices();             // newest first
 await admin.request("GET", "/journeys");    // any other route
+```
+
+Aspects, paging and the event vocabulary:
+
+```ts
+const page = await admin.aspects.list({ domain: "demographics", limit: 50 }); // { items, total, nextCursor }
+for await (const a of admin.aspects.all({ search: "age" })) console.log(a.key);
+await admin.aspects.get("demographics.age_band", 2);  // + relations, graph
+await admin.aspects.domains();
+await admin.aspects.setOverride("demographics.age_band", { label: "Age group" });
+await admin.aspects.clearOverride("demographics.age_band");
+// any keyset-paged list: follows nextCursor until null, keeps your sort and filters
+for await (const a of admin.paginate("/audiences", { sort: "-createdAt", limit: 200 })) {}
+await admin.vocabulary.install({ version: "v1", merge: true }); // { vocabulary, events }
+(await admin.billing.get()).devLookups; // { used, limit }
 ```
 
 Catalog writes also work from the edge client with its server key:

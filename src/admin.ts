@@ -7,10 +7,16 @@
  */
 
 import type {
+  GetAspectsByKeyResponse,
+  GetAspectsDomainsResponse,
+  GetAspectsResponse,
   GetBillingInvoicesResponse,
   GetBillingResponse,
   PostBillingRequest,
   PostBillingResponse,
+  PostSchemasVocabularyResponse,
+  PutAspectsByKeyOverrideRequest,
+  PutAspectsByKeyOverrideResponse,
 } from "./admin.gen.js";
 import { envDefault } from "./env.js";
 import { BivrothaError } from "./errors.js";
@@ -109,6 +115,14 @@ export interface CatalogItem {
   taxonomy: Record<string, number>;
 }
 
+export type Aspect = GetAspectsResponse["items"][number];
+export type AspectQuery = {
+  search?: string;
+  domain?: string;
+  sensitivity?: string;
+  limit?: number;
+};
+
 type Query = Record<string, string | number | undefined>;
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
@@ -152,6 +166,22 @@ export class Admin {
     if (!res.ok) throw await BivrothaError.from(res);
     const text = res.status === 204 ? "" : await res.text();
     return (text ? JSON.parse(text) : undefined) as T;
+  }
+
+  /**
+   * Every item of any keyset-paged management list (`{items|rows|members|nodes, nextCursor}`),
+   * fetching the next page lazily until nextCursor is null. Keeps `query` (sort, filters) as given.
+   */
+  async *paginate<T = Json>(path: string, query: Query = {}): AsyncGenerator<T> {
+    let cursor: string | undefined;
+    do {
+      const page = await this.request<Json>("GET", path, {
+        query: cursor ? { ...query, cursor } : query,
+      });
+      const items = page.items ?? page.rows ?? page.members ?? page.nodes;
+      if (Array.isArray(items)) yield* items as T[];
+      cursor = typeof page.nextCursor === "string" && page.nextCursor ? page.nextCursor : undefined;
+    } while (cursor);
   }
 
   #org(orgId?: string): string {
@@ -228,6 +258,32 @@ export class Admin {
         limit?: number;
       } = {},
     ) => this.request<unknown>("GET", "/audit", { query: q }),
+  };
+
+  /** The aspect vocabulary (GET /aspects) and the org's overrides of it. */
+  readonly aspects = {
+    /** One page; pass `nextCursor` back as `cursor`, or use `all`. */
+    list: (q: AspectQuery & { cursor?: string } = {}) =>
+      this.request<GetAspectsResponse>("GET", "/aspects", { query: q }),
+    /** Every aspect matching `q`, page by page. */
+    all: (q: AspectQuery = {}) => this.paginate<Aspect>("/aspects", q),
+    /** One aspect with its relations and graph to `depth` (1 or 2). */
+    get: (key: string, depth?: 1 | 2) =>
+      this.request<GetAspectsByKeyResponse>("GET", `/aspects/${enc(key)}`, { query: { depth } }),
+    domains: () => this.request<GetAspectsDomainsResponse>("GET", "/aspects/domains"),
+    setOverride: (key: string, override: PutAspectsByKeyOverrideRequest) =>
+      this.request<PutAspectsByKeyOverrideResponse>("PUT", `/aspects/${enc(key)}/override`, {
+        body: override,
+      }),
+    clearOverride: (key: string) => this.request<void>("DELETE", `/aspects/${enc(key)}/override`),
+  };
+
+  readonly vocabulary = {
+    /** Installs the standard event schemas; merge also adds missing optional fields to registered events. */
+    install: (o: { version?: string; merge?: boolean } = {}) =>
+      this.request<PostSchemasVocabularyResponse>("POST", "/schemas/vocabulary", {
+        query: { version: o.version ?? "v1", merge: o.merge ? "true" : undefined },
+      }),
   };
 
   readonly schemas = {
