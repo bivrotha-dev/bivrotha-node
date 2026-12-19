@@ -211,7 +211,13 @@ describe("shared conformance suite: management", () => {
           case "aspects.allChanges":
             return collect(admin.aspects.allChanges(q as never));
           case "aspects.get":
-            return admin.aspects.get(String(a.key), a.depth as 1 | 2);
+            return admin.aspects.get(String(a.key), {
+              ...(a.depth !== undefined ? { depth: a.depth as 1 | 2 } : {}),
+              ...(a.types ? { types: String(a.types).split(",") } : {}),
+              ...(a.minWeight !== undefined ? { minWeight: Number(a.minWeight) } : {}),
+            });
+          case "aspects.types":
+            return admin.aspects.types();
           case "aspects.setOverride":
             return admin.aspects.setOverride(String(a.key), a.override as never);
           case "aspects.clearOverride":
