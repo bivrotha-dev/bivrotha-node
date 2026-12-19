@@ -946,12 +946,27 @@ export interface RevokeResult {
   changeId: string;
 }
 
+/** One id of a profile document's `identities` section. */
+export interface ProfileIdentity {
+  /** anonymous_id, account_id, person_id, external_id, device_id, contact_token, network_id or an org-declared kind. */
+  kind: string;
+  id: string;
+  /** external_id only: the namespace the id lives in. */
+  namespace?: string;
+  firstSeen?: string | null;
+  lastSeen?: string | null;
+  /** anonymous_id and device_id only: accounts seen on it; above 1 the device is shared (PF-22). */
+  sharedWith?: number;
+}
+
 /** Result of alias (POST /v1/alias). */
 export interface AliasResult {
   profileId: string;
   merged: boolean;
   accountWasKnown: boolean;
   eventsMoved: number;
+  /** An earlier guest profile of this visitor expired: its history was not re-attached (PF-Q9). */
+  previousGuestExpired?: boolean;
 }
 
 /** One event's fate, as GET /v1/events/{id}, GET /v1/events and POST /v1/events/fates return it. */
@@ -2455,8 +2470,11 @@ export interface ProfileDocument {
     gpc: boolean;
     withdrawn: boolean;
   };
-  activity?: Record<string, unknown>;
-  identities?: { kind: string; id: string }[];
+  activity?: Record<string, unknown> & {
+    /** An anonymous id of this person has events older than the profile: an earlier guest profile expired (PF-Q9). */
+    guestExpiredBefore?: boolean;
+  };
+  identities?: ProfileIdentity[];
   computed?: Record<string, unknown>;
 }
 

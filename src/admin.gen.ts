@@ -13742,7 +13742,7 @@ export type EdgeGroupWriteResult = {
   ok: boolean;
 };
 
-export type EdgeIdentifierKind = "email" | "phone" | "hashed_email" | "uid2" | "euid" | "rampid" | "id5" | "panorama";
+export type EdgeIdentifierKind = "email" | "phone" | "hashed_email" | "uid2" | "euid" | "rampid" | "id5" | "panorama" | "device";
 
 export type EdgeLimits = {
   maxBodyBytes?: number;
