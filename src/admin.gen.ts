@@ -121,7 +121,31 @@ export type GetAgentsEventsResponse = {
 export type GetAnalyticsEventsResponse = Array<{
   name: string;
   count: number;
-}>;
+}> | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
+};
 
 export type GetAnalyticsSeriesResponse = {
   points: Array<{
@@ -132,33 +156,153 @@ export type GetAnalyticsSeriesResponse = {
     partial?: true;
   }>;
   rolledUpTo: string | null;
+} | {
+  groups: Array<{
+    group: {
+      [key: string]: string | null;
+    };
+    [key: string]: unknown;
+  }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
 };
 
 export type GetAnalyticsFunnelResponse = Array<{
   name: string;
   count: number;
   conversion: number;
-}>;
+}> | {
+  groups: Array<{
+    group: {
+      [key: string]: string | null;
+    };
+    [key: string]: unknown;
+  }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
+};
 
 export type GetAnalyticsRetentionResponse = Array<{
   day: string;
   size: number;
   retained: Array<number | null>;
-}>;
+}> | {
+  groups: Array<{
+    group: {
+      [key: string]: string | null;
+    };
+    [key: string]: unknown;
+  }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
+};
 
 export type GetAnalyticsBreakdownResponse = Array<{
   group: {
     [key: string]: string | null;
   };
   value: number;
-}>;
+}> | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
+};
 
 export type PostAnalyticsQueryRequest = {
-  orgId?: string;
+  kind?: "events";
+  /** One event, a list of up to 20, or omitted for every event. */
   event?: string | Array<string>;
+  /** Start (inclusive). YYYY-MM-DD or an ISO 8601 date-time. */
   from: string;
+  /** End; a date-only value includes that whole day. YYYY-MM-DD or an ISO 8601 date-time. */
   to: string;
-  /** count (default), uniques, {"sum":"revenue"} or {"sum":"attr.<key>"}, {"avg":...} */
+  /** count (default), uniques, {"sum":"revenue"}, {"sum":"attr.<key>"} or {"avg":...} */
   measure?: "count" | "uniques" | {
     sum: string;
   } | {
@@ -166,14 +310,190 @@ export type PostAnalyticsQueryRequest = {
   };
   /** Dimensions: one of hour, day, week, month, country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
   groupBy?: Array<string>;
-  filters?: Array<{
-    dim: string;
-    op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
-    value?: unknown;
-  }>;
-  propertyId?: string;
   limit?: number;
   order?: "value_desc" | "value_asc" | "group_asc";
+  orgId?: string;
+  /** One property id or up to 20. */
+  propertyId?: string | Array<string>;
+  filters?: Array<{
+    /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+    dim: string;
+    op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+    /** A string, number or boolean; an array for `in`; absent for `exists`. */
+    value?: unknown;
+  }>;
+  /** Only subjects that are members of this audience now. */
+  audienceId?: string;
+  tz?: "UTC";
+  /** Split the result by one dimension: one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>. Read on the entry row. */
+  by?: string;
+} | {
+  kind: "funnel";
+  steps: Array<string | {
+    event: string;
+    where?: Array<{
+      /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+      dim: string;
+      op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+      /** A string, number or boolean; an array for `in`; absent for `exists`. */
+      value?: unknown;
+    }>;
+  }>;
+  /** Start (inclusive). YYYY-MM-DD or an ISO 8601 date-time. */
+  from: string;
+  /** End. YYYY-MM-DD or an ISO 8601 date-time. */
+  to: string;
+  windowSeconds?: number;
+  orgId?: string;
+  /** One property id or up to 20. */
+  propertyId?: string | Array<string>;
+  filters?: Array<{
+    /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+    dim: string;
+    op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+    /** A string, number or boolean; an array for `in`; absent for `exists`. */
+    value?: unknown;
+  }>;
+  /** Only subjects that are members of this audience now. */
+  audienceId?: string;
+  tz?: "UTC";
+  /** Split the result by one dimension: one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>. Read on the entry row. */
+  by?: string;
+} | {
+  kind: "retention";
+  /** First cohort day, YYYY-MM-DD. */
+  from: string;
+  cohorts?: number;
+  offsets?: number;
+  /** The event that puts a subject in a cohort (default: any event). */
+  start?: string | {
+    event: string;
+    where?: Array<{
+      /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+      dim: string;
+      op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+      /** A string, number or boolean; an array for `in`; absent for `exists`. */
+      value?: unknown;
+    }>;
+  };
+  /** The event that counts as coming back (default: any event). */
+  return?: string | {
+    event: string;
+    where?: Array<{
+      /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+      dim: string;
+      op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+      /** A string, number or boolean; an array for `in`; absent for `exists`. */
+      value?: unknown;
+    }>;
+  };
+  orgId?: string;
+  /** One property id or up to 20. */
+  propertyId?: string | Array<string>;
+  filters?: Array<{
+    /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+    dim: string;
+    op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+    /** A string, number or boolean; an array for `in`; absent for `exists`. */
+    value?: unknown;
+  }>;
+  /** Only subjects that are members of this audience now. */
+  audienceId?: string;
+  tz?: "UTC";
+  /** Split the result by one dimension: one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>. Read on the entry row. */
+  by?: string;
+} | {
+  kind: "paths";
+  event: string;
+  direction?: "next" | "prev";
+  steps?: number;
+  limit?: number;
+  /** Start (inclusive). YYYY-MM-DD or an ISO 8601 date-time. */
+  from: string;
+  /** End. YYYY-MM-DD or an ISO 8601 date-time. */
+  to: string;
+  orgId?: string;
+  /** One property id or up to 20. */
+  propertyId?: string | Array<string>;
+  filters?: Array<{
+    /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+    dim: string;
+    op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+    /** A string, number or boolean; an array for `in`; absent for `exists`. */
+    value?: unknown;
+  }>;
+  /** Only subjects that are members of this audience now. */
+  audienceId?: string;
+  tz?: "UTC";
+  /** Split the result by one dimension: one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>. Read on the entry row. */
+  by?: string;
+} | {
+  kind: "time_to_convert";
+  /** An event name, or the event with filters on that step's own event. */
+  start: string | {
+    event: string;
+    where?: Array<{
+      /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+      dim: string;
+      op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+      /** A string, number or boolean; an array for `in`; absent for `exists`. */
+      value?: unknown;
+    }>;
+  };
+  /** An event name, or the event with filters on that step's own event. */
+  goal: string | {
+    event: string;
+    where?: Array<{
+      /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+      dim: string;
+      op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+      /** A string, number or boolean; an array for `in`; absent for `exists`. */
+      value?: unknown;
+    }>;
+  };
+  /** Start (inclusive). YYYY-MM-DD or an ISO 8601 date-time. */
+  from: string;
+  /** End. YYYY-MM-DD or an ISO 8601 date-time. */
+  to: string;
+  windowSeconds?: number;
+  orgId?: string;
+  /** One property id or up to 20. */
+  propertyId?: string | Array<string>;
+  filters?: Array<{
+    /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+    dim: string;
+    op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+    /** A string, number or boolean; an array for `in`; absent for `exists`. */
+    value?: unknown;
+  }>;
+  /** Only subjects that are members of this audience now. */
+  audienceId?: string;
+  tz?: "UTC";
+  /** Split the result by one dimension: one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>. Read on the entry row. */
+  by?: string;
+} | {
+  kind: "ltv";
+  /** First cohort day, YYYY-MM-DD. */
+  from: string;
+  cohorts?: number;
+  offsets?: number;
+  /** Only revenue from this event. */
+  event?: string;
+  orgId?: string;
+  /** One property id or up to 20. */
+  propertyId?: string | Array<string>;
+  filters?: Array<{
+    /** one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
+    dim: string;
+    op: "eq" | "neq" | "in" | "contains" | "exists" | "gt" | "lt";
+    /** A string, number or boolean; an array for `in`; absent for `exists`. */
+    value?: unknown;
+  }>;
+  /** Only subjects that are members of this audience now. */
+  audienceId?: string;
+  tz?: "UTC";
+  /** Split the result by one dimension: one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>. Read on the entry row. */
+  by?: string;
 };
 
 export type PostAnalyticsQueryResponse = {
@@ -183,12 +503,78 @@ export type PostAnalyticsQueryResponse = {
     };
     value: number;
   }>;
+} | Array<{
+  [key: string]: unknown;
+}> | {
+  [key: string]: unknown;
+} | {
+  groups: Array<{
+    group: {
+      [key: string]: string | null;
+    };
+    [key: string]: unknown;
+  }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
 };
 
 export type GetAnalyticsPathsResponse = Array<{
   path: Array<string | null>;
   count: number;
-}>;
+}> | {
+  groups: Array<{
+    group: {
+      [key: string]: string | null;
+    };
+    [key: string]: unknown;
+  }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
+};
 
 export type GetAnalyticsTimeToConvertResponse = {
   starts: number;
@@ -201,6 +587,37 @@ export type GetAnalyticsTimeToConvertResponse = {
     leSeconds: number | null;
     count: number;
   }>;
+} | {
+  groups: Array<{
+    group: {
+      [key: string]: string | null;
+    };
+    [key: string]: unknown;
+  }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
 };
 
 export type GetAnalyticsLtvResponse = Array<{
@@ -208,7 +625,38 @@ export type GetAnalyticsLtvResponse = Array<{
   size: number;
   perSubject: Array<number | null>;
   revenue: number;
-}>;
+}> | {
+  groups: Array<{
+    group: {
+      [key: string]: string | null;
+    };
+    [key: string]: unknown;
+  }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
+};
 
 export type GetAnalyticsAttributionResponse = {
   model: string;
@@ -224,6 +672,32 @@ export type GetAnalyticsAttributionResponse = {
     conversions: number;
     revenue: number;
   }>;
+  /** Only with propertyId: when the first conversion of these properties was stored with its property. Earlier conversions carry none and are left out. Null when there is none yet. */
+  propertyFilterFrom?: string | null;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
 };
 
 export type GetAnalyticsContentResponse = {
@@ -251,6 +725,30 @@ export type GetAnalyticsContentResponse = {
     conversionRate: number | null;
     segment: string;
   }>;
+} | {
+  /** The result's list: the array of the default shape, or its points, cohorts, groups, rows or histogram. */
+  rows: Array<unknown>;
+  /** Freshness and scope of the answer. */
+  meta: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
+  /** What else the default shape held beside its list. */
+  summary?: {
+    [key: string]: unknown;
+  };
 };
 
 export type GetAnalyticsReportsResponse = Array<{
@@ -347,6 +845,23 @@ export type GetAnalyticsReportsByIdRunResponse = {
     [key: string]: unknown;
   };
   result: unknown;
+  /** Freshness and scope of the answer. */
+  meta?: {
+    /** When the answer was computed. */
+    asOf: string;
+    /** How far the rollup has folded events; null when the answer does not wait for the rollup. */
+    rolledUpTo: string | null;
+    /** The range ends after the data does: later buckets or days are still filling. */
+    partial: boolean;
+    tz: "UTC";
+    /** The numbers were scaled up from a sample. Always false: counts are of stored events. */
+    sampled: boolean;
+    /** A row limit cut the result. */
+    rowsTruncated: boolean;
+    /** Milliseconds spent in the database. */
+    queryMs: number;
+    source: "rollup" | "rollup+live" | "events" | "attribution";
+  };
 };
 
 export type PostAnalyticsReportsByIdShareResponse = {
@@ -462,6 +977,7 @@ export type PostAnalyticsMonitorsRequest = {
   name: string;
   event: string;
   propertyId: string | null;
+  /** drop_to_zero, spike or both. zero (the name of the alert verdict) is accepted and stored as drop_to_zero. */
   rule: "drop_to_zero" | "spike" | "both";
   factor: number;
   windowHours: number;
@@ -489,6 +1005,7 @@ export type PatchAnalyticsMonitorsByIdRequest = {
   name?: string;
   event?: string;
   propertyId?: string | null;
+  /** drop_to_zero, spike or both. zero (the name of the alert verdict) is accepted and stored as drop_to_zero. */
   rule?: "drop_to_zero" | "spike" | "both";
   factor?: number;
   windowHours?: number;
@@ -2736,7 +3253,16 @@ export type GetEventsVocabularyResponse = {
     jsonSchema: {
       [key: string]: unknown;
     };
+    /** Old attribute name -> the field the edge moves its value to. */
+    fieldAliases?: {
+      [key: string]: string;
+    };
+    /** The event's default purposes (ids of GET /consent/purposes). */
+    purposes?: Array<string>;
+    interestContext?: string;
   }>;
+  /** The closed list of revenue stream names a money field can feed through its `x-bv-revenue` annotation. */
+  streams?: Array<string>;
 };
 
 export type PostSchemasVocabularyResponse = {
@@ -11314,16 +11840,6 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size, 1..1000 (default 1000). */
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       model?: "first" | "last" | "linear" | "position_based";
       /** Conversions in the last N days */
       days?: number;
@@ -11331,6 +11847,10 @@ export interface AdminOperations {
       windowDays?: number;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsAttributionResponse;
@@ -11341,15 +11861,6 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       /** one of hour, day, week, month, country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key> */
       by: string;
       /** Only this event (default: all) */
@@ -11360,8 +11871,17 @@ export interface AdminOperations {
       from?: string;
       /** End. Default: now. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       to?: string;
+      limit?: number;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** Only subjects that are members of this audience now. */
+      audienceId?: string;
+      /** URL-encoded JSON array of filters in the query endpoint's shape, max 10 filters and 2000 characters, e.g. [{"dim":"country","op":"eq","value":"DE"}]. */
+      filters?: string;
+      /** Time zone of buckets and days. UTC. */
+      tz?: "UTC";
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsBreakdownResponse;
@@ -11372,16 +11892,6 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Items per audience */
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       /** Click event carrying the content key */
       event?: string;
       /** Attribute naming the content item */
@@ -11397,8 +11907,12 @@ export interface AdminOperations {
       from?: string;
       /** End. Default: now. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       to?: string;
+      /** Items per audience */
+      limit?: number;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsContentResponse;
@@ -11441,18 +11955,12 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size, 1..1000 (default 1000). */
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsEventsResponse;
@@ -11463,16 +11971,6 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size, 1..1000 (default 1000). */
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       /** 2-5 comma-separated event names, in order */
       steps: string;
       /** Start (inclusive). Default: 7 days ago. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
@@ -11482,6 +11980,18 @@ export interface AdminOperations {
       windowSeconds?: number;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** Only subjects that are members of this audience now. */
+      audienceId?: string;
+      /** URL-encoded JSON array of filters in the query endpoint's shape, max 10 filters and 2000 characters, e.g. [{"dim":"country","op":"eq","value":"DE"}]. */
+      filters?: string;
+      /** Time zone of buckets and days. UTC. */
+      tz?: "UTC";
+      /** Split the result by one dimension (one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>), read on the entry row: the first step, the cohort's first event or the anchor event. The answer is then { groups: [{ group, ... }] }: the 20 largest values, the rest under (other). */
+      by?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsFunnelResponse;
@@ -11492,16 +12002,6 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size, 1..1000 (default 1000). */
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       /** First cohort day (required). YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       from: string;
       cohorts?: number;
@@ -11510,6 +12010,18 @@ export interface AdminOperations {
       event?: string;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** Only subjects that are members of this audience now. */
+      audienceId?: string;
+      /** URL-encoded JSON array of filters in the query endpoint's shape, max 10 filters and 2000 characters, e.g. [{"dim":"country","op":"eq","value":"DE"}]. */
+      filters?: string;
+      /** Time zone of buckets and days. UTC. */
+      tz?: "UTC";
+      /** Split the result by one dimension (one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>), read on the entry row: the first step, the cohort's first event or the anchor event. The answer is then { groups: [{ group, ... }] }: the 20 largest values, the rest under (other). */
+      by?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsLtvResponse;
@@ -11554,16 +12066,6 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size, 1..1000 (default 1000). */
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
     };
     body?: undefined;
     response: GetAnalyticsMonitorsByIdAlertsResponse;
@@ -11574,25 +12076,29 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       /** Anchor event (required) */
       event: string;
       direction?: "next" | "prev";
       steps?: number;
+      limit?: number;
       /** Start (inclusive). Default: 7 days ago. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       from?: string;
       /** End. Default: now. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       to?: string;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** Only subjects that are members of this audience now. */
+      audienceId?: string;
+      /** URL-encoded JSON array of filters in the query endpoint's shape, max 10 filters and 2000 characters, e.g. [{"dim":"country","op":"eq","value":"DE"}]. */
+      filters?: string;
+      /** Time zone of buckets and days. UTC. */
+      tz?: "UTC";
+      /** Split the result by one dimension (one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>), read on the entry row: the first step, the cohort's first event or the anchor event. The answer is then { groups: [{ group, ... }] }: the 20 largest values, the rest under (other). */
+      by?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsPathsResponse;
@@ -11649,22 +12155,24 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Page size, 1..1000 (default 1000). */
-      limit?: number;
-      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
-      cursor?: string;
-      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
-      sort?: string;
-      /** Case-insensitive substring over name, key, id, email. */
-      search?: string;
-      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
-      "filter[field]"?: string;
       /** First cohort day (required). YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       from: string;
       cohorts?: number;
       offsets?: number;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** Only subjects that are members of this audience now. */
+      audienceId?: string;
+      /** URL-encoded JSON array of filters in the query endpoint's shape, max 10 filters and 2000 characters, e.g. [{"dim":"country","op":"eq","value":"DE"}]. */
+      filters?: string;
+      /** Time zone of buckets and days. UTC. */
+      tz?: "UTC";
+      /** Split the result by one dimension (one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>), read on the entry row: the first step, the cohort's first event or the anchor event. The answer is then { groups: [{ group, ... }] }: the 20 largest values, the rest under (other). */
+      by?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsRetentionResponse;
@@ -11684,6 +12192,18 @@ export interface AdminOperations {
       to?: string;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** Only subjects that are members of this audience now. */
+      audienceId?: string;
+      /** URL-encoded JSON array of filters in the query endpoint's shape, max 10 filters and 2000 characters, e.g. [{"dim":"country","op":"eq","value":"DE"}]. */
+      filters?: string;
+      /** Time zone of buckets and days. UTC. */
+      tz?: "UTC";
+      /** Split the result by one dimension (one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>), read on the entry row: the first step, the cohort's first event or the anchor event. The answer is then { groups: [{ group, ... }] }: the 20 largest values, the rest under (other). */
+      by?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsSeriesResponse;
@@ -11715,6 +12235,20 @@ export interface AdminOperations {
       /** End. Default: now. YYYY-MM-DD or an ISO 8601 date-time. A date-only `to` includes that whole day. */
       to?: string;
       windowSeconds?: number;
+      /** csv returns text/csv instead of JSON */
+      format?: "json" | "csv";
+      /** One uuid or a comma-separated list, max 20: only events of these properties. An id that is not a property of the org matches nothing. */
+      propertyId?: string;
+      /** Only subjects that are members of this audience now. */
+      audienceId?: string;
+      /** URL-encoded JSON array of filters in the query endpoint's shape, max 10 filters and 2000 characters, e.g. [{"dim":"country","op":"eq","value":"DE"}]. */
+      filters?: string;
+      /** Time zone of buckets and days. UTC. */
+      tz?: "UTC";
+      /** Split the result by one dimension (one of country, region, device, browser, os, source, utm_source, utm_medium, utm_campaign, referrer, currency, event, property, segment, attr.<key>, trait.<key>, flag.<key>), read on the entry row: the first step, the cohort's first event or the anchor event. The answer is then { groups: [{ group, ... }] }: the 20 largest values, the rest under (other). */
+      by?: string;
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body?: undefined;
     response: GetAnalyticsTimeToConvertResponse;
@@ -12951,7 +13485,6 @@ export interface AdminOperations {
   getLabels: {
     path: Record<string, never>;
     query: {
-      orgId?: string;
       /** Page size, 1..1000 (default 1000). */
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
@@ -12962,6 +13495,7 @@ export interface AdminOperations {
       search?: string;
       /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of kind, id, name. */
       "filter[field]"?: string;
+      orgId?: string;
       selector: string;
       kind?: string;
     };
@@ -14687,6 +15221,8 @@ export interface AdminOperations {
       orgId?: string;
       /** csv returns text/csv instead of JSON */
       format?: "json" | "csv";
+      /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
+      envelope?: "1";
     };
     body: PostAnalyticsQueryRequest;
     response: PostAnalyticsQueryResponse;
