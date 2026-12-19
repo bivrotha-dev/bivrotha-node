@@ -901,6 +901,8 @@ export interface Profile {
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
   consent?: { purposes?: string[]; receipt?: string; jurisdiction?: string };
+  /** The org's own intent and lifecycle (PF-3): `{intent: {value: "compare", code: 2, since}, ...}`. */
+  state?: ProfileDocument["state"];
   [k: string]: unknown;
 }
 
@@ -2458,6 +2460,21 @@ export interface ProfileDocument {
   activity?: Record<string, unknown>;
   identities?: { kind: string; id: string }[];
   computed?: Record<string, unknown>;
+  /** Section `state` (PF-3): the org's own intent and lifecycle for the person, as of the read. */
+  state?: {
+    intent?: ProfileStateValue<"browse" | "research" | "compare" | "purchase_ready">;
+    lifecycle?: ProfileStateValue<"new" | "returning" | "engaged" | "lapsing">;
+  };
+}
+
+/** One state of a profile: its name, the number the `intent` / `lifecycle` feature carries, and since when. */
+export interface ProfileStateValue<V extends string> {
+  value: V;
+  code: number;
+  /** When the person reached it; null when that is not known. */
+  since: string | null;
+  /** explain: the rule that decided it and the events it counted. */
+  explain?: { rule: string; events: { name: string; count: number; last: string | null }[] };
 }
 
 export function profileQuery(o: ProfileOptions): URLSearchParams {
