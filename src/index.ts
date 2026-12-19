@@ -626,7 +626,7 @@ export interface AliasResult {
 export interface EventFate {
   id: string;
   status: string;
-  /** bot:/policy:/schema: when quarantined; consent:<code>, duplicate or not_stored when processed; engine_failed when failed. */
+  /** bot:/policy:/schema: when quarantined; consent:<code> or tombstoned when dropped; duplicate or not_stored when processed; engine_failed when failed. */
   reason?: string;
   detail?: string[];
   propertyId?: string;
