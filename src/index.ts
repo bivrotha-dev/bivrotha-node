@@ -141,6 +141,11 @@ export interface SendOptions {
   occurredAt?: Date | string;
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
+  /**
+   * Major version of your registered schema for this event to validate against (EV-56). Omit or 0:
+   * the latest active version. Overrides `ClientOptions.schemaVersions` for this call.
+   */
+  schemaVersion?: number;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -164,7 +169,8 @@ export interface Logger {
 export interface Envelope {
   eventId: string;
   eventName: string;
-  schemaVersion: number;
+  /** Left off unless pinned (`ClientOptions.schemaVersions` or `SendOptions.schemaVersion`). */
+  schemaVersion?: number;
   occurredAt: string;
   /**
    * propertyIdScoped is the anonymous id; a server that only knows the account sends accountId
@@ -207,6 +213,12 @@ export interface CatalogItemInput {
 }
 
 export interface ClientOptions {
+  /**
+   * Schema major each event is validated against, e.g. `{ purchase: 2 }` (EV-56): pin an app
+   * version to the schema it was built for. Events not listed, and 0, use the latest active
+   * version; the field is then left off the event.
+   */
+  schemaVersions?: { readonly [event: string]: number };
   /** Edge base URL. Default from `region`, else https://edge.bivrotha.com. */
   baseUrl?: string;
   region?: Region;
@@ -890,10 +902,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(c.ip ? { ip: c.ip } : {}),
     };
     const at = o.occurredAt ?? new Date();
+    const pin = o.schemaVersion ?? this.#c.o.schemaVersions?.[event];
     return {
       eventId: id,
       eventName: event,
-      schemaVersion: 1,
+      ...(pin !== undefined && Number.isInteger(pin) && pin > 0 ? { schemaVersion: pin } : {}),
       occurredAt: typeof at === "string" ? at : at.toISOString(),
       // The anonymous id only when there is one: with accountId alone the edge stores the event
       // under the account, and an event id must never stand in for a subject.
