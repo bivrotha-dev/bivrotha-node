@@ -494,8 +494,28 @@ export type AspectChangesQuery = {
 export type AspectQuery = {
   search?: string;
   domain?: string;
+  /** Comma-separated value types to keep, e.g. "map,object" (see `aspects.types()`). */
+  type?: string;
   sensitivity?: string;
   limit?: number;
+};
+/** What `aspects.get` walks: the relation graph around the aspect. */
+export type AspectGraphQuery = {
+  /** Relation hops: 1 (default) or 2; anything else is a 400. */
+  depth?: 1 | 2;
+  /** Relation types to walk and return, e.g. ["implies", "correlates_with"]. */
+  types?: string[];
+  /** Keep only edges whose absolute weight is at least this (0..1). */
+  minWeight?: number;
+};
+/** One of the closed list of aspect value types (GET /aspects/types). */
+export type AspectTypeInfo = {
+  type: string;
+  /** What a value of the type is on the wire. */
+  description: string;
+  /** JSON Schema 2020-12 of the type in general; `Aspect.schema` narrows it for one aspect. */
+  jsonSchema: Record<string, unknown>;
+  example: unknown;
 };
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
@@ -1376,9 +1396,18 @@ export class Admin {
       this.request<GetAspectsResponse>("GET", "/aspects", { query: q }),
     /** Every aspect matching `q`, page by page. */
     all: (q: AspectQuery = {}) => this.paginate<Aspect>("/aspects", q),
-    /** One aspect with its relations and graph to `depth` (1 or 2). */
-    get: (key: string, depth?: 1 | 2) =>
-      this.request<GetAspectsByKeyResponse>("GET", `/aspects/${enc(key)}`, { query: { depth } }),
+    /**
+     * One aspect with its value `schema`, `range` and relations. The graph is walked to `depth` (1
+     * or 2); pass an object to limit it to relation `types` or to edges of at least `minWeight`.
+     */
+    get: (key: string, q: 1 | 2 | AspectGraphQuery = {}) => {
+      const g = typeof q === "number" ? { depth: q } : q;
+      return this.request<GetAspectsByKeyResponse>("GET", `/aspects/${enc(key)}`, {
+        query: { depth: g.depth, types: g.types?.join(","), minWeight: g.minWeight },
+      });
+    },
+    /** The closed list of value types, each with its JSON Schema and an example. */
+    types: () => this.request<{ items: AspectTypeInfo[] }>("GET", "/aspects/types"),
     domains: () => this.request<GetAspectsDomainsResponse>("GET", "/aspects/domains"),
     /** The latest release number of the standard map (the `version` of every read of /aspects). */
     version: async () => (await this.aspects.list({ limit: 1 })).version,

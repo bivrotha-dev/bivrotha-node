@@ -260,6 +260,24 @@ it("aspect map version and change feed", async () => {
   expect(seen).toEqual([{ key: "a.x" }]);
 });
 
+it("aspects.get sends depth, types and minWeight; aspects.types reads the closed list (PF-42, PF-43)", async () => {
+  const f = vi.fn<typeof fetch>(async (u) =>
+    ok(String(u).includes("/aspects/types") ? { items: [{ type: "ratio" }] } : { key: "a.x" }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.aspects.get("a.x", 2);
+  expect(new URL(String(f.mock.calls[0]?.[0])).searchParams.get("depth")).toBe("2");
+  await a.aspects.get("a.x", { depth: 1, types: ["implies", "correlates_with"], minWeight: 0.4 });
+  const q = new URL(String(f.mock.calls[1]?.[0])).searchParams;
+  expect([q.get("depth"), q.get("types"), q.get("minWeight")]).toEqual([
+    "1",
+    "implies,correlates_with",
+    "0.4",
+  ]);
+  expect((await a.aspects.types()).items[0]?.type).toBe("ratio");
+  expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/aspects/types?orgId=o1");
+});
+
 it("preferences.setBatch PUTs the rows with Date times as ISO strings (PF-77)", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({ results: [], written: 1, failed: 0, ok: true }));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
