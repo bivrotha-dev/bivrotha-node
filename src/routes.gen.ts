@@ -28,7 +28,16 @@ export const ROUTES = {
   bulkImport: "/v1/import",
   segmentMembership: "/v1/segments/{segment}/membership/{subject}",
   consent: "/v1/consent/{subject}",
+  status: "/v1/status",
   eventFates: "/v1/events/fates",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
+} as const;
+
+/** Regional edge base URLs, by `region` option value. */
+export const REGIONS = {
+  us: "https://edge.bivrotha.com",
+  eu: "https://edge-eu.bivrotha.com",
+  uk: "https://edge-uk.bivrotha.com",
+  apac: "https://edge-apac.bivrotha.com",
 } as const;

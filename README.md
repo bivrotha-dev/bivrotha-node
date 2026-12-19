@@ -12,7 +12,7 @@ import { Bivrotha } from "@bivrotha/node";
 const bv = new Bivrotha({
   apiKey: process.env.BV_SECRET!, // bvk_...
   propertyId: process.env.BV_PROPERTY!, // required with a bvk_ key
-  // region: "eu",                      // edge.eu.bivrotha.com; default https://edge.bivrotha.com
+  // region: "eu",                      // edge-eu.bivrotha.com; default https://edge.bivrotha.com
 });
 
 // Per request: only the purposes this visitor granted. Nothing is sent without one (fail-closed).

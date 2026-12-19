@@ -679,3 +679,50 @@ describe("shared conformance suite: exclude (MK-104)", () => {
     });
   }
 });
+
+interface RegionCase {
+  name: string;
+  region: "us" | "eu" | "uk" | "apac";
+  baseUrl: string | null;
+  host: string;
+  live?: Record<string, string> | null;
+  warnings?: number;
+  sends?: number;
+  requires?: string[];
+}
+
+// DX-3: the region option picks the host from the generated table; a region that is not live falls back.
+describe("shared conformance suite: regions", () => {
+  for (const c of (whole as unknown as { regions: { cases: RegionCase[] } }).regions.cases) {
+    it(c.name, async () => {
+      const hosts: string[] = [];
+      const f: typeof fetch = async (u) => {
+        const url = new URL(String(u));
+        if (url.pathname === "/v1/status") {
+          if (c.live === null || c.live === undefined) return new Response("{}", { status: 503 });
+          return new Response(JSON.stringify({ endpoints: c.live }), { status: 200 });
+        }
+        hosts.push(url.host);
+        return new Response("{}", { status: 200 });
+      };
+      const warnings: string[] = [];
+      const bv = new Bivrotha({
+        apiKey: "k",
+        region: c.region,
+        ...(c.baseUrl ? { baseUrl: c.baseUrl } : {}),
+        consent: ["analytics"],
+        fetch: f,
+        sleep: async () => {},
+        remoteConfig: false,
+        flushAt: 1,
+        logger: { warn: (m: string) => void warnings.push(m) } as never,
+      });
+      await bv.track("a", {}, { accountId: "u" }, "analytics");
+      if (c.sends === 2) await bv.track("b", {}, { accountId: "u" }, "analytics");
+      await bv.flush();
+      expect(hosts.length).toBe(c.sends ?? 1);
+      for (const h of hosts) expect(h).toBe(c.host);
+      expect(warnings).toHaveLength(c.warnings ?? 0);
+    });
+  }
+});
