@@ -790,3 +790,40 @@ describe("shared conformance suite: error model (DX-81)", () => {
     });
   }
 });
+
+interface DestinationLogCase {
+  name: string;
+  call: { op: "destinations.stats" | "destinations.delivery"; id: string } & Record<string, unknown>;
+  exchange: {
+    request: { method: string; path: string; query: Record<string, string> };
+    status: number;
+    response: unknown;
+  };
+  result: unknown;
+}
+
+describe("shared conformance suite: destinationLog", () => {
+  for (const c of (
+    whole as unknown as { destinationLog: { cases: DestinationLogCase[] } }
+  ).destinationLog.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+        });
+        return new Response(JSON.stringify(c.exchange.response), { status: c.exchange.status });
+      };
+      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      const out =
+        c.call.op === "destinations.stats"
+          ? await admin.destinations.stats(c.call.id, c.call.days as number | undefined)
+          : await admin.destinations.delivery(c.call.id, String(c.call.deliveryId));
+      expect(out).toEqual(c.result);
+      expect(seen).toEqual([c.exchange.request]);
+    });
+  }
+});
