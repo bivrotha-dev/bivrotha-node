@@ -3493,6 +3493,7 @@ export type GetEventsPolicyResponse = {
       dailyBudget?: number;
     };
   };
+  sessionTimeoutSeconds: number;
   propertyId: string;
   updatedAt: string | null;
   isDefault: boolean;
@@ -3508,6 +3509,7 @@ export type PutEventsPolicyRequest = {
       dailyBudget?: number;
     };
   };
+  sessionTimeoutSeconds: number;
 };
 
 export type PutEventsPolicyResponse = {
@@ -3520,6 +3522,7 @@ export type PutEventsPolicyResponse = {
       dailyBudget?: number;
     };
   };
+  sessionTimeoutSeconds: number;
   propertyId: string;
 };
 

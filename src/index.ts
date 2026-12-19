@@ -120,7 +120,39 @@ export interface Context {
   locale?: string;
   timezone?: string;
   page?: { url?: string; referrer?: string; path?: string; title?: string };
+  /**
+   * The typed context of a client the server speaks for (EV-21, EV-22), passed through as sent.
+   * Without `surface` the edge marks a server-key event `server`; a backend that proxies a client
+   * names the client's `surface` and `sessionId`, and the event then counts in that session.
+   */
+  surface?: Surface;
+  sessionId?: string;
+  app?: {
+    name?: string;
+    version?: string;
+    build?: string;
+    namespace?: string;
+    installSource?: string;
+  };
+  os?: { name?: string; version?: string };
+  device?: { model?: string; type?: DeviceType };
+  screen?: { name?: string };
+  campaign?: { source?: string; medium?: string; name?: string; term?: string; content?: string };
+  network?: { type?: NetworkType };
 }
+
+/** Where an event came from (context.surface). */
+export type Surface =
+  | "web"
+  | "ios"
+  | "android"
+  | "extension"
+  | "desktop"
+  | "server"
+  | "tv"
+  | "other";
+export type DeviceType = "mobile" | "tablet" | "desktop" | "tv" | "wearable" | "console" | "other";
+export type NetworkType = "wifi" | "cellular" | "ethernet" | "offline" | "other";
 
 export interface Contact {
   email?: string;
@@ -189,11 +221,31 @@ export interface Envelope {
     locale?: string;
     timezone?: string;
     ip?: string;
+    surface?: Surface;
+    sessionId?: string;
+    app?: Context["app"];
+    os?: Context["os"];
+    device?: Context["device"];
+    screen?: Context["screen"];
+    campaign?: Context["campaign"];
+    network?: Context["network"];
   };
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
   /** W3C trace context of the request the event happened in; kept beside the receipt, not in the event. */
   traceparent?: string;
+}
+
+/** The typed context members (EV-21, EV-22) of a caller's context, left out when empty. */
+function typedContext(c: Context): Partial<NonNullable<Envelope["context"]>> {
+  const out: Partial<NonNullable<Envelope["context"]>> = {};
+  if (c.surface) out.surface = c.surface;
+  if (c.sessionId) out.sessionId = c.sessionId;
+  for (const k of ["app", "os", "device", "screen", "campaign", "network"] as const) {
+    const v = c[k];
+    if (v && Object.keys(v).length) Object.assign(out, { [k]: v });
+  }
+  return out;
 }
 
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
@@ -917,6 +969,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(c.locale ? { locale: c.locale } : {}),
       ...(c.timezone ? { timezone: c.timezone } : {}),
       ...(c.ip ? { ip: c.ip } : {}),
+      ...typedContext(c),
     };
     const at = o.occurredAt ?? new Date();
     const traceparent = pickTraceparent(o.traceparent, this.#s.traceparent);
