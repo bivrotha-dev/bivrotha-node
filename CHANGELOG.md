@@ -14,6 +14,13 @@
   page) and `events.fates(ids)` (`POST /v1/events/fates`, chunks of 1000). `EventFate` gains
   `source`, `lane`, `purposes`, `warnings`, `late`, `processedAt`, `storedAt`, `duplicateOf`.
 
+### Changed
+
+- The middleware reads `bvr_consent` and `bvr_aid` by default (what the browser SDK writes). When `consentCookie` / `anonymousIdCookie` are not set, the old names `bv_consent` / `bv_aid` are still read if the new one is absent; the new names win when both are present.
+- Warns once when the API key does not start with `bvk_` (`expected a bvk_ secret key`). The key is never printed.
+- `new Admin({ token })` throws `BivrothaError` with code `not_a_management_token` when the token starts with `bvk_` or `bvp_`.
+- Feature-key examples use `features(["affinity:*", "intent"])` and a result like `{ "affinity:commerce.fashion": 0.7, intent: 2 }` instead of `interest.*`, which the edge never served. Glob rule: `*` matches any run of characters, including `/`, `.` and `:`.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added

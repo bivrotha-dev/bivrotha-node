@@ -1,8 +1,9 @@
 // The server section of the one conformance file (MOB-5): sdk/conformance.json, on a fake edge.
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import whole from "../../conformance.json";
 import { Admin } from "./admin.js";
+import { globMatch } from "./config.js";
 import {
   Bivrotha,
   BivrothaError,
@@ -11,6 +12,7 @@ import {
   type Purpose,
   ServerOnlyError,
 } from "./index.js";
+import { requestState } from "./middleware.js";
 
 type Call =
   | {
@@ -425,4 +427,60 @@ describe("shared conformance suite: receipts", () => {
       expect(out).toEqual(c.result);
     });
   }
+});
+
+// DX-5 feature globs, DX-11 credential prefixes and DX-4 cookie names, from the shared file.
+const dx = whole as unknown as {
+  featureGlob: { cases: { name: string; pattern: string; key: string; matches: boolean }[] };
+  credentialPrefix: {
+    cases: {
+      name: string;
+      client: string;
+      key: string;
+      throws?: string;
+      warnings?: number;
+      warning?: string;
+    }[];
+  };
+  cookies: {
+    cases: { name: string; cookie: string; consent: string[]; anonymousId: string | null }[];
+  };
+};
+
+describe("feature globs (DX-5)", () => {
+  for (const c of dx.featureGlob.cases)
+    it(c.name, () => expect(globMatch(c.pattern, c.key)).toBe(c.matches));
+});
+
+describe("credential prefix (DX-11)", () => {
+  for (const c of dx.credentialPrefix.cases.filter((x) => x.client !== "browser"))
+    it(c.name, () => {
+      const warn = vi.fn();
+      const make = () =>
+        c.client === "management"
+          ? new Admin({ token: c.key, baseUrl: "https://e" })
+          : new Bivrotha({
+              baseUrl: "https://e",
+              apiKey: c.key,
+              propertyId: "p",
+              logger: { warn } as never,
+              remoteConfig: false,
+            });
+      if (c.throws) {
+        expect(make).toThrowError(expect.objectContaining({ code: c.throws }));
+        return;
+      }
+      make();
+      expect(warn).toHaveBeenCalledTimes(c.warnings ?? 0);
+      if (c.warning) expect(String(warn.mock.calls[0]?.[0])).toContain(c.warning);
+    });
+});
+
+describe("cookie names (DX-4)", () => {
+  for (const c of dx.cookies.cases)
+    it(c.name, () => {
+      const s = requestState((n) => (n === "cookie" ? c.cookie : undefined));
+      expect(s.consent).toEqual(c.consent);
+      expect(s.subject.anonymousId ?? null).toBe(c.anonymousId);
+    });
 });
