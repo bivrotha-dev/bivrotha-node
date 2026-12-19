@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BivrothaError } from "./errors.js";
+import { BivrothaError, parseRateLimit, RateLimitError } from "./errors.js";
 
 const res = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers });
@@ -39,5 +39,63 @@ describe("consent scope and erase cap errors (CS-33)", () => {
     expect(e.retryable).toBe(false);
     // an ordinary 429 is still retried
     expect((await BivrothaError.from(res(429, { error: "rate_limited" }))).retryable).toBe(true);
+  });
+});
+
+describe("rate limit errors (OP-56, OP-57)", () => {
+  const headers = {
+    "retry-after": "1",
+    "ratelimit-limit": "400",
+    "ratelimit-remaining": "0",
+    "ratelimit-reset": "2",
+    "ratelimit-policy": '400;w=2;name="property"',
+  };
+
+  it("a 429 rate_limited names the bucket and keeps the headers", async () => {
+    const e = await BivrothaError.from(
+      res(
+        429,
+        {
+          error: "rate_limited",
+          message: "rate limit for scope property (200/s, burst 400) reached; retry after 40 ms",
+          scope: "property",
+          limit: 200,
+          burst: 400,
+          retryAfterMs: 40,
+        },
+        headers,
+      ),
+    );
+    expect(e).toBeInstanceOf(RateLimitError);
+    expect(e).toMatchObject({
+      status: 429,
+      scope: "property",
+      limit: 200,
+      burst: 400,
+      retryAfterMs: 40,
+      retryAfter: 1,
+      rateLimit: { limit: 400, remaining: 0, resetSeconds: 2, scope: "property" },
+    });
+    expect(e.retryable).toBe(true);
+  });
+
+  it("a 429 without the new fields is still a RateLimitError", async () => {
+    const e = await BivrothaError.from(res(429, { error: "rate_limited" }));
+    expect(e).toBeInstanceOf(RateLimitError);
+    expect((e as RateLimitError).scope).toBeUndefined();
+    expect((await BivrothaError.from(res(429, { error: "erase_rate_limited" }))).name).toBe(
+      "BivrothaError",
+    );
+  });
+
+  it("parses the four headers, and nothing when one is missing", () => {
+    expect(parseRateLimit(new Headers(headers))).toEqual({
+      limit: 400,
+      remaining: 0,
+      resetSeconds: 2,
+      scope: "property",
+    });
+    expect(parseRateLimit(new Headers({ "ratelimit-limit": "400" }))).toBeUndefined();
+    expect(parseRateLimit(new Headers())).toBeUndefined();
   });
 });

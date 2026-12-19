@@ -5,7 +5,10 @@ import {
   BivrothaError,
   type FieldError,
   InvalidCursorError,
+  parseRateLimit,
   PlanUpgradeRequiredError,
+  RateLimitError,
+  type RateLimitInfo,
   ServerOnlyError,
 } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
@@ -51,6 +54,8 @@ export {
   type FieldError,
   InvalidCursorError,
   PlanUpgradeRequiredError,
+  RateLimitError,
+  type RateLimitInfo,
   ServerOnlyError,
 };
 
@@ -427,6 +432,8 @@ class Core {
   #configAt = 0;
   #configLoading: Promise<void> | undefined;
   #closed = false;
+  /** The RateLimit-* headers of the last edge answer that carried them. */
+  lastRateLimit: RateLimitInfo | undefined;
 
   constructor(readonly o: ClientOptions) {
     this.baseUrl = (o.baseUrl ?? REGION_ENDPOINTS[o.region ?? "us"]).replace(/\/+$/, "");
@@ -541,6 +548,7 @@ class Core {
         };
         const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
         const res = await f(url, init);
+        this.lastRateLimit = parseRateLimit(res.headers) ?? this.lastRateLimit;
         if (res.ok) return res;
         err = await BivrothaError.from(res);
       } catch (e) {
@@ -551,7 +559,12 @@ class Core {
       }
       if (!err.retryable || attempt >= this.retry.maxRetries) throw err;
       const backoff = Math.random() * Math.min(this.retry.maxMs, this.retry.baseMs * 2 ** attempt);
-      await sleep(Math.max(backoff, (err.retryAfter ?? 0) * 1000));
+      // the edge names how long until one request passes: wait that, not a shorter guess
+      const waitMs =
+        err instanceof RateLimitError && err.retryAfterMs
+          ? err.retryAfterMs
+          : (err.retryAfter ?? 0) * 1000;
+      await sleep(Math.max(backoff, waitMs));
     }
   }
 
@@ -949,6 +962,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     }
     this.#c = core ?? new Core(o);
     this.#s = state ?? { consent: o.consent, subject: {}, context: undefined };
+  }
+
+  /**
+   * The rate-limit state the edge reported on its last answer: the tightest bucket's capacity, what
+   * is left, seconds to full and its scope. Undefined before the first call or when no header came.
+   */
+  get rateLimit(): RateLimitInfo | undefined {
+    return this.#c.lastRateLimit;
   }
 
   /** A client for one visitor's choice. Shares the queue, token and caches with this one. */
