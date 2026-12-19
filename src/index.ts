@@ -611,6 +611,13 @@ function typedContext(c: Context): Partial<NonNullable<Envelope["context"]>> {
   return out;
 }
 
+/**
+ * Where a catalog item is in its life (RC-21). Anything but `active` makes the item unavailable and
+ * keeps it out of every recommendation; a `sold` or `ended` item stays readable and usable as an
+ * anchor until the catalog's `soldRetentionDays` pass.
+ */
+export type CatalogItemStatus = "active" | "reserved" | "sold" | "ended";
+
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
 export interface CatalogItemInput {
   id: string;
@@ -624,6 +631,10 @@ export interface CatalogItemInput {
   attributes?: Record<string, unknown>;
   available?: boolean;
   stock?: number;
+  /** Default `active`: a PUT that leaves it out puts a sold item back on sale; `catalog.patch` is the safe way to change it. */
+  status?: CatalogItemStatus;
+  /** When the item sold; only with `status: "sold"`, defaults to the time it became sold. */
+  soldAt?: string;
   owner?: string;
   locale?: string;
   updatedAt?: string;
@@ -4155,6 +4166,7 @@ export type RecommendField =
   | "stock"
   | "owner"
   | "locale"
+  | "status"
   | "updatedAt";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
