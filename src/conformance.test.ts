@@ -272,6 +272,18 @@ describe("shared conformance suite: management", () => {
               orgId: String(a.orgId),
               ...(a.sourceKey ? { sourceKey: String(a.sourceKey) } : {}),
             });
+          case "connectors.backfill":
+            return admin.connectors.backfill(
+              String(a.connector),
+              String(a.sourceKey),
+              a.body as never,
+            );
+          case "connectors.backfillStatus":
+            return admin.connectors.backfillStatus(
+              String(a.connector),
+              String(a.sourceKey),
+              a.jobId ? String(a.jobId) : undefined,
+            );
           default:
             throw new Error(`unknown op ${op}`);
         }
