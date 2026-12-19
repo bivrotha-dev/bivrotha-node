@@ -4,6 +4,7 @@
 
 ### Added
 
+- Audience condition `{ type: "milestone", key, op, value? }` (MK-18): the person reached the milestone, or when. The `milestones` section of the profile document (`include=milestones`).
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

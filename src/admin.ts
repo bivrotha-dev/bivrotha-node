@@ -245,6 +245,8 @@ export type AudiencePredicate =
       window_secs?: number;
     }
   | ({ type: "preference"; key: string } & AudienceCond)
+  /** MK-18: the person reached the milestone; `exists`, `not_exists` or a time operator on when. */
+  | ({ type: "milestone"; key: string } & AudienceCond)
   | { type: "prediction"; model: string; op: AudienceCountCmp; value: number }
   | { type: "lookalike"; seed: string; min_percentile: number };
 /** A boolean tree of predicates, at most 16 levels deep. */
