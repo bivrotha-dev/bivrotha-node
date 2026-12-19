@@ -812,8 +812,7 @@ export class Admin {
         contacts?: Partial<OrgContacts>;
       },
       orgId?: string,
-    ) =>
-      this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
+    ) => this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
     /** Confirm the notice contacts as they are (owners; asked once a year). */
     confirmContacts: (orgId?: string) =>
       this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/contacts/confirm`),

@@ -837,7 +837,10 @@ describe("shared conformance suite: error model (DX-81)", () => {
 
 interface DestinationLogCase {
   name: string;
-  call: { op: "destinations.stats" | "destinations.delivery"; id: string } & Record<string, unknown>;
+  call: { op: "destinations.stats" | "destinations.delivery"; id: string } & Record<
+    string,
+    unknown
+  >;
   exchange: {
     request: { method: string; path: string; query: Record<string, string> };
     status: number;
@@ -847,9 +850,8 @@ interface DestinationLogCase {
 }
 
 describe("shared conformance suite: destinationLog", () => {
-  for (const c of (
-    whole as unknown as { destinationLog: { cases: DestinationLogCase[] } }
-  ).destinationLog.cases) {
+  for (const c of (whole as unknown as { destinationLog: { cases: DestinationLogCase[] } })
+    .destinationLog.cases) {
     it(c.name, async () => {
       const seen: unknown[] = [];
       const f: typeof fetch = async (u, init) => {
@@ -882,9 +884,8 @@ interface PreferenceWarningCase {
 }
 
 describe("shared conformance suite: preference warnings", () => {
-  for (const c of (
-    whole as unknown as { preferenceWarnings: { cases: PreferenceWarningCase[] } }
-  ).preferenceWarnings.cases) {
+  for (const c of (whole as unknown as { preferenceWarnings: { cases: PreferenceWarningCase[] } })
+    .preferenceWarnings.cases) {
     it(c.name, async () => {
       const seen: unknown[] = [];
       const f: typeof fetch = async (u, init) => {

@@ -1,25 +1,25 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
+import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import { warnDeprecated } from "./deprecation.js";
 import { envDefault, envTest } from "./env.js";
 import {
   BivrothaError,
   type FieldError,
   InvalidCursorError,
-  parseRateLimit,
   PlanLimitReachedError,
   PlanUpgradeRequiredError,
+  parseRateLimit,
   RateLimitError,
   type RateLimitInfo,
   ServerOnlyError,
 } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
-import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import {
   type GroupListFilter,
   groupListQuery,
+  type SectionOptions,
   sectionOptionParams,
   sectionSelection,
-  type SectionOptions,
 } from "./profile-sections.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
@@ -84,6 +84,7 @@ export type PreferenceWarning = {
 };
 
 export type { RemoteConfig } from "./config.js";
+export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
   DSR_EVIDENCE_FORMAT,
@@ -94,7 +95,6 @@ export {
 } from "./evidence.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
-export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export {
   ambiguousPurpose,
   PURPOSES,
@@ -883,7 +883,14 @@ type ChildState = {
 
 /** One page of GET /v1/groups. */
 export interface GroupListResult {
-  groups: { groupId: string; kind?: string | null; members?: number; updatedAt?: string; role?: string; since?: string }[];
+  groups: {
+    groupId: string;
+    kind?: string | null;
+    members?: number;
+    updatedAt?: string;
+    role?: string;
+    since?: string;
+  }[];
   nextCursor?: string | null;
 }
 
@@ -2274,12 +2281,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       this.#c.firstExposure(key, who, d.variant)
     ) {
       const e = this.#prepare(
-        this.#envelope(
-          "$exposure",
-          { flag: key, variant: d.variant },
-          { anonymousId: who },
-          {},
-        ),
+        this.#envelope("$exposure", { flag: key, variant: d.variant }, { anonymousId: who }, {}),
       );
       if (e) this.#c.enqueue(e);
     }
