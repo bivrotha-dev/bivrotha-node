@@ -4,6 +4,7 @@
 
 ### Added
 
+- Version guidance: after the remote config loads the SDK compares its version with `sdkVersions["bivrotha-node"]` and logs one `sdk_below_min_supported` warning or one `sdk_update_recommended` line per process (`logger.warn` / `logger.info`, else the console); sending is never stopped. `bv.sdkStatus()` returns `{ name, version, status, minSupported, recommended }`. `RemoteConfig.sdkVersions`; type `SdkStatus`; `Logger.info`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
