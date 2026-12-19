@@ -212,6 +212,8 @@ describe("shared conformance suite: management", () => {
             return collect(admin.aspects.allChanges(q as never));
           case "aspects.get":
             return admin.aspects.get(String(a.key), a.depth as 1 | 2);
+          case "aspects.custom.put":
+            return admin.aspects.custom.put(String(a.key), a.aspect as never);
           case "aspects.setOverride":
             return admin.aspects.setOverride(String(a.key), a.override as never);
           case "aspects.clearOverride":
