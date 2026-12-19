@@ -386,6 +386,12 @@ export interface SendOptions {
    */
   actor?: Actor;
   /**
+   * `false` says the event is not the customer acting (a billing sync, a scheduled job, a script's
+   * import). With no actor it is stored with actor.kind automation: it counts as an event, a trait
+   * and revenue, but not as the person being active. A server key only; true is the default.
+   */
+  interactive?: false;
+  /**
    * The purpose the event is collected for; default analytics. "inherit" sends the event with no
    * purposes: the edge gives it the subject's stored consent purposes, else the region's default
    * purposes, else counts it in the anonymous lane. It passes this client's consent gate, because
@@ -604,6 +610,8 @@ export interface Envelope {
   provenance: { sdk: string; sdkVersion: string };
   /** Who caused the event; absent means a person. */
   actor?: Actor;
+  /** false: not the customer acting (SendOptions.interactive). Absent means interactive. */
+  interactive?: false;
   /** W3C trace context of the request the event happened in; kept beside the receipt, not in the event. */
   traceparent?: string;
 }
@@ -2164,6 +2172,10 @@ export interface Receipt {
     | "anonymous"
     | "sampled"
     | "overBudget";
+  /** `agent`: software acting for a person (declared actor.kind agent, or a listed User-Agent). */
+  class?: "agent";
+  /** false when the event is not the customer acting (a non-person actor, or interactive false). */
+  interactive?: false;
   /**
    * rejected: invalid_envelope, server_only (an old receipt may say identifiers_server_only), schema_rejected or pii_blocked. duplicate:
    * dedupe_key (the same dedupeKey as an earlier event) or other_property (the id was first used
@@ -2560,6 +2572,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       provenance: { sdk: SDK_NAME, sdkVersion: SDK_VERSION },
       ...(traceparent ? { traceparent } : {}),
       ...(actor ? { actor } : {}),
+      ...(o.interactive === false ? { interactive: false as const } : {}),
     };
   }
 
@@ -4455,6 +4468,11 @@ export interface RecommendRequest {
    * the request purpose: `personalized` is decided by stored consent.
    */
   consent?: { purposes: string[] };
+  /**
+   * Who is asking. An agent (kind "agent") is answered without the subject's recently viewed
+   * items, and its views never feed what the next caller sees.
+   */
+  actor?: Actor;
   /** A slot defined in config: supplies catalog, strategy, filters, rules and an experiment. */
   slot?: string;
   catalog?: string;

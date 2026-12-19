@@ -42,6 +42,8 @@
   its role; `csv` or `md` as text) and `Admin.destinations.connectSession` (a hosted, single-use
   link where a group's tenant creates its own destination). `create` takes `groupId` and
   `groupMatch`; `list` takes `filter[groupId]`. New type `FlowQuery`.
+- Audience condition `{ type: "milestone", key, op, value? }` (MK-18): the person reached the milestone, or when. The `milestones` section of the profile document (`include=milestones`).
+- `interactive: false` send option (MK-22): the event is not the customer acting (a billing sync, a scheduled job). With no actor it is stored with actor.kind automation. `Receipt.class` (`agent`) and `Receipt.interactive`; `RecommendRequest.actor` (MK-85): an agent caller gets no recently viewed items.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

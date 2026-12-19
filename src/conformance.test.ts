@@ -584,6 +584,8 @@ interface IngestCase {
     actor?: Actor;
     /** The `defaults` object of the body, compared exactly (EV-20). */
     defaults?: Record<string, unknown>;
+    /** false: the event is sent with interactive false (MK-22). */
+    interactive?: false;
   };
   response?: unknown;
   result?: Record<string, unknown>;
@@ -649,6 +651,7 @@ describe("shared conformance suite: ingest", () => {
       expect(sent.subject).toEqual(c.request.subject);
       if (c.request.groupId !== undefined) expect(sent.groupId).toBe(c.request.groupId);
       if (c.request.actor) expect(sent.actor).toEqual(c.request.actor);
+      if (c.request.interactive === false) expect(sent.interactive).toBe(false);
       for (const k of c.request.absent ?? []) expect(k in sent).toBe(false);
       if (c.request.defaults) expect(body.defaults).toEqual(c.request.defaults);
       if (c.result) expect(result).toMatchObject(c.result);
