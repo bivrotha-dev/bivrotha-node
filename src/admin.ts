@@ -443,6 +443,66 @@ export type BulkStatus =
   | "completed_with_errors"
   | "failed"
   | "cancelled";
+/** The seven kinds of data-subject request. */
+export type DsrKindName =
+  | "access"
+  | "delete"
+  | "opt_out"
+  | "rectify"
+  | "restrict"
+  | "object"
+  | "portability";
+export type DsrStatusName =
+  | "received"
+  | "in_progress"
+  | "on_hold"
+  | "completed"
+  | "rejected"
+  | "cancelled";
+/** Events a deletion keeps under a legal basis until a day. */
+export interface DsrRetain {
+  /** An event name, or a prefix ending in `*`. */
+  eventName: string;
+  basis: "legal_obligation" | "legal_claim" | "contract" | "other";
+  basisNote?: string;
+  /** `YYYY-MM-DD`, after today and within 15 years. */
+  until: string;
+}
+/** A data-subject request as POST /dsr, GET /dsr/{id}, decisions and extensions answer it. */
+export interface DsrRequest {
+  id: string;
+  kind: DsrKindName;
+  status: DsrStatusName;
+  stage: string | null;
+  propertyId: string | null;
+  parentId: string | null;
+  jurisdiction: string | null;
+  createdAt: string | null;
+  dueAt: string | null;
+  originalDueAt: string | null;
+  extendedTo: string | null;
+  extensionReason: string | null;
+  deadlineRule: Record<string, unknown> | null;
+  decision: {
+    decision: "reject" | "cancel" | "hold" | "release" | null;
+    by: string | null;
+    at: string | null;
+    reasonCode: string | null;
+    note: string | null;
+    holdUntil: string | null;
+    liftedAt: string | null;
+  } | null;
+  completedAt: string | null;
+}
+/** One row of the jurisdiction table (GET /dsr/jurisdictions). */
+export interface JurisdictionRule {
+  code: string;
+  name: string;
+  days: number;
+  extensionMaxDays: number;
+  basis: string;
+  aliases: string[];
+}
 /** A bulk request job (POST /dsr/bulk, GET /dsr/bulk/{jobId}). */
 export interface BulkDsr {
   jobId: string;
@@ -968,8 +1028,72 @@ export class Admin {
       this.request<DeprecationReport>("GET", "/deprecations", { query: q }),
   };
 
-  /** Data-subject requests: the complete export of a person and bulk requests. */
+  /** Data-subject requests: file, decide, extend, export, and bulk requests. */
   readonly dsr = {
+    /** File a request of any of the seven kinds; `jurisdiction` is a code of `dsr.jurisdictions()`. */
+    create: (b: {
+      kind: DsrKindName;
+      subject: string;
+      propertyId?: string;
+      jurisdiction?: string;
+      verified?: { method: string; at: string; by: string };
+      /** A deadline of your own (future, within a year). */
+      dueAt?: string;
+      /** File already extended; needs `extensionReason`. */
+      extendedTo?: string;
+      extensionReason?: string;
+      /** File on hold until `dsr.decide(id, { decision: "release" })`. */
+      hold?: boolean;
+      /** Delete only: events kept under a legal basis until a day. */
+      retain?: DsrRetain[];
+      /** Rectify only: traits to set (null removes the key) and identifiers to remove. */
+      rectify?: {
+        traits?: Record<string, unknown>;
+        identifiers?: { type: "email" | "phone" | "account" | "ext"; value: string; op: "remove" }[];
+      };
+      /** Object only: the purposes withdrawn. */
+      purposes?: string[];
+      orgId?: string;
+    }) =>
+      this.request<{
+        caseId: string;
+        requests: DsrRequest[];
+        jurisdiction: string;
+        resolved: boolean;
+      }>("POST", "/dsr", { body: { ...b, orgId: this.#org(b.orgId) } }),
+    /** The jurisdiction table: deadline, longest extension and legal basis per code. */
+    jurisdictions: (q: { orgId?: string } = {}) =>
+      this.request<{ optOutDays: number; jurisdictions: JurisdictionRule[] }>(
+        "GET",
+        "/dsr/jurisdictions",
+        { query: { orgId: this.#org(q.orgId) } },
+      ),
+    /** Reject, cancel, hold or release a request (or the open requests of a case). */
+    decide: (
+      id: string,
+      b: {
+        decision: "reject" | "cancel" | "hold" | "release";
+        reasonCode?: string;
+        note?: string;
+        holdUntil?: string;
+        orgId?: string;
+      },
+    ) =>
+      this.request<DsrRequest | { caseId: string; requests: DsrRequest[] }>(
+        "POST",
+        `/dsr/${enc(id)}/decision`,
+        { body: { ...b, orgId: this.#org(b.orgId) } },
+      ),
+    /** Move the deadline of a request (or case) out; `force` goes past the jurisdiction's longest. */
+    extend: (
+      id: string,
+      b: { extendedTo: string; extensionReason: string; force?: boolean; orgId?: string },
+    ) =>
+      this.request<DsrRequest | { caseId: string; requests: DsrRequest[] }>(
+        "PATCH",
+        `/dsr/${enc(id)}`,
+        { body: { ...b, orgId: this.#org(b.orgId) } },
+      ),
     /**
      * A signed link to the complete export of an access (or portability) request or case. The
      * link needs no API key; `expiresAt` ends it (`ttlSeconds` 60 to 86400, default 900).

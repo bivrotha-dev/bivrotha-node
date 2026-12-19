@@ -255,6 +255,18 @@ describe("shared conformance suite: management", () => {
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
           case "preferences.setBatch":
             return admin.preferences.setBatch(a.rows as never);
+          case "dsr.create":
+            return admin.dsr.create(a as never);
+          case "dsr.jurisdictions":
+            return admin.dsr.jurisdictions(a as never);
+          case "dsr.decide": {
+            const { id, ...rest } = a;
+            return admin.dsr.decide(String(id), rest as never);
+          }
+          case "dsr.extend": {
+            const { id, ...rest } = a;
+            return admin.dsr.extend(String(id), rest as never);
+          }
           case "dsr.exportLink":
             return admin.dsr.exportLink(String(a.id), a as never);
           case "dsr.bulk":
