@@ -176,7 +176,12 @@ export type Region = keyof typeof REGIONS;
 export const REGION_ENDPOINTS: Record<Region, string> = REGIONS;
 
 export interface Identifier {
-  kind: "email" | "phone" | "device" | "network_id" | (string & {});
+  /**
+   * `push_token` (up to 4096 characters) marks the person reachable by push: it is kept as the
+   * subject's contact flag and never links two people (a token moves between accounts on a shared
+   * device).
+   */
+  kind: "email" | "phone" | "device" | "network_id" | "push_token" | (string & {});
   value: string;
   /**
    * Email or phone only (server credentials): the old value this one replaces. It is removed from
