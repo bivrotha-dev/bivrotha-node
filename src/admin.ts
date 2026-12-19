@@ -527,7 +527,7 @@ export interface SensitivityCheck {
 export interface EventSensitiveTerms {
   version: number;
   updatedAt: string;
-  /** Fields that describe an item: title, name, category, description. `brand` is never scanned. */
+  /** Fields that describe an item: title, name, category, description. `brand` is never scanned under `keep`. */
   descriptorFields: string[];
   rule: string;
   terms: Record<string, string[]>;
