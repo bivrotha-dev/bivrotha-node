@@ -316,6 +316,13 @@ export interface SendOptions {
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
   /**
+   * Your sequence number for this event within one subject (EV-26): a non-negative whole number
+   * that grows with each event you send for that subject. When two writes of one trait carry one,
+   * the higher wins whatever their `occurredAt`; without one, the later `occurredAt` wins. Never
+   * set by default. A decimal string is accepted for values beyond 2^53.
+   */
+  seq?: number | string;
+  /**
    * W3C trace context to attach to this event (`00-<trace id>-<parent id>-<flags>`). Default: the
    * incoming request's `traceparent` (the middleware reads it), else the active OpenTelemetry span.
    * An invalid value is not sent.
@@ -390,6 +397,17 @@ export interface Logger {
   error?(msg: string, meta?: unknown): void;
 }
 
+/** A seq is a non-negative whole number (or its decimal string); anything else is refused before sending. */
+function checkSeq(seq: number | string | undefined): void {
+  if (seq === undefined) return;
+  const ok =
+    typeof seq === "number" ? Number.isSafeInteger(seq) && seq >= 0 : /^\d{1,19}$/.test(seq);
+  if (!ok)
+    throw new BivrothaError(0, "seq must be a non-negative whole number", "invalid_event", [
+      { path: "seq", rule: "min" },
+    ]);
+}
+
 /** The proto-JSON `event.v1.Envelope` the edge accepts. */
 export interface Envelope {
   eventId: string;
@@ -410,6 +428,8 @@ export interface Envelope {
   consentRef?: string;
   /** The aggregates the event is kept out of (MK-104). */
   excludeFrom?: ExcludeFrom[];
+  /** The sender's sequence number for this event within one subject (EV-26). */
+  seq?: number | string;
   context?: {
     pageUrl?: string;
     referrer?: string;
@@ -1436,6 +1456,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const traceparent = pickTraceparent(o.traceparent, this.#s.traceparent);
     const actor = o.actor ?? this.#c.o.actor;
     const pin = o.schemaVersion ?? this.#c.o.schemaVersions?.[event];
+    checkSeq(o.seq);
     return {
       eventId: id,
       eventName: event,
@@ -1454,6 +1475,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
       ...(o.groupId ? { groupId: o.groupId } : {}),
       ...(o.excludeFrom?.length ? { excludeFrom: o.excludeFrom } : {}),
+      ...(o.seq !== undefined ? { seq: o.seq } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: o.detection ? { ...props, detection: o.detection } : props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },

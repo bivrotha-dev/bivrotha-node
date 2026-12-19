@@ -301,3 +301,30 @@ describe("schemaVersion pinning (EV-56)", () => {
     expect(await sent({}, { schemaVersion: 1.5 })).not.toHaveProperty("schemaVersion");
   });
 });
+
+describe("seq (EV-26)", () => {
+  const client = (f: ReturnType<typeof vi.fn<typeof fetch>>) =>
+    new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+
+  it("traits and identify carry the sender's seq; nothing sets it by default", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
+    const c = client(f);
+    await c.traits({ accountId: "u1" }, { plan: "pro" }, { seq: 2 });
+    await c.identify({ accountId: "u1", traits: { plan: "trial" } }, { seq: "9007199254740993" });
+    await c.traits({ accountId: "u1" }, { plan: "free" });
+    expect(body(f, 0).seq).toBe(2);
+    expect(body(f, 1).seq).toBe("9007199254740993");
+    expect(body(f, 2)).not.toHaveProperty("seq");
+  });
+
+  it("refuses a negative or fractional seq before sending", async () => {
+    const f = vi.fn<typeof fetch>();
+    const c = client(f);
+    for (const seq of [-1, 1.5, "abc", "-3"])
+      await expect(c.traits({ accountId: "u1" }, { a: 1 }, { seq })).rejects.toMatchObject({
+        code: "invalid_event",
+        fields: [{ path: "seq", rule: "min" }],
+      });
+    expect(f).not.toHaveBeenCalled();
+  });
+});

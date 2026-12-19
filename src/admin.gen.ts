@@ -161,6 +161,8 @@ export type GetAnalyticsSeriesResponse = {
     partial?: true;
   }>;
   rolledUpTo: string | null;
+  /** The IANA zone the day buckets were cut in (UTC for the hour grain); bucket starts are UTC instants. */
+  timezone?: string;
 } | {
   groups: Array<{
     group: {
@@ -2909,6 +2911,8 @@ export type GetPropertiesResponse = Array<{
   archivedAt?: string | null;
   testMode?: boolean;
   trustedProxies?: Array<string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 }>;
 
 export type PostPropertiesRequest = {
@@ -2929,6 +2933,8 @@ export type PostPropertiesRequest = {
   dataRegion?: "us" | "eu" | "uk" | "apac";
   /** Egress IPs or CIDRs of your own first-party proxy. The edge reads the visitor's address from its X-Forwarded-For. */
   trustedProxies?: Array<string | string | string | string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type PostPropertiesResponse = {
@@ -2950,6 +2956,8 @@ export type PostPropertiesResponse = {
   archivedAt?: string | null;
   testMode?: boolean;
   trustedProxies?: Array<string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type GetPropertiesByIdVerifyResponse = {
@@ -2984,6 +2992,8 @@ export type PostPropertiesByIdVerifyResponse = {
   archivedAt?: string | null;
   testMode?: boolean;
   trustedProxies?: Array<string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type GetKeysResponse = Array<{
@@ -7598,6 +7608,8 @@ export type GetPropertiesByIdResponse = {
   archivedAt?: string | null;
   testMode?: boolean;
   trustedProxies?: Array<string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type PatchPropertiesByIdRequest = {
@@ -7616,6 +7628,8 @@ export type PatchPropertiesByIdRequest = {
   dataRegion?: "us" | "eu" | "uk" | "apac" | null;
   /** Egress IPs or CIDRs of your own first-party proxy. The edge reads the visitor's address from its X-Forwarded-For. */
   trustedProxies?: Array<string | string | string | string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type PatchPropertiesByIdResponse = {
@@ -7637,6 +7651,8 @@ export type PatchPropertiesByIdResponse = {
   archivedAt?: string | null;
   testMode?: boolean;
   trustedProxies?: Array<string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type PutPropertiesByIdRequest = {
@@ -7655,6 +7671,8 @@ export type PutPropertiesByIdRequest = {
   dataRegion?: "us" | "eu" | "uk" | "apac" | null;
   /** Egress IPs or CIDRs of your own first-party proxy. The edge reads the visitor's address from its X-Forwarded-For. */
   trustedProxies?: Array<string | string | string | string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type PutPropertiesByIdResponse = {
@@ -7676,6 +7694,8 @@ export type PutPropertiesByIdResponse = {
   archivedAt?: string | null;
   testMode?: boolean;
   trustedProxies?: Array<string>;
+  /** IANA time zone name (for example America/Los_Angeles) that defines the property's day: daily event budgets reset at its local midnight and analytics day buckets are cut in it. Default UTC. Billing months and quotas stay UTC. */
+  timezone?: string;
 };
 
 export type GetKeysByIdResponse = {
@@ -16762,6 +16782,8 @@ export interface AdminOperations {
       by?: string;
       /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
       envelope?: "1";
+      /** IANA time zone (for example America/Los_Angeles) in which days start. Default: the time zone of the property when propertyId names exactly one, else UTC. A zone other than UTC reads events instead of the rollup and answers a range of at most 92 days (400, field timezone, rule max_range_92d). Bucket starts are returned as UTC instants. An unknown name is 400, field timezone, rule iana_timezone. */
+      timezone?: string;
     };
     body?: undefined;
     response: GetAnalyticsRetentionResponse;
@@ -16793,6 +16815,8 @@ export interface AdminOperations {
       by?: string;
       /** 1 returns { rows, meta, summary? }: rows is the result's list, meta its freshness and scope. Without it the body keeps the shape below (the default until /api/v2, where the envelope is the only shape) and the same facts are sent as Bivrotha-* headers. */
       envelope?: "1";
+      /** IANA time zone (for example America/Los_Angeles) in which days start. Default: the time zone of the property when propertyId names exactly one, else UTC. A zone other than UTC reads events instead of the rollup and answers a range of at most 92 days (400, field timezone, rule max_range_92d). Bucket starts are returned as UTC instants. An unknown name is 400, field timezone, rule iana_timezone. */
+      timezone?: string;
     };
     body?: undefined;
     response: GetAnalyticsSeriesResponse;
