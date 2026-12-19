@@ -7,6 +7,7 @@ import {
   PlanUpgradeRequiredError,
   ServerOnlyError,
 } from "./errors.js";
+import { importEventId } from "./event-id.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { ROUTES } from "./routes.gen.js";
@@ -21,6 +22,7 @@ export type PreferenceSource = {
 };
 
 export type { RemoteConfig } from "./config.js";
+export { eventIdFrom } from "./event-id.js";
 export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
@@ -141,6 +143,12 @@ export interface SendOptions {
   occurredAt?: Date | string;
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
+  /**
+   * A natural key for the fact this event reports (an order id): the first event of the property
+   * and event name with this key is stored and later ones come back `duplicate` with reason
+   * `dedupe_key`, whatever their eventId (EV-18). 1 to 256 characters.
+   */
+  dedupeKey?: string;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -172,6 +180,8 @@ export interface Envelope {
    * anonymous lane (no_subject).
    */
   subject: { propertyIdScoped?: string; accountId?: string; identifiers?: Identifier[] };
+  /** The send option dedupeKey (EV-18); the edge reads and removes it. */
+  dedupeKey?: string;
   /** Absent with the send option purpose: "inherit". */
   purposes?: string[];
   consentRef?: string;
@@ -717,8 +727,21 @@ export interface Receipt {
     | "anonymous"
     | "sampled"
     | "overBudget";
-  /** rejected: invalid_envelope, identifiers_server_only, schema_rejected or pii_blocked. */
+  /**
+   * rejected: invalid_envelope, identifiers_server_only, schema_rejected or pii_blocked. duplicate:
+   * dedupe_key (the same dedupeKey as an earlier event) or other_property (the id was first used
+   * under another property of the organization); absent when the same id came before.
+   */
   reason?: string;
+  /** duplicate: the id of the first event it repeats (its own id when the same eventId came before). */
+  duplicateOf?: string;
+  /** duplicate: when the edge first received the event it repeats (RFC 3339). */
+  firstReceivedAt?: string;
+  /**
+   * duplicate: whether the body equals the first one's (eventId, sentAt and test are not compared).
+   * false means the first body stays and yours is ignored. Absent when the first body is unknown.
+   */
+  payloadMatches?: boolean;
   canonicalName?: string;
   fields?: ReceiptField[];
   warnings?: ReceiptField[];
@@ -748,6 +771,13 @@ export interface ReceiptCounters {
 /** The 202 body of every edge write route (the edge OpenAPI schema Receipts). */
 export interface Receipts extends ReceiptCounters {
   dryRun: boolean;
+  /**
+   * true when every event of the request was a duplicate: a retry of a request that already landed
+   * (the response header Idempotent-Replayed says the same). Never true for a dry run.
+   */
+  replayed: boolean;
+  /** How many duplicates carry a body that differs from the first one; absent when 0. */
+  payloadMismatches?: number;
   note?: string;
   warnings: { eventId: string; path: string; rule: string }[];
   events: Receipt[];
@@ -778,6 +808,10 @@ export interface BatchOptions {
  */
 export interface ImportResult extends ReceiptCounters {
   skipped: number;
+  /** true when at least one chunk was sent and every chunk was entirely duplicates: a re-run of an import that already landed. */
+  replayed: boolean;
+  /** Duplicates whose body differs from the first one, added up over the chunks. */
+  payloadMismatches: number;
 }
 
 const atomicQuery = (o: BatchOptions): string => (o.atomic ? "?atomic=1" : "");
@@ -893,6 +927,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return {
       eventId: id,
       eventName: event,
+      ...(o.dedupeKey ? { dedupeKey: o.dedupeKey } : {}),
       schemaVersion: 1,
       occurredAt: typeof at === "string" ? at : at.toISOString(),
       // The anonymous id only when there is one: with accountId alone the edge stores the event
@@ -1258,8 +1293,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /**
    * Imports historical events with their real timestamps (POST /v1/import; property secret or
    * bearer only). Up to 395 days back, 1000 events per request, own rate limit, not billed as live,
-   * no sampling or budgets. Event ids are kept when given, so re-running an import does not duplicate.
-   * Sent in chunks of 1000; the result adds up the counters of every chunk. `atomic` is all or
+   * no sampling or budgets. A row keeps its eventId when it has one; a row without one gets an id
+   * derived from its event name, occurredAt, subject and props (see importEventId), so running the
+   * same file again sends the same ids and every row comes back `duplicate` (`replayed: true`)
+   * for as long as the edge remembers ids (dedupe.windowSeconds in GET /v1/limits). Sent in chunks of 1000; the result adds up the counters of every chunk. `atomic` is all or
    * nothing per chunk.
    */
   async importEvents(
@@ -1284,7 +1321,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       sampled: 0,
       overBudget: 0,
       skipped: 0,
+      replayed: false,
+      payloadMismatches: 0,
     };
+    let chunks = 0;
+    let replayedChunks = 0;
     const items = events.filter((e) => this.allowed(e.purpose));
     total.skipped = events.length - items.length;
     if (this.#c.o.disabled) return { ...total, accepted: items.length };
@@ -1294,21 +1335,22 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         .map((e) =>
           this.#prepare(
             this.#envelope(e.event, e.props ?? {}, e.subject ?? {}, {
-              ...(e.eventId ? { eventId: e.eventId } : {}),
+              eventId: e.eventId ?? importEventId(e),
               ...(e.purpose ? { purpose: e.purpose } : {}),
               occurredAt: new Date(e.occurredAt),
             }),
           ),
         )
         .filter((e): e is Envelope => !!e);
-      const r = await this.#c.send<Partial<ReceiptCounters> | undefined>(
-        "POST",
-        ROUTES.bulkImport + atomicQuery(opts),
-        { events: chunk },
-        uuid(),
-      );
+      const r = await this.#c.send<
+        (Partial<ReceiptCounters> & { replayed?: boolean; payloadMismatches?: number }) | undefined
+      >("POST", ROUTES.bulkImport + atomicQuery(opts), { events: chunk }, uuid());
       for (const k of COUNTERS) total[k] += r?.[k] ?? 0;
+      total.payloadMismatches += r?.payloadMismatches ?? 0;
+      chunks++;
+      if (r?.replayed) replayedChunks++;
     }
+    total.replayed = chunks > 0 && replayedChunks === chunks;
     return total;
   }
 

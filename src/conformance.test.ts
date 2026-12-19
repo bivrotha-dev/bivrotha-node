@@ -6,6 +6,7 @@ import { Admin } from "./admin.js";
 import {
   Bivrotha,
   BivrothaError,
+  eventIdFrom,
   InvalidCursorError,
   PlanUpgradeRequiredError,
   type Purpose,
@@ -423,6 +424,22 @@ describe("shared conformance suite: receipts", () => {
             : await bv.events.fates(c.call.ids ?? []);
       expect(seen).toEqual(c.exchanges.map((x) => x.request));
       expect(out).toEqual(c.result);
+    });
+  }
+});
+
+interface EventIdCase {
+  name: string;
+  namespace: string;
+  parts: string[];
+  expected: string;
+}
+
+describe("shared conformance suite: eventIdFrom", () => {
+  const section = (whole as unknown as { eventIdFrom: { cases: EventIdCase[] } }).eventIdFrom;
+  for (const c of section.cases) {
+    it(c.name, () => {
+      expect(eventIdFrom(c.namespace, ...c.parts)).toBe(c.expected);
     });
   }
 });

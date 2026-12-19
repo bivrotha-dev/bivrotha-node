@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Bivrotha } from "./index.js";
+import { Bivrotha, eventIdFrom } from "./index.js";
 
 const json = (b: unknown) => new Response(JSON.stringify(b), { status: 202 });
 const body = (f: ReturnType<typeof vi.fn<typeof fetch>>, i = 0) =>
@@ -50,6 +50,8 @@ describe("group and import (EV-9, EV-11)", () => {
       sampled: 0,
       overBudget: 0,
       skipped: 1,
+      replayed: false,
+      payloadMismatches: 0,
     });
     expect(f).toHaveBeenCalledTimes(2);
     expect(f.mock.calls[0]?.[0]).toBe("https://e/v1/import");
@@ -81,6 +83,71 @@ describe("group and import (EV-9, EV-11)", () => {
       { event: "x", occurredAt: new Date(), subject: { accountId: "u" } },
     ]);
     expect(r).toMatchObject({ accepted: 1, duplicate: 2, rejected: 1, anonymous: 3, skipped: 0 });
+  });
+});
+
+describe("event ids that dedupe (EV-15, EV-17, EV-18, EV-Q2)", () => {
+  type Row = Parameters<Bivrotha["importEvents"]>[0][number];
+  const first: Row = {
+    event: "purchase",
+    occurredAt: "2026-03-01T12:00:00Z",
+    props: { b: 2, a: { y: 1, x: 2 } },
+    subject: { accountId: "u1" },
+  };
+  const second: Row = { ...first, occurredAt: "2026-03-01T12:00:01Z", props: { a: 1 } };
+  const rows = [first, second];
+  const mk = (f: typeof fetch, o: Record<string, unknown> = {}) =>
+    new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f, ...o });
+  const ids = (f: ReturnType<typeof vi.fn<typeof fetch>>, i: number): string[] =>
+    body(f, i).events.map((e: { eventId: string }) => e.eventId);
+
+  it("importEvents derives the same ids for the same rows, whatever the key order", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 2 }));
+    const c = mk(f);
+    await c.importEvents(rows);
+    await c.importEvents([{ ...first, props: { a: { x: 2, y: 1 }, b: 2 } }, second]);
+    expect(ids(f, 0)).toEqual(ids(f, 1));
+    expect(new Set(ids(f, 0)).size).toBe(2);
+    expect(ids(f, 0)[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab]/);
+  });
+
+  it("importEvents keeps a given eventId", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
+    const id = "0190f3f0-0000-7000-8000-000000000009";
+    await mk(f).importEvents([{ ...first, eventId: id }]);
+    expect(ids(f, 0)).toEqual([id]);
+  });
+
+  it("importEvents reports replayed and payloadMismatches", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(async () =>
+        json({ accepted: 0, duplicate: 2, replayed: true, payloadMismatches: 1 }),
+      )
+      .mockImplementationOnce(async () => json({ accepted: 1, duplicate: 1, replayed: false }));
+    const c = mk(f);
+    expect(await c.importEvents(rows)).toMatchObject({
+      duplicate: 2,
+      replayed: true,
+      payloadMismatches: 1,
+    });
+    expect(await c.importEvents(rows)).toMatchObject({ replayed: false, payloadMismatches: 0 });
+    expect(await c.importEvents([])).toMatchObject({ replayed: false });
+  });
+
+  it("the dedupeKey send option travels in the envelope", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const c = mk(f, { flushAt: 1 });
+    await c.track("purchase", {}, { accountId: "u" }, { dedupeKey: "order:o-1" });
+    await c.track("purchase", {}, { accountId: "u" });
+    await c.flush();
+    expect(body(f, 0).dedupeKey).toBe("order:o-1");
+    expect("dedupeKey" in body(f, 1)).toBe(false);
+  });
+
+  it("eventIdFrom is exported and deterministic", () => {
+    expect(eventIdFrom("orders", "shop-1", "o-1")).toBe("d72073ef-d70a-5982-b204-85f530e3f834");
+    expect(() => eventIdFrom("", "x")).toThrow(TypeError);
   });
 });
 
