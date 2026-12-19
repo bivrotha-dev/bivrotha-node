@@ -27,6 +27,10 @@
 - Source maps (linked, with sources) for every `.js` file in the package.
 - Docs: the package is ESM only and needs Node 20.3 or later. CommonJS callers use
   `await import("@bivrotha/node")`, or `require()` on Node 22 and later.
+- `profile(subject, { include: ["freshness"] })` (PF-8): the `freshness` section says when each part of the
+  profile was last computed and when the next prediction and audience run is due. New type
+  `ProfileFreshness`, and `"freshness"` in `ProfileSection` and `PROFILE_SECTIONS`. Interest scores in a
+  profile are decayed to the moment of the read, and an aspect trait carries `confidence` and `method`.
 
 ### Changed
 

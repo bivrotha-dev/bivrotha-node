@@ -16,6 +16,7 @@ import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import {
   type GroupListFilter,
   groupListQuery,
+  type ProfileFreshness,
   sectionOptionParams,
   sectionSelection,
   type SectionOptions,
@@ -42,6 +43,7 @@ export type {
   GroupListFilter,
   InterestOptions,
   LastEventsOptions,
+  ProfileFreshness,
   ProfileGroup,
   ProfileSection,
   ProfileTruncated,
@@ -888,6 +890,7 @@ export interface GroupListResult {
 export interface Profile {
   known?: boolean;
   asOf?: string;
+  /** An aspect value also has `confidence` (after decay) and `method`; see the traits guide. */
   traits?: Props;
   preferences?: Record<
     string,
@@ -901,6 +904,8 @@ export interface Profile {
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
   consent?: { purposes?: string[]; receipt?: string; jurisdiction?: string };
+  /** Only when `include` names `freshness` (PF-8). */
+  freshness?: ProfileFreshness;
   [k: string]: unknown;
 }
 
