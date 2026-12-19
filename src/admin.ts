@@ -1975,8 +1975,24 @@ export class Admin {
     /** One delivery with its attempts; the captured request and reply too when the caller holds data.export. */
     delivery: (id: string, deliveryId: string) =>
       this.request<Json>("GET", `/destinations/${enc(id)}/deliveries/${enc(deliveryId)}`),
+    /** Re-send past events: `{from, to}` and/or `status`, `eventIds`, `events`, `subject`; `dryRun: true` only counts. */
     replay: (id: string, body: Json = {}) =>
       this.request<Json>("POST", `/destinations/${enc(id)}/replay`, { body }),
+    /** The last 50 replays of a destination, newest first. */
+    replays: (id: string) => this.request<Json>("GET", `/destinations/${enc(id)}/replays`),
+    /** Progress of one replay, counted from the delivery log. */
+    replayStatus: (id: string, replayId: string) =>
+      this.request<Json>("GET", `/destinations/${enc(id)}/replays/${enc(replayId)}`),
+    /** Progress of a replay, sync or reconcile job. */
+    job: (id: string, jobId: string) =>
+      this.request<Json>("GET", `/destinations/${enc(id)}/jobs/${enc(jobId)}`),
+    /** Send the current members of every audience bound to the destination again (202 {jobs}). */
+    sync: (id: string) => this.request<Json>("POST", `/destinations/${enc(id)}/sync`, { body: {} }),
+    /** Send the current members of the audience one binding carries again (202 {jobId, total}). */
+    syncBinding: (id: string, bindingId: string) =>
+      this.request<Json>("POST", `/destinations/${enc(id)}/bindings/${enc(bindingId)}/sync`, {
+        body: {},
+      }),
   };
 
   /** Lifecycle journeys. */
