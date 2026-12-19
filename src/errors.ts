@@ -84,6 +84,7 @@ export class BivrothaError extends Error {
       limit?: unknown;
       burst?: unknown;
       retryAfterMs?: unknown;
+      routes?: unknown;
     } = {};
     try {
       const parsed: unknown = JSON.parse(text);
@@ -112,6 +113,12 @@ export class BivrothaError extends Error {
       return new InvalidCursorError(s, m, "invalid_cursor", ...rest);
     }
     if (code === "server_only") return new ServerOnlyError(...args);
+    if (code === "batch_not_atomic") {
+      const routes = Array.isArray(j.routes)
+        ? j.routes.filter((r): r is BatchRoute => !!r && typeof r.path === "string")
+        : [];
+      return new BatchNotAtomicError(...args, routes);
+    }
     if (res.status === 429 && code === "rate_limited") {
       const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
       return new RateLimitError(...args, {
@@ -190,6 +197,34 @@ export class InvalidCursorError extends BivrothaError {
 /** 403 server_only: a public key asked about a known user; call from the server with a secret key. */
 export class ServerOnlyError extends BivrothaError {
   override readonly name: string = "ServerOnlyError";
+}
+
+/** A request of a batch: `id` as the caller gave it. */
+export interface BatchRoute {
+  id?: string;
+  method: string;
+  path: string;
+}
+
+/**
+ * 409 batch_not_atomic: an `atomic` batch holds requests that write outside the database, which a
+ * rollback cannot undo. `routes` names them; nothing was changed.
+ */
+export class BatchNotAtomicError extends BivrothaError {
+  override readonly name: string = "BatchNotAtomicError";
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    retryable: boolean | undefined,
+    readonly routes: BatchRoute[] = [],
+  ) {
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable);
+  }
 }
 
 /** A body's `retryAfter`: a positive number of seconds, else undefined. */
