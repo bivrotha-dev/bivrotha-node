@@ -1917,6 +1917,36 @@ export interface RecommendedItem {
   updatedAt?: string;
 }
 
+/**
+ * Attributes of `recommendation_shown` (RC-82). `recId` is the recId of the recommend answer; the
+ * edge reads it as the vocabulary's `recommendation_id` (the snake_case names `recommendation_id`,
+ * `item_ids` and `viewed_item_ids` are accepted too). Send `itemIds` in the order shown.
+ * `viewedItemIds` is the part of the list that was at least half visible; a later
+ * `recommendation_shown` with the same `recId` and only `viewedItemIds` adds the ones that came
+ * into view afterwards.
+ */
+export interface RecommendationShownProps {
+  recId: string;
+  slot?: string;
+  strategy?: string;
+  variant?: string;
+  itemIds?: string[];
+  viewedItemIds?: string[];
+}
+
+/**
+ * Attributes of `recommendation_clicked` (RC-82). `position` is the 0-based rank of the item in
+ * the answer; when it is left out it is worked out from the shown list.
+ */
+export interface RecommendationClickedProps {
+  recId: string;
+  itemId: string;
+  slot?: string;
+  strategy?: string;
+  variant?: string;
+  position?: number;
+}
+
 export interface RecommendResponse {
   recId: string;
   slot?: string;
