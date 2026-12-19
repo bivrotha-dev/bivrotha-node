@@ -643,8 +643,15 @@ export interface ClientOptions extends InstrumentOptions {
    * kept contract is too (version_retired). The server's answer names its own date in `API-Version`.
    */
   apiVersion?: string;
-  /** Events per batch; reaching it flushes at once. Default 20. 1 sends each event on its own. */
+  /**
+   * Events per batch; reaching it flushes at once. Default 20; 1 sends each event on its own; up to
+   * 1000 (a server credential may send that many). Above 100 the client reads `limits()` once and
+   * keeps to `serverBatch.maxEvents` of the edge it talks to (100 when the edge does not say).
+   * A flush is also split so no request body passes `serverBatch.maxBodyBytes` (5 MiB).
+   */
   flushAt?: number;
+  /** Gzip a batch body over 1 KiB (`Content-Encoding: gzip`). Default true. */
+  compress?: boolean;
   /** Flush the queue at least this often. Default 5s. */
   flushIntervalMs?: number;
   /** Queue cap; beyond it new events are dropped and reported to onError. Default 1000. */
@@ -736,6 +743,47 @@ export function checkEvent(plan: TrackingPlan, event: string, props: Props): str
   return out;
 }
 
+/** Longest the flush loop waits for an empty rate-limit bucket to refill. */
+const MAX_RATE_PAUSE_MS = 5000;
+
+/** Most events one flush may send (what a server credential may put in a batch). */
+const MAX_FLUSH_AT = 1000;
+/** Events per batch every key may send; the limit of a public key. */
+const PUBLIC_BATCH = 100;
+/** Body size a server batch may have on the wire (serverBatch.maxBodyBytes) until the edge says otherwise. */
+const DEFAULT_BATCH_BYTES = 5 * 1024 * 1024;
+/** Batch bodies over this size are gzipped. */
+const GZIP_OVER_BYTES = 1024;
+
+/** The JSON text gzipped, or undefined when it is not over `over` bytes or this runtime cannot gzip. */
+async function gzipOver(text: string, over: number): Promise<ArrayBuffer | undefined> {
+  if (text.length <= over || typeof CompressionStream === "undefined") return undefined;
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+
+/**
+ * Splits items into parts whose JSON, as {"events":[...]}, stays within maxBytes (uncompressed, which
+ * also bounds the wire size). An item over the limit on its own is sent alone; the edge refuses it.
+ */
+export function splitByBytes<T>(items: T[], maxBytes: number): T[][] {
+  const parts: T[][] = [];
+  let part: T[] = [];
+  let size = 12; // {"events":[]}
+  for (const it of items) {
+    const n = new TextEncoder().encode(JSON.stringify(it)).length + 1;
+    if (part.length && size + n > maxBytes) {
+      parts.push(part);
+      part = [];
+      size = 12;
+    }
+    part.push(it);
+    size += n;
+  }
+  if (part.length) parts.push(part);
+  return parts;
+}
+
 /** Shared by a client and every withConsent/forRequest child: one queue, one token, one cache. */
 class Core {
   #base: string;
@@ -758,6 +806,7 @@ class Core {
   lastRateLimit: RateLimitInfo | undefined;
   /** The Bivrotha-Quota-* headers of the last edge answer that carried them. */
   lastQuota: QuotaInfo | undefined;
+  #pausedOn: RateLimitInfo | undefined;
 
   constructor(readonly o: ClientOptions) {
     if (o.maxRetries !== undefined)
@@ -770,7 +819,7 @@ class Core {
       maxMs: o.retry?.maxMs ?? 5000,
     };
     this.#ins = new Instrument(o, uuid7, "edge");
-    this.flushAt = Math.max(1, o.flushAt ?? 20);
+    this.flushAt = Math.min(Math.max(1, o.flushAt ?? 20), MAX_FLUSH_AT);
     this.validate =
       o.validate !== undefined ? o.validate : env("NODE_ENV") === "production" ? false : "warn";
     this.flags = new FlagStore({
@@ -985,7 +1034,16 @@ class Core {
             : { authorization: `Bearer ${await this.token()}` };
         headers["user-agent"] = `bivrotha-node/${SDK_VERSION}`;
         if (o.apiVersion) headers["api-version"] = o.apiVersion;
+        let payload: string | ArrayBuffer | undefined =
+          body !== undefined ? JSON.stringify(body) : undefined;
         if (body !== undefined) headers["content-type"] = "application/json";
+        if (payload !== undefined && path === ROUTES.batch && o.compress !== false) {
+          const gz = await gzipOver(payload, GZIP_OVER_BYTES);
+          if (gz) {
+            payload = gz;
+            headers["content-encoding"] = "gzip";
+          }
+        }
         if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
         // edge calls only: an absolute URL is the management API
         if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
@@ -1080,6 +1138,35 @@ class Core {
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
+  #limits: Promise<EdgeLimits> | undefined;
+  /**
+   * The edge's limits document (GET /v1/limits) with this client's own credential, read once per
+   * client and kept. A failed read is not kept, so the next call tries again.
+   */
+  limits(): Promise<EdgeLimits> {
+    this.#limits ??= this.send<EdgeLimits>("GET", ROUTES.limits).catch((e: unknown) => {
+      this.#limits = undefined;
+      throw e;
+    });
+    return this.#limits;
+  }
+
+  /** What one batch may hold: `flushAt` kept to the edge's serverBatch limits when it is above 100. */
+  async #batchCaps(): Promise<{ events: number; bytes: number }> {
+    let events = this.flushAt;
+    let bytes = DEFAULT_BATCH_BYTES;
+    if (events > PUBLIC_BATCH) {
+      try {
+        const sb = (await this.limits()).serverBatch;
+        events = Math.min(events, sb?.maxEvents ?? PUBLIC_BATCH);
+        bytes = sb?.maxBodyBytes ?? bytes;
+      } catch {
+        events = Math.min(events, PUBLIC_BATCH); // unknown: stay with what every key may send
+      }
+    }
+    return { events, bytes };
+  }
+
   /** Remote config, refreshed in the background; a missing document means no rules. */
   config(): RemoteConfig | undefined {
     const rc = this.o.remoteConfig ?? true;
@@ -1148,9 +1235,11 @@ class Core {
 
   /** Sends everything queued; resolves when every in-flight batch settled. Never rejects. */
   async flush(): Promise<void> {
-    while (this.#queue.length) {
-      const chunk = this.#queue.splice(0, this.flushAt);
-      const p = this.#sendChunk(chunk).finally(() => this.#inflight.delete(p));
+    const caps = this.#queue.length ? await this.#batchCaps() : undefined;
+    while (caps && this.#queue.length) {
+      await this.#pauseIfDrained();
+      const chunk = this.#queue.splice(0, caps.events);
+      const p = this.#sendChunk(chunk, caps.bytes).finally(() => this.#inflight.delete(p));
       this.#inflight.add(p);
     }
     if (this.#timer && !this.#queue.length) {
@@ -1160,7 +1249,19 @@ class Core {
     await Promise.all([...this.#inflight]);
   }
 
-  async #sendChunk(chunk: Envelope[]): Promise<void> {
+  /**
+   * When the last answer said the bucket is empty (RateLimit-Remaining 0), waits for it to refill
+   * before the next batch, at most MAX_RATE_PAUSE_MS, instead of sending into a 429. Each answer is
+   * waited on once.
+   */
+  async #pauseIfDrained(): Promise<void> {
+    const rl = this.lastRateLimit;
+    if (!rl || rl === this.#pausedOn || rl.remaining > 0 || rl.resetSeconds <= 0) return;
+    this.#pausedOn = rl;
+    await (this.o.sleep ?? defaultSleep)(Math.min(rl.resetSeconds * 1000, MAX_RATE_PAUSE_MS));
+  }
+
+  async #sendChunk(chunk: Envelope[], maxBytes = DEFAULT_BATCH_BYTES): Promise<void> {
     try {
       await this.configReady();
       const cfg = this.#config;
@@ -1171,7 +1272,9 @@ class Core {
       if (items.length === 1 && this.flushAt === 1) {
         await this.send("POST", ROUTES.events, items[0], items[0]?.eventId);
       } else {
-        await this.send("POST", ROUTES.batch, { events: items }, uuid());
+        // one request per part: a batch never passes the edge's body limit
+        for (const part of splitByBytes(items, maxBytes))
+          await this.send("POST", ROUTES.batch, { events: part }, uuid());
       }
     } catch (e) {
       this.report(e, { op: "flush", events: chunk.length });
@@ -1436,6 +1539,49 @@ export interface WhoamiQuota {
   blocked: boolean;
   /** RFC 3339 time the block began; null when not blocked. */
   since: string | null;
+}
+
+/** What GET /v1/limits answers (the keys the SDK reads; the document has more, see GET /v1/limits). */
+export interface EdgeLimits {
+  maxBodyBytes: number;
+  maxBatchEvents: number;
+  maxStringChars: number;
+  /** The buckets a request is taken from and who each applies to. */
+  rate?: {
+    unit: "requests";
+    costPerRequest: string;
+    scopes: {
+      scope: string;
+      keyedBy: string;
+      perSecond: number;
+      burst: number;
+      appliesTo: ("browser" | "server")[];
+    }[];
+  };
+  /** What a server credential may send in one /v1/batch. */
+  serverBatch?: { maxEvents: number; maxBodyBytes: number; maxInflatedBytes: number };
+  import?: Record<string, number | null>;
+  lookalike?: Record<string, number | null>;
+  /** Length and count limits of ids and keys; null = no cap of its own. */
+  ids?: Record<string, number | null>;
+  /** Present when the request carried a credential. */
+  credential?: {
+    type: "public_key" | "secret" | "bearer" | "source";
+    keyId: string | null;
+    scopes: string[];
+    source: string | null;
+    testMode: boolean;
+    propertyId: string;
+    environment: "dev" | "prod";
+    policy: {
+      version: number;
+      schemaMode: string;
+      piiMode: string;
+      oversize: "reject" | "truncate";
+    };
+    rate: { scope: string; limit: number; remaining: number; resetSeconds: number }[];
+  };
+  [k: string]: unknown;
 }
 
 /** What GET /v1/whoami answers. */
@@ -3214,6 +3360,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       yield* page.events;
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
+  }
+
+  /**
+   * Every limit the edge enforces (GET /v1/limits) and, because the request carries this client's
+   * credential, `credential`: its scopes, mode, event policy (`oversize`) and how much of each rate
+   * bucket is left. Read once and kept for the life of the client; a wrong key rejects with a 401.
+   * Reading takes nothing from a bucket. A `flushAt` above 100 is kept to `serverBatch.maxEvents`.
+   */
+  limits(): Promise<EdgeLimits> {
+    return this.#c.limits();
   }
 
   /**
