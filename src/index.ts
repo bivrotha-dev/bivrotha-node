@@ -24,6 +24,9 @@ import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purp
 import { REGIONS, ROUTES } from "./routes.gen.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
 
+/** POST /v1/subscriptions (IN-21). */
+const SUBSCRIPTIONS_ROUTE = "/v1/subscriptions";
+
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 /** The answer to `consent.set` (CS-23). */
 export interface ConsentSetResult {
@@ -1672,6 +1675,29 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         ROUTES.preferenceHistory.replace("{subject}", encodeURIComponent(subject)) +
           `?limit=${limit}`,
       ),
+  };
+
+  /**
+   * Whether email, SMS or push may still be used to message a person (IN-21, server only). `set`
+   * stores the state on every id of the person; messaging destinations skip a channel that is not
+   * `subscribed` (delivery reason `channel_unsubscribed` or `channel_bounced`), and every other
+   * destination still gets the event. No grant is needed: stopping messages is always allowed.
+   */
+  readonly subscriptions = {
+    set: (
+      subject: string,
+      channel: "email" | "sms" | "push",
+      state: "subscribed" | "unsubscribed" | "bounced",
+      opts: { reason?: string } = {},
+    ): Promise<{ subject: string; channel: string; state: string; updatedAt: string } | null> =>
+      this.#c.o.disabled
+        ? Promise.resolve(null)
+        : this.#c.send("POST", SUBSCRIPTIONS_ROUTE, {
+            subject,
+            channel,
+            state,
+            ...(opts.reason ? { reason: opts.reason } : {}),
+          }),
   };
 
   /**
