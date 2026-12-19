@@ -14,6 +14,12 @@ const read = (k: string): string | undefined => {
 export const ENV_NAMES = ["API_KEY", "PROPERTY_ID", "EDGE_URL", "API_URL", "TOKEN", "ORG"] as const;
 export type EnvName = (typeof ENV_NAMES)[number];
 
+/** BIVROTHA_TEST=1 (or `true`) puts every client and command in test mode (the `test` option). */
+export function envTest(): boolean {
+  const v = read("BIVROTHA_TEST");
+  return v === "1" || v?.toLowerCase() === "true";
+}
+
 export function envDefault(name: EnvName): string | undefined {
   // An empty variable counts as unset.
   const legacy = name === "TOKEN" ? read("NET_API_TOKEN") : undefined;
