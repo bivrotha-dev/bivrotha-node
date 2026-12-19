@@ -1191,14 +1191,18 @@ export interface WebhookEvents {
   /** A profile's interest in a topic crossed a threshold. */
   interest_crossed: {
     /** id of the change row */
-    change_id: string | number;
-    subject_ref: string;
+    id: string | number;
+    subject: string;
     kind: "interest_crossed";
     detail: {
       [key: string]: unknown;
     };
-    /** ISO 8601 time of the change */
+    /** UTC time of the change, to the second, ending in Z */
     at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
     [key: string]: unknown;
   };
   /** A journey was deleted. */
@@ -1704,17 +1708,21 @@ export interface WebhookEvents {
     };
     createdAt: string;
   };
-  /** A person changed a preference. */
+  /** A stored preference value changed: set, changed or cleared by a person, a server or an import. */
   preference_changed: {
     /** id of the change row */
-    change_id: string | number;
-    subject_ref: string;
+    id: string | number;
+    subject: string;
     kind: "preference_changed";
     detail: {
       [key: string]: unknown;
     };
-    /** ISO 8601 time of the change */
+    /** UTC time of the change, to the second, ending in Z */
     at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
     [key: string]: unknown;
   };
   /** A property was archived. */
@@ -1981,14 +1989,18 @@ export interface WebhookEvents {
   /** A profile's score moved into another band. */
   score_moved: {
     /** id of the change row */
-    change_id: string | number;
-    subject_ref: string;
+    id: string | number;
+    subject: string;
     kind: "score_moved";
     detail: {
       [key: string]: unknown;
     };
-    /** ISO 8601 time of the change */
+    /** UTC time of the change, to the second, ending in Z */
     at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
     [key: string]: unknown;
   };
   /** A property's remote SDK configuration was saved. */
@@ -3209,15 +3221,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     },
   },
   interest_crossed: {
-    change_id: 48213,
-    subject_ref: "u_8f3a1c",
+    id: 48213,
+    subject: "u_8f3a1c",
     kind: "interest_crossed",
     detail: {
-      topic: "running_shoes",
+      node: "running_shoes",
       score: 0.82,
-      direction: "up",
+      threshold: 0.7,
     },
-    at: "2026-12-19T12:00:00.000Z",
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
   },
   "journey.delete": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
@@ -3530,14 +3544,26 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   preference_changed: {
-    change_id: 48213,
-    subject_ref: "u_8f3a1c",
+    id: 48213,
+    subject: "u_8f3a1c",
     kind: "preference_changed",
     detail: {
-      preference: "newsletter",
-      value: false,
+      key: "size",
+      before: [
+        "M",
+      ],
+      after: [
+        "L",
+      ],
+      source: "stated",
+      actor: "svc:sync",
+      value: [
+        "L",
+      ],
     },
-    at: "2026-12-19T12:00:00.000Z",
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
   },
   "property.archive": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
@@ -3706,15 +3732,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   score_moved: {
-    change_id: 48213,
-    subject_ref: "u_8f3a1c",
+    id: 48213,
+    subject: "u_8f3a1c",
     kind: "score_moved",
     detail: {
-      score: "churn_risk",
-      from: "low",
-      to: "high",
+      model: "churn_risk",
+      score: 0.81,
+      previous: 0.42,
     },
-    at: "2026-12-19T12:00:00.000Z",
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
   },
   "sdk_config.save": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",

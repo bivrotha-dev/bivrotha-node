@@ -37,6 +37,37 @@ export interface AdminOptions {
   timeoutMs?: number;
 }
 
+/** One row of a bulk preference write (PF-77). */
+export interface PreferenceBatchRow {
+  subject: string;
+  /** key -> value; null clears the key. 1..50 keys. */
+  values: Record<string, unknown>;
+  source?: "stated" | "inferred" | "network";
+  confidence?: number;
+  /** The value's original time: not in the future, not before 2000. A newer stored value is kept. */
+  setAt?: string | Date;
+  /** Who or what set the values; default the calling member. */
+  actor?: string;
+}
+export interface PreferenceBatchResult {
+  index: number;
+  subject: string;
+  status: "ok" | "error";
+  changed: number;
+  skipped: { key: string; reason: "unchanged" | "newer_value" }[];
+  error?: {
+    code: "invalid_preferences" | "invalid_subject" | "invalid_set_at" | "invalid_source";
+    message: string;
+    fields: { path: string; rule: string }[];
+  };
+}
+export interface PreferenceBatchResponse {
+  results: PreferenceBatchResult[];
+  written: number;
+  failed: number;
+  ok: boolean;
+}
+
 export type Environment = "dev" | "staging" | "prod";
 export type SharingMode = "private" | "network" | "collab";
 
@@ -481,6 +512,26 @@ export class Admin {
     revert: (kind: string, name: string, version: number, o: RevertOptions = {}) =>
       this.request<Reverted>("POST", `/versions/${enc(kind)}/${enc(name)}/${version}/revert`, {
         headers: revertHeaders(o),
+      }),
+  };
+
+  /** Stored preferences written in bulk (PF-77). */
+  readonly preferences = {
+    /**
+     * Writes preferences for up to 1000 people in one call (PUT /profiles/preferences/batch). One
+     * bad row never stops the others: every row has its own result, and `ok` is false when any
+     * failed. A row's `setAt` is the value's original time; a stored value newer than it is kept
+     * (`skipped` reason `newer_value`).
+     */
+    setBatch: (rows: PreferenceBatchRow[], o: { property?: string } = {}) =>
+      this.request<PreferenceBatchResponse>("PUT", "/profiles/preferences/batch", {
+        query: { property: o.property },
+        body: {
+          rows: rows.map((r) => ({
+            ...r,
+            ...(r.setAt instanceof Date ? { setAt: r.setAt.toISOString() } : {}),
+          })),
+        },
       }),
   };
 

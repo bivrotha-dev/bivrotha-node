@@ -217,3 +217,20 @@ it("aspect map version and change feed", async () => {
   for await (const c of a.aspects.allChanges({ since: 2 })) seen.push(c);
   expect(seen).toEqual([{ key: "a.x" }]);
 });
+
+it("preferences.setBatch PUTs the rows with Date times as ISO strings (PF-77)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ results: [], written: 1, failed: 0, ok: true }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  const r = await a.preferences.setBatch(
+    [{ subject: "account:1", values: { size: ["M"] }, setAt: new Date("2025-03-01T10:00:00Z") }],
+    { property: "p1" },
+  );
+  expect(r.ok).toBe(true);
+  expect(String(f.mock.calls[0]?.[0])).toBe(
+    "https://app/api/v1/profiles/preferences/batch?orgId=o1&property=p1",
+  );
+  expect(f.mock.calls[0]?.[1]?.method).toBe("PUT");
+  expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
+    rows: [{ subject: "account:1", values: { size: ["M"] }, setAt: "2025-03-01T10:00:00.000Z" }],
+  });
+});
