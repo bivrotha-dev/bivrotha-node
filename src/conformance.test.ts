@@ -243,6 +243,10 @@ describe("shared conformance suite: management", () => {
             return admin.billing.get();
           case "vocabulary.install":
             return admin.vocabulary.install(a as { version?: string; merge?: boolean });
+          case "tombstone.get":
+            return admin.getTombstone(String(a.subject));
+          case "tombstone.lift":
+            return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
           default:
             throw new Error(`unknown op ${op}`);
         }

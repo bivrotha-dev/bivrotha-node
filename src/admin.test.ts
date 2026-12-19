@@ -122,3 +122,16 @@ it("exposes billing: plan and usage, invoices, plan change", async () => {
   ]);
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ plan: "growth" });
 });
+
+it("reads and lifts a tombstone by subject, sending the reason as the body", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ subject: "u 1", tombstoned: true, active: false }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.getTombstone("u 1");
+  const lifted = await a.liftTombstone("u 1", { reason: "signed up again" });
+  expect(f.mock.calls.map(([u, i]) => `${i?.method} ${String(u)}`)).toEqual([
+    "GET https://app/api/v1/consent/tombstones?orgId=o1&subject=u+1",
+    "DELETE https://app/api/v1/consent/tombstones?orgId=o1&subject=u+1",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({ reason: "signed up again" });
+  expect(lifted.active).toBe(false);
+});
