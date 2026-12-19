@@ -4,6 +4,9 @@
 
 ### Added
 
+- `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
+  memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
+  events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.
 - Version guidance: after the remote config loads the SDK compares its version with `sdkVersions["bivrotha-node"]` and logs one `sdk_below_min_supported` warning or one `sdk_update_recommended` line per process (`logger.warn` / `logger.info`, else the console); sending is never stopped. `bv.sdkStatus()` returns `{ name, version, status, minSupported, recommended }`. `RemoteConfig.sdkVersions`; type `SdkStatus`; `Logger.info`.
 - Limits (OP-59, OP-62): `Admin.limits.get(orgId)` (the rate limits the org is held to, its plan's or an operator's override, and every resource-count limit with current use), `Admin.limits.requestIncrease` and `Admin.limits.increaseRequests`; a create past a plan's limit throws `PlanLimitReachedError` (`402 plan_limit_reached`: `resource`, `limit`, `used`, `plan`, `upgradeUrl`). New types `OrgLimits` and `LimitIncreaseRequest`.
 - Flags level 3: `FlagUser.groups` (`{ store: "s_9" }`) for `bucket_by: "group:<kind>"` (a person without a group of the kind gets the default and no exposure; the `$exposure` event carries `group_kind` and `group_id`; `flags.resolve` fills the groups from the profile), the operators `semver_gte`, `semver_lt`, `semver_eq`, `before` and `after`, and `min_sdk`: a flag above `FLAGS_SDK_LEVEL` (3) serves its default and is reported once through `onError`. `parseSemver` is exported.
