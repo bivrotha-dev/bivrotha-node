@@ -57,6 +57,12 @@ export interface Decision {
   value?: unknown;
   /** True only for a random assignment: one `$exposure` event is due. */
   exposure: boolean;
+  /**
+   * What decided (AJ-71): the matched rule's `id` (`rule_<n>` for a rule saved without one, n
+   * counting from 0) or `fallthrough`; absent when the default was served before any rule applied.
+   * Sent in `$exposure` as `rule_id`.
+   */
+  rule_id?: string;
   /** The flag key and why this variant was served (set by the client's flagDecision). */
   key?: string;
   reason?:
@@ -225,10 +231,11 @@ export function bucketIdOf(flag: Flag, ctx: EvalContext): string | undefined {
 
 /** Pure local evaluation of ruleset v2; mirrors the engine so server and SDK agree. */
 export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
-  const decide = (variant: string, exposure: boolean): Decision => ({
+  const decide = (variant: string, exposure: boolean, rule_id?: string): Decision => ({
     variant,
     value: variantValue(flag, variant),
     exposure,
+    ...(rule_id !== undefined && { rule_id }),
   });
   const def = decide(flag.default_variant, false);
   const total = flag.variants.reduce((s, v) => s + v.weight, 0);
@@ -244,22 +251,26 @@ export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
     const end = flag.end_at ? Date.parse(flag.end_at) : Number.NaN;
     if (ctx.now < start || ctx.now >= end) return def; // NaN compares false: no bound
   }
-  const split = (pct: number): Decision => {
+  const split = (pct: number, rule: string): Decision => {
     if (!hashId || bucket("rollout", flag.key, hashId) * 100 >= Math.min(100, Math.max(0, pct)))
       return def;
     let at = bucket("variant", flag.key, hashId) * total;
     for (const v of flag.variants) {
-      if (at < v.weight) return decide(v.key, true);
+      if (at < v.weight) return decide(v.key, true, rule);
       at -= v.weight;
     }
     return def;
   };
-  for (const r of flag.rules ?? []) {
-    if ((r.conditions ?? []).every((c) => matches(c, ctx)))
-      return r.variant !== undefined ? decide(r.variant, false) : split(r.rollout_pct ?? 100);
+  for (const [i, r] of (flag.rules ?? []).entries()) {
+    if ((r.conditions ?? []).every((c) => matches(c, ctx))) {
+      const id = r.id ?? `rule_${i}`;
+      return r.variant !== undefined
+        ? decide(r.variant, false, id)
+        : split(r.rollout_pct ?? 100, id);
+    }
   }
   if (flag.audience && !(ctx.segments ?? []).includes(flag.audience)) return def;
-  return split(flag.rollout_pct ?? 100);
+  return split(flag.rollout_pct ?? 100, "fallthrough");
 }
 
 /**
@@ -375,7 +386,12 @@ export interface LocalFlagsOptions {
   pollMs?: number;
   /** Overrides the property environment served in the document. */
   environment?: string;
-  /** Send one `$exposure` event per subject and flag on random assignment (default true). */
+  /**
+   * Send the `$exposure` event of a random assignment (default true), once per flag, variant and
+   * bucket id for the life of this object (at most 50 000 keys are remembered). `false` turns
+   * exposure events off entirely, including `exposed()`; to control single calls pass
+   * `{ exposure: false }` and call `exposed(key, user)` where the variant is shown.
+   */
   exposures?: boolean;
   /**
    * The subject lookup behind `resolve(user)` (AJ-69): answers are cached `ttlMs` (default 60 000)
@@ -393,13 +409,18 @@ export interface FlagsTransport {
   fetch: typeof fetch;
   sleep(ms: number): Promise<void>;
   consented(purpose: string, user: FlagUser): boolean;
-  /** `attributes` are extra `$exposure` attributes: `group_kind` and `group_id` for a group flag. */
   exposure(
     flag: string,
     variant: string,
     user: FlagUser,
-    attributes?: Record<string, string>,
+    /** `rule_id` and, for a group-bucketed flag, `group_kind` and `group_id` (AJ-71). */
+    extra?: Record<string, string>,
   ): Promise<unknown>;
+}
+
+/** Per call: `exposure: false` reads a decision without recording that the person saw it. */
+export interface FlagCall {
+  exposure?: boolean;
 }
 
 const EXPOSURE_MEMORY = 50_000;
@@ -502,11 +523,33 @@ export class LocalFlags {
     }
   }
 
-  /** Evaluates `key` locally. Unknown flag: `fallback`; no consent: the flag's default variant. */
-  evaluate(key: string, user: FlagUser, fallback = "control"): Decision {
+  /**
+   * Evaluates `key` locally. Unknown flag: `fallback`; no consent: the flag's default variant. A
+   * random assignment sends its `$exposure` unless the call or the object says `exposure: false`.
+   */
+  evaluate(key: string, user: FlagUser, fallback = "control", o: FlagCall = {}): Decision {
     const flag = this.#flags.get(key);
-    const subject = user.bucketId ?? user.accountId ?? user.anonymousId;
     if (!flag) return { variant: fallback, value: fallback, exposure: false };
+    const d = this.#decide(flag, user);
+    if (o.exposure !== false) this.#expose(flag, d, user);
+    return d;
+  }
+
+  /**
+   * Records the exposure of `key` now (AJ-71): the person has just been shown the variant. Pair it
+   * with `variant(key, user, fallback, { exposure: false })` or `all(user)` read earlier.
+   * Re-evaluates locally and, when the decision is a random assignment, sends one `$exposure` with
+   * the same once-per-flag-variant-and-bucket-id rule, consent checks and options as `variant()`.
+   * Returns true when an event was sent now.
+   */
+  exposed(key: string, user: FlagUser): boolean {
+    const flag = this.#flags.get(key);
+    if (!flag) return false;
+    return this.#expose(flag, this.#decide(flag, user), user);
+  }
+
+  #decide(flag: Flag, user: FlagUser): Decision {
+    const subject = user.bucketId ?? user.accountId ?? user.anonymousId;
     const d = evaluateWith(flag, {
       subject,
       // a `necessary` flag is served without it (AJ-67)
@@ -519,29 +562,12 @@ export class LocalFlags {
       environment: this.#o.environment ?? this.#env,
       now: Date.now(),
     });
-    if ((flag.min_sdk ?? 0) > FLAGS_SDK_LEVEL && !this.#warned.has(key)) {
-      this.#warned.add(key);
+    if ((flag.min_sdk ?? 0) > FLAGS_SDK_LEVEL && !this.#warned.has(flag.key)) {
+      this.#warned.add(flag.key);
       this.#o.onError?.(
         new Error(
-          `flag "${key}" needs flags SDK level ${flag.min_sdk} and this SDK is level ${FLAGS_SDK_LEVEL}: serving its default variant; update the SDK`,
+          `flag "${flag.key}" needs flags SDK level ${flag.min_sdk} and this SDK is level ${FLAGS_SDK_LEVEL}: serving its default variant; update the SDK`,
         ),
-      );
-    }
-    // the exposure is analytics data: it needs that purpose, whatever the flag's own
-    if (
-      d.exposure &&
-      subject &&
-      this.#o.exposures !== false &&
-      this.#t.consented("analytics", user)
-    ) {
-      const kind = flag.bucket_by?.startsWith("group:") ? flag.bucket_by.slice(6) : undefined;
-      const groupId = kind ? user.groups?.[kind] : undefined;
-      this.#expose(
-        key,
-        d.variant,
-        groupId ?? subject,
-        user,
-        kind && groupId ? { group_kind: kind, group_id: groupId } : undefined,
       );
     }
     return d;
@@ -606,28 +632,42 @@ export class LocalFlags {
     }
   }
 
-  /** `bucketId`: the id the decision was hashed on (the subject, or the group id of a group flag). */
-  #expose(
-    key: string,
-    variant: string,
-    bucketId: string,
-    user: FlagUser,
-    attributes?: Record<string, string>,
-  ) {
-    const id = `${key}\u0000${variant}\u0000${bucketId}`;
-    if (this.#seen.has(id)) return;
+  /** Sends a random assignment's exposure once per flag, variant and bucket id; true when sent. */
+  #expose(flag: Flag, d: Decision, user: FlagUser): boolean {
+    const subject = user.bucketId ?? user.accountId ?? user.anonymousId;
+    // the exposure is analytics data: it needs that purpose, whatever the flag's own
+    if (
+      !d.exposure ||
+      !subject ||
+      this.#o.exposures === false ||
+      !this.#t.consented("analytics", user)
+    )
+      return false;
+    const by = flag.bucket_by ?? "subject";
+    // a group flag is hashed on the person's group id of that kind, never on the subject (AJ-70)
+    const bucketId =
+      by === "subject"
+        ? subject
+        : by.startsWith("group:")
+          ? user.groups?.[by.slice(6)]
+          : user.bucketId || user.firstSeenId || subject;
+    if (!bucketId) return false;
+    const id = `${flag.key}\u0000${d.variant}\u0000${bucketId}`;
+    if (this.#seen.has(id)) return false;
     this.#seen.set(id, true);
     // Bounded memory: forget the oldest; at worst one duplicate exposure, which readouts dedupe.
     const oldest = this.#seen.keys().next().value;
     if (this.#seen.size > EXPOSURE_MEMORY && oldest !== undefined) this.#seen.delete(oldest);
-    const sent = attributes
-      ? this.#t.exposure(key, variant, user, attributes)
-      : this.#t.exposure(key, variant, user);
-    sent.catch((e) => this.#o.onError?.(e));
+    const extra: Record<string, string> = {
+      ...(d.rule_id !== undefined && { rule_id: d.rule_id }),
+      ...(by.startsWith("group:") && { group_kind: by.slice(6), group_id: bucketId }),
+    };
+    this.#t.exposure(flag.key, d.variant, user, extra).catch((e) => this.#o.onError?.(e));
+    return true;
   }
 
-  variant(key: string, user: FlagUser, fallback = "control"): string {
-    return this.evaluate(key, user, fallback).variant;
+  variant(key: string, user: FlagUser, fallback = "control", o: FlagCall = {}): string {
+    return this.evaluate(key, user, fallback, o).variant;
   }
 
   /**
@@ -640,9 +680,9 @@ export class LocalFlags {
   }
 
   /** Typed value (FLG-5); `fallback` when unknown, not consented or of another type. */
-  value<T>(key: string, fallback: T, user: FlagUser): T {
+  value<T>(key: string, fallback: T, user: FlagUser, o: FlagCall = {}): T {
     if (!this.#flags.has(key)) return fallback;
-    const v = this.evaluate(key, user).value;
+    const v = this.evaluate(key, user, "control", o).value;
     if (v === undefined || v === null) return fallback;
     const same =
       fallback === null || fallback === undefined
@@ -653,9 +693,16 @@ export class LocalFlags {
     return same ? (v as T) : fallback;
   }
 
-  /** Every flag's decision for one user (e.g. to bootstrap a page). Records exposures. */
-  all(user: FlagUser): Record<string, Decision> {
-    return Object.fromEntries([...this.#flags.keys()].map((k) => [k, this.evaluate(k, user)]));
+  /**
+   * Every flag's decision for one user (e.g. to bootstrap a page). Records no exposures, since
+   * nothing was shown yet: call `exposed(key, user)` as each variant is rendered, or pass
+   * `{ exposure: true }` to send them all now (the behaviour before AJ-71).
+   */
+  all(user: FlagUser, o: FlagCall = {}): Record<string, Decision> {
+    const exposure = o.exposure ?? false;
+    return Object.fromEntries(
+      [...this.#flags.keys()].map((k) => [k, this.evaluate(k, user, "control", { exposure })]),
+    );
   }
 
   /** The current ruleset (read-only copy). */

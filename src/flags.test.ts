@@ -23,6 +23,8 @@ const flag: Flag = {
     { key: "b", weight: 50 },
   ],
 };
+// the shared vectors predate `rule_id` (AJ-71); they pin variant, value and exposure
+const withoutRule = ({ rule_id: _r, ...d }: Decision): Decision => d;
 const doc = (flags: Flag[]) => ({ version: 2, environment: "prod", flags });
 const json = (b: unknown, etag = '"e1"') =>
   new Response(JSON.stringify(b), { status: 200, headers: { etag } });
@@ -43,6 +45,7 @@ describe("evaluator parity", () => {
       variant: "b",
       value: "b",
       exposure: false,
+      rule_id: "rule_0",
     });
     expect(evaluateWith(f, { ...ctx, traits: { age: 18 } }).exposure).toBe(true);
     expect(evaluateWith(f, ctx).exposure).toBe(false);
@@ -340,11 +343,64 @@ describe("client flags: purpose and bucket id", () => {
     expect(await bare.flags("u1")).toEqual({ release: "new" });
     const d = await bare.flagDecision("release", undefined);
     expect(d).toMatchObject({ variant: "control", reason: "default" }); // no id: a split needs one
+    // flags(subject) reads without exposures; flagExposed records u1's as it is shown (AJ-71)
+    expect(await t.tracked("$exposure")).toHaveLength(1); // id1
+    expect(await bare.flagExposed("release", "u1")).toBe(true);
     expect(await t.tracked("$exposure")).toHaveLength(2); // id1 and u1
     // without analytics either: served, but no exposure
     expect(await t.client.withConsent([]).flag("release", "u2")).toBe("new");
     expect(await t.tracked("$exposure")).toHaveLength(2);
     await t.client.shutdown();
+  });
+});
+
+describe("exposure rules (AJ-71)", () => {
+  it("all() queues nothing, exposed() queues one with the rule id, a second call none", async () => {
+    const t = createTestClient({ flags: { pollMs: 0 } });
+    t.edge.flags = [{ ...flag, key: "checkout_v2", variants: [{ key: "new", weight: 1 }] }];
+    expect(await t.client.flags("u1")).toEqual({ checkout_v2: "new" });
+    expect(await t.client.flag("checkout_v2", "u1", { exposure: false })).toBe("new");
+    expect(await t.client.flagValue("checkout_v2", "u1", "x", { exposure: false })).toBe("new");
+    await t.client.flush();
+    expect(await t.tracked("$exposure")).toHaveLength(0);
+    expect(await t.client.flagExposed("checkout_v2", "u1")).toBe(true);
+    expect(await t.client.flagExposed("checkout_v2", "u1")).toBe(false);
+    expect(await t.client.flagExposed("missing", "u1")).toBe(false);
+    await t.client.flush();
+    const sent = await t.tracked("$exposure");
+    expect(sent).toHaveLength(1);
+    expect(JSON.stringify(sent[0])).toContain('"rule_id":"fallthrough"');
+    // flags(user, { exposure: true }) keeps the old behaviour for callers that rely on it
+    expect(await t.client.flags("u2", { exposure: true })).toEqual({ checkout_v2: "new" });
+    expect(await t.tracked("$exposure")).toHaveLength(2);
+    await t.client.shutdown();
+  });
+
+  it("LocalFlags: all() queues nothing, exposed() sends once, per-call exposure:false", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(doc([flag])));
+    const t = {
+      baseUrl: "https://e",
+      headers: {},
+      fetch: f,
+      sleep: async () => {},
+      consented: () => true,
+      exposure: vi.fn(async () => true),
+    };
+    const lf = new LocalFlags(t, { mode: "manual" });
+    await lf.ready();
+    const user = { accountId: "acct-1" };
+    const v = lf.all(user).checkout?.variant;
+    lf.variant("checkout", user, "control", { exposure: false });
+    lf.value("checkout", "x", user, { exposure: false });
+    expect(t.exposure).not.toHaveBeenCalled();
+    expect(lf.exposed("checkout", user)).toBe(true);
+    expect(lf.exposed("checkout", user)).toBe(false);
+    expect(lf.exposed("missing", user)).toBe(false);
+    expect(t.exposure).toHaveBeenCalledTimes(1);
+    expect(t.exposure).toHaveBeenCalledWith("checkout", v, user, { rule_id: "fallthrough" });
+    // all(user, { exposure: true }) sends them all now, still once
+    lf.all(user, { exposure: true });
+    expect(t.exposure).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -374,12 +430,12 @@ describe("shared v2 vectors (sdk/flags-v2-vectors.json)", () => {
   });
   it.each(v.cases)("$name", (c) => {
     const f = v.flags.find((x) => x.key === c.flag) as Flag;
-    expect(evaluateWith(f, c.ctx)).toEqual(c.expect);
+    expect(withoutRule(evaluateWith(f, c.ctx))).toEqual(c.expect);
   });
   // v3: purpose, bucket_by with bucket_id, preference.<key>
   const v3 = (vectors as unknown as { v3: { flags: Flag[]; cases: typeof v.cases } }).v3;
   it.each(v3.cases)("v3: $name", (c) => {
     const f = v3.flags.find((x) => x.key === c.flag) as Flag;
-    expect(evaluateWith(f, c.ctx)).toEqual(c.expect);
+    expect(withoutRule(evaluateWith(f, c.ctx))).toEqual(c.expect);
   });
 });
