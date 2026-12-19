@@ -95,6 +95,7 @@ export {
   verifyDsrEvidence,
 } from "./evidence.js";
 export { eventIdFrom } from "./event-id.js";
+export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
