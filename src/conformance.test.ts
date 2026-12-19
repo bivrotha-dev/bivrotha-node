@@ -2,6 +2,7 @@
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
 import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
+import { checkServerCase, type Recorded, type ServerCase } from "../../conformance-kit/src/compare";
 import { Admin } from "./admin.js";
 import {
   Bivrotha,
@@ -12,48 +13,33 @@ import {
   ServerOnlyError,
 } from "./index.js";
 
-type Call =
-  | {
-      op: "track";
-      event: string;
-      props: Record<string, unknown>;
-      subject: Record<string, string>;
-      purpose: string;
-    }
-  | { op: "batch"; events: { event: string; purpose: string }[] }
-  | { op: "identify"; accountId: string; contact: { email?: string; phone?: string } };
-
-interface Case {
-  name: string;
-  consent: string[] | null;
-  responses: number[];
-  calls: Call[];
-  requests: number;
-  path?: string;
-  uuidv7?: boolean;
-  body?: Record<string, unknown>;
-  sameIdempotencyKey?: boolean;
-  errorStatus?: number;
-  batchEvents?: string[];
-}
-
-const cases = (whole.server as unknown as { cases: Case[] }).cases;
-const V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+// The comparison of the recorded requests with each case is the conformance kit's (one implementation
+// for this test and for `bivrotha-conformance run`); the public mirror imports @bivrotha/conformance.
+const cases = (whole.server as unknown as { cases: ServerCase[] }).cases;
 
 describe("shared conformance suite", () => {
   for (const c of cases) {
     it(c.name, async () => {
-      const seen: { path: string; body: Record<string, unknown>; idem?: string | undefined }[] = [];
+      const seen: Recorded[] = [];
       const statuses = [...c.responses];
       const errors: unknown[] = [];
       const f: typeof fetch = async (u, init) => {
-        const h = (init?.headers ?? {}) as Record<string, string>;
+        const url = new URL(String(u));
+        const status = statuses.shift() ?? 200;
         seen.push({
-          path: new URL(String(u)).pathname,
-          body: JSON.parse(String(init?.body ?? "{}")),
-          idem: h["idempotency-key"],
+          method: String(init?.method ?? "GET"),
+          path: url.pathname,
+          search: url.search,
+          headers: Object.fromEntries(
+            Object.entries((init?.headers ?? {}) as Record<string, string>).map(([k, v]) => [
+              k.toLowerCase(),
+              v,
+            ]),
+          ),
+          body: JSON.parse(String(init?.body ?? "null")),
+          status,
         });
-        return new Response("{}", { status: statuses.shift() ?? 200 });
+        return new Response("{}", { status });
       };
       const bv = new Bivrotha({
         baseUrl: "https://e",
@@ -80,22 +66,13 @@ describe("shared conformance suite", () => {
       }
       await bv.flush();
 
-      expect(seen).toHaveLength(c.requests);
-      if (c.path) expect(seen[0]?.path).toBe(c.path);
-      if (c.uuidv7) expect(String(seen[0]?.body.eventId)).toMatch(V7);
-      if (c.body) expect(seen[0]?.body).toMatchObject(c.body);
-      if (c.sameIdempotencyKey) {
-        expect(seen[0]?.idem).toBeTruthy();
-        expect(new Set(seen.map((s) => s.idem)).size).toBe(1);
-      }
-      if (c.errorStatus) {
-        expect(errors[0]).toBeInstanceOf(BivrothaError);
-        expect((errors[0] as BivrothaError).status).toBe(c.errorStatus);
-      }
-      if (c.batchEvents) {
-        const events = (seen[0]?.body.events ?? []) as { eventName: string }[];
-        expect(events.map((e) => e.eventName)).toEqual(c.batchEvents);
-      }
+      expect(
+        checkServerCase(c, {
+          requests: seen,
+          errors: errors.map((e) => ({ status: (e as BivrothaError).status })),
+        }),
+      ).toEqual([]);
+      if (c.errorStatus) expect(errors[0]).toBeInstanceOf(BivrothaError);
     });
   }
 });
