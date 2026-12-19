@@ -452,6 +452,14 @@ export class Admin {
       this.request<Json>("POST", `/destinations/${enc(id)}/test`, { body }),
     deliveries: (id: string, query: Query = {}) =>
       this.request<Json>("GET", `/destinations/${enc(id)}/deliveries`, { query }),
+    /** Per UTC day counts, reason codes, p50 and p95 and the queue lag of the delivery log (1..90 days, default 7). */
+    stats: (id: string, days?: number) =>
+      this.request<Json>("GET", `/destinations/${enc(id)}/stats`, {
+        query: days === undefined ? {} : { days },
+      }),
+    /** One delivery with its attempts; the captured request and reply too when the caller holds data.export. */
+    delivery: (id: string, deliveryId: string) =>
+      this.request<Json>("GET", `/destinations/${enc(id)}/deliveries/${enc(deliveryId)}`),
     replay: (id: string, body: Json = {}) =>
       this.request<Json>("POST", `/destinations/${enc(id)}/replay`, { body }),
   };
