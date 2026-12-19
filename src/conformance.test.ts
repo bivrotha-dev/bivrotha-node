@@ -888,3 +888,81 @@ describe("shared conformance suite: preference warnings", () => {
     });
   }
 });
+
+interface ConsentReadCase {
+  name: string;
+  call: {
+    op: "subjects.list" | "changes" | "group.put";
+    query?: Record<string, string>;
+    opts?: Record<string, unknown>;
+    group?: string;
+    body?: unknown;
+  };
+  exchanges: {
+    request: { method: string; path: string; query?: Record<string, string>; body?: unknown };
+    status: number;
+    response: unknown;
+  }[];
+  result?: unknown;
+  error?: { status: number; code: string };
+}
+
+describe("shared conformance suite: consent reads", () => {
+  for (const c of (whole as unknown as { consentReads: { cases: ConsentReadCase[] } }).consentReads
+    .cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const queue = [...c.exchanges];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        const ex = queue.shift();
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        return new Response(JSON.stringify(ex?.response ?? null), { status: ex?.status ?? 500 });
+      };
+      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      const run = async (): Promise<unknown> => {
+        if (c.call.op === "changes") {
+          const bv = new Bivrotha({
+            baseUrl: "https://e",
+            apiKey: "k",
+            fetch: f,
+            remoteConfig: false,
+          });
+          return bv.changes(c.call.opts as never);
+        }
+        if (c.call.op === "group.put")
+          return admin.request("PUT", "/profiles/groups", {
+            query: { group: c.call.group ?? "" },
+            body: c.call.body,
+          });
+        const ids: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page: { subjects: { subject: string }[]; nextCursor: string | null } =
+            await admin.request("GET", "/consent/subjects", {
+              query: { ...c.call.query, ...(cursor ? { cursor } : {}) },
+            });
+          ids.push(...page.subjects.map((s) => s.subject));
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor);
+        return ids;
+      };
+      if (c.error) {
+        const e = await run().then(
+          () => null,
+          (x: unknown) => x,
+        );
+        expect(e).toBeInstanceOf(BivrothaError);
+        expect(e).toMatchObject(c.error);
+      } else {
+        expect(await run()).toEqual(c.result);
+      }
+      expect(seen).toEqual(c.exchanges.map((x) => x.request));
+    });
+  }
+});
