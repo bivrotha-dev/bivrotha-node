@@ -43,6 +43,7 @@
   `EventExcluded`.
 - `aliasBatch(pairs, { dryRun })` (`POST /v1/alias/batch`): up to 1000 pairs per request (longer lists are chunked), one row per pair with a status (merged, linked, noop, denied, conflict, frozen, invalid), `observedAt` per pair for back-filling history, and the counts.
 - `AliasConflictError`: a 409 `identity_conflict` or `identity_frozen` from alias carries `details` (`conflictId`, `reason`, `accounts`, `profiles`, or `profileId`, `keys`, `cap`).
+- Limits (DX-89): `bv.limits` is `{ rateLimit?, quota? }` from the last answer; `quota` is `{ limit, remaining, resetAt }` from the `Bivrotha-Quota-*` headers a server credential receives (new export `QuotaInfo`, `parseQuota`). `importEvents` and `aliasBatch` wait for `RateLimit-Reset` (at most a minute) between their requests when `RateLimit-Remaining` is 0. `alias`, `aliasBatch` and `visitorToken` send an `Idempotency-Key` (the same on every retry of the call), as `importEvents` and the consent calls already did; a retried call gets the stored answer (`Idempotent-Replayed: true`).
 
 ### Deprecated
 

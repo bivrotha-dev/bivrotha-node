@@ -23,6 +23,29 @@ export interface RateLimitInfo {
   scope?: string;
 }
 
+/** The plan quota the edge reports to server credentials (Bivrotha-Quota-* headers, DX-89). */
+export interface QuotaInfo {
+  /** The plan's monthly limit on the meter the call counted against. */
+  limit: number;
+  /** What is left of it this month, never below 0. */
+  remaining: number;
+  /** When the meter starts again: the first second of the next UTC month, RFC 3339. */
+  resetAt: string;
+}
+
+/** Reads the Bivrotha-Quota-* headers of a response; undefined when the edge sent none. */
+export function parseQuota(h: Headers): QuotaInfo | undefined {
+  const num = (k: string) => {
+    const v = h.get(k);
+    return v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined;
+  };
+  const limit = num("bivrotha-quota-limit");
+  const remaining = num("bivrotha-quota-remaining");
+  const resetAt = h.get("bivrotha-quota-reset");
+  if (limit === undefined || remaining === undefined || !resetAt) return undefined;
+  return { limit, remaining, resetAt };
+}
+
 /** Reads the RateLimit-* headers of a response; undefined when the edge sent none. */
 export function parseRateLimit(h: Headers): RateLimitInfo | undefined {
   const num = (k: string) => {

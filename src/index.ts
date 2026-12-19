@@ -26,7 +26,9 @@ import {
   InvalidCursorError,
   PlanLimitReachedError,
   PlanUpgradeRequiredError,
+  parseQuota,
   parseRateLimit,
+  type QuotaInfo,
   RateLimitError,
   type RateLimitInfo,
   ServerOnlyError,
@@ -192,6 +194,7 @@ export {
   InvalidCursorError,
   PlanLimitReachedError,
   PlanUpgradeRequiredError,
+  type QuotaInfo,
   RateLimitError,
   type RateLimitInfo,
   ServerOnlyError,
@@ -753,6 +756,8 @@ class Core {
   readonly #ins: Instrument;
   /** The RateLimit-* headers of the last edge answer that carried them. */
   lastRateLimit: RateLimitInfo | undefined;
+  /** The Bivrotha-Quota-* headers of the last edge answer that carried them. */
+  lastQuota: QuotaInfo | undefined;
 
   constructor(readonly o: ClientOptions) {
     if (o.maxRetries !== undefined)
@@ -999,6 +1004,7 @@ class Core {
         };
         const res = await f(url, init);
         this.lastRateLimit = parseRateLimit(res.headers) ?? this.lastRateLimit;
+        this.lastQuota = parseQuota(res.headers) ?? this.lastQuota;
         if (res.ok) {
           sent.done({
             status: res.status,
@@ -1047,6 +1053,19 @@ class Core {
   /** The 421 wrong_region that stopped this client, or undefined. */
   get halted(): WrongRegionError | undefined {
     return this.#halted;
+  }
+
+  /**
+   * Between the requests of one run (import chunks, alias batches): when the last answer left no
+   * request in its bucket, wait until the bucket is full again (RateLimit-Reset, at most a minute), so
+   * the run paces itself instead of being refused and retried.
+   */
+  async pause(): Promise<void> {
+    const rl = this.lastRateLimit;
+    if (!rl || rl.remaining > 0 || rl.resetSeconds <= 0) return;
+    // after the wait the bucket is full: a header-less answer must not make the next run wait again
+    this.lastRateLimit = { ...rl, remaining: rl.limit, resetSeconds: 0 };
+    await (this.o.sleep ?? defaultSleep)(Math.min(rl.resetSeconds, 60) * 1000);
   }
 
   async send<T>(
@@ -2028,6 +2047,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.lastRateLimit;
   }
 
+  /**
+   * The limits the edge reported on its last answer: `rateLimit` (the tightest rate-limit bucket) and,
+   * for a server credential, `quota` (the plan's monthly limit, what is left and when it resets).
+   * Each is undefined until an answer carried it. Runs such as `importEvents` and `aliasBatch` wait for
+   * `rateLimit.resetSeconds` when the bucket is empty.
+   */
+  get limits(): { rateLimit?: RateLimitInfo; quota?: QuotaInfo } {
+    const { lastRateLimit: rateLimit, lastQuota: quota } = this.#c;
+    return { ...(rateLimit ? { rateLimit } : {}), ...(quota ? { quota } : {}) };
+  }
+
   /** A client for one visitor's choice. Shares the queue, token and caches with this one. */
   withConsent(purposes: readonly Purpose[]): Bivrotha<E> {
     for (const p of purposes) purposeWire(p);
@@ -2306,7 +2336,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (!this.allowed(this.#opts(opts).purpose ?? "personalization") || this.#c.o.disabled) {
       return null;
     }
-    return this.#c.send<AliasResult>("POST", ROUTES.alias, { anonymousId, accountId });
+    return this.#c.send<AliasResult>("POST", ROUTES.alias, { anonymousId, accountId }, uuid());
   }
 
   /**
@@ -2328,19 +2358,25 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       dryRun: opts.dryRun ?? false,
     };
     for (let i = 0; i < pairs.length; i += 1000) {
-      const r = await this.#c.send<AliasBatchResult>("POST", ROUTES.aliasBatch, {
-        pairs: pairs.slice(i, i + 1000).map((p) => ({
-          anonymousId: p.anonymousId,
-          accountId: p.accountId,
-          ...(p.observedAt === undefined
-            ? {}
-            : {
-                observedAt:
-                  p.observedAt instanceof Date ? p.observedAt.toISOString() : p.observedAt,
-              }),
-        })),
-        ...(opts.dryRun ? { dryRun: true } : {}),
-      });
+      if (i > 0) await this.#c.pause();
+      const r = await this.#c.send<AliasBatchResult>(
+        "POST",
+        ROUTES.aliasBatch,
+        {
+          pairs: pairs.slice(i, i + 1000).map((p) => ({
+            anonymousId: p.anonymousId,
+            accountId: p.accountId,
+            ...(p.observedAt === undefined
+              ? {}
+              : {
+                  observedAt:
+                    p.observedAt instanceof Date ? p.observedAt.toISOString() : p.observedAt,
+                }),
+          })),
+          ...(opts.dryRun ? { dryRun: true } : {}),
+        },
+        uuid(),
+      );
       out.results.push(...r.results.map((x) => ({ ...x, index: x.index + i })));
       for (const k of Object.keys(out.counts) as AliasBatchRow["status"][])
         out.counts[k] += r.counts[k] ?? 0;
@@ -2727,6 +2763,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     total.skipped = events.length - items.length;
     if (this.#c.o.disabled) return { ...total, accepted: items.length };
     for (let i = 0; i < items.length; i += 1000) {
+      if (i > 0) await this.#c.pause();
       const chunk = items
         .slice(i, i + 1000)
         .map((e) =>
@@ -3197,7 +3234,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     subject: string,
     opts: { ttlSeconds?: number } = {},
   ): Promise<{ token: string; header: string; issuedAt: string; expiresAt: string }> {
-    return this.#c.send("POST", ROUTES.visitorTokens, { subject, ...opts });
+    return this.#c.send("POST", ROUTES.visitorTokens, { subject, ...opts }, uuid());
   }
 
   /**
