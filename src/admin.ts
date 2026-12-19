@@ -1862,7 +1862,33 @@ export class Admin {
     update: (name: string, body: Json) =>
       this.request<Json>("PUT", `/predictions/${enc(name)}`, { body }),
     delete: (name: string) => this.request<void>("DELETE", `/predictions/${enc(name)}`),
-    scores: (query: Query = {}) => this.request<Json>("GET", "/predictions/scores", { query }),
+    /**
+     * One subject's score: `scores({name, subject})` as before, or `scores.get(name, subject,
+     * {history, limit})` (history newest first, limit 1 to 400); `scores.lookup(name, subjects)`
+     * reads up to 1,000 subjects in one call, answered in request order. Every answer has a
+     * `status` (`scored` or `not_scored` with a `reason`), `band` and `percentile`.
+     */
+    scores: Object.assign(
+      (query: Query = {}) => this.request<Json>("GET", "/predictions/scores", { query }),
+      {
+        get: (name: string, subject: string, o: { history?: boolean; limit?: number } = {}) =>
+          this.request<Json>("GET", "/predictions/scores", {
+            query: {
+              name,
+              subject,
+              ...(o.history ? { history: "1" } : {}),
+              ...(o.limit != null ? { limit: String(o.limit) } : {}),
+            },
+          }),
+        lookup: (name: string, subjects: string[]) => {
+          if (subjects.length < 1 || subjects.length > 1000)
+            return Promise.reject(new RangeError("subjects: 1 to 1000 ids per call"));
+          return this.request<Json>("POST", "/predictions/scores/lookup", {
+            body: { name, subjects },
+          });
+        },
+      },
+    ),
   };
 
   /** Pull connectors (third-party systems Bivrotha imports from). */

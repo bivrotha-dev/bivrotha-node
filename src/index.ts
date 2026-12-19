@@ -2505,6 +2505,20 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.send("POST", ROUTES.lookalike, lookalikeBody({ ...options, context }));
   }
 
+  /**
+   * One prediction model's score for up to 100 subjects in one call, in the order given
+   * (docs/audiences-journeys-predictions.md, "Reading scores"). Each entry is `scored`, or
+   * `not_scored` with a `reason`; an id nobody knows is `unknown_subject`, not an error. An unknown
+   * model rejects with 404 `model_not_found`.
+   */
+  scores(name: string, subjects: string[]): Promise<ScoreLookup> {
+    if (!name) return Promise.reject(new TypeError("scores: name is required"));
+    if (subjects.length < 1 || subjects.length > 100)
+      return Promise.reject(new RangeError("scores: 1 to 100 subjects per call"));
+    if (this.#c.o.disabled) return Promise.resolve({ name, scores: [] });
+    return this.#c.send("POST", ROUTES.predictionScoresLookup, { name, subjects });
+  }
+
   /** How similar a subject or context is to a seed (segment, audience, list, `best_customers`). */
   lookalikeScore(seed: string, options: LookalikeScoreOptions = {}): Promise<LookalikeScore> {
     if (!seed) return Promise.reject(new TypeError("lookalikeScore: seed is required"));
@@ -3276,6 +3290,35 @@ export interface LookalikeOptions {
   scope?: "site" | "network" | "auto";
   outcomes?: string[];
   explain?: boolean;
+}
+
+/** Why a subject has no score from a model (PF-93); `unknown_subject` only in a bulk read. */
+export type ScoreReason =
+  | "model_untrained"
+  | "opted_out"
+  | "no_consent"
+  | "not_in_population"
+  | "too_few_events"
+  | "pending"
+  | "unknown_subject";
+
+/** One subject's entry in a bulk score read. */
+export interface ScoreEntry {
+  subject: string;
+  status: "scored" | "not_scored";
+  reason?: ScoreReason;
+  score: number | null;
+  /** The percentile band of the score (the model's `bands`); null before the first full run. */
+  band: string | null;
+  /** 0 to 100; null before the first full run. */
+  percentile: number | null;
+  scoredAt: string | null;
+}
+
+/** The answer of `scores(name, subjects)`: one entry per subject, in request order. */
+export interface ScoreLookup {
+  name: string;
+  scores: ScoreEntry[];
 }
 
 export interface LookalikeScoreOptions {

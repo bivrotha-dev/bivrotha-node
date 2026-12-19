@@ -12,6 +12,7 @@
   `events:correct` scope (`full` covers it); a public key gets `ServerOnlyError`. The receipt status is
   `replaced`; sending the same correction again changes nothing. A browser or mobile SDK holds only a
   public key, so it has no replace call.
+- `scores(name, subjects)` (up to 1,000 subjects, answered in request order: `status`, `reason`, `band`, `percentile`) and `Admin.predictions.scores.get(name, subject, {history, limit})` / `.lookup(name, subjects)`; types `ScoreLookup`, `ScoreEntry`, `ScoreReason`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
