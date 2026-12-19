@@ -2134,6 +2134,13 @@ export interface Receipt {
    */
   payloadMatches?: boolean;
   canonicalName?: string;
+  /**
+   * The share of events like this one the property's sampling rules keep (0 < rate < 1): on a
+   * `sampled` receipt the rate it was dropped at, on a kept one the rate it stands for (the stored
+   * event carries it and analytics weights counts by 1/sampleRate). Set by the edge; a value sent
+   * in the envelope is cleared. Absent when every event is kept.
+   */
+  sampleRate?: number;
   fields?: ReceiptField[];
   warnings?: ReceiptField[];
   /** The purposes the event carries after the consent step, short names. */
