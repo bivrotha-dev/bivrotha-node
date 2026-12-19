@@ -8,8 +8,23 @@ import {
   ServerOnlyError,
 } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
+import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { ROUTES } from "./routes.gen.js";
+
+/** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
+/** The answer to `consent.set` (CS-23). */
+export interface ConsentSetResult {
+  status: "accepted";
+  changeId: string;
+  /** `pending` for a signed grant (the engine verifies it again), `no` for an unsigned write. */
+  verified?: "pending" | "no";
+  /** Set when signed: the receipt id the write was signed under. */
+  receiptId?: string;
+  /** What an unsigned write cannot do. */
+  limits?: string[];
+  docs?: string;
+}
 
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 export type PreferenceSource = {
@@ -24,7 +39,15 @@ export type { RemoteConfig } from "./config.js";
 export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
-export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
+export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
+export {
+  ambiguousPurpose,
+  PURPOSES,
+  type Purpose,
+  type PurposeName,
+  purposeName,
+  purposeWire,
+} from "./purposes.js";
 export {
   type ConstructEventOptions,
   constructEvent,
@@ -1377,18 +1400,34 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         noticeVersion?: string;
         region?: string;
         bannerVariant?: string;
+        /**
+         * Signs the write with a key registered for the property (`PUT /api/v1/consent/cmp-keys`,
+         * use `api` or `any`) so it is verified: it can lift an erasure tombstone, and what it
+         * grants reaches destinations and exports that need verified consent (CS-23). The
+         * private key stays here; the response has `verified: "pending"`. Unsigned writes answer
+         * `verified: "no"` with `limits`.
+         */
+        sign?: ConsentSigner;
       } = {},
-    ): Promise<{ status: "accepted"; changeId: string } | undefined> => {
+    ): Promise<ConsentSetResult | undefined> => {
       if (this.#c.o.disabled) return undefined;
-      const { deny, ...rest } = o;
+      const { deny, sign, ...rest } = o;
+      // a signed write sends short names and signs exactly what it sends
+      const name = (p: string) => (sign ? (purposeName(p) ?? purposeWire(p)) : purposeWire(p));
+      const grant = purposes.map(name);
+      const denied = deny?.map(name);
+      const proof = sign
+        ? await signConsent(sign, {
+            subject,
+            noticeVersion: o.noticeVersion ?? "api",
+            grant,
+            ...(denied ? { deny: denied } : {}),
+          })
+        : {};
       return this.#c.send(
         "PUT",
         ROUTES.consent.replace("{subject}", encodeURIComponent(subject)),
-        {
-          grant: purposes.map(purposeWire),
-          ...(deny ? { deny: deny.map(purposeWire) } : {}),
-          ...rest,
-        },
+        { grant, ...(denied ? { deny: denied } : {}), ...rest, ...proof },
         uuid(),
       );
     },
