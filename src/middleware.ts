@@ -5,6 +5,7 @@
  */
 import type { Bivrotha, Context, EventMap, Subject } from "./index.js";
 import { type Purpose, purposeName } from "./purposes.js";
+import { validTraceparent } from "./trace.js";
 
 export interface MiddlewareOptions {
   /** Cookie with the visitor's granted purposes: `analytics,personalization` or a JSON array. Default `bv_consent`. */
@@ -60,7 +61,7 @@ export function requestState(
   o: MiddlewareOptions = {},
   socketIp?: string,
   url?: string,
-): { consent: readonly Purpose[]; subject: Subject; context: Context } {
+): { consent: readonly Purpose[]; subject: Subject; context: Context; traceparent?: string } {
   const cookies = parseCookies(h("cookie"));
   const consent = o.consent?.(h) ?? parseConsent(cookies[o.consentCookie ?? "bv_consent"]);
   const fwd = o.trustProxy === false ? undefined : h("x-forwarded-for")?.split(",")[0]?.trim();
@@ -70,6 +71,8 @@ export function requestState(
   const ua = h("user-agent");
   const locale = h("accept-language")?.split(",")[0]?.split(";")[0]?.trim();
   const referrer = h("referer");
+  // DX-107: the incoming request's W3C trace context rides on every event tracked for it
+  const traceparent = validTraceparent(h("traceparent")?.trim());
   return {
     consent,
     subject: { ...(anonymousId ? { anonymousId } : {}), ...(accountId ? { accountId } : {}) },
@@ -81,6 +84,7 @@ export function requestState(
         ? { page: { ...(url ? { url } : {}), ...(referrer ? { referrer } : {}) } }
         : {}),
     },
+    ...(traceparent ? { traceparent } : {}),
   };
 }
 

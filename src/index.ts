@@ -10,6 +10,7 @@ import {
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { ROUTES } from "./routes.gen.js";
+import { pickTraceparent, validTraceparent } from "./trace.js";
 
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 export type PreferenceSource = {
@@ -141,6 +142,12 @@ export interface SendOptions {
   occurredAt?: Date | string;
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
+  /**
+   * W3C trace context to attach to this event (`00-<trace id>-<parent id>-<flags>`). Default: the
+   * incoming request's `traceparent` (the middleware reads it), else the active OpenTelemetry span.
+   * An invalid value is not sent.
+   */
+  traceparent?: string;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -185,6 +192,8 @@ export interface Envelope {
   };
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
+  /** W3C trace context of the request the event happened in; kept beside the receipt, not in the event. */
+  traceparent?: string;
 }
 
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
@@ -554,6 +563,7 @@ type ChildState = {
   consent: readonly Purpose[] | undefined;
   subject: Subject;
   context: Context | undefined;
+  traceparent?: string | undefined;
 };
 
 export interface Profile {
@@ -838,12 +848,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     consent?: readonly Purpose[];
     subject?: Subject;
     context?: Context;
+    /** The request's W3C `traceparent`, attached to every event tracked through the returned client. */
+    traceparent?: string;
   }): Bivrotha<E> {
     for (const p of r.consent ?? []) purposeWire(p);
     return this.#child({
       consent: r.consent ?? this.#s.consent,
       subject: { ...this.#s.subject, ...r.subject },
       context: r.context ?? this.#s.context,
+      traceparent: validTraceparent(r.traceparent) ?? this.#s.traceparent,
     });
   }
 
@@ -890,6 +903,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(c.ip ? { ip: c.ip } : {}),
     };
     const at = o.occurredAt ?? new Date();
+    const traceparent = pickTraceparent(o.traceparent, this.#s.traceparent);
     return {
       eventId: id,
       eventName: event,
@@ -907,6 +921,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },
+      ...(traceparent ? { traceparent } : {}),
     };
   }
 
