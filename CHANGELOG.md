@@ -35,6 +35,7 @@
   `BivrothaError.requestId` also names the id that was sent when there was no answer.
 - `limits()` (`GET /v1/limits` with the client's own credential, read once): the edge's limits (`rate.scopes`, `serverBatch`, `import`, `lookalike`, `ids`) and a `credential` block with this key's scopes, event policy (`oversize`) and live rate-bucket state. New type `EdgeLimits`.
 - Server batches: `flushAt` up to 1000 (kept to `serverBatch.maxEvents` of the edge, 100 when it says none), batch bodies over 1 KiB gzipped (`compress: false` turns it off) and a flush split by bytes so no request passes `serverBatch.maxBodyBytes`. New export `splitByBytes`.
+- `recommend()` without a `subject` (and with options a query can carry) is `GET /v1/recommend`: the answer is the same for everyone. The client keeps up to 100 answers for the `max-age` the edge sends and revalidates with `If-None-Match`, so a cached answer carries the same `recId`. Option `recommendCache: false` asks the edge every time. Requests with a subject, context, candidates, seenIds, rules, weights, a purpose or `personalWeight` stay `POST`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
