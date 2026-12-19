@@ -21716,12 +21716,12 @@ export interface AdminTransport {
   request<T>(
     method: string,
     path: string,
-    o: { query?: Record<string, string | number | undefined>; body?: unknown; dryRun: true },
+    o: { query?: Record<string, string | number | undefined>; body?: unknown; op?: string; dryRun: true },
   ): Promise<DryRun<T>>;
   request<T>(
     method: string,
     path: string,
-    o?: { query?: Record<string, string | number | undefined>; body?: unknown },
+    o?: { query?: Record<string, string | number | undefined>; body?: unknown; op?: string },
   ): Promise<T>;
 }
 
@@ -21750,8 +21750,25 @@ export function callAdmin<K extends AdminOperationId>(
   const o = {
     ...(args.query ? { query: args.query as Record<string, string | number | undefined> } : {}),
     ...(args.body !== undefined ? { body: args.body } : {}),
+    op: id,
   };
   return args.dryRun
     ? admin.request(method, path, { ...o, dryRun: true })
     : admin.request(method, path, o);
+}
+
+let adminOpTable: [AdminOperationId, string, RegExp][] | undefined;
+/** The operationId of a management request (method and path relative to /api/v1); undefined when none matches. */
+export function adminOpOf(method: string, path: string): AdminOperationId | undefined {
+  const p = path.split("?")[0] ?? path;
+  adminOpTable ??= (Object.entries(ADMIN_OPERATIONS) as [AdminOperationId, readonly [string, string]][])
+    // a literal path before a templated one that could also match it
+    .sort((a, b) => a[1][1].split("{").length - b[1][1].split("{").length)
+    .map(([id, [m, t]]): [AdminOperationId, string, RegExp] => [
+      id,
+      m,
+      new RegExp(`^${t.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\w+\}/g, "[^/]+")}$`),
+    ]);
+  const verb = method.toUpperCase();
+  return adminOpTable.find(([, m, re]) => m === verb && re.test(p))?.[0];
 }

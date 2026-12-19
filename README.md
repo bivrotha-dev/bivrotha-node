@@ -138,6 +138,12 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 | `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                 |
 | `logger`                                                |                                               | `{ debug, warn, error }`                                                                                                  |
 | `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, flag and config refresh                                                                         |
+| `onRequest(r)`                                          | none                                          | before each attempt: `{ client, op, method, url, path, attempt, requestId, bytes?, idempotencyKey? }` |
+| `onResponse(r)`                                         | none                                          | after each attempt: the same plus `status` (0 on a network error), `durationMs`, `ok`, `willRetry`, `error?` |
+| `onCall(c)`                                             | none                                          | once per call, after its last attempt: `{ client, op, method, path, attempts, status, durationMs, requestId, idempotencyKey?, ok, error? }` |
+| `requestId()`                                           | a UUIDv7                                      | makes the `X-Request-Id` of each attempt |
+| `tracer`                                                | none                                          | an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent on every attempt |
+| `traceparent()`                                         | none                                          | the `traceparent` to send when there is no `tracer` |
 | `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                            |
 | `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                             |
 | `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                |
@@ -243,6 +249,43 @@ Three subclasses, raised by both the edge client and `Admin`: `PlanUpgradeRequir
 `plan_upgrade_required`; `requiredPlan`, `feature`), `InvalidCursorError` (code `invalid_cursor`:
 start paging again without a cursor) and `ServerOnlyError` (403 `server_only`: a public key asked
 about a known user).
+
+## Instrumentation
+
+Every call is one row you can log, time or trace, with no wrapper around `fetch`:
+
+```ts
+const bv = new Bivrotha({
+  propertyId,
+  apiKey,
+  onCall: (c) => rows.push(c), // { op: "recommend", status: 200, attempts: 1, requestId, durationMs, ... }
+});
+await bv.recommend({ strategy: "trending" });
+```
+
+`onRequest` and `onResponse` fire once per attempt (`attempt` is 0-based; `willRetry` is true on a
+response the client is about to retry), `onCall` once per call after the last attempt. A call that
+is retried keeps its `Idempotency-Key` and gets a new request id on each attempt; `onCall` reports
+the last. `op` is the route's name (`batch`, `events`, `recommend`, `profileFeatures`, ...: a key of
+the routes table), `oauth.token` for the token call, and the operationId (`getBilling`) on the
+management client. A hook that throws is ignored: it never fails a request.
+
+Every attempt sends the id as `X-Request-Id`; the edge returns it, errors carry it as
+`BivrothaError.requestId` (a network error carries the id that was sent), and
+`GET /api/v1/requests?requestId=<id>` finds the request by that id.
+
+Tracing needs no dependency. Pass any OpenTelemetry tracer:
+
+```ts
+import { trace } from "@opentelemetry/api";
+const bv = new Bivrotha({ ..., tracer: trace.getTracer("my-service") });
+```
+
+Each call is one client span `bivrotha.<op>` with `http.request.method`, `url.path`,
+`http.response.status_code`, `bivrotha.request_id`, `bivrotha.attempts` and
+`bivrotha.idempotency_key`; each attempt is a span event, and the span's `traceparent` header goes
+on every attempt. Without a tracer, `traceparent: () => string | undefined` supplies one. The
+`Admin` client takes the same options (`attempt` is always 0: it does not retry).
 
 ## Remote config
 

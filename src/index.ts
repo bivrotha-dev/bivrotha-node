@@ -50,6 +50,7 @@ import {
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
+import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
@@ -581,7 +582,22 @@ export interface CatalogItemInput {
   taxonomy?: Record<string, number>;
 }
 
-export interface ClientOptions {
+export type {
+  Answer,
+  CallInfo,
+  InstrumentOptions,
+  RequestInfo,
+  ResponseInfo,
+  Tracer,
+  TracerSpan,
+} from "./instrument.js";
+export { opOf } from "./instrument.js";
+
+/**
+ * Besides the options below, a client takes the instrumentation hooks (`onRequest`, `onResponse`,
+ * `onCall`, `requestId`, `tracer`, `traceparent`): see `InstrumentOptions` and "Instrumentation" in the README.
+ */
+export interface ClientOptions extends InstrumentOptions {
   /**
    * Schema major each event is validated against, e.g. `{ purchase: 2 }` (EV-56): pin an app
    * version to the schema it was built for. Events not listed, and 0, use the latest active
@@ -734,6 +750,7 @@ class Core {
   #closed = false;
   /** Set by the first 421 wrong_region: the client has stopped and fails edge calls with it. */
   #halted: WrongRegionError | undefined;
+  readonly #ins: Instrument;
   /** The RateLimit-* headers of the last edge answer that carried them. */
   lastRateLimit: RateLimitInfo | undefined;
 
@@ -747,6 +764,7 @@ class Core {
       baseMs: o.retry?.baseMs ?? 100,
       maxMs: o.retry?.maxMs ?? 5000,
     };
+    this.#ins = new Instrument(o, uuid7, "edge");
     this.flushAt = Math.max(1, o.flushAt ?? 20);
     this.validate =
       o.validate !== undefined ? o.validate : env("NODE_ENV") === "production" ? false : "warn";
@@ -843,22 +861,60 @@ class Core {
     if (o.apiKey) return o.apiKey;
     const now = Date.now();
     if (this.#jwt && this.#jwt.exp - 30_000 > now) return this.#jwt.token;
-    const res = await (o.fetch ?? fetch)(o.tokenUrl ?? "https://app.bivrotha.com/api/oauth/token", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "client_credentials",
-        client_id: o.clientId ?? "",
-        client_secret: o.clientSecret ?? "",
-      }),
+    const url = o.tokenUrl ?? "https://app.bivrotha.com/api/oauth/token";
+    const headers: Record<string, string> = {
+      "content-type": "application/x-www-form-urlencoded",
+    };
+    const form = new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: o.clientId ?? "",
+      client_secret: o.clientSecret ?? "",
     });
-    if (!res.ok) throw await BivrothaError.from(res);
+    let urlPath = url;
+    try {
+      urlPath = new URL(url).pathname;
+    } catch {
+      // not an absolute URL: fetch will refuse it below
+    }
+    const call = this.#ins.call("oauth.token", "POST", urlPath);
+    const attempt = call.begin(0, url, headers, form.toString());
+    let res: Response;
+    try {
+      res = await (o.fetch ?? fetch)(url, { method: "POST", headers, body: form });
+    } catch (e) {
+      const err = new BivrothaError(
+        0,
+        e instanceof Error ? e.message : String(e),
+        "network_error",
+        [],
+        attempt.id,
+      );
+      attempt.done({ status: 0, error: err, willRetry: false });
+      call.end(0, err);
+      throw e;
+    }
+    if (!res.ok) {
+      const err = await BivrothaError.from(res);
+      attempt.done({ status: res.status, requestId: err.requestId, error: err, willRetry: false });
+      call.end(res.status, err);
+      throw err;
+    }
+    attempt.done({
+      status: res.status,
+      requestId: res.headers.get("x-request-id") ?? undefined,
+      willRetry: false,
+    });
+    call.end(res.status);
     const j = (await res.json()) as { access_token: string; expires_in: number };
     this.#jwt = { token: j.access_token, exp: now + j.expires_in * 1000 };
     return j.access_token;
   }
 
-  /** One request with retries; resolves an ok Response or throws BivrothaError. */
+  /**
+   * One request with retries; resolves an ok Response or throws BivrothaError. Every attempt
+   * carries a request id (`X-Request-Id`) and reports to the instrumentation hooks; the whole call
+   * reports once to `onCall`.
+   */
   async raw(
     method: string,
     path: string,
@@ -868,6 +924,46 @@ class Core {
     stream = false,
     extraMs = 0,
   ): Promise<Response> {
+    // an absolute URL is a management API call: its path is the operation
+    let urlPath = path.split("?")[0] ?? path;
+    if (/^https?:\/\//.test(path)) {
+      try {
+        urlPath = new URL(path).pathname;
+      } catch {
+        // keep the text
+      }
+    }
+    const call = this.#ins.call(opOf(method, urlPath) ?? urlPath, method, urlPath, idempotencyKey);
+    try {
+      const res = await this.#attempts(
+        call,
+        method,
+        path,
+        body,
+        idempotencyKey,
+        signal,
+        stream,
+        extraMs,
+      );
+      call.end(res.status);
+      return res;
+    } catch (e) {
+      if (e instanceof BivrothaError) call.end(e.status, e);
+      else call.end(0);
+      throw e;
+    }
+  }
+
+  async #attempts(
+    call: Call,
+    method: string,
+    path: string,
+    body: unknown,
+    idempotencyKey: string | undefined,
+    signal: AbortSignal | undefined,
+    stream: boolean,
+    extraMs: number,
+  ): Promise<Response> {
     const o = this.o;
     const f = o.fetch ?? fetch;
     const sleep = o.sleep ?? defaultSleep;
@@ -875,6 +971,7 @@ class Core {
     await this.#checkRegion();
     for (let attempt = 0; ; attempt++) {
       let err: BivrothaError;
+      let sent: ReturnType<Call["begin"]> | undefined;
       try {
         // Absolute URLs are management API calls: those take the key as a bearer token, never the property headers.
         const headers: Record<string, string> =
@@ -888,28 +985,43 @@ class Core {
         // edge calls only: an absolute URL is the management API
         if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
         if (stream) headers.accept = "text/event-stream";
+        const payload = body !== undefined ? JSON.stringify(body) : undefined;
+        const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
+        sent = call.begin(attempt, url, headers, payload);
         const timeout = stream ? undefined : AbortSignal.timeout((o.timeoutMs ?? 10_000) + extraMs);
         const sig = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
         const init: RequestInit & { dispatcher?: unknown } = {
           method,
           headers,
-          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+          ...(payload !== undefined ? { body: payload } : {}),
           ...(sig ? { signal: sig } : {}),
           ...(o.dispatcher ? { dispatcher: o.dispatcher } : {}),
         };
-        const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
         const res = await f(url, init);
         this.lastRateLimit = parseRateLimit(res.headers) ?? this.lastRateLimit;
-        if (res.ok) return res;
+        if (res.ok) {
+          sent.done({
+            status: res.status,
+            requestId: res.headers.get("x-request-id") ?? undefined,
+            willRetry: false,
+          });
+          return res;
+        }
         err = await BivrothaError.from(res);
       } catch (e) {
         if (e instanceof BivrothaError) err = e;
-        else if (signal?.aborted) throw e;
-        else
+        else if (signal?.aborted) {
+          sent?.done({ status: 0, willRetry: false });
+          throw e;
+        } else
           err = new BivrothaError(0, e instanceof Error ? e.message : String(e), "network_error");
       }
+      // a network error has no answer to carry the id: the error names the one that was sent
+      if (!err.requestId && sent) Object.assign(err, { requestId: sent.id });
       if (err instanceof WrongRegionError && !/^https?:\/\//.test(path)) this.#halt(err);
-      if (!err.retryable || attempt >= this.retry.maxRetries) throw err;
+      const willRetry = err.retryable && attempt < this.retry.maxRetries;
+      sent?.done({ status: err.status, requestId: err.requestId, error: err, willRetry });
+      if (!willRetry) throw err;
       const backoff = Math.random() * Math.min(this.retry.maxMs, this.retry.baseMs * 2 ** attempt);
       // the edge names how long until one request passes: wait that, not a shorter guess
       const waitMs =
