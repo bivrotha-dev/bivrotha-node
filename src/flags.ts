@@ -182,6 +182,40 @@ export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
   return split(flag.rollout_pct ?? 100);
 }
 
+/**
+ * Bucket of a catalog item (MK-37). FNV-1a alone leaves ids that differ in their last characters
+ * (sku-1001, sku-1002, ...) in one narrow band of [0, 1), which would put neighbouring items in one
+ * arm; the splitmix64 finaliser (as in bv-predict's sample_key) spreads them.
+ */
+export function itemBucket(salt: string, flag: string, id: string): number {
+  let h = 0xcbf29ce484222325n;
+  for (const p of [salt, flag, id]) {
+    for (const b of [...enc.encode(p), 0xff]) h = ((h ^ BigInt(b)) * 0x100000001b3n) & MASK;
+  }
+  h = ((h ^ (h >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK;
+  h = ((h ^ (h >> 27n)) * 0x94d049bb133111ebn) & MASK;
+  h ^= h >> 31n;
+  return Number(h >> 11n) / 2 ** 53;
+}
+
+/**
+ * The variant of one catalog item (MK-37): the flag's weights and rollout hashed on the item id.
+ * Item experiments ignore targeting rules, audience, environments and the schedule, so every SDK
+ * and the management API agree on the arm of an item without a request. Records no `$exposure`.
+ */
+export function variantForItem(flag: Flag, itemId: string): string {
+  const total = flag.variants.reduce((s, v) => s + v.weight, 0);
+  if (!flag.enabled || total === 0 || !itemId) return flag.default_variant;
+  const pct = Math.min(100, Math.max(0, flag.rollout_pct ?? 100));
+  if (itemBucket("rollout", flag.key, itemId) * 100 >= pct) return flag.default_variant;
+  let at = itemBucket("variant", flag.key, itemId) * total;
+  for (const v of flag.variants) {
+    if (at < v.weight) return v.key;
+    at -= v.weight;
+  }
+  return flag.default_variant;
+}
+
 /** v1 signature, kept for callers: no traits, environment or clock. */
 export function evaluate(
   flag: Flag,
@@ -472,6 +506,15 @@ export class LocalFlags {
     return this.evaluate(key, user, fallback).variant;
   }
 
+  /**
+   * MK-37: the variant of a catalog item from the cached ruleset (item experiments, split design);
+   * `fallback` for an unknown flag. Needs no consent: no person is identified.
+   */
+  variantForItem(key: string, itemId: string, fallback = "control"): string {
+    const flag = this.#flags.get(key);
+    return flag ? variantForItem(flag, itemId) : fallback;
+  }
+
   /** Typed value (FLG-5); `fallback` when unknown, not consented or of another type. */
   value<T>(key: string, fallback: T, user: FlagUser): T {
     if (!this.#flags.has(key)) return fallback;
@@ -542,6 +585,12 @@ export class FlagStore {
         this.#loading = undefined;
       });
     return this.#loading;
+  }
+
+  /** MK-37: the variant of a catalog item (see `variantForItem`); loads the ruleset on first use. */
+  async variantForItem(key: string, itemId: string, fallback = "control"): Promise<string> {
+    const flag = (await this.get())[key];
+    return flag ? variantForItem(flag, itemId) : fallback;
   }
 
   /** Replace the ruleset (tests, bootstrapping from a file). */
