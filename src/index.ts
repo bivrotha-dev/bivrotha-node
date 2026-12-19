@@ -474,6 +474,41 @@ export interface EventExcluded {
 /** SendOptions of a call that waits for processing. */
 export type WaitOptions = SendOptions & { wait: "processed" };
 
+/** A trait value an operator takes: a string up to 1024 characters, a number or a boolean. */
+export type TraitScalar = string | number | boolean;
+
+/**
+ * Trait operators (EV-74) for `traits` and `identify`. Within one call they apply after the plain
+ * values, in the order setOnce, inc, append, remove, unset; one key may be named by one operator.
+ * Each is applied once per event id, so a retry never counts twice. Not for `track`.
+ */
+export interface TraitOps {
+  /** Set a trait only when it has no value yet. */
+  setOnce?: Record<string, TraitScalar | TraitScalar[]>;
+  /** Add a number to a trait (a missing trait counts as 0). */
+  inc?: Record<string, number>;
+  /** Add values to a list trait, as a set (up to 100 values). */
+  append?: Record<string, TraitScalar | TraitScalar[]>;
+  /** Take values out of a list trait. */
+  remove?: Record<string, TraitScalar | TraitScalar[]>;
+  /** Remove traits (the same as sending null for each). */
+  unset?: string[];
+}
+
+/** SendOptions of `traits` and `identify`: the send options plus the trait operators. */
+export type TraitOptions = SendOptions & TraitOps;
+
+/** The operators of a call as the top-level body fields the edge reads. */
+function traitOpFields(o: TraitOps): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (o.setOnce) out.$setOnce = o.setOnce;
+  if (o.inc) out.$inc = o.inc;
+  if (o.append) out.$append = o.append;
+  if (o.remove) out.$remove = o.remove;
+  if (o.unset) out.$unset = o.unset;
+  return out;
+}
+
 /** A rule set for runtime validation in development (NODE-7). */
 export type TrackingPlan = Record<
   string,
@@ -526,6 +561,12 @@ export interface Envelope {
   excludeFrom?: ExcludeFrom[];
   /** The sender's sequence number for this event within one subject (EV-26). */
   seq?: number | string;
+  /** Trait operators of an identify or traits event (EV-74), as the edge reads them. */
+  $setOnce?: Record<string, unknown>;
+  $inc?: Record<string, number>;
+  $append?: Record<string, unknown>;
+  $remove?: Record<string, unknown>;
+  $unset?: string[];
   context?: {
     pageUrl?: string;
     referrer?: string;
@@ -2253,7 +2294,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     event: string,
     props: Props,
     who: Subject,
-    o: SendOptions,
+    o: SendOptions & TraitOps,
     ids: Identifier[] = [],
   ): Envelope {
     const id = o.eventId ?? uuid7();
@@ -2297,6 +2338,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.groupId ? { groupId: o.groupId } : {}),
       ...(o.excludeFrom?.length ? { excludeFrom: o.excludeFrom } : {}),
       ...(o.seq !== undefined ? { seq: o.seq } : {}),
+      ...traitOpFields(o),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: o.detection ? { ...props, detection: o.detection } : props,
       provenance: { sdk: SDK_NAME, sdkVersion: SDK_VERSION },
@@ -2414,7 +2456,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     event: string,
     props: Props,
     who: Subject,
-    o: SendOptions,
+    o: TraitOptions,
     ids: Identifier[] = [],
   ): Promise<boolean | WaitedWrite> {
     if (!this.allowed(o.purpose)) return false;
@@ -2446,22 +2488,29 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /** Links identifiers to a subject. Server-only: sends the normalised raw contact; the edge tokenises. */
   identify(
     who: Subject & { contact?: Contact; traits?: Props },
-    opts: WaitOptions,
+    opts: WaitOptions & TraitOps,
   ): Promise<WaitedWrite | false>;
   identify(
     who: Subject & { contact?: Contact; traits?: Props },
-    opts?: Purpose | SendOptions,
+    opts?: Purpose | TraitOptions,
   ): Promise<boolean>;
   identify(
     who: Subject & { contact?: Contact; traits?: Props },
-    opts?: Purpose | SendOptions,
+    opts?: Purpose | TraitOptions,
   ): Promise<boolean | WaitedWrite> {
     const { contact, traits, ...subject } = who;
     const ids = Object.entries(normalizeContact(contact ?? {})).map(([kind, value]) => ({
       kind,
       value,
     }));
-    return this.#direct(ROUTES.identify, "identify", traits ?? {}, subject, this.#opts(opts), ids);
+    return this.#direct(
+      ROUTES.identify,
+      "identify",
+      traits ?? {},
+      subject,
+      this.#opts(opts) as TraitOptions,
+      ids,
+    );
   }
 
   /**
@@ -2530,15 +2579,20 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return out;
   }
 
-  /** Sets traits on a subject's profile. */
-  traits(who: Subject, traits: Props, opts: WaitOptions): Promise<WaitedWrite | false>;
-  traits(who: Subject, traits: Props, opts?: Purpose | SendOptions): Promise<boolean>;
+  /**
+   * Sets traits on a subject's profile. A `null` value removes the trait. The options may carry
+   * the trait operators setOnce, inc, append, remove and unset (EV-74):
+   * `traits({ accountId }, { plan: "pro" }, { inc: { listings_count: 1 }, unset: ["trial"] })`.
+   * A trait is last-write-wins by `occurredAt` (or `seq` when you send one).
+   */
+  traits(who: Subject, traits: Props, opts: WaitOptions & TraitOps): Promise<WaitedWrite | false>;
+  traits(who: Subject, traits: Props, opts?: Purpose | TraitOptions): Promise<boolean>;
   traits(
     who: Subject,
     traits: Props,
-    opts?: Purpose | SendOptions,
+    opts?: Purpose | TraitOptions,
   ): Promise<boolean | WaitedWrite> {
-    return this.#direct(ROUTES.traits, "traits", traits, who, this.#opts(opts));
+    return this.#direct(ROUTES.traits, "traits", traits, who, this.#opts(opts) as TraitOptions);
   }
 
   /** Associates a subject with a group (store, team) and sets the group's traits (POST /v1/group, EV-11). */
