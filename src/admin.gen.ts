@@ -14235,7 +14235,7 @@ export type EdgeReceipt = {
   clientId?: string;
   /** anonymous: consent lane, counted but never stored or profiled (has an id; GET /v1/events/{id} answers anonymous). sampled/overBudget: dropped by the property's sampling rules or daily budget. */
   status: "accepted" | "quarantined" | "duplicate" | "test" | "rejected" | "valid" | "anonymous" | "sampled" | "overBudget";
-  /** quarantined: bot:<rule> or policy:<reason>. rejected: the error code, one of invalid_envelope, identifiers_server_only, schema_rejected (the property's schemaMode is reject) or pii_blocked (its piiMode is block); fields names each path and rule. anonymous: declined, no_subject, opt_in_no_consent, consent_ref_unverified. */
+  /** quarantined: bot:<rule> or policy:<reason>. rejected: the error code, one of invalid_envelope, server_only, schema_rejected (the property's schemaMode is reject) or pii_blocked (its piiMode is block); fields names each path and rule. anonymous: declined, no_subject, opt_in_no_consent, consent_ref_unverified. */
   reason?: string;
   fields?: Array<EdgeFieldError>;
   skewMs?: number;

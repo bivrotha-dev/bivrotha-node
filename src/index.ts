@@ -1199,6 +1199,8 @@ export interface RuleEntry {
   fix: string;
   /** A regular expression every code of a composite form matches. */
   pattern?: string;
+  /** Old spellings of the code: no longer sent, found on receipts stored before the rename. */
+  deprecatedAliases?: string[];
 }
 
 /** What GET /v1/rules answers (the whole list, or the one entry `code` resolves to). */
@@ -1361,6 +1363,8 @@ export type ReceiptReason =
   | `bot:origin_score:${string}`
   | "policy:schema"
   | "invalid_envelope"
+  | "server_only"
+  /** Deprecated alias of server_only: only a receipt stored before the rename carries it. */
   | "identifiers_server_only"
   | "schema_rejected"
   | "pii_blocked";
@@ -1431,7 +1435,7 @@ export interface Receipt {
     | "sampled"
     | "overBudget";
   /**
-   * rejected: invalid_envelope, identifiers_server_only, schema_rejected or pii_blocked. duplicate:
+   * rejected: invalid_envelope, server_only (an old receipt may say identifiers_server_only), schema_rejected or pii_blocked. duplicate:
    * dedupe_key (the same dedupeKey as an earlier event) or other_property (the id was first used
    * under another property of the organization); absent when the same id came before.
    */
