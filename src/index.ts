@@ -16,6 +16,14 @@ import type {
   Profile as EdgeProfile,
 } from "./edge-types.gen.js";
 import { warnDeprecated } from "./deprecation.js";
+import {
+  ABORT_SLACK_MS,
+  checkTimeoutMs,
+  type ReadMeta,
+  type ServerTiming,
+  withReadMeta,
+  withTimeoutMs,
+} from "./deadline.js";
 import { envDefault, envTest } from "./env.js";
 import {
   AliasConflictError,
@@ -146,6 +154,7 @@ export type PreferenceWarning = {
 };
 
 export type { RemoteConfig, SdkStatus } from "./config.js";
+export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
@@ -1300,6 +1309,43 @@ class Core {
     const etag = res.headers.get("etag") ?? undefined;
     if (cache && etag) this.#recs.set(key, { etag, freshUntil: Date.now() + maxAge * 1000, body });
     return body;
+  }
+
+  /**
+   * A read that may carry `timeoutMs` (OP-63): sent as ?timeoutMs=, used as the client's own abort
+   * at timeoutMs + 50 ms (no retry past it), and the answer gets `serverTiming` and, at the
+   * deadline, `fallback: "deadline"`. `inBody` puts timeoutMs in the body instead (recommend).
+   */
+  async read<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    timeoutMs?: number,
+    inBody = false,
+  ): Promise<T & ReadMeta> {
+    checkTimeoutMs(timeoutMs);
+    const signal =
+      timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs + ABORT_SLACK_MS);
+    let res: Response;
+    try {
+      res = await this.raw(
+        method,
+        inBody ? path : withTimeoutMs(path, timeoutMs),
+        body,
+        undefined,
+        signal,
+      );
+    } catch (e) {
+      if (signal?.aborted && !(e instanceof BivrothaError))
+        throw new BivrothaError(
+          0,
+          `no answer within timeoutMs (${timeoutMs}) + ${ABORT_SLACK_MS} ms`,
+          "timeout",
+        );
+      throw e;
+    }
+    const text = res.status === 204 ? "" : await res.text();
+    return withReadMeta((text ? JSON.parse(text) : undefined) as T, res.headers);
   }
 
   /** Remote config, refreshed in the background; a missing document means no rules. */
@@ -2745,8 +2791,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       include?: string[];
       keys?: string[];
       explain?: boolean;
+      /** Edge deadline in ms (20..3000): past it the answer is `{known: false, fallback: "deadline"}`. */
+      timeoutMs?: number;
     } & SectionOptions = {},
-  ): Promise<Profile> {
+  ): Promise<Profile & ReadMeta> {
     if (this.#c.o.disabled) return { known: false };
     const purpose = opts.purpose ?? "personalization";
     const q = new URLSearchParams({ purpose: purposeName(purpose) ?? purpose });
@@ -2756,10 +2804,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (opts.explain) q.set("explain", "1");
     for (const [k, v] of sectionOptionParams(opts)) q.set(k, v);
     try {
-      return await this.#c.send(
+      const out = await this.#c.read<Profile & { profile?: null }>(
         "GET",
         ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
+        undefined,
+        opts.timeoutMs,
       );
+      if (out.fallback === "deadline") {
+        const { profile: _empty, ...meta } = out; // {profile: null} is the route's empty shape
+        return { known: false, ...meta };
+      }
+      return out;
     } catch (e) {
       if (e instanceof BivrothaError && e.status === 404) return { known: false };
       throw e;
@@ -2778,8 +2833,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   features(
     subject: string,
     patterns: string[],
-    opts: { purpose: Purpose; country?: string; subdivision?: string },
-  ): Promise<Record<string, unknown>> {
+    opts: {
+      purpose: Purpose;
+      country?: string;
+      subdivision?: string;
+      /** Edge deadline in ms (20..3000): past it the answer is `{features: [], fallback: "deadline"}`. */
+      timeoutMs?: number;
+    },
+  ): Promise<Record<string, unknown> & ReadMeta> {
     if (this.#c.o.disabled) return Promise.resolve({});
     const q = new URLSearchParams({
       keys: patterns.join(","),
@@ -2788,9 +2849,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     // where the person is, for the region's consent default (CS-3)
     if (opts.country) q.set("country", opts.country);
     if (opts.country && opts.subdivision) q.set("subdivision", opts.subdivision);
-    return this.#c.send(
+    return this.#c.read<Record<string, unknown>>(
       "GET",
       ROUTES.profileFeatures.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
+      undefined,
+      opts.timeoutMs,
     );
   }
 
@@ -2927,21 +2990,31 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           ),
   };
 
-  /** Up to 100 subjects in one call; a failing subject carries its own `error`. */
+  /**
+   * Up to 100 subjects in one call; a failing subject carries its own `error`. `timeoutMs`
+   * (20..3000): past it `profiles` is empty and `fallback` is "deadline".
+   */
   lookup(
     subjects: string[],
-    opts: ProfileOptions = {},
-  ): Promise<{
-    profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
-  }> {
-    const { include, keys, ...rest } = opts;
+    opts: ProfileOptions & { timeoutMs?: number } = {},
+  ): Promise<
+    {
+      profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
+    } & ReadMeta
+  > {
+    const { include, keys, timeoutMs, ...rest } = opts;
     sectionOptionParams(opts); // the same range checks, before the call
-    return this.#c.send("POST", ROUTES.profileLookup, {
-      subjects,
-      ...rest,
-      ...(include ? { include: include.join(",") } : {}),
-      ...(keys ? { keys: keys.join(",") } : {}),
-    });
+    return this.#c.read(
+      "POST",
+      ROUTES.profileLookup,
+      {
+        subjects,
+        ...rest,
+        ...(include ? { include: include.join(",") } : {}),
+        ...(keys ? { keys: keys.join(",") } : {}),
+      },
+      timeoutMs,
+    );
   }
 
   /**
@@ -3147,12 +3220,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * cached answer carries the same `recId` as when it was fetched. Answers that read nothing
    * personal are not billed as lookups.
    */
-  recommend(req: RecommendRequest): Promise<RecommendResponse> {
+  recommend(req: RecommendRequest): Promise<RecommendResponse & { serverTiming?: ServerTiming }> {
     if (this.#c.o.disabled) return Promise.resolve({ items: [] } as unknown as RecommendResponse);
-    // no subject: the answer is the same for everyone, so GET it and let the client cache keep it
-    const query = recommendQuery(req);
+    // no subject: the answer is the same for everyone, so GET it and let the client cache keep it;
+    // a call with a deadline is a POST (timeoutMs rides in the body)
+    const query = req.timeoutMs === undefined ? recommendQuery(req) : undefined;
     if (query !== undefined) return this.#c.recommendGet(query);
-    return this.#c.send("POST", ROUTES.recommend, req);
+    return this.#c.read<RecommendResponse>("POST", ROUTES.recommend, req, req.timeoutMs, true);
   }
 
   /**
@@ -3163,9 +3237,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   lookalike(
     context?: LookalikeContext,
     options: LookalikeOptions = {},
-  ): Promise<LookalikeResponse> {
+  ): Promise<LookalikeResponse & ReadMeta> {
     if (this.#c.o.disabled) return Promise.resolve({ status: "insufficient_support" });
-    return this.#c.send("POST", ROUTES.lookalike, lookalikeBody({ ...options, context }));
+    const { timeoutMs, ...rest } = options;
+    return this.#c.read("POST", ROUTES.lookalike, lookalikeBody({ ...rest, context }), timeoutMs);
   }
 
   /**
@@ -3197,19 +3272,26 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     isMember: async (
       segmentId: string,
       subject: string,
-      where: { country?: string; subdivision?: string } = {},
-    ): Promise<{ member: boolean; since?: string }> => {
+      where: { country?: string; subdivision?: string; timeoutMs?: number } = {},
+    ): Promise<{ member: boolean; since?: string } & ReadMeta> => {
       if (this.#c.o.disabled) return { member: false };
       const q = new URLSearchParams();
       if (where.country) q.set("country", where.country);
       if (where.country && where.subdivision) q.set("subdivision", where.subdivision);
-      const r = await this.#c.send<{ member?: boolean; since?: string }>(
+      const r = await this.#c.read<{ member?: boolean; since?: string }>(
         "GET",
         ROUTES.segmentMembership
           .replace("{segment}", encodeURIComponent(segmentId))
           .replace("{subject}", encodeURIComponent(subject)) + (q.toString() ? `?${q}` : ""),
+        undefined,
+        where.timeoutMs,
       );
-      return { member: !!r?.member, ...(r?.since ? { since: r.since } : {}) };
+      return {
+        member: !!r?.member,
+        ...(r?.since ? { since: r.since } : {}),
+        ...(r?.fallback ? { fallback: r.fallback } : {}),
+        ...(r?.serverTiming ? { serverTiming: r.serverTiming } : {}),
+      };
     },
   };
 
@@ -4193,6 +4275,8 @@ export interface LookalikeOptions {
   scope?: "site" | "network" | "auto";
   outcomes?: string[];
   explain?: boolean;
+  /** Edge deadline in ms (20..3000): past it the answer is `{status: "deadline", fallback: "deadline"}`. */
+  timeoutMs?: number;
 }
 
 /** Why a subject has no score from a model (PF-93); `unknown_subject` only in a bulk read. */
@@ -4393,6 +4477,11 @@ export interface RecommendRequest {
    * `currency`; `available` comes with `price`, `stock` or when named; `updatedAt` only when named.
    */
   fields?: Array<RecommendField | RecommendAlwaysField>;
+  /**
+   * Edge deadline in ms (20..3000). When the engine is slower the answer is the non-personal chain
+   * with `fallback: "deadline"` and `personalized: false`. The client gives up 50 ms after it.
+   */
+  timeoutMs?: number;
 }
 
 export interface RecommendedItem {
@@ -4488,6 +4577,8 @@ export interface RecommendResponse {
     | "engine_unavailable"
     | "empty_scope"
     | "empty_catalog"
+    /** `timeoutMs` ran out before the engine answered: the non-personal chain answered. */
+    | "deadline"
     /** similar or for_you could not use the item-vector index (still building, over its memory cap); catalog fields ranked. */
     | "vector_unavailable"
     /** lookalike: fewer than 50 similar past visitors. popular was served. */
