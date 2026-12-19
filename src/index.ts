@@ -141,6 +141,12 @@ export interface SendOptions {
   occurredAt?: Date | string;
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
+  /**
+   * The group (store, team, account) the event is about, 1-256 characters: stored with the event,
+   * a `group` dimension in analytics, and the group's network opt-out applies to it. It does not
+   * add the person to the group; membership comes from group() and PUT /v1/groups.
+   */
+  groupId?: string;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -183,6 +189,8 @@ export interface Envelope {
     timezone?: string;
     ip?: string;
   };
+  /** The group the event is about (SendOptions.groupId). */
+  groupId?: string;
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
 }
@@ -904,6 +912,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       },
       ...(o.purpose === "inherit" ? {} : { purposes: [purposeWire(o.purpose ?? "analytics")] }),
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
+      ...(o.groupId ? { groupId: o.groupId } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },
