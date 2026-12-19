@@ -278,6 +278,17 @@ it("aspects.get sends depth, types and minWeight; aspects.types reads the closed
   expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/aspects/types?orgId=o1");
 });
 
+it("aspects.sizeConversions sends the domain and scale (PF-59)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ version: 1, rows: [] }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.aspects.sizeConversions({ domain: "footwear", scale: "mens" });
+  const u = new URL(String(f.mock.calls[0]?.[0]));
+  expect(u.pathname).toBe("/api/v1/aspects/size-conversions");
+  expect([u.searchParams.get("domain"), u.searchParams.get("scale")]).toEqual(["footwear", "mens"]);
+  await a.aspects.sizeConversions({ domain: "vintage_offsets" });
+  expect(new URL(String(f.mock.calls[1]?.[0])).searchParams.has("scale")).toBe(false);
+});
+
 it("preferences.setBatch PUTs the rows with Date times as ISO strings (PF-77)", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({ results: [], written: 1, failed: 0, ok: true }));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
