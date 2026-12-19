@@ -123,6 +123,21 @@ export type AspectQuery = {
   limit?: number;
 };
 
+export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
+/** A long-running management operation (import, export, bulk request ...): GET /jobs/{id}. */
+export interface Job {
+  id: string;
+  /** `<area>.<verb>`, for example `events.import`. */
+  kind: string;
+  status: JobStatus;
+  progress: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
 type Query = Record<string, string | number | undefined>;
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
@@ -276,6 +291,34 @@ export class Admin {
         body: override,
       }),
     clearOverride: (key: string) => this.request<void>("DELETE", `/aspects/${enc(key)}/override`),
+  };
+
+  /** Management jobs: every long-running operation of the API reports its status here. */
+  readonly jobs = {
+    /** One page, newest first; pass `nextCursor` back as `cursor`. */
+    list: (q: { kind?: string; status?: JobStatus; limit?: number; cursor?: string } = {}) =>
+      this.request<{ items: Job[]; total: number; nextCursor: string | null }>("GET", "/jobs", {
+        query: q,
+      }),
+    get: (id: string) => this.request<Job>("GET", `/jobs/${enc(id)}`),
+    /** Cancels a queued or running job; 409 conflict when it has already ended. */
+    cancel: (id: string) => this.request<Job>("POST", `/jobs/${enc(id)}/cancel`),
+    /**
+     * Polls until the job has ended and resolves it (succeeded, failed or cancelled: check
+     * `status`). Rejects with code `job_wait_timeout` after timeoutMs (default 5 minutes); the
+     * job keeps running.
+     */
+    wait: async (id: string, o: { timeoutMs?: number; intervalMs?: number } = {}): Promise<Job> => {
+      const until = Date.now() + (o.timeoutMs ?? 300_000);
+      for (;;) {
+        const job = await this.jobs.get(id);
+        if (job.status !== "queued" && job.status !== "running") return job;
+        const left = until - Date.now();
+        if (left <= 0)
+          throw new BivrothaError(0, `job ${id} is still ${job.status}`, "job_wait_timeout");
+        await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 2000, left)));
+      }
+    },
   };
 
   readonly vocabulary = {
