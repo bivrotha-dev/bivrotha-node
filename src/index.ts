@@ -3134,6 +3134,8 @@ export interface ProfileDocument {
     score: number;
     source: "first_party" | "network";
     lastSignalAt: string | null;
+    /** The properties whose events fed this interest (first-party rows). */
+    properties?: string[];
   }[];
   segments?: { id: string; name: string; enteredAt: string | null }[];
   predictions?: Record<string, { score: number; source: "first_party"; scoredAt: string | null }>;
@@ -3149,6 +3151,20 @@ export interface ProfileDocument {
   activity?: Record<string, unknown>;
   identities?: { kind: string; id: string }[];
   computed?: Record<string, unknown>;
+  /** Which read this is: all properties merged (default) or one property's own events. */
+  scope?: "merged" | "property";
+  /** The property of a `scope: "property"` read. */
+  property?: string;
+  /** Asked for with `include: ["behavior"]`. */
+  behavior?: {
+    intent: string;
+    lifecycle: string;
+    byProperty: Record<
+      string,
+      { intent: string; lifecycle: string; sessions: number; events: number; lastSeen: string | null }
+    >;
+  };
+  warnings?: { code: string; message: string }[];
 }
 
 export function profileQuery(o: ProfileOptions): URLSearchParams {

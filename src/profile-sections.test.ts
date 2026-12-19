@@ -34,6 +34,12 @@ describe("profile sections", () => {
 });
 
 describe("section options", () => {
+  it("scope is merged or property; anything else is refused (PF-17)", () => {
+    expect(sectionOptionParams({ scope: "property" })).toEqual([["scope", "property"]]);
+    expect(sectionOptionParams({})).toEqual([]);
+    expect(() => sectionOptionParams({ scope: "tenant" as never })).toThrow(/scope is/);
+  });
+
   it("become the API's query parameters", () => {
     expect(
       sectionOptionParams({
