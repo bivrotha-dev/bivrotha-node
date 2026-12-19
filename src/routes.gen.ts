@@ -30,6 +30,8 @@ export const ROUTES = {
   consent: "/v1/consent/{subject}",
   status: "/v1/status",
   eventFates: "/v1/events/fates",
+  limits: "/v1/limits",
+  whoami: "/v1/whoami",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
 } as const;
