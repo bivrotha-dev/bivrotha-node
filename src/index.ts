@@ -2436,12 +2436,20 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /**
    * Profile changes after `after` (audience entered, interest crossed, score moved, ...).
    * `names: "legacy"` returns the deprecated `segment_entered` / `segment_exited` kinds.
+   * `kinds` keeps only those kinds, such as `["consent_changed"]` (a person's consent changes).
    */
   changes(
-    opts: { after?: string; subject?: string; limit?: number; names?: "current" | "legacy" } = {},
+    opts: {
+      after?: string;
+      subject?: string;
+      limit?: number;
+      names?: "current" | "legacy";
+      kinds?: string[];
+    } = {},
   ): Promise<{ changes: ProfileChange[]; next: string }> {
     const q = new URLSearchParams();
     if (opts.names) q.set("names", opts.names);
+    if (opts.kinds?.length) q.set("kinds", opts.kinds.join(","));
     if (opts.after) q.set("after", opts.after);
     if (opts.subject) q.set("subject", opts.subject);
     if (opts.limit) q.set("limit", String(opts.limit));
@@ -2453,12 +2461,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * every 10 minutes; this reconnects from the last change id (the edge reads `after` like
    * Last-Event-ID) with jittered backoff, until `signal` aborts. Auth errors (4xx) throw.
    * `names: "legacy"` returns the deprecated `segment_entered` / `segment_exited` kinds.
+   * `kinds` streams only those kinds, such as `["consent_changed"]`.
    */
   async *changeStream(
     opts: {
       after?: string;
       subject?: string;
       names?: "current" | "legacy";
+      kinds?: string[];
       signal?: AbortSignal;
     } = {},
   ): AsyncGenerator<ProfileChange> {
@@ -2472,6 +2482,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       if (after) q.set("after", after);
       if (opts.subject) q.set("subject", opts.subject);
       if (opts.names) q.set("names", opts.names);
+      if (opts.kinds?.length) q.set("kinds", opts.kinds.join(","));
       try {
         const res = await this.#c.raw(
           "GET",
@@ -3285,6 +3296,36 @@ export interface PreferenceChange {
   value?: unknown;
 }
 
+/**
+ * What a consent change carries (CS-22): the purposes a person held before and after, written in
+ * the transaction that records the change. `consent_revoked` webhooks carry the same object.
+ */
+export interface ConsentChange {
+  /**
+   * `set`: a change that grants something; `revoke`: one that only denies; `erase`: the subject was
+   * erased; `verified`: the receipt's signature checked out (destinations deliver from here);
+   * `verification_failed`: it did not and the receipt was revoked.
+   */
+  reason: "set" | "revoke" | "erase" | "verified" | "verification_failed";
+  /** Purposes held before and after the change. */
+  before: string[];
+  after: string[];
+  beforeScopes: string[];
+  afterScopes: string[];
+  /** Purposes newly held and purposes no longer held. */
+  granted: string[];
+  withdrawn: string[];
+  /** `api`, `api_signed`, `api_revoke`, `webhook`, the adapter's name, ... */
+  source: string;
+  receiptId: string | null;
+  cmpReceiptId: string | null;
+  noticeVersion: string;
+  propertyId: string | null;
+  /** The consent ledger's change id. */
+  changeId: string;
+  verified: boolean;
+}
+
 /** One change of the profile feed, stream or a webhook, discriminated on `kind`. */
 export type ProfileChange = ChangeBase &
   (
@@ -3313,6 +3354,7 @@ export type ProfileChange = ChangeBase &
         detail: { model: string; score: number; previous: number | null };
       }
     | { kind: "preference_changed"; detail: PreferenceChange }
+    | { kind: "consent_changed"; detail: ConsentChange }
   );
 
 /**
