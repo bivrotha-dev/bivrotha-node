@@ -1,0 +1,74 @@
+name: ci
+on:
+  # ci/** branches let the monorepo run a mirror's CI (e.g. the runtime smoke) before release.
+  push: { branches: [main, "ci/**"], tags: ["v*"] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # vitest 5 needs Node 22.12+; the Node 20.3 engines floor runs in the runtimes job.
+      matrix: { node: [22, 24] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}" }
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck --if-present
+      - run: npm test
+  # Non-Node runtimes the README claims, run only by SDKs that ship test/runtime-smoke.mjs.
+  runtimes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: has
+        run: test -f test/runtime-smoke.mjs && echo "smoke=1" >> "$GITHUB_OUTPUT" || true
+      - if: steps.has.outputs.smoke
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.has.outputs.smoke
+        uses: oven-sh/setup-bun@v2
+      - if: steps.has.outputs.smoke
+        uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - if: steps.has.outputs.smoke
+        run: npm install --no-audit --no-fund && npm run build
+      - if: steps.has.outputs.smoke
+        run: npm install --no-save --no-audit --no-fund miniflare@3 @edge-runtime/vm@5
+      - name: node 20.3 (engines floor)
+        if: steps.has.outputs.smoke
+        run: npx -y node@20.3 test/runtime-smoke.mjs
+      - { if: steps.has.outputs.smoke, name: bun, run: bun test/runtime-smoke.mjs }
+      - { if: steps.has.outputs.smoke, name: deno, run: deno run test/runtime-smoke.mjs }
+      - { if: steps.has.outputs.smoke, name: workerd, run: node test/isolate-smoke.mjs workerd }
+      - { if: steps.has.outputs.smoke, name: edge, run: node test/isolate-smoke.mjs edge }
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, runtimes]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - name: tag matches package.json version
+        run: test "$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME#v}"
+      - name: CHANGELOG has an entry for the tag
+        run: grep -Eq "^## \[?${GITHUB_REF_NAME#v}\]?( |$)" CHANGELOG.md
+      - run: npm install --no-audit --no-fund && npm run build --if-present && npm pack
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-path: "*.tgz" }
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" *.tgz $(ls dist/manifest.json 2>/dev/null)
+          --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - if: vars.PUBLISH_NPM == 'true'
+        run: npm publish --provenance --access public
+        env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
+      # WEB-18: stable releases (no prerelease suffix) move the latest-stable channel tag.
+      - if: vars.PUBLISH_NPM == 'true' && !contains(github.ref_name, '-')
+        run: npm dist-tag add "$(node -p 'require("./package.json").name')@${GITHUB_REF_NAME#v}" latest-stable
+        env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
