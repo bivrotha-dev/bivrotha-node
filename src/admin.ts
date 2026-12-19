@@ -1542,6 +1542,8 @@ export class Admin {
       this.request<Json>("GET", `/destinations/${enc(id)}/deliveries/${enc(deliveryId)}`),
     replay: (id: string, body: Json = {}) =>
       this.request<Json>("POST", `/destinations/${enc(id)}/replay`, { body }),
+    /** Resumes a paused destination (health.paused): the events it holds are sent at once; answers it with its new health. */
+    resume: (id: string) => this.request<Json>("POST", `/destinations/${enc(id)}/resume`),
   };
 
   /** Lifecycle journeys. */
