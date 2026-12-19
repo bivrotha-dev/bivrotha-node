@@ -25,7 +25,25 @@ export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
 export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
-export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
+export {
+  type ConstructEventOptions,
+  constructEvent,
+  signWebhook,
+  verifyWebhook,
+  WEBHOOK_DELIVERY_HEADER,
+  WEBHOOK_EVENT_HEADER,
+  WEBHOOK_SIGNATURE_HEADER,
+  type WebhookHeaders,
+} from "./webhook.js";
+export {
+  SAMPLE_WEBHOOKS,
+  WEBHOOK_SUCCESSORS,
+  WEBHOOK_TYPES,
+  type WebhookEvent,
+  type WebhookEvents,
+  type WebhookFamily,
+  type WebhookType,
+} from "./webhooks.gen.js";
 export {
   BivrothaError,
   type FieldError,
