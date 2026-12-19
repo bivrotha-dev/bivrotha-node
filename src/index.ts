@@ -683,6 +683,33 @@ export interface EventFates {
   requestId?: string;
 }
 
+/** One code of GET /v1/rules: a `rule` of fields[] and warnings[], or a `reason` of a receipt or fate (EV-35). */
+export interface RuleEntry {
+  /** The code, or for a composite form its template such as `bot:ua:<token>`. */
+  code: string;
+  kind: "rule" | "reason" | "error";
+  /** The component that produces the code. */
+  origin: "edge" | "engine";
+  /** Where it appears: receipt.reason, fate.reason, fields.rule, warnings.rule, error.code. */
+  appliesTo: string[];
+  statuses: string[];
+  /** True when sending the same request again can succeed without a change. */
+  retryable: boolean;
+  action: "retry" | "fix_sender" | "fix_config" | "none";
+  /** One sentence: what to do about it. */
+  fix: string;
+  /** A regular expression every code of a composite form matches. */
+  pattern?: string;
+}
+
+/** What GET /v1/rules answers (the whole list, or the one entry `code` resolves to). */
+export interface Rules {
+  /** Increments only when a code is removed or changes meaning; new codes are additive. */
+  version: number;
+  rules: RuleEntry[];
+  requestId?: string;
+}
+
 /** The query string of GET /v1/events. */
 function eventListQuery(o: EventListOptions): URLSearchParams {
   const q = new URLSearchParams();
@@ -1475,6 +1502,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       return deleted === undefined ? { upserted } : { upserted, deleted };
     },
   };
+
+  /**
+   * Every rule and reason code the edge returns, as data (EV-35): where each comes from, whether a
+   * retry can help, what to do and one sentence of advice. `code` returns the one entry it resolves
+   * to, composite forms included (`bot:ua:curl/` finds `bot:ua:<token>`); an unknown code rejects
+   * with a 404 `not_found`. Needs no key. Treat a code that is not in the list as action `none`.
+   */
+  readonly rules = (code?: string): Promise<Rules> =>
+    this.#c.send("GET", code ? `${ROUTES.rules}?code=${encodeURIComponent(code)}` : ROUTES.rules);
 
   readonly events = {
     /** An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). */
