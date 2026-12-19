@@ -1981,15 +1981,22 @@ export class Admin {
 
   /** Lifecycle journeys. */
   readonly journeys = {
+    /** `query.case`: `camel` (canonical), `snake` or `both` (the default until 2027-12-31). */
     list: (query: Query = {}) => this.request<Json[]>("GET", "/journeys", { query }),
-    get: (id: string) => this.request<Json>("GET", `/journeys/${enc(id)}`),
+    get: (id: string, query: Query = {}) =>
+      this.request<Json>("GET", `/journeys/${enc(id)}`, { query }),
     create: (body: Json) => this.request<Json>("POST", "/journeys", { body }),
+    /** @deprecated Use `publish` for a definition and `setStatus` for a status (sunset 2027-12-31). */
     update: (id: string, body: Json) =>
       this.request<Json>("POST", `/journeys/${enc(id)}`, { body }),
-    schema: () => this.request<Json>("GET", "/journeys/schema"),
+    /** The definition as JSON Schema; `case` is `camel` (default, canonical) or `snake`. */
+    schema: (query: { case?: "camel" | "snake" } = {}) =>
+      this.request<Json>("GET", "/journeys/schema", { query }),
     dryRun: (id: string, body: Json = {}) =>
       this.request<Json>("POST", `/journeys/${enc(id)}/dry-run`, { body }),
-    publish: (id: string) => this.request<Json>("POST", `/journeys/${enc(id)}/publish`),
+    /** Publishes the next immutable version; keys in camelCase (canonical) or snake_case. */
+    publish: (id: string, definition: Json) =>
+      this.request<Json>("POST", `/journeys/${enc(id)}/publish`, { body: { definition } }),
     setStatus: (id: string, status: string) =>
       this.request<Json>("POST", `/journeys/${enc(id)}/status`, { body: { status } }),
     stats: (id: string) => this.request<Json>("GET", `/journeys/${enc(id)}/stats`),
