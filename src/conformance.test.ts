@@ -326,6 +326,18 @@ describe("shared conformance suite: management", () => {
             return admin.limits.increaseRequests(String(a.orgId));
           case "properties.create":
             return admin.properties.create(a as never);
+          case "connectors.backfill":
+            return admin.connectors.backfill(
+              String(a.connector),
+              String(a.sourceKey),
+              a.body as never,
+            );
+          case "connectors.backfillStatus":
+            return admin.connectors.backfillStatus(
+              String(a.connector),
+              String(a.sourceKey),
+              a.jobId ? String(a.jobId) : undefined,
+            );
           default:
             throw new Error(`unknown op ${op}`);
         }

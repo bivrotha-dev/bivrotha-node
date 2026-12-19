@@ -533,6 +533,34 @@ export interface Job {
   finishedAt: string | null;
 }
 
+/** What POST /connectors/{connector}/{sourceKey}/backfill reads: a window and, optionally, the event types and a key. */
+export interface ConnectorBackfillRequest {
+  /** First day to read, 2026-01-01 or RFC 3339; at most 395 days back. */
+  since: string;
+  until?: string;
+  /** Vendor event types to read (the connector's catalog entry lists them); default all. */
+  types?: string[];
+  /** A restricted read-only key; stored sealed on the source before the run and never returned. */
+  apiToken?: string;
+}
+/** State of a connector backfill (GET /connectors/{connector}/{sourceKey}/backfill). */
+export interface ConnectorBackfill {
+  jobId: string;
+  status: "queued" | "running" | "done" | "failed" | "cancelled";
+  since: string;
+  until: string | null;
+  types: string[];
+  fetched: number;
+  accepted: number;
+  duplicates: number;
+  skipped: number;
+  rejected: number;
+  cursor: string | null;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
 /** What the org still uses that is deprecated (GET /deprecations, DX-54). */
 export interface DeprecationReport {
   windowDays: number;
@@ -2137,6 +2165,20 @@ export class Admin {
     create: (body: Json) => this.request<Json>("POST", "/connectors", { body }),
     delete: (connector: string, sourceKey: string) =>
       this.request<void>("DELETE", `/connectors/${enc(connector)}/${enc(sourceKey)}`),
+    /** Reads the source's history with its API token and maps it like the webhooks (202 with the job; re-running adds nothing). */
+    backfill: (connector: string, sourceKey: string, body: ConnectorBackfillRequest) =>
+      this.request<{ jobId: string }>(
+        "POST",
+        `/connectors/${enc(connector)}/${enc(sourceKey)}/backfill`,
+        { body },
+      ),
+    /** The source's latest backfill, or the one with `jobId`: status, counts and cursor. */
+    backfillStatus: (connector: string, sourceKey: string, jobId?: string) =>
+      this.request<ConnectorBackfill>(
+        "GET",
+        `/connectors/${enc(connector)}/${enc(sourceKey)}/backfill`,
+        { query: jobId ? { jobId } : {} },
+      ),
   };
 
   /** Event transformations with versioning. */
