@@ -40,7 +40,24 @@ export interface ConsentSetResult {
   receiptId?: string;
   /** What an unsigned write cannot do. */
   limits?: string[];
+  /** True when this write set the person's opt-out of sale or sharing (CS-83). */
+  saleShareOptOut?: boolean;
+  /** True when this write cleared it. */
+  saleShareOptIn?: boolean;
   docs?: string;
+}
+
+/** The person's stored opt-out of sale or sharing (CS-83); `null` in a read when never set. */
+export interface SaleShareOptOut {
+  /** Set and not cleared by an opt-in. */
+  active: boolean;
+  /** What set it first: dsr, consent_api, cmp, gpc or preference_centre. */
+  source: "dsr" | "consent_api" | "cmp" | "gpc" | "preference_centre";
+  at: string;
+  /** The consent change or rights request that set it. */
+  ref: string | null;
+  clearedAt: string | null;
+  clearedRef: string | null;
 }
 
 export type {
@@ -1024,6 +1041,8 @@ export interface ConsentState {
   found: boolean;
   purposes: PurposeName[];
   denied: PurposeName[];
+  /** While `active`, advertising, research and clean_room use is refused whatever was granted. */
+  saleShareOptOut: SaleShareOptOut | null;
   /** The answer in force per scope, with the id it was recorded on. */
   answers: {
     scope: string;
@@ -2600,6 +2619,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
          */
         gpc?: boolean;
         /**
+         * Opts the person out of sale or sharing (CS-83) as a stored state: advertising, research
+         * and clean_room use is refused whatever else is granted, until `saleShareOptIn`. A
+         * denial of those purposes sets it in a region whose policy is opt_out as well.
+         */
+        saleShareOptOut?: boolean;
+        /**
+         * The explicit opt-in that clears the stored opt-out: needs `noticeVersion` and a grant
+         * of advertising, research or clean_room in the same call.
+         */
+        saleShareOptIn?: boolean;
+        /**
          * Signs the write with a key registered for the property (`PUT /api/v1/consent/cmp-keys`,
          * use `api` or `any`) so it is verified: it can lift an erasure tombstone, and what it
          * grants reaches destinations and exports that need verified consent (CS-23). The
@@ -2627,7 +2657,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         "PUT",
         ROUTES.consent.replace("{subject}", encodeURIComponent(subject)),
         {
-          ...(purposes.length || !("gpc" in o) ? { grant } : {}),
+          ...(purposes.length || !("gpc" in o || "saleShareOptOut" in o) ? { grant } : {}),
           ...(denied ? { deny: denied } : {}),
           ...rest,
           ...proof,
