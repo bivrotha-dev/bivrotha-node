@@ -308,7 +308,7 @@ export class Admin {
       propertyId?: string;
       scopes?: string[];
       allowedIps?: string[];
-      expiresInDays?: number;
+      expiresInDays?: number | null;
     }) => this.request<IssuedKey>("POST", "/keys", { body: { ...b, orgId: this.#org(b.orgId) } }),
     /** Change scopes, IP allow list or labels of a key without reissuing it. */
     update: (id: string, b: { scopes?: string[]; allowedIps?: string[]; [k: string]: unknown }) =>
