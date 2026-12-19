@@ -2494,6 +2494,10 @@ export type { LookalikeResponse, LookalikeScoreResponse } from "./edge-types.gen
 /** The `ok` answer of POST /v1/lookalike/score. */
 export type LookalikeScore = LookalikeScoreOk;
 
+export type { LookalikeOk, Preferences, PreferencesCleared } from "./edge-types.gen.js";
+/** The preferences document returned by preferences.get/clear. */
+export type PreferencesDocument = Preferences;
+
 /** Request body with absent and null fields dropped (conformance `lookalike`). */
 export function lookalikeBody(fields: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
