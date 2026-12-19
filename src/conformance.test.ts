@@ -231,6 +231,12 @@ describe("shared conformance suite: management", () => {
             return admin.identity.contacts.list(String(a.subject));
           case "identity.contacts.remove":
             return admin.identity.contacts.remove(String(a.subject), String(a.id));
+          case "billing.sla":
+            return admin.billing.sla(a as { period?: string });
+          case "billing.claimSla":
+            return admin.billing.claimSla(String(a.period));
+          case "status.probes":
+            return admin.status.probes(a as { component?: string; bucket?: "5m" | "1h" | "1d" });
           case "tombstone.get":
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":
