@@ -539,6 +539,31 @@ describe("shared conformance suite: consent errors", () => {
   }
 });
 
+interface ConsentGetCase {
+  name: string;
+  call: { op: "get"; subject: string };
+  request: { method: string; path: string };
+  status: number;
+  response: unknown;
+  result: unknown;
+}
+
+describe("shared conformance suite: consent get", () => {
+  for (const c of (whole as unknown as { consentGet: { cases: ConsentGetCase[] } }).consentGet
+    .cases) {
+    it(c.name, async () => {
+      const seen: { method: string; path: string }[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({ method: String(init?.method), path: new URL(String(u)).pathname });
+        return new Response(JSON.stringify(c.response), { status: c.status });
+      };
+      const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false });
+      expect(await bv.consent.get(c.call.subject)).toEqual(c.result);
+      expect(seen).toEqual([c.request]);
+    });
+  }
+});
+
 interface ReceiptCase {
   name: string;
   call: {

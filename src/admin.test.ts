@@ -161,7 +161,9 @@ it("reads the SLA month, claims its credit and reads the prober's windows", asyn
 });
 
 it("reads and lifts a tombstone by subject, sending the reason as the body", async () => {
-  const f = vi.fn<typeof fetch>(async () => ok({ subject: "u 1", tombstoned: true, active: false }));
+  const f = vi.fn<typeof fetch>(async () =>
+    ok({ subject: "u 1", tombstoned: true, active: false }),
+  );
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await a.getTombstone("u 1");
   const lifted = await a.liftTombstone("u 1", { reason: "signed up again" });
