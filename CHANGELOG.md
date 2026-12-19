@@ -4,6 +4,7 @@
 
 ### Added
 
+- `Admin.profiles.at(subject, at, options)` and `Admin.profiles.lookupAt(subjects, at, options)` (PF-14): a profile as it was at a past time (`GET /profiles?at=`, `POST /profiles/lookup` with `at`); `profileAtParam` and `ProfileAtOptions`. The document carries `at`, `asOf` and `historical`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
