@@ -86,3 +86,39 @@ describe("profile calls", () => {
     expect(profileQuery({}).toString()).toBe("purpose=personalization");
   });
 });
+
+describe("section options and group lists through the client", () => {
+  it("profile() sends the section options and refuses a bad one", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ known: false }));
+    const c = client(f);
+    await c.profile("a", { interests: { limit: 5, prefix: ["x/"] }, lastEvents: { limit: 2 } });
+    const q = new URL(String(f.mock.calls[0]?.[0])).searchParams;
+    expect(q.get("interests.limit")).toBe("5");
+    expect(q.get("interests.prefix")).toBe("x/");
+    expect(q.get("lastEvents.limit")).toBe("2");
+    await expect(c.profile("a", { include: ["nope" as never] })).rejects.toThrow(/valid sections/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("groups.list() calls GET /v1/groups with the filters", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ groups: [] }));
+    await client(f).groups.list({ kind: ["store", "team"], member: "account:a", role: "owner" });
+    const u = new URL(String(f.mock.calls[0]?.[0]));
+    expect(u.pathname).toBe("/v1/groups");
+    expect(u.searchParams.get("kind")).toBe("store,team");
+    expect(u.searchParams.get("member")).toBe("account:a");
+    expect(u.searchParams.get("role")).toBe("owner");
+    await expect(client(f).groups.list({ role: "owner" })).rejects.toThrow(/role needs member/);
+  });
+
+  it("lookup() sends the section options in the body and refuses a bad one", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ profiles: [] }));
+    const c = client(f);
+    await c.lookup(["a"], { interests: { limit: 20 }, lastEvents: { limit: 5 } });
+    const body = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
+    expect(body.interests).toEqual({ limit: 20 });
+    expect(body.lastEvents).toEqual({ limit: 5 });
+    expect(() => c.lookup(["a"], { interests: { limit: 0 } })).toThrow(/interests.limit/);
+    expect(profileQuery({ interests: { limit: 3 } }).get("interests.limit")).toBe("3");
+  });
+});

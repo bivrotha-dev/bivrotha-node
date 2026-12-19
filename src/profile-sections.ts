@@ -1,0 +1,165 @@
+// Profile sections and their options (PF-5, PF-6, PF-27): the section names the API accepts, the
+// per-section options as query parameters, and the group list filters. The names mirror
+// data/profile-sections.json; profile-sections.test.ts fails when they drift apart.
+
+/** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
+export type ProfileSection =
+  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups";
+
+export const PROFILE_SECTIONS: readonly ProfileSection[] = [
+  "traits",
+  "preferences",
+  "interests",
+  "segments",
+  "predictions",
+  "flags",
+  "consent",
+  "activity",
+  "identities",
+  "computed",
+  "groups",
+];
+
+/** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
+export const PROFILE_LIMITS = {
+  interestsLimit: { min: 1, max: 500, default: 50 },
+  interestsPrefixes: 10,
+  interestsPrefixLength: 256,
+  lastEventsLimit: { min: 0, max: 50, default: 10 },
+  keys: 50,
+  keyLength: 256,
+  explainBatch: 25,
+  batch: 100,
+  groupTraitFilters: 3,
+} as const;
+
+/** Options of the `interests` section. */
+export interface InterestOptions {
+  /** At most this many, strongest first. 1..500, default 50. */
+  limit?: number;
+  /** Only interests scoring at least this. 0..1. */
+  minScore?: number;
+  /** Only interests whose node starts with one of these, e.g. `["private/brand/"]`. At most 10. */
+  prefix?: string[];
+}
+
+/** Options of the `lastEvents` list in the `activity` section. */
+export interface LastEventsOptions {
+  /** 0..50, default 10. */
+  limit?: number;
+}
+
+/** The section options of a profile read. */
+export interface SectionOptions {
+  interests?: InterestOptions;
+  lastEvents?: LastEventsOptions;
+}
+
+/** Which lists of a profile document were cut to their cap. Present only when one was. */
+export interface ProfileTruncated {
+  /** The total that matched before the cut. */
+  interests?: number;
+  identities?: number;
+  groups?: number;
+}
+
+/** One entry of the `groups` section: the groups the person is in, found under any of their ids. */
+export interface ProfileGroup {
+  groupId: string;
+  kind: string | null;
+  role: string | null;
+  since: string | null;
+}
+
+/** Group list filters (GET /v1/profiles/groups/list). */
+export interface GroupListFilter {
+  /** Only groups of these kinds. */
+  kind?: string | string[];
+  /** Only the groups this person is in, under any of their ids. */
+  member?: string;
+  /** With `member`: only memberships in this role. */
+  role?: string;
+  /** Group traits that must equal these values. At most 3. A list means any of them. */
+  traits?: Record<string, string | number | boolean | (string | number | boolean)[]>;
+}
+
+const fail = (m: string): never => {
+  throw new RangeError(m);
+};
+
+function intIn(name: string, v: number, lo: number, hi: number): string {
+  if (!Number.isInteger(v) || v < lo || v > hi) fail(`${name} is an integer ${lo}..${hi}`);
+  return String(v);
+}
+
+/** The section options as the `interests.limit`, `interests.minScore`, ... query parameters. */
+export function sectionOptionParams(o: SectionOptions = {}): [string, string][] {
+  const out: [string, string][] = [];
+  const i = o.interests;
+  if (i?.limit !== undefined) {
+    const l = PROFILE_LIMITS.interestsLimit;
+    out.push(["interests.limit", intIn("interests.limit", i.limit, l.min, l.max)]);
+  }
+  if (i?.minScore !== undefined) {
+    if (!(i.minScore >= 0 && i.minScore <= 1)) fail("interests.minScore is a number 0..1");
+    out.push(["interests.minScore", String(i.minScore)]);
+  }
+  if (i?.prefix?.length) {
+    if (i.prefix.length > PROFILE_LIMITS.interestsPrefixes)
+      fail(`interests.prefix takes at most ${PROFILE_LIMITS.interestsPrefixes} prefixes`);
+    for (const p of i.prefix) {
+      if (!p || p.includes(",") || p.length > PROFILE_LIMITS.interestsPrefixLength)
+        fail("interests.prefix entries are 1..256 characters and hold no comma");
+    }
+    out.push(["interests.prefix", i.prefix.join(",")]);
+  }
+  if (o.lastEvents?.limit !== undefined) {
+    const l = PROFILE_LIMITS.lastEventsLimit;
+    out.push(["lastEvents.limit", intIn("lastEvents.limit", o.lastEvents.limit, l.min, l.max)]);
+  }
+  return out;
+}
+
+/** Checks `include` against the registry and `keys` against the caps; returns them as comma lists. */
+export function sectionSelection(
+  include?: readonly string[],
+  keys?: readonly string[],
+): { include?: string; keys?: string } {
+  const out: { include?: string; keys?: string } = {};
+  if (include?.length) {
+    for (const s of include) {
+      const known = (PROFILE_SECTIONS as readonly string[]).includes(s) || /^audiences?$/.test(s);
+      if (!known) fail(`unknown section "${s}"; valid sections: ${PROFILE_SECTIONS.join(", ")}`);
+    }
+    out.include = include.join(",");
+  }
+  if (keys?.length) {
+    if (keys.length > PROFILE_LIMITS.keys)
+      fail(`keys takes at most ${PROFILE_LIMITS.keys} entries`);
+    for (const k of keys) {
+      if (!k || k.includes(",") || k.length > PROFILE_LIMITS.keyLength)
+        fail("keys entries are 1..256 characters and hold no comma");
+    }
+    out.keys = keys.join(",");
+  }
+  return out;
+}
+
+/** The query of a group list call: filters as the API names them. */
+export function groupListQuery(f: GroupListFilter & { limit?: number; cursor?: string } = {}) {
+  const q = new URLSearchParams();
+  if (f.kind !== undefined) q.set("kind", Array.isArray(f.kind) ? f.kind.join(",") : f.kind);
+  if (f.member) q.set("member", f.member);
+  if (f.role) {
+    if (!f.member) fail("role needs member");
+    q.set("role", f.role);
+  }
+  const traits = Object.entries(f.traits ?? {});
+  if (traits.length > PROFILE_LIMITS.groupTraitFilters)
+    fail(`traits takes at most ${PROFILE_LIMITS.groupTraitFilters} filters`);
+  for (const [k, v] of traits)
+    q.set(`filter[trait.${k}]`, Array.isArray(v) ? v.map(String).join(",") : String(v));
+  if (f.limit !== undefined) q.set("limit", intIn("limit", f.limit, 1, 1000));
+  if (f.cursor) q.set("cursor", f.cursor);
+  return q;
+}
