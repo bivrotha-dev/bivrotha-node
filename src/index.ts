@@ -4,6 +4,7 @@ import { envDefault, envTest } from "./env.js";
 import {
   BivrothaError,
   type FieldError,
+  type Fix,
   InvalidCursorError,
   parseRateLimit,
   PlanUpgradeRequiredError,
@@ -124,6 +125,7 @@ export {
 export {
   BivrothaError,
   type FieldError,
+  type Fix,
   InvalidCursorError,
   PlanUpgradeRequiredError,
   RateLimitError,
