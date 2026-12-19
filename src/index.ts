@@ -626,6 +626,10 @@ export interface CatalogItemInput {
   stock?: number;
   owner?: string;
   locale?: string;
+  /** When the item was first offered; newest and new_for_you rank on it. Defaults to first seen; an update that leaves it out never moves it. */
+  listedAt?: string;
+  /** Alias of `listedAt` on write (PUT only). On read, `createdAt` is when the server first saw the item. */
+  createdAt?: string;
   updatedAt?: string;
   /** Your own change counter: a write with a lower version than the stored one is skipped. */
   version?: number;
@@ -4113,6 +4117,7 @@ export type RecommendStrategy =
   | "price_dropped"
   | "popular"
   | "newest"
+  | "recently_updated"
   | "lookalike"
   | "for_query";
 
@@ -4134,6 +4139,7 @@ export type RecommendReasonCode =
   | "back_in_stock"
   | "price_dropped"
   | "newest"
+  | "recently_updated"
   | "lookalike"
   | "pinned"
   | "candidate"
@@ -4155,7 +4161,8 @@ export type RecommendField =
   | "stock"
   | "owner"
   | "locale"
-  | "updatedAt";
+  | "updatedAt"
+  | "listedAt";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -4333,7 +4340,7 @@ export interface RecommendRequest {
     brands?: string[];
     owners?: string[];
     locale?: string;
-    attributes?: Record<string, string>;
+    attributes?: Record<string, string | string[]>;
     inStock?: boolean;
     excludeSeen?: boolean;
     excludePurchased?: boolean;
@@ -4432,6 +4439,7 @@ export interface RecommendedItem {
   owner?: string;
   locale?: string;
   updatedAt?: string;
+  listedAt?: string;
 }
 
 /**
