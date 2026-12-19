@@ -1620,7 +1620,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     revoke: async (
       subject: string,
       purposes?: readonly Purpose[],
-      o: { erase?: boolean } = {},
+      // scope "group:<id>" revokes that group's opt-in receipts only (no purposes, no erase)
+      o: { erase?: boolean; scope?: "org" | `group:${string}` } = {},
     ): Promise<RevokeResult | undefined> => {
       if (this.#c.o.disabled) return undefined;
       return this.#c.send(
