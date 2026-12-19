@@ -867,6 +867,42 @@ describe("shared conformance suite: destinationLog", () => {
   }
 });
 
+interface DestinationConfigCase {
+  name: string;
+  call: { op: "destinations.patch" | "destinations.test"; id: string; body: Record<string, unknown> };
+  exchange: {
+    request: { method: string; path: string; body: unknown };
+    status: number;
+    response: unknown;
+  };
+  result: unknown;
+}
+
+describe("shared conformance suite: destinationConfig", () => {
+  for (const c of (
+    whole as unknown as { destinationConfig: { cases: DestinationConfigCase[] } }
+  ).destinationConfig.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({
+          method: init?.method,
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body)),
+        });
+        return new Response(JSON.stringify(c.exchange.response), { status: c.exchange.status });
+      };
+      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      const out =
+        c.call.op === "destinations.patch"
+          ? await admin.destinations.patch(c.call.id, c.call.body)
+          : await admin.destinations.test(c.call.id, c.call.body);
+      expect(out).toEqual(c.result);
+      expect(seen).toEqual([c.exchange.request]);
+    });
+  }
+});
+
 interface PreferenceWarningCase {
   name: string;
   consent: string[];

@@ -688,6 +688,39 @@ export interface AccountExportSchema {
   networkDerived: "labelled";
   consistency: "snapshot" | "per-table";
 }
+/** A config value: text, a number for an integer or number key, or a boolean. */
+export type DestinationConfigValue = string | number | boolean;
+
+/** Body of `destinations.patch`: every field is optional, and one is needed. */
+export interface DestinationPatch {
+  name?: string;
+  enabled?: boolean;
+  /** key -> value to set, or `null` to remove the key; keys left out are kept. */
+  config?: Record<string, DestinationConfigValue | null>;
+  events?: string[];
+  fieldMap?: Record<string, string>;
+  eventMap?: Record<string, string>;
+  propertyIds?: string[];
+  environments?: Array<"dev" | "staging" | "prod">;
+  /** `null` removes the condition. */
+  filter?: Record<string, unknown> | null;
+  captureBodies?: "off" | "failed" | "all";
+  /** Receive test events (`X-Bivrotha-Test`); default false. */
+  acceptTestEvents?: boolean;
+  /** Purposes the person must hold besides the catalog purpose. */
+  requirePurposes?: string[];
+  /** `DE`, `US-CA`, `EU`, `EEA`, `UK`; empty = everywhere. */
+  regions?: string[];
+  delivery?: { maxBatch?: number; maxPerSecond?: number; ordering?: "none" | "per_subject" };
+}
+
+/** Body of `destinations.test`. */
+export interface DestinationTest {
+  event?: { name: string; attributes?: Record<string, unknown> };
+  /** Test as this person: the consent gate runs for them. */
+  subject?: string;
+}
+
 /** How far a catalog driver has been proven against the live vendor (`maturity` of the destination and connector catalogs). */
 export type Maturity = "fixture" | "verified" | "ga";
 /** Answer of POST /integrations/{id}/verify. */
@@ -1527,9 +1560,17 @@ export class Admin {
   /** Outbound destinations; catalog() lists every integration the org can add. */
   readonly destinations = {
     ...this.#crud("/destinations"),
+    /**
+     * Change some fields and keep the rest. `config` merges key by key: a value sets a key (a number
+     * for an integer key), `null` removes it, a key left out is kept, secrets included, so one secret
+     * rotates without resending the others. The answer shows `settings` (a secret as `{set, last4, setAt}`).
+     */
+    patch: (id: string, body: DestinationPatch) =>
+      this.request<Json>("PATCH", `/destinations/${enc(id)}`, { body: body as Json }),
     catalog: () => this.request<Json[]>("GET", "/destinations/catalog"),
-    test: (id: string, body: Json = {}) =>
-      this.request<Json>("POST", `/destinations/${enc(id)}/test`, { body }),
+    /** One test event through the destination. `subject` runs the consent gate for that person. */
+    test: (id: string, body: DestinationTest = {}) =>
+      this.request<Json>("POST", `/destinations/${enc(id)}/test`, { body: body as Json }),
     deliveries: (id: string, query: Query = {}) =>
       this.request<Json>("GET", `/destinations/${enc(id)}/deliveries`, { query }),
     /** Per UTC day counts, reason codes, p50 and p95 and the queue lag of the delivery log (1..90 days, default 7). */
