@@ -135,3 +135,36 @@ it("reads and lifts a tombstone by subject, sending the reason as the body", asy
   expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({ reason: "signed up again" });
   expect(lifted.active).toBe(false);
 });
+
+it("dryRun: true asks for the would-be result and types it", async () => {
+  const dry = {
+    dryRun: true,
+    status: 200,
+    resource: { key: "f" },
+    diff: [{ path: "rolloutPct", before: 10, after: 50 }],
+    requires: {
+      permission: "property.manage",
+      feature: null,
+      requiredPlan: null,
+      planOk: true,
+      approval: null,
+      confirmEnvironment: "prod",
+    },
+    events: ["flag.save"],
+  };
+  const f = vi.fn<typeof fetch>(async () => ok(dry));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  const r = await a.request<{ key: string }>("PATCH", "/flags/f", {
+    query: { propertyId: "p1" },
+    body: { rolloutPct: 50 },
+    dryRun: true,
+  });
+  expect(String(f.mock.calls[0]?.[0])).toBe(
+    "https://app/api/v1/flags/f?orgId=o1&propertyId=p1&dryRun=1",
+  );
+  expect(r.diff?.[0]).toEqual({ path: "rolloutPct", before: 10, after: 50 });
+  expect(r.requires.confirmEnvironment).toBe("prod");
+  expect(r.resource?.key).toBe("f");
+  await a.request("GET", "/flags/f");
+  expect(String(f.mock.calls[1]?.[0])).not.toContain("dryRun");
+});
