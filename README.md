@@ -225,6 +225,8 @@ and values. In a monorepo name every package the file should type:
 
 Every failure is a `BivrothaError`: `status` (0 for network), `code` (`invalid_envelope`, `rate_limited`, …), `message`, `fields: [{ path, rule }]`, `requestId`, `retryAfter` (seconds), `docs`, and `retryable`.
 
+A `429 rate_limited` is a `RateLimitError`: `scope` names the bucket that refused (`property`, `ip`, `org`, `org_dev`, `origin`, `import_property`, `import_org`, `lookalike`, `engine`), `limit` is its refill in requests per second, `burst` its capacity, `retryAfterMs` the wait until one request passes (the client waits that long before it retries) and `rateLimit` the `RateLimit-*` headers. After any call, `bv.rateLimit` is `{ limit, remaining, resetSeconds, scope }` from the last answer that carried them.
+
 Three subclasses, raised by both the edge client and `Admin`: `PlanUpgradeRequiredError` (402
 `plan_upgrade_required`; `requiredPlan`, `feature`), `InvalidCursorError` (code `invalid_cursor`:
 start paging again without a cursor) and `ServerOnlyError` (403 `server_only`: a public key asked

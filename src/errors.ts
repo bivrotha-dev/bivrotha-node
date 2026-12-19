@@ -4,6 +4,34 @@ export interface FieldError {
   message?: string;
 }
 
+/** What the edge says about the rate-limit bucket a request was counted in (RateLimit-* headers). */
+export interface RateLimitInfo {
+  /** Capacity (burst) of the tightest bucket. */
+  limit: number;
+  /** Whole requests left in it. */
+  remaining: number;
+  /** Seconds until it is full again. */
+  resetSeconds: number;
+  /** The bucket: property, ip, org, org_dev, origin, import_property, import_org or lookalike. */
+  scope?: string;
+}
+
+/** Reads the RateLimit-* headers of a response; undefined when the edge sent none. */
+export function parseRateLimit(h: Headers): RateLimitInfo | undefined {
+  const num = (k: string) => {
+    const v = h.get(k);
+    return v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined;
+  };
+  const limit = num("ratelimit-limit");
+  const remaining = num("ratelimit-remaining");
+  const resetSeconds = num("ratelimit-reset");
+  if (limit === undefined || remaining === undefined || resetSeconds === undefined) {
+    return undefined;
+  }
+  const scope = /name="([a-z_]+)"/.exec(h.get("ratelimit-policy") ?? "")?.[1];
+  return { limit, remaining, resetSeconds, ...(scope ? { scope } : {}) };
+}
+
 /**
  * Every failed call throws this. Mirrors the API error shape
  * `{error, message, fields:[{path, rule}], requestId, docs}` (API-3).
@@ -45,6 +73,10 @@ export class BivrothaError extends Error {
       docs?: unknown;
       requiredPlan?: unknown;
       feature?: unknown;
+      scope?: unknown;
+      limit?: unknown;
+      burst?: unknown;
+      retryAfterMs?: unknown;
     } = {};
     try {
       const parsed: unknown = JSON.parse(text);
@@ -72,6 +104,16 @@ export class BivrothaError extends Error {
       return new InvalidCursorError(s, m, "invalid_cursor", ...rest);
     }
     if (code === "server_only") return new ServerOnlyError(...args);
+    if (res.status === 429 && code === "rate_limited") {
+      const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+      return new RateLimitError(...args, {
+        scope: str(j.scope),
+        limit: n(j.limit),
+        burst: n(j.burst),
+        retryAfterMs: n(j.retryAfterMs),
+        rateLimit: parseRateLimit(res.headers),
+      });
+    }
     return new BivrothaError(...args);
   }
 }
@@ -91,6 +133,43 @@ export class PlanUpgradeRequiredError extends BivrothaError {
     readonly feature?: string,
   ) {
     super(status, message, code, fields, requestId, retryAfter, docs);
+  }
+}
+
+/**
+ * 429 rate_limited from the edge: `scope` names the bucket that refused, `limit` is its refill in
+ * requests per second, `burst` its capacity and `retryAfterMs` how long until one request would pass.
+ * The client already waits that long before it retries; `rateLimit` is the RateLimit-* headers.
+ */
+export class RateLimitError extends BivrothaError {
+  override readonly name: string = "RateLimitError";
+  readonly scope?: string;
+  readonly limit?: number;
+  readonly burst?: number;
+  readonly retryAfterMs?: number;
+  readonly rateLimit?: RateLimitInfo;
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    detail: {
+      scope?: string | undefined;
+      limit?: number | undefined;
+      burst?: number | undefined;
+      retryAfterMs?: number | undefined;
+      rateLimit?: RateLimitInfo | undefined;
+    } = {},
+  ) {
+    super(status, message, code, fields, requestId, retryAfter, docs);
+    if (detail.scope !== undefined) this.scope = detail.scope;
+    if (detail.limit !== undefined) this.limit = detail.limit;
+    if (detail.burst !== undefined) this.burst = detail.burst;
+    if (detail.retryAfterMs !== undefined) this.retryAfterMs = detail.retryAfterMs;
+    if (detail.rateLimit !== undefined) this.rateLimit = detail.rateLimit;
   }
 }
 
