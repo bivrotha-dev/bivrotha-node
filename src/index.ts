@@ -1378,6 +1378,8 @@ export interface AliasBatchResult {
 export interface EventFate {
   id: string;
   status: string;
+  /** Opens the event in the dashboard debugger (DX-95). */
+  traceUrl?: string;
   /** bot:/policy:/schema: when quarantined; consent:<code>, duplicate or not_stored when processed; engine_failed when failed. */
   reason?: FateReason;
   detail?: string[];
@@ -1826,6 +1828,8 @@ export interface Receipt {
   identity?: DryRunIdentity;
   /** Present on a write that waited (EV-19). */
   fate?: ReceiptFate;
+  /** Opens this event in the dashboard debugger: why it was applied, dropped or refused (DX-95). */
+  traceUrl?: string;
   [k: string]: unknown;
 }
 

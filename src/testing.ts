@@ -3,9 +3,72 @@
  * An in-memory edge that records every envelope and answers reads, plus assertion helpers.
  */
 
+import { readFileSync } from "node:fs";
 import type { Flag } from "./flags.js";
-import { Bivrotha, type ClientOptions, type Envelope, type EventMap, type Props } from "./index.js";
+import {
+  type BatchOptions,
+  Bivrotha,
+  type ClientOptions,
+  type Envelope,
+  type EventMap,
+  type Props,
+  type Subject,
+} from "./index.js";
 import { ROUTES } from "./routes.gen.js";
+
+/**
+ * A recorded fixture (DX-96): `bivrotha events record --subject u --out fixtures.json`, or
+ * GET /api/v1/debug/fixture. Scrubbed by the server unless it was recorded with --no-scrub.
+ */
+export interface RecordedFixture {
+  version: 1;
+  recordedAt: string;
+  subject: string;
+  events: {
+    eventName: string;
+    occurredAt: string;
+    eventId?: string;
+    subject?: Subject;
+    attributes?: Props;
+  }[];
+  profile: Props | null;
+  flags: Flag[];
+  segments: string[];
+  recommendations: { slot: string; items: unknown[] }[];
+}
+
+/** Reads a recorded fixture from a file, or checks one you already parsed. */
+export function loadFixture(source: string | RecordedFixture): RecordedFixture {
+  const f: unknown =
+    typeof source === "string" ? JSON.parse(readFileSync(source, "utf8")) : source;
+  const o = f as Partial<RecordedFixture> | null;
+  if (!o || o.version !== 1 || typeof o.recordedAt !== "string" || !Array.isArray(o.events))
+    throw new Error("not a recorded fixture: version 1, recordedAt and events are required");
+  return { profile: null, flags: [], segments: [], recommendations: [], ...o } as RecordedFixture;
+}
+
+/**
+ * Sends the fixture's events, oldest first, with their recorded ids and times, as one batch. Pair
+ * it with `edge.load(fixture)`; the client's consent still decides which purposes go out.
+ */
+export async function replay(
+  client: Pick<Bivrotha, "batch">,
+  fixture: RecordedFixture,
+  opts?: BatchOptions,
+): Promise<number> {
+  return client.batch(
+    fixture.events.map((e) => ({
+      event: e.eventName,
+      props: e.attributes ?? {},
+      subject: e.subject ?? {},
+      options: {
+        ...(e.eventId ? { eventId: e.eventId } : {}),
+        occurredAt: e.occurredAt,
+      },
+    })),
+    opts,
+  );
+}
 
 export interface MemoryEdge {
   /** Every event envelope received, in order (events, batch, identify, traits). */
@@ -23,6 +86,13 @@ export interface MemoryEdge {
   profiles: Record<string, Props>;
   /** Segment id to member subjects. */
   segments: Record<string, string[]>;
+  /** Slot to the items POST /v1/recommend answers with. */
+  recommendations: Record<string, unknown[]>;
+  /**
+   * Serves a recorded fixture: its flags, its profile under `fixture.subject`, its audiences
+   * (`segments[id]` gets the subject) and what each slot recommends. Adds to what is there.
+   */
+  load(fixture: RecordedFixture): MemoryEdge;
   /** Make the next n requests fail with this status. */
   failNext(status: number, n?: number): void;
   reset(): void;
@@ -38,6 +108,15 @@ export function memoryEdge(): MemoryEdge {
     flags: [],
     profiles: {},
     segments: {},
+    recommendations: {},
+    load(fixture) {
+      const f = loadFixture(fixture);
+      edge.flags = [...edge.flags.filter((x) => !f.flags.some((n) => n.key === x.key)), ...f.flags];
+      if (f.profile) edge.profiles[f.subject] = f.profile;
+      for (const id of f.segments) edge.segments[id] = [...(edge.segments[id] ?? []), f.subject];
+      for (const r of f.recommendations) edge.recommendations[r.slot] = r.items;
+      return edge;
+    },
     failNext(status, n = 1) {
       for (let i = 0; i < n; i++) failures.push(status);
     },
@@ -91,7 +170,10 @@ export function memoryEdge(): MemoryEdge {
       const prof = edge.profiles[decodeURIComponent(m[1] ?? "")];
       return json(prof ? { known: true, ...prof } : { known: false });
     }
-    if (p === ROUTES.recommend) return json({ items: [] });
+    if (p === ROUTES.recommend) {
+      const slot = (body as { slot?: string } | undefined)?.slot ?? "";
+      return json({ items: edge.recommendations[slot] ?? [] });
+    }
     return json({ ok: true });
   };
   return edge;
