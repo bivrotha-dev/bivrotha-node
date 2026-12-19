@@ -1142,6 +1142,8 @@ export interface EventFate {
   profileId?: string;
   purposes?: { claimed?: string[]; kept?: string[]; dropped?: string[]; reason?: string };
   warnings?: ReceiptField[];
+  /** The consent decision made for the event, as its receipt showed it (CS-7). */
+  consent?: ReceiptConsent;
   lane?: "live" | "backfill" | "test";
   late?: boolean;
   /** The version of the property's event policy the edge judged the event by; absent for the default policy. */
@@ -1501,6 +1503,31 @@ export interface ReceiptField {
   message?: string;
 }
 
+/**
+ * How the consent step judged an event (the edge OpenAPI schema ConsentView, CS-7): on the receipt
+ * of every accepted event and dry run, and as `consent` of GET /v1/events/{id} and GET /v1/events.
+ */
+export interface ReceiptConsent {
+  /** consent, region_default, claimed, or none (the event went to the anonymous lane). */
+  basis: "consent" | "region_default" | "claimed" | "none";
+  mode?: "opt_in" | "opt_out";
+  /** The country and subdivision the event was judged in; absent when unknown. */
+  country?: string;
+  subdivision?: string;
+  locationSource: string;
+  /** The region policy row that applied (`*`, `US`, `CA-QC`, a group name) and whose it was. */
+  policyRegion?: string;
+  policyScope?: "property" | "org" | "builtin";
+  policyUpdatedAt?: string;
+  gpc: boolean;
+  dnt?: boolean;
+  /** Present when the person's last region and this event's region are different regions. */
+  strictestOf?: string[];
+  kept: { purpose: PurposeName; basis: string }[];
+  /** Purposes taken off the event, each with why (also the engine's later denials on a fate). */
+  removed: { purpose: PurposeName; reason: string }[];
+}
+
 /** What happened to one event of a write (the edge OpenAPI schema Receipt). */
 export interface Receipt {
   index: number;
@@ -1538,6 +1565,8 @@ export interface Receipt {
   purposes?: PurposeName[];
   /** Where they came from. */
   purposesSource?: "claimed" | "stored" | "region_default";
+  /** Why the event kept or lost purposes: where it was judged, which policy row, which basis (CS-7). */
+  consent?: ReceiptConsent;
   skewMs?: number;
   occurredAtClamped?: boolean;
   wouldBe?: string;
