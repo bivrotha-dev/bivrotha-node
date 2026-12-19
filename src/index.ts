@@ -591,6 +591,9 @@ export function checkEvent(plan: TrackingPlan, event: string, props: Props): str
   return out;
 }
 
+/** Longest the flush loop waits for an empty rate-limit bucket to refill. */
+const MAX_RATE_PAUSE_MS = 5000;
+
 /** Most events one flush may send (what a server credential may put in a batch). */
 const MAX_FLUSH_AT = 1000;
 /** Events per batch every key may send; the limit of a public key. */
@@ -646,6 +649,7 @@ class Core {
   #closed = false;
   /** The RateLimit-* headers of the last edge answer that carried them. */
   lastRateLimit: RateLimitInfo | undefined;
+  #pausedOn: RateLimitInfo | undefined;
 
   constructor(readonly o: ClientOptions) {
     if (o.maxRetries !== undefined)
@@ -917,6 +921,7 @@ class Core {
   async flush(): Promise<void> {
     const caps = this.#queue.length ? await this.#batchCaps() : undefined;
     while (caps && this.#queue.length) {
+      await this.#pauseIfDrained();
       const chunk = this.#queue.splice(0, caps.events);
       const p = this.#sendChunk(chunk, caps.bytes).finally(() => this.#inflight.delete(p));
       this.#inflight.add(p);
@@ -926,6 +931,18 @@ class Core {
       this.#timer = undefined;
     }
     await Promise.all([...this.#inflight]);
+  }
+
+  /**
+   * When the last answer said the bucket is empty (RateLimit-Remaining 0), waits for it to refill
+   * before the next batch, at most MAX_RATE_PAUSE_MS, instead of sending into a 429. Each answer is
+   * waited on once.
+   */
+  async #pauseIfDrained(): Promise<void> {
+    const rl = this.lastRateLimit;
+    if (!rl || rl === this.#pausedOn || rl.remaining > 0 || rl.resetSeconds <= 0) return;
+    this.#pausedOn = rl;
+    await (this.o.sleep ?? defaultSleep)(Math.min(rl.resetSeconds * 1000, MAX_RATE_PAUSE_MS));
   }
 
   async #sendChunk(chunk: Envelope[], maxBytes = DEFAULT_BATCH_BYTES): Promise<void> {

@@ -89,3 +89,28 @@ describe("server batches (EV-42)", () => {
     expect(splitByBytes([{ pad: "x".repeat(2000) }], 1000)).toHaveLength(1);
   });
 });
+
+describe("flush pauses on an empty rate-limit bucket (EV-41)", () => {
+  it("waits for the reset before the next batch", async () => {
+    const slept: number[] = [];
+    let n = 0;
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => {
+      n++;
+      return new Response("{}", {
+        status: 202,
+        headers: {
+          "ratelimit-limit": "400",
+          "ratelimit-remaining": n === 1 ? "0" : "399",
+          "ratelimit-reset": "2",
+        },
+      });
+    });
+    const c = mk(f, { flushAt: 1, sleep: async (ms: number) => void slept.push(ms) });
+    await c.track("a", {}, { accountId: "u1" });
+    await c.flush();
+    await c.track("b", {}, { accountId: "u1" });
+    await c.flush();
+    expect(slept).toContain(2000);
+    expect(f.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});
