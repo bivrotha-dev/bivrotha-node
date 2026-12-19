@@ -1735,11 +1735,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.send("PUT", ROUTES.group.replace("{group}", encodeURIComponent(groupId)), body);
   }
 
-  /** Group rolled up from members' consent-gated documents for `purpose` (default analytics). */
+  /**
+   * Group rolled up from members' consent-gated documents for `purpose` (default analytics).
+   * `profile` is the group's own profile (computed traits of its kind, audiences of groups,
+   * predictions, interests), null while nothing has been attributed to it.
+   */
   getGroup(
     groupId: string,
     opts: { purpose?: string; after?: string; limit?: number } = {},
-  ): Promise<Record<string, unknown>> {
+  ): Promise<Record<string, unknown> & { profile?: GroupOwnProfile | null }> {
     const q = new URLSearchParams();
     if (opts.purpose) q.set("purpose", opts.purpose);
     if (opts.after) q.set("after", opts.after);
@@ -2354,6 +2358,15 @@ export interface Preference {
   confidence: number;
   updatedAt: string | null;
   setBy?: string;
+}
+
+/** The group's own profile (MK-4): what the group is, as opposed to the roll-up of its members. */
+export interface GroupOwnProfile {
+  /** Computed traits of the group's kind (`unit: "group"`), by name. */
+  computed: Record<string, unknown>;
+  audiences: { id: string; name: string }[];
+  predictions: { model: string; score: number }[];
+  interests: { node: string; score: number }[];
 }
 
 export interface GroupMember {
