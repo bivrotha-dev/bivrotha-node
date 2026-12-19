@@ -272,6 +272,92 @@ describe("shared conformance suite: management", () => {
   }
 });
 
+interface VersionsCase {
+  name: string;
+  call: { op: string } & Record<string, unknown>;
+  exchanges: {
+    request: {
+      method: string;
+      path: string;
+      query?: Record<string, string>;
+      headers?: Record<string, string>;
+    };
+    status: number;
+    response: unknown;
+  }[];
+  result?: unknown;
+  error?: { status: number; code: string };
+}
+
+describe("shared conformance suite: configuration history", () => {
+  const cases = (whole as unknown as { versions: { cases: VersionsCase[] } }).versions.cases;
+  for (const c of cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const queue = [...c.exchanges];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        const ex = queue.shift();
+        const sent = new Headers(init?.headers);
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          // only the headers the case names: the SDK adds its own (authorization, accept)
+          ...(ex?.request.headers
+            ? {
+                headers: Object.fromEntries(
+                  Object.keys(ex.request.headers).map((h) => [h, sent.get(h)]),
+                ),
+              }
+            : {}),
+        });
+        return new Response(JSON.stringify(ex?.response ?? null), { status: ex?.status ?? 500 });
+      };
+      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      const { op, ...a } = c.call;
+      const kind = String(a.kind);
+      const name = String(a.name);
+      const version = Number(a.version);
+      const opts = {
+        ...(a.approval ? { approval: String(a.approval) } : {}),
+        ...(a.confirmEnvironment ? { confirmEnvironment: String(a.confirmEnvironment) } : {}),
+      };
+      const run = (): Promise<unknown> => {
+        switch (op) {
+          case "versions.list":
+            return admin.versions.list(kind, name, {
+              ...(a.limit !== undefined ? { limit: Number(a.limit) } : {}),
+              ...(a.cursor ? { cursor: String(a.cursor) } : {}),
+            });
+          case "versions.get":
+            return admin.versions.get(kind, name, version, {
+              ...(a.diff !== undefined ? { diff: Number(a.diff) } : {}),
+            });
+          case "versions.revert":
+            return admin.versions.revert(kind, name, version, opts);
+          case "audit.revert":
+            return admin.audit.revert(Number(a.seq), opts);
+          default:
+            throw new Error(`unknown op ${op}`);
+        }
+      };
+      const out = await run().then(
+        (r) => ({ r }),
+        (e: unknown) => ({ e }),
+      );
+      expect(seen).toEqual(c.exchanges.map((x) => ({ query: {}, ...x.request })));
+      if (c.error) {
+        const e = (out as { e: unknown }).e;
+        expect(e).toBeInstanceOf(BivrothaError);
+        expect(e).toMatchObject(c.error);
+      } else {
+        expect((out as { r: unknown }).r ?? null).toEqual(c.result);
+      }
+    });
+  }
+});
+
 interface IngestEvent {
   event: string;
   subject?: Record<string, string>;

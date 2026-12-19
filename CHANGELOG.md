@@ -4,6 +4,11 @@
 
 ### Added
 
+- `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
+  configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
+  `POST /audit/{seq}/revert`). `revert` takes `approval` (`x-config-approval`) and
+  `confirmEnvironment` (`x-confirm-environment`). New types `ConfigVersion`, `Reverted`,
+  `RevertOptions`.
 - `Register`: a generated file (`bivrotha generate --live --format ts-augment
   --register=@bivrotha/node`, `bivrotha generate flags`) types `new Bivrotha()` with no type
   parameter: `track` event names and properties, `flag` keys and variants, `flagValue` keys and
