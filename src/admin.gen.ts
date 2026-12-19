@@ -8782,310 +8782,6 @@ export type GetWarehouseRunsResponse = Array<{
   deadLettered: number;
 }>;
 
-export type EdgePurpose = "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | "PURPOSE_PERSONALIZATION" | "PURPOSE_ANALYTICS" | "PURPOSE_ADVERTISING" | "PURPOSE_RECOMMENDATIONS" | "PURPOSE_MEASUREMENT" | "PURPOSE_RESEARCH" | "PURPOSE_SECURITY" | "PURPOSE_CLEAN_ROOM" | "personalisation" | "personalize" | "functional" | "necessary" | "ads" | "marketing" | "recommendation" | "cleanroom";
-
-export type EdgeEnvelope = {
-  /** Optional. Any UUID; v7 is stored as is, others map to a stable v7 (clientId in the receipt). */
-  eventId?: string;
-  eventName: string;
-  schemaVersion?: number;
-  /** Optional (default: now). Older than 30 days is rejected (use the importer); more than 5 minutes ahead is clamped to receivedAt. */
-  occurredAt?: string;
-  /** Client clock at send time; occurredAt is shifted by (receivedAt - sentAt) to remove clock skew. */
-  sentAt?: string;
-  test?: boolean;
-  subject: {
-    /** Anonymous or account id; the subject you read back. */
-    propertyIdScoped: string;
-    accountId?: string;
-    /** Server credentials only. */
-    identifiers?: Array<{
-      kind?: string;
-      value?: string;
-    }>;
-  };
-  consentRef?: string;
-  purposes: Array<EdgePurpose>;
-  context?: {
-    pageUrl?: string;
-    referrer?: string;
-    locale?: string;
-    timezone?: string;
-    /** From a server: the end user's UA, used for device and bot scoring. */
-    userAgent?: string;
-    /** From a server only: the end user's IP, used for coarse geo, then dropped. Never stored. Ignored from browsers. */
-    ip?: string;
-  };
-  /** Strings up to 4096 characters. */
-  attributes?: {
-    [key: string]: unknown;
-  };
-  provenance?: {
-    sdk?: string;
-    sdkVersion?: string;
-  };
-};
-
-export type EdgeReceipt = {
-  index: number;
-  /** The stored event id; use it with GET /v1/events/{id}. */
-  id?: string;
-  /** The id you sent, when it was not a UUIDv7. */
-  clientId?: string;
-  /** anonymous: consent lane, counted but never stored or profiled (has an id; GET /v1/events/{id} answers anonymous). sampled/overBudget: dropped by the property's sampling rules or daily budget. */
-  status: "accepted" | "quarantined" | "duplicate" | "test" | "rejected" | "valid" | "anonymous" | "sampled" | "overBudget";
-  /** quarantined: bot:<rule>; rejected: the error code; anonymous: declined, no_subject, opt_in_default... */
-  reason?: string;
-  fields?: Array<EdgeFieldError>;
-  skewMs?: number;
-  occurredAtClamped?: boolean;
-  /** Dry run: the status a real call would get. */
-  wouldBe?: string;
-  /** Dry run: the normalised envelope that would be stored. */
-  envelope?: {
-    [key: string]: unknown;
-  };
-  /** Dry run: the engine's verdict. outcome accept|quarantine, transformations applied, transformError, schema {found, version, valid, violations, unknownFields}, and the resulting attributes. */
-  engine?: {
-    [key: string]: unknown;
-  };
-  /** Dry run: enabled destinations whose event filter matches. */
-  destinations?: Array<EdgeDryDestination>;
-  /** Dry run: the engine check or destination listing could not run. */
-  engineError?: string;
-  /** Findings on an event that was still accepted. rule no_stored_consent (path purposes): the subject has no stored consent, so the engine drops every purpose but security (no_consent_signal); record consent first. Other rules are schema, PII and sensitive-field findings. */
-  warnings?: Array<EdgeFieldError>;
-};
-
-export type EdgeReceipts = {
-  accepted: number;
-  quarantined: number;
-  rejected?: number;
-  duplicate?: number;
-  test?: number;
-  valid?: number;
-  dryRun?: boolean;
-  note?: string;
-  events: Array<EdgeReceipt>;
-  requestId: string;
-  /** Every event's warnings, flattened: eventId, path and rule (see Receipt.warnings). */
-  warnings?: Array<{
-    eventId?: string;
-    path?: string;
-    rule?: string;
-  }>;
-};
-
-export type EdgeFate = {
-  id: string;
-  propertyId?: string;
-  eventName?: string;
-  status: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous";
-  /** quarantined: bot:<rule>, policy:<rule> or schema:<rule>; anonymous: the consent-lane reason. */
-  reason?: string;
-  detail?: Array<string>;
-  receivedAt?: string;
-  occurredAt?: string;
-};
-
-export type EdgeRecommendRequest = {
-  /** The id sent as the event subject (anonymous or account id). Omit for non-personal recommendations, e.g. a digest built server-side. */
-  subject?: string | {
-    anonymousId?: string;
-    accountId?: string;
-  };
-  /** Alias of subject. */
-  subjectId?: string;
-  /** A slot defined with PUT /api/v1/catalogs/slots; supplies catalog, strategy, filters, rules, limit and the experiment flag. */
-  slot?: string;
-  /** Catalog name. Items are loaded with the management API (PUT /api/v1/catalogs/items) or a feed (POST /api/v1/catalogs/feeds); the edge only reads catalogs. */
-  catalog?: string;
-  /** Kebab and long forms are accepted too (for-you, similar-to-item). lookalike ranks what visitors like this one went on to buy and works from context alone. */
-  strategy?: "for_you" | "similar" | "bought_together" | "viewed_together" | "trending" | "new_for_you" | "recently_viewed" | "popular_in_segment" | "back_in_stock" | "price_dropped" | "popular" | "newest" | "lookalike";
-  context?: EdgeLookalikeContext;
-  consent?: EdgeLookalikeConsent;
-  /** Anchor for similar, viewed_together, bought_together. */
-  itemId?: string;
-  /** For popular_in_segment. */
-  segmentId?: string;
-  /** Re-rank mode: rank only these ids (search results, a digest's picks). */
-  candidateIds?: Array<string>;
-  /** Re-rank mode with attributes: candidate items whose brand, size, category and other attributes are matched against the subject's stated preferences and interests. Their ids join candidateIds. A field you omit is filled from the stored catalog when the item is there. */
-  candidates?: Array<{
-    id: string;
-    brand?: string;
-    size?: string | number;
-    category?: string;
-    /** A number in the item's currency, or money {amount, currency}. */
-    price?: number | {
-      amount: number;
-      currency?: string;
-    };
-    currency?: string;
-    [key: string]: unknown;
-  }>;
-  /** Excluded, and the seed for co-visitation. */
-  seenIds?: Array<string>;
-  filters?: EdgeRecommendFilters;
-  rules?: EdgeRecommendRules;
-  limit?: number;
-  purpose?: EdgePurpose;
-  /** Catalog fields to return; id, score and reason are always present. */
-  fields?: Array<string>;
-  /** Management API only: the property whose flag binds a slot's experiment. */
-  propertyId?: string;
-};
-
-export type EdgeFlag = {
-  key?: string;
-  enabled?: boolean;
-  default_variant?: string;
-  variants?: Array<{
-    key?: string;
-    weight?: number;
-  }>;
-  audience?: string;
-  rollout_pct?: number;
-};
-
-export type EdgeLimits = {
-  maxBodyBytes?: number;
-  maxInflatedBytes?: number;
-  maxJsonDepth?: number;
-  maxBatchEvents?: number;
-  maxAttributes?: number;
-  maxStringChars?: number;
-  maxEventNameChars?: number;
-  maxEventAgeSeconds?: number;
-  maxFutureSeconds?: number;
-  ratePerKeyPerSecond?: number;
-  purposes?: Array<string>;
-};
-
-export type EdgeFieldError = {
-  path: string;
-  rule: string;
-  message?: string;
-};
-
-export type EdgeError = {
-  error: string;
-  message: string;
-  fields?: Array<EdgeFieldError>;
-  requestId: string;
-  docs?: string;
-  /** origin_not_allowed: the Origin received. */
-  origin?: string;
-  /** origin_not_allowed: the allowed origins. */
-  allowed?: Array<string>;
-  /** wrong_region (421): the region the property's data is pinned to. */
-  region?: string;
-  /** wrong_region (421): the region of the edge that refused it. */
-  edgeRegion?: string;
-};
-
-export type EdgeLookalikeContext = {
-  referrer?: string;
-  utm?: {
-    source?: string;
-    medium?: string;
-    campaign?: string;
-  };
-  userAgent?: string;
-  landingUrl?: string;
-  localHour?: number;
-  events?: Array<{
-    type: "viewed" | "searched" | "added_to_cart";
-    itemId?: string;
-    query?: string;
-  }>;
-};
-
-export type EdgeLookalikeConsent = {
-  purposes?: Array<string>;
-};
-
-export type EdgeRecommendFilters = {
-  priceMin?: number;
-  priceMax?: number;
-  currency?: string;
-  categories?: Array<string>;
-  brands?: Array<string>;
-  owners?: Array<string>;
-  locale?: string;
-  attributes?: {
-    [key: string]: string;
-  };
-  inStock?: boolean;
-  excludeSeen?: boolean;
-  excludePurchased?: boolean;
-  excludeIds?: Array<string>;
-};
-
-export type EdgeRecommendRules = {
-  pin?: Array<string>;
-  boost?: Array<{
-    field: string;
-    value: string;
-    weight?: number;
-  }>;
-  bury?: Array<{
-    field: string;
-    value: string;
-    weight?: number;
-  }>;
-  diversity?: {
-    field: string;
-    max: number;
-  };
-};
-
-export type EdgeRecommendResponse = {
-  /** Send it with recommendation_shown, recommendation_clicked and recommendation_converted events. */
-  recId: string;
-  slot?: string;
-  catalog: string;
-  strategy: string;
-  requestedStrategy?: string;
-  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog";
-  personalized: boolean;
-  flagKey?: string;
-  variant?: string;
-  exposed?: boolean;
-  /** Re-rank mode: candidates you sent that were left out, and why (seen, viewed, purchased, hidden, excluded, filtered). */
-  removed?: Array<{
-    id: string;
-    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
-  }>;
-  items: Array<{
-    id: string;
-    /** Repeats id. */
-    itemId: string;
-    score: number;
-    title?: string;
-    url?: string;
-    image?: string;
-    price?: number;
-    previousPrice?: number;
-    currency?: string;
-    brand?: string;
-    category?: string;
-    attributes?: {
-      [key: string]: unknown;
-    };
-    available?: boolean;
-    stock?: number;
-    owner?: string;
-    locale?: string;
-    updatedAt?: string;
-    reason: {
-      code: string;
-      text: string;
-      itemId?: string;
-    };
-  }>;
-};
-
 export type EdgeCatalogEntry = {
   id: string;
   name: string;
@@ -9136,10 +8832,133 @@ export type EdgeDryDestination = {
   reason?: string;
 };
 
+export type EdgeEnvelope = {
+  /** Optional. Any UUID; v7 is stored as is, others map to a stable v7 (clientId in the receipt). */
+  eventId?: string;
+  eventName: string;
+  schemaVersion?: number;
+  /** Optional (default: now). Older than 30 days is rejected (use the importer); more than 5 minutes ahead is clamped to receivedAt. */
+  occurredAt?: string;
+  /** Client clock at send time; occurredAt is shifted by (receivedAt - sentAt) to remove clock skew. */
+  sentAt?: string;
+  test?: boolean;
+  subject: {
+    /** Anonymous or account id; the subject you read back. */
+    propertyIdScoped: string;
+    accountId?: string;
+    /** Server credentials only. */
+    identifiers?: Array<{
+      kind?: string;
+      value?: string;
+    }>;
+  };
+  consentRef?: string;
+  purposes: Array<EdgePurpose>;
+  context?: {
+    pageUrl?: string;
+    referrer?: string;
+    locale?: string;
+    timezone?: string;
+    /** From a server: the end user's UA, used for device and bot scoring. */
+    userAgent?: string;
+    /** From a server only: the end user's IP, used for coarse geo, then dropped. Never stored. Ignored from browsers. */
+    ip?: string;
+  };
+  /** Strings up to 4096 characters. */
+  attributes?: {
+    [key: string]: unknown;
+  };
+  provenance?: {
+    sdk?: string;
+    sdkVersion?: string;
+  };
+};
+
+export type EdgeError = {
+  error: string;
+  message: string;
+  fields?: Array<EdgeFieldError>;
+  requestId: string;
+  docs?: string;
+  /** origin_not_allowed: the Origin received. */
+  origin?: string;
+  /** origin_not_allowed: the allowed origins. */
+  allowed?: Array<string>;
+  /** wrong_region (421): the region the property's data is pinned to. */
+  region?: string;
+  /** wrong_region (421): the region of the edge that refused it. */
+  edgeRegion?: string;
+};
+
 export type EdgeExplainEvent = {
   eventId: string;
   name: string;
   at: string;
+};
+
+export type EdgeFate = {
+  id: string;
+  propertyId?: string;
+  eventName?: string;
+  status: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous";
+  /** quarantined: bot:<rule>, policy:<rule> or schema:<rule>; anonymous: the consent-lane reason. */
+  reason?: string;
+  detail?: Array<string>;
+  receivedAt?: string;
+  occurredAt?: string;
+};
+
+export type EdgeFieldError = {
+  path: string;
+  rule: string;
+  message?: string;
+};
+
+export type EdgeFlag = {
+  key?: string;
+  enabled?: boolean;
+  default_variant?: string;
+  variants?: Array<{
+    key?: string;
+    weight?: number;
+  }>;
+  audience?: string;
+  rollout_pct?: number;
+};
+
+export type EdgeLimits = {
+  maxBodyBytes?: number;
+  maxInflatedBytes?: number;
+  maxJsonDepth?: number;
+  maxBatchEvents?: number;
+  maxAttributes?: number;
+  maxStringChars?: number;
+  maxEventNameChars?: number;
+  maxEventAgeSeconds?: number;
+  maxFutureSeconds?: number;
+  ratePerKeyPerSecond?: number;
+  purposes?: Array<string>;
+};
+
+export type EdgeLookalikeConsent = {
+  purposes?: Array<string>;
+};
+
+export type EdgeLookalikeContext = {
+  referrer?: string;
+  utm?: {
+    source?: string;
+    medium?: string;
+    campaign?: string;
+  };
+  userAgent?: string;
+  landingUrl?: string;
+  localHour?: number;
+  events?: Array<{
+    type: "viewed" | "searched" | "added_to_cart";
+    itemId?: string;
+    query?: string;
+  }>;
 };
 
 export type EdgeProfile = {
@@ -9238,6 +9057,187 @@ export type EdgeProfile = {
     [key: string]: unknown;
   };
   [key: string]: unknown;
+};
+
+export type EdgePurpose = "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | "PURPOSE_PERSONALIZATION" | "PURPOSE_ANALYTICS" | "PURPOSE_ADVERTISING" | "PURPOSE_RECOMMENDATIONS" | "PURPOSE_MEASUREMENT" | "PURPOSE_RESEARCH" | "PURPOSE_SECURITY" | "PURPOSE_CLEAN_ROOM" | "personalisation" | "personalize" | "functional" | "necessary" | "ads" | "marketing" | "recommendation" | "cleanroom";
+
+export type EdgeReceipt = {
+  index: number;
+  /** The stored event id; use it with GET /v1/events/{id}. */
+  id?: string;
+  /** The id you sent, when it was not a UUIDv7. */
+  clientId?: string;
+  /** anonymous: consent lane, counted but never stored or profiled (has an id; GET /v1/events/{id} answers anonymous). sampled/overBudget: dropped by the property's sampling rules or daily budget. */
+  status: "accepted" | "quarantined" | "duplicate" | "test" | "rejected" | "valid" | "anonymous" | "sampled" | "overBudget";
+  /** quarantined: bot:<rule>; rejected: the error code; anonymous: declined, no_subject, opt_in_default... */
+  reason?: string;
+  fields?: Array<EdgeFieldError>;
+  skewMs?: number;
+  occurredAtClamped?: boolean;
+  /** Dry run: the status a real call would get. */
+  wouldBe?: string;
+  /** Dry run: the normalised envelope that would be stored. */
+  envelope?: {
+    [key: string]: unknown;
+  };
+  /** Dry run: the engine's verdict. outcome accept|quarantine, transformations applied, transformError, schema {found, version, valid, violations, unknownFields}, and the resulting attributes. */
+  engine?: {
+    [key: string]: unknown;
+  };
+  /** Dry run: enabled destinations whose event filter matches. */
+  destinations?: Array<EdgeDryDestination>;
+  /** Dry run: the engine check or destination listing could not run. */
+  engineError?: string;
+  /** Findings on an event that was still accepted. rule no_stored_consent (path purposes): the subject has no stored consent, so the engine drops every purpose but security (no_consent_signal); record consent first. Other rules are schema, PII and sensitive-field findings. */
+  warnings?: Array<EdgeFieldError>;
+};
+
+export type EdgeReceipts = {
+  accepted: number;
+  quarantined: number;
+  rejected?: number;
+  duplicate?: number;
+  test?: number;
+  valid?: number;
+  dryRun?: boolean;
+  note?: string;
+  events: Array<EdgeReceipt>;
+  requestId: string;
+  /** Every event's warnings, flattened: eventId, path and rule (see Receipt.warnings). */
+  warnings?: Array<{
+    eventId?: string;
+    path?: string;
+    rule?: string;
+  }>;
+};
+
+export type EdgeRecommendFilters = {
+  priceMin?: number;
+  priceMax?: number;
+  currency?: string;
+  categories?: Array<string>;
+  brands?: Array<string>;
+  owners?: Array<string>;
+  locale?: string;
+  attributes?: {
+    [key: string]: string;
+  };
+  inStock?: boolean;
+  excludeSeen?: boolean;
+  excludePurchased?: boolean;
+  excludeIds?: Array<string>;
+};
+
+export type EdgeRecommendRequest = {
+  /** The id sent as the event subject (anonymous or account id). Omit for non-personal recommendations, e.g. a digest built server-side. */
+  subject?: string | {
+    anonymousId?: string;
+    accountId?: string;
+  };
+  /** Alias of subject. */
+  subjectId?: string;
+  /** A slot defined with PUT /api/v1/catalogs/slots; supplies catalog, strategy, filters, rules, limit and the experiment flag. */
+  slot?: string;
+  /** Catalog name. Items are loaded with the management API (PUT /api/v1/catalogs/items) or a feed (POST /api/v1/catalogs/feeds); the edge only reads catalogs. */
+  catalog?: string;
+  /** Kebab and long forms are accepted too (for-you, similar-to-item). lookalike ranks what visitors like this one went on to buy and works from context alone. */
+  strategy?: "for_you" | "similar" | "bought_together" | "viewed_together" | "trending" | "new_for_you" | "recently_viewed" | "popular_in_segment" | "back_in_stock" | "price_dropped" | "popular" | "newest" | "lookalike";
+  context?: EdgeLookalikeContext;
+  consent?: EdgeLookalikeConsent;
+  /** Anchor for similar, viewed_together, bought_together. */
+  itemId?: string;
+  /** For popular_in_segment. */
+  segmentId?: string;
+  /** Re-rank mode: rank only these ids (search results, a digest's picks). */
+  candidateIds?: Array<string>;
+  /** Re-rank mode with attributes: candidate items whose brand, size, category and other attributes are matched against the subject's stated preferences and interests. Their ids join candidateIds. A field you omit is filled from the stored catalog when the item is there. */
+  candidates?: Array<{
+    id: string;
+    brand?: string;
+    size?: string | number;
+    category?: string;
+    /** A number in the item's currency, or money {amount, currency}. */
+    price?: number | {
+      amount: number;
+      currency?: string;
+    };
+    currency?: string;
+    [key: string]: unknown;
+  }>;
+  /** Excluded, and the seed for co-visitation. */
+  seenIds?: Array<string>;
+  filters?: EdgeRecommendFilters;
+  rules?: EdgeRecommendRules;
+  limit?: number;
+  purpose?: EdgePurpose;
+  /** Catalog fields to return; id, score and reason are always present. */
+  fields?: Array<string>;
+  /** Management API only: the property whose flag binds a slot's experiment. */
+  propertyId?: string;
+};
+
+export type EdgeRecommendResponse = {
+  /** Send it with recommendation_shown, recommendation_clicked and recommendation_converted events. */
+  recId: string;
+  slot?: string;
+  catalog: string;
+  strategy: string;
+  requestedStrategy?: string;
+  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog";
+  personalized: boolean;
+  flagKey?: string;
+  variant?: string;
+  exposed?: boolean;
+  /** Re-rank mode: candidates you sent that were left out, and why (seen, viewed, purchased, hidden, excluded, filtered). */
+  removed?: Array<{
+    id: string;
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+  }>;
+  items: Array<{
+    id: string;
+    /** Repeats id. */
+    itemId: string;
+    score: number;
+    title?: string;
+    url?: string;
+    image?: string;
+    price?: number;
+    previousPrice?: number;
+    currency?: string;
+    brand?: string;
+    category?: string;
+    attributes?: {
+      [key: string]: unknown;
+    };
+    available?: boolean;
+    stock?: number;
+    owner?: string;
+    locale?: string;
+    updatedAt?: string;
+    reason: {
+      code: string;
+      text: string;
+      itemId?: string;
+    };
+  }>;
+};
+
+export type EdgeRecommendRules = {
+  pin?: Array<string>;
+  boost?: Array<{
+    field: string;
+    value: string;
+    weight?: number;
+  }>;
+  bury?: Array<{
+    field: string;
+    value: string;
+    weight?: number;
+  }>;
+  diversity?: {
+    field: string;
+    max: number;
+  };
 };
 
 /** Method and path (relative to /api/v1) of every management operation, by operationId. */
