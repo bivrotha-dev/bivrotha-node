@@ -1,5 +1,13 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
 import { type ConsentSigner, signConsent } from "./consent-sign.js";
+import type {
+  LookalikeResponse,
+  LookalikeScoreOk,
+  LookalikeScoreResponse,
+  Preferences,
+  PreferencesCleared,
+  Profile as EdgeProfile,
+} from "./edge-types.gen.js";
 import { warnDeprecated } from "./deprecation.js";
 import { envDefault, envTest } from "./env.js";
 import {
@@ -2282,9 +2290,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   readonly preferences = {
-    get: (subject: string): Promise<Record<string, unknown>> =>
+    get: (subject: string): Promise<Preferences> =>
       this.#c.o.disabled
-        ? Promise.resolve({})
+        ? Promise.resolve({ subject, preferences: {} })
         : this.#c.send(
             "GET",
             ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)),
@@ -2344,11 +2352,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     clear: (
       subject: string,
       opts: { source?: PreferenceClearSource } = {},
-    ): Promise<{
-      subject: string;
-      cleared: number;
-      bySource: { stated: number; inferred: number; network: number };
-    }> =>
+    ): Promise<PreferencesCleared> =>
       this.#c.send(
         "DELETE",
         ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
@@ -2635,9 +2639,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /** How similar a subject or context is to a seed (segment, audience, list, `best_customers`). */
-  lookalikeScore(seed: string, options: LookalikeScoreOptions = {}): Promise<LookalikeScore> {
+  lookalikeScore(
+    seed: string,
+    options: LookalikeScoreOptions = {},
+  ): Promise<LookalikeScoreResponse> {
     if (!seed) return Promise.reject(new TypeError("lookalikeScore: seed is required"));
-    if (this.#c.o.disabled) return Promise.resolve({ score: 0, percentile: 0 });
+    if (this.#c.o.disabled) return Promise.resolve({ status: "insufficient_support" });
     return this.#c.send("POST", ROUTES.lookalikeScore, lookalikeBody({ seed, ...options }));
   }
 
@@ -3330,13 +3337,8 @@ export interface ProfileOptions extends SectionOptions {
   explain?: boolean;
 }
 
-export interface Preference {
-  value: unknown;
-  source: "stated" | "inferred" | "network";
-  confidence: number;
-  updatedAt: string | null;
-  setBy?: string;
-}
+/** One stated or inferred preference (generated from the edge OpenAPI). */
+export type { Preference } from "./edge-types.gen.js";
 
 export interface GroupMember {
   subject: string;
@@ -3450,64 +3452,8 @@ export interface Maturity {
   basis: ("network" | "context" | "first_party")[];
 }
 
-export interface ProfileDocument {
-  subject: string;
-  known: boolean;
-  profileId?: string | null;
-  purpose: string;
-  access: { allowed: boolean; reason: string; network: boolean };
-  asOf: string;
-  traits?: Record<
-    string,
-    {
-      value: unknown;
-      source: "first_party";
-      observedAt: string | null;
-      /** declared, observed or inferred (PF-13). */
-      basis?: "declared" | "observed" | "inferred";
-      confidence?: number;
-    }
-  >;
-  /** How much this org has seen of the person (PF-15); always present. */
-  maturity?: Maturity;
-  preferences?: Record<string, Preference>;
-  interests?: {
-    node: string;
-    score: number;
-    source: "first_party" | "network";
-    lastSignalAt: string | null;
-    /** The properties whose events fed this interest (first-party rows). */
-    properties?: string[];
-  }[];
-  segments?: { id: string; name: string; enteredAt: string | null }[];
-  predictions?: Record<string, { score: number; source: "first_party"; scoredAt: string | null }>;
-  flags?: Record<string, { variant: string; exposure: boolean }>;
-  consent?: {
-    purposes: string[];
-    receiptRef?: string | null;
-    jurisdiction: string | null;
-    verified: boolean;
-    gpc: boolean;
-    withdrawn: boolean;
-  };
-  activity?: Record<string, unknown>;
-  identities?: { kind: string; id: string }[];
-  computed?: Record<string, unknown>;
-  /** Which read this is: all properties merged (default) or one property's own events. */
-  scope?: "merged" | "property";
-  /** The property of a `scope: "property"` read. */
-  property?: string;
-  /** Asked for with `include: ["behavior"]`. */
-  behavior?: {
-    intent: string;
-    lifecycle: string;
-    byProperty: Record<
-      string,
-      { intent: string; lifecycle: string; sessions: number; events: number; lastSeen: string | null }
-    >;
-  };
-  warnings?: { code: string; message: string }[];
-}
+/** A profile read (GET /v1/profiles/{subject}); generated from the edge OpenAPI schema `Profile`. */
+export type ProfileDocument = EdgeProfile;
 
 export function profileQuery(o: ProfileOptions): URLSearchParams {
   const q = new URLSearchParams({ purpose: o.purpose ?? "personalization" });
@@ -3593,36 +3539,14 @@ export interface LookalikeScoreOptions {
   context?: LookalikeContext | null;
 }
 
-export interface LookalikeResponse {
-  status: "ok" | "insufficient_support" | "no_consent" | "index_building";
-  scope?: "site" | "network";
-  schema?: string;
-  horizonDays?: number;
-  support?: number;
-  nEff?: number;
-  confidence?: number;
-  conversion?: { rate: number; low: number; high: number; baseRate?: number; lift?: number };
-  aov?: { mean: number; low: number; high: number };
-  ltvBand?: Record<string, number>;
-  categories?: { id: string; share: number }[];
-  brands?: { id: string; share: number }[];
-  sizes?: { id: string; share: number }[];
-  nextItems?: { itemId: string; score: number }[];
-  discountResponsiveness?: number;
-  returnRate?: number;
-  churnRisk?: number;
-  channelPreference?: Record<string, number>;
-  bestSendHour?: number;
-  segmentRates?: { segmentId: string; rate: number }[];
-  explain?: { dimension: string; contribution: number }[];
-  noise?: { epsilon: number | null };
-}
+/** The answer of POST /v1/lookalike: one type per `status`; any status but `ok` carries no numbers. */
+export type { LookalikeResponse, LookalikeScoreResponse } from "./edge-types.gen.js";
+/** The `ok` answer of POST /v1/lookalike/score. */
+export type LookalikeScore = LookalikeScoreOk;
 
-export interface LookalikeScore {
-  score: number;
-  /** 0-100 within the org's index. */
-  percentile: number;
-}
+export type { LookalikeOk, Preferences, PreferencesCleared } from "./edge-types.gen.js";
+/** The preferences document returned by preferences.get/clear. */
+export type PreferencesDocument = Preferences;
 
 /** Request body with absent and null fields dropped (conformance `lookalike`). */
 export function lookalikeBody(fields: Record<string, unknown>): Record<string, unknown> {
