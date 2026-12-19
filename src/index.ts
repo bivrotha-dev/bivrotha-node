@@ -673,6 +673,39 @@ export interface EventListOptions {
   limit?: number;
 }
 
+/** One meter as the edge holds it: blocked means it answers 429 quota_exceeded. */
+export interface WhoamiQuota {
+  blocked: boolean;
+  /** RFC 3339 time the block began; null when not blocked. */
+  since: string | null;
+}
+
+/** What GET /v1/whoami answers. */
+export interface Whoami {
+  keyType: "secret" | "public" | "token" | "source";
+  /** null for a token that carries no key and for a source write key. */
+  keyId: string | null;
+  scopes: string[];
+  orgId: string;
+  propertyId: string;
+  environment: "dev" | "staging" | "prod";
+  testMode: boolean;
+  /** The region of the edge that answered. */
+  region: string;
+  /** The region the property is pinned to; "" when it is not pinned. */
+  dataRegion: string;
+  plan: "free" | "growth" | "network" | "business" | "enterprise";
+  quota: {
+    accepted_events: WhoamiQuota;
+    activation_calls: WhoamiQuota;
+    dev_activation_calls: WhoamiQuota;
+  };
+  rateLimits: { eventsPerSecond: number; lookalikePerSecond: number };
+  /** The edge's clock, RFC 3339. */
+  serverTime: string;
+  requestId: string;
+}
+
 /** What POST /v1/events/fates answers. */
 export interface EventFates {
   events: EventFate[];
@@ -1518,6 +1551,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       yield* page.events;
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
+  }
+
+  /**
+   * What the edge itself knows about this key (OP-71, GET /v1/whoami): its id, scopes, property,
+   * environment, test mode, the plan and which meters are blocked, and the edge's clock. A revoked
+   * key rejects with a 401, so this is the cheapest way to check a deploy's credentials. It meters
+   * nothing and answers while the org is over a quota. Read GET /api/v1/billing for usage numbers.
+   */
+  whoami(): Promise<Whoami> {
+    return this.#c.send("GET", ROUTES.whoami);
   }
 
   /**
