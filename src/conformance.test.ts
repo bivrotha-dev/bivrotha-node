@@ -523,7 +523,7 @@ describe("shared conformance suite: consent errors", () => {
 interface ReceiptCase {
   name: string;
   call: {
-    op: "events.list" | "events.iterate" | "events.fates";
+    op: "events.list" | "events.iterate" | "events.fates" | "whoami";
     opts?: Record<string, string | number>;
     ids?: string[];
   };
@@ -558,7 +558,9 @@ describe("shared conformance suite: receipts", () => {
           ? await bv.events.list(opts)
           : c.call.op === "events.iterate"
             ? await collect(bv.events.iterate(opts))
-            : await bv.events.fates(c.call.ids ?? []);
+            : c.call.op === "whoami"
+              ? await bv.whoami()
+              : await bv.events.fates(c.call.ids ?? []);
       expect(seen).toEqual(c.exchanges.map((x) => x.request));
       expect(out).toEqual(c.result);
     });
