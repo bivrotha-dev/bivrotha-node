@@ -316,6 +316,14 @@ export interface SendOptions {
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
   /**
+   * "processed": send now (not queued) with `?wait=processed` and resolve when the engine has
+   * processed the event, or after `timeoutMs`, with what became of it (a WaitedWrite). Server
+   * credentials only. The event is queued either way: a wait that runs out is `reached: false`.
+   */
+  wait?: "processed";
+  /** With wait: the longest the call waits, 100 to 10000 ms. Default 2000. */
+  timeoutMs?: number;
+  /**
    * Your sequence number for this event within one subject (EV-26): a non-negative whole number
    * that grows with each event you send for that subject. When two writes of one trait carry one,
    * the higher wins whatever their `occurredAt`; without one, the later `occurredAt` wins. Never
@@ -379,6 +387,9 @@ export interface EventExcluded {
   clientId?: string;
   requestId?: string;
 }
+
+/** SendOptions of a call that waits for processing. */
+export type WaitOptions = SendOptions & { wait: "processed" };
 
 /** A rule set for runtime validation in development (NODE-7). */
 export type TrackingPlan = Record<
@@ -758,6 +769,7 @@ class Core {
     idempotencyKey?: string,
     signal?: AbortSignal,
     stream = false,
+    extraMs = 0,
   ): Promise<Response> {
     const o = this.o;
     const f = o.fetch ?? fetch;
@@ -777,7 +789,7 @@ class Core {
         // edge calls only: an absolute URL is the management API
         if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
         if (stream) headers.accept = "text/event-stream";
-        const timeout = stream ? undefined : AbortSignal.timeout(o.timeoutMs ?? 10_000);
+        const timeout = stream ? undefined : AbortSignal.timeout((o.timeoutMs ?? 10_000) + extraMs);
         const sig = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
         const init: RequestInit & { dispatcher?: unknown } = {
           method,
@@ -808,8 +820,14 @@ class Core {
     }
   }
 
-  async send<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
-    const res = await this.raw(method, path, body, idempotencyKey);
+  async send<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    idempotencyKey?: string,
+    extraMs = 0,
+  ): Promise<T> {
+    const res = await this.raw(method, path, body, idempotencyKey, undefined, false, extraMs);
     const text = res.status === 204 ? "" : await res.text();
     return (text ? JSON.parse(text) : undefined) as T;
   }
@@ -1174,6 +1192,47 @@ function eventListQuery(o: EventListOptions): URLSearchParams {
   return q;
 }
 
+/** What became of one event a waiting write carried: EventFate without its ids (EV-19). */
+export interface ReceiptFate {
+  /** queued when the time ran out before the engine consumed the event. */
+  status: EventFate["status"];
+  reason?: string;
+  detail?: string[];
+}
+
+/** receipts.wait: the outcome of ?wait=processed. */
+export interface WaitOutcome {
+  /** true: every waited event left queued and the answer was a 200. */
+  reached: boolean;
+  waitedMs: number;
+  /** busy: the edge was holding its maximum number of waiting requests and did not wait. */
+  skipped?: "busy";
+}
+
+/** What a write with `wait: "processed"` resolves: the event's fate and the full receipts. */
+export interface WaitedWrite extends WaitOutcome {
+  /** The fate of the event; undefined when the edge did not accept it (read `receipts.events`). */
+  fate: ReceiptFate | undefined;
+  receipts: Receipts;
+}
+
+/**
+ * Fields shared by the events of one batch or import, applied by the edge to each event that lacks
+ * them (EV-20). subject, context and provenance merge one level deep (the event's keys win); the
+ * rest are whole values (the event's value wins); a null in the event opts out. This client always
+ * sends its own purposes and provenance, so use defaults for context, consentRef and sentAt.
+ */
+export interface BatchDefaults {
+  subject?: Envelope["subject"];
+  purposes?: string[];
+  context?: Envelope["context"];
+  /** Client clock at send time; the edge removes the clock skew from every occurredAt. */
+  sentAt?: string;
+  consentRef?: string;
+  provenance?: Record<string, string>;
+  test?: boolean;
+}
+
 /** One rejected field or one warning of a receipt. */
 export interface ReceiptField {
   path: string;
@@ -1227,6 +1286,8 @@ export interface Receipt {
   engineConsent?: DryRunConsent;
   /** Dry run with a server key: what identity would do (EV-24). Never sent to a public key. */
   identity?: DryRunIdentity;
+  /** Present on a write that waited (EV-19). */
+  fate?: ReceiptFate;
   [k: string]: unknown;
 }
 
@@ -1314,6 +1375,8 @@ export interface Receipts extends ReceiptCounters {
   warnings: { eventId: string; path: string; rule: string }[];
   events: Receipt[];
   requestId: string;
+  /** Present on a write that waited (EV-19). */
+  wait?: WaitOutcome;
 }
 
 const COUNTERS = [
@@ -1338,6 +1401,8 @@ export interface BatchOptions {
    * makes the import behave like live traffic.
    */
   effects?: Effects;
+  /** Fields the events share, sent once (EV-20). */
+  defaults?: BatchDefaults;
 }
 
 /**
@@ -1360,6 +1425,14 @@ const importQuery = (o: BatchOptions): string => {
   const s = q.toString();
   return s ? `?${s}` : "";
 };
+const defaultsBody = (o: BatchOptions) => (o.defaults ? { defaults: o.defaults } : {});
+
+/** The query of a waiting write. */
+const waitQuery = (o: WaitOptions): string =>
+  `?wait=processed${o.timeoutMs ? `&timeoutMs=${o.timeoutMs}` : ""}`;
+
+/** Extra request time a waiting write is given on top of the client's timeout. */
+const waitExtraMs = (o: WaitOptions): number => o.timeoutMs ?? 2000;
 
 /**
  * The server client. Fail-closed on consent: nothing leaves without a granted purpose.
@@ -1562,12 +1635,25 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   async track<K extends keyof E & string>(
     event: K,
     props: E[K],
+    who: Subject | undefined,
+    opts: WaitOptions,
+  ): Promise<WaitedWrite | false>;
+  async track<K extends keyof E & string>(
+    event: K,
+    props: E[K],
+    who?: Subject,
+    opts?: Purpose | SendOptions,
+  ): Promise<boolean>;
+  async track<K extends keyof E & string>(
+    event: K,
+    props: E[K],
     who: Subject = {},
     opts?: Purpose | SendOptions,
-  ): Promise<boolean> {
+  ): Promise<boolean | WaitedWrite> {
     const o = this.#opts(opts);
     if (!this.allowed(o.purpose)) return false;
     this.#check(event, props);
+    if (o.wait) return this.#direct(ROUTES.events, event, props, who, o);
     if (this.#c.o.disabled) return true;
     const e = this.#prepare(this.#envelope(event, props, who, o));
     if (e) this.#c.enqueue(e);
@@ -1606,7 +1692,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       .map((e) => (cfg?.redact?.length ? { ...e, attributes: redact(cfg, e.attributes) } : e));
     if (this.#c.o.disabled) return send.length;
     if (send.length)
-      await this.#c.send("POST", ROUTES.batch + atomicQuery(opts), { events: send }, uuid());
+      await this.#c.send(
+        "POST",
+        ROUTES.batch + atomicQuery(opts),
+        { events: send, ...defaultsBody(opts) },
+        uuid(),
+      );
     return send.length;
   }
 
@@ -1617,19 +1708,46 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     who: Subject,
     o: SendOptions,
     ids: Identifier[] = [],
-  ) {
+  ): Promise<boolean | WaitedWrite> {
     if (!this.allowed(o.purpose)) return false;
-    if (this.#c.o.disabled) return true;
+    if (this.#c.o.disabled) return !o.wait;
     const e = this.#prepare(this.#envelope(event, props, who, o, ids));
-    if (e) await this.#c.send("POST", path, e, e.eventId);
-    return true;
+    if (!o.wait) {
+      if (e) await this.#c.send("POST", path, e, e.eventId);
+      return true;
+    }
+    if (!e) return false;
+    // sent now, not queued: the answer is the settled fate (EV-19)
+    const w = o as WaitOptions;
+    const r = await this.#c.send<Receipts>(
+      "POST",
+      path + waitQuery(w),
+      e,
+      e.eventId,
+      waitExtraMs(w),
+    );
+    return {
+      fate: r.events[0]?.fate,
+      reached: r.wait?.reached ?? false,
+      waitedMs: r.wait?.waitedMs ?? 0,
+      ...(r.wait?.skipped ? { skipped: r.wait.skipped } : {}),
+      receipts: r,
+    };
   }
 
   /** Links identifiers to a subject. Server-only: sends the normalised raw contact; the edge tokenises. */
   identify(
     who: Subject & { contact?: Contact; traits?: Props },
+    opts: WaitOptions,
+  ): Promise<WaitedWrite | false>;
+  identify(
+    who: Subject & { contact?: Contact; traits?: Props },
     opts?: Purpose | SendOptions,
-  ): Promise<boolean> {
+  ): Promise<boolean>;
+  identify(
+    who: Subject & { contact?: Contact; traits?: Props },
+    opts?: Purpose | SendOptions,
+  ): Promise<boolean | WaitedWrite> {
     const { contact, traits, ...subject } = who;
     const ids = Object.entries(normalizeContact(contact ?? {})).map(([kind, value]) => ({
       kind,
@@ -1699,17 +1817,35 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /** Sets traits on a subject's profile. */
-  traits(who: Subject, traits: Props, opts?: Purpose | SendOptions): Promise<boolean> {
+  traits(who: Subject, traits: Props, opts: WaitOptions): Promise<WaitedWrite | false>;
+  traits(who: Subject, traits: Props, opts?: Purpose | SendOptions): Promise<boolean>;
+  traits(
+    who: Subject,
+    traits: Props,
+    opts?: Purpose | SendOptions,
+  ): Promise<boolean | WaitedWrite> {
     return this.#direct(ROUTES.traits, "traits", traits, who, this.#opts(opts));
   }
 
   /** Associates a subject with a group (store, team) and sets the group's traits (POST /v1/group, EV-11). */
   group(
     groupId: string,
+    traits: Props | undefined,
+    who: Subject | undefined,
+    opts: WaitOptions,
+  ): Promise<WaitedWrite | false>;
+  group(
+    groupId: string,
+    traits?: Props,
+    who?: Subject,
+    opts?: Purpose | SendOptions,
+  ): Promise<boolean>;
+  group(
+    groupId: string,
     traits: Props = {},
     who: Subject = {},
     opts?: Purpose | SendOptions,
-  ): Promise<boolean> {
+  ): Promise<boolean | WaitedWrite> {
     return this.#direct(
       ROUTES.groupEvent,
       "group",
@@ -2069,7 +2205,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         .filter((e): e is Envelope => !!e);
       const r = await this.#c.send<
         (Partial<ReceiptCounters> & { replayed?: boolean; payloadMismatches?: number }) | undefined
-      >("POST", ROUTES.bulkImport + importQuery(opts), { events: chunk }, uuid());
+      >("POST", ROUTES.bulkImport + importQuery(opts), { events: chunk, ...defaultsBody(opts) }, uuid());
       for (const k of COUNTERS) total[k] += r?.[k] ?? 0;
       total.payloadMismatches += r?.payloadMismatches ?? 0;
       chunks++;
@@ -2277,9 +2413,22 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   };
 
   readonly events = {
-    /** An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). */
-    get: (eventId: string): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
-      this.#c.send("GET", ROUTES.eventFate.replace("{id}", encodeURIComponent(eventId))),
+    /**
+     * An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). With
+     * `waitMs` (100 to 10000) the call holds until the event leaves `queued` or the time is up.
+     */
+    get: (
+      eventId: string,
+      opts: { waitMs?: number } = {},
+    ): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
+      this.#c.send(
+        "GET",
+        ROUTES.eventFate.replace("{id}", encodeURIComponent(eventId)) +
+          (opts.waitMs ? `?waitMs=${opts.waitMs}` : ""),
+        undefined,
+        undefined,
+        opts.waitMs ?? 0,
+      ),
     /**
      * Keeps a stored event out of aggregates after the fact (MK-104), or puts it back with an empty
      * list. The list replaces the earlier one. Popularity stops counting the event at once; counters

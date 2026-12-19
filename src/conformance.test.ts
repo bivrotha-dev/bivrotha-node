@@ -410,6 +410,8 @@ interface IngestCase {
         events: IngestEvent[];
         atomic?: boolean;
         effects?: "all" | "profile_only" | "none";
+        /** The batch call's defaults argument (EV-20). */
+        defaults?: Record<string, unknown>;
       };
   request: {
     path: string;
@@ -419,6 +421,8 @@ interface IngestCase {
     /** The top-level groupId of the event sent. */
     groupId?: string;
     actor?: Actor;
+    /** The `defaults` object of the body, compared exactly (EV-20). */
+    defaults?: Record<string, unknown>;
   };
   response?: unknown;
   result?: Record<string, unknown>;
@@ -449,7 +453,11 @@ describe("shared conformance suite: ingest", () => {
       const opts =
         call.op === "track"
           ? {}
-          : { atomic: call.atomic === true, ...(call.effects ? { effects: call.effects } : {}) };
+          : {
+              atomic: call.atomic === true,
+              ...(call.effects ? { effects: call.effects } : {}),
+              ...(call.defaults ? { defaults: call.defaults } : {}),
+            };
       let result: unknown;
       if (call.op === "track") {
         result = await bv.track(
@@ -481,6 +489,7 @@ describe("shared conformance suite: ingest", () => {
       if (c.request.groupId !== undefined) expect(sent.groupId).toBe(c.request.groupId);
       if (c.request.actor) expect(sent.actor).toEqual(c.request.actor);
       for (const k of c.request.absent ?? []) expect(k in sent).toBe(false);
+      if (c.request.defaults) expect(body.defaults).toEqual(c.request.defaults);
       if (c.result) expect(result).toMatchObject(c.result);
     });
   }
