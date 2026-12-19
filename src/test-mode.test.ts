@@ -49,6 +49,14 @@ describe("test mode (DX-94)", () => {
     expect(withEnvDefaults({}).test).toBeUndefined();
   });
 
+  it("logs the startup line with only BIVROTHA_TEST=1 set", () => {
+    vi.stubEnv("BIVROTHA_TEST", "1");
+    const warn = vi.fn();
+    mk(vi.fn<typeof fetch>(), { logger: { warn } });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/test mode is on/);
+  });
+
   it("logs one line at startup", () => {
     const warn = vi.fn();
     mk(vi.fn<typeof fetch>(), { test: true, logger: { warn } });
