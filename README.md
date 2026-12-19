@@ -227,7 +227,7 @@ Each helper reads the `bv_consent` cookie (`analytics,personalization` or a JSON
 import { Admin } from "@bivrotha/node/admin";
 const admin = new Admin({ token: process.env.BV_TOKEN!, orgId });
 await admin.properties.list();
-await admin.keys.issue({ propertyId, scopes: ["events:write"] });
+await admin.keys.issue({ propertyId, scopes: ["ingest"] });
 await admin.schemas.put({ eventName: "signup", jsonSchema: { type: "object" } });
 // definition is typed (AudienceDefinition; JSON Schema at GET /audiences/schema)
 await admin.audiences.create({
