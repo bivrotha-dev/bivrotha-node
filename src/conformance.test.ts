@@ -227,6 +227,10 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.get(String(a.key), a.depth as 1 | 2);
           case "aspects.setOverride":
             return admin.aspects.setOverride(String(a.key), a.override as never);
+          case "taxonomy.propose":
+            return admin.taxonomy.propose(a.nodes as never);
+          case "taxonomy.proposals":
+            return admin.taxonomy.proposals(q as never);
           case "aspects.clearOverride":
             return admin.aspects.clearOverride(String(a.key));
           case "paginate": {

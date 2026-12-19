@@ -808,6 +808,73 @@ export interface Evaluation {
   finishedAt: string | null;
 }
 
+/** Which values of a field a mapping applies to: exactly one key (PF-29). */
+export type MappingMatch =
+  | { equals: string }
+  | { oneOf: string[] }
+  | { prefix: string }
+  | { contains: string };
+/** A stored mapping rule; `match` is null for every value. */
+export interface Mapping {
+  id: string;
+  eventName: string;
+  sourcePath: string;
+  taxonomyNodeId: string;
+  match: MappingMatch | null;
+  weight: number;
+  /** Only on the answer of a write that sent `valueMap`. */
+  valueMap?: Record<string, string>;
+}
+/** One rule of a crosswalk uploaded with `mappings.bulk`. */
+export interface MappingRule {
+  match?: MappingMatch;
+  taxonomyNodeId: string;
+  weight?: number;
+}
+/** What `mappings.coverage` says of one mapped field. */
+export interface MappingCoverage {
+  eventName: string;
+  sourcePath: string;
+  rules: number;
+  mappedValues: number;
+  unmappedDistinct: number;
+  unmappedEvents: number;
+  unmapped: { value: string; events: number; firstSeenAt: string; lastSeenAt: string }[];
+  valueMap?: Record<string, string>;
+}
+/** A node to propose: its id is derived from `parent` and `label`. */
+export interface ProposedNode {
+  parent: string;
+  label: string;
+  halfLifeDays?: number;
+}
+/** Answer for one proposed node. */
+export interface ProposalResult {
+  id: string;
+  parent: string;
+  label: string;
+  state: "pending" | "duplicate" | "rejected";
+  error?: string;
+}
+/** A proposal the org filed, with the platform owner's decision. */
+export interface TaxonomyProposal {
+  id: string;
+  parent: string | null;
+  label: string;
+  halfLifeDays: number | null;
+  state: "pending" | "approved" | "rejected";
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+}
+export interface TaxonomyNode {
+  id: string;
+  parent: string | null;
+  label: string;
+  halfLifeDays: number;
+  sensitive: boolean;
+}
+
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
@@ -1127,6 +1194,58 @@ export class Admin {
         body: override,
       }),
     clearOverride: (key: string) => this.request<void>("DELETE", `/aspects/${enc(key)}/override`),
+  };
+
+  /** The network taxonomy and the org's proposals to extend it (PF-29). */
+  readonly taxonomy = {
+    list: () => this.request<TaxonomyNode[]>("GET", "/taxonomy"),
+    /**
+     * Proposes up to 500 nodes at once. Each answers `pending`, `duplicate` or `rejected` with an
+     * `error`; the platform owner decides within `reviewTargetDays` (5) business days.
+     */
+    propose: (nodes: ProposedNode[]) =>
+      this.request<{ items: ProposalResult[]; reviewTargetDays: number }>(
+        "POST",
+        "/taxonomy/proposals",
+        { body: { nodes } },
+      ),
+    /** One page of the org's proposals, newest first; pass `nextCursor` back as `cursor`, or use `allProposals`. */
+    proposals: (
+      q: { state?: TaxonomyProposal["state"]; sort?: string; limit?: number; cursor?: string } = {},
+    ) =>
+      this.request<{
+        items: TaxonomyProposal[];
+        reviewTargetDays: number;
+        nextCursor: string | null;
+      }>("GET", "/taxonomy/proposals", { query: q }),
+    allProposals: (q: { state?: TaxonomyProposal["state"]; sort?: string } = {}) =>
+      this.paginate<TaxonomyProposal>("/taxonomy/proposals", q),
+  };
+
+  /** Event-field to taxonomy-node mappings (PF-29: match values, value maps, coverage). */
+  readonly mappings = {
+    list: (event?: string) => this.request<Mapping[]>("GET", "/mappings", { query: { event } }),
+    /**
+     * Maps `sourcePath` (a JSON pointer) of `eventName` to a node. `match` limits it to some values;
+     * `valueMap` maps single values (replacing the field's whole map). A rule with the same match
+     * as a stored one replaces it.
+     */
+    put: (b: {
+      eventName: string;
+      sourcePath: string;
+      taxonomyNodeId?: string;
+      match?: MappingMatch;
+      valueMap?: Record<string, string>;
+      weight?: number;
+    }) => this.request<Mapping | null>("PUT", "/mappings", { body: b }),
+    /** Up to 1000 rules for one field in one call; all are checked before any is stored. */
+    bulk: (b: { eventName: string; sourcePath: string; rules: MappingRule[] }) =>
+      this.request<{ items: Mapping[] }>("PUT", "/mappings/bulk", { body: b }),
+    /** Per field: how much is mapped and which values nothing matched, most frequent first. */
+    coverage: (q: { event?: string; sourcePath?: string; limit?: number; values?: boolean } = {}) =>
+      this.request<{ items: MappingCoverage[] }>("GET", "/mappings/coverage", {
+        query: { ...q, values: q.values === undefined ? undefined : String(q.values) },
+      }),
   };
 
   /** Management jobs: every long-running operation of the API reports its status here. */
