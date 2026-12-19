@@ -251,12 +251,13 @@ Aspects, paging and the event vocabulary:
 ```ts
 const page = await admin.aspects.list({ domain: "demographics", limit: 50 }); // { items, total, nextCursor }
 for await (const a of admin.aspects.all({ search: "age" })) console.log(a.key);
-await admin.aspects.get("demographics.age_band", 2);  // + relations, graph
+await admin.aspects.get("demographics.age_band", 2); // + relations, graph
 await admin.aspects.domains();
 await admin.aspects.setOverride("demographics.age_band", { label: "Age group" });
 await admin.aspects.clearOverride("demographics.age_band");
 // any keyset-paged list: follows nextCursor until null, keeps your sort and filters
-for await (const a of admin.paginate("/audiences", { sort: "-createdAt", limit: 200 })) {}
+for await (const a of admin.paginate("/audiences", { sort: "-createdAt", limit: 200 })) {
+}
 await admin.vocabulary.install({ version: "v1", merge: true }); // { vocabulary, events }
 (await admin.billing.get()).devLookups; // { used, limit }
 ```
