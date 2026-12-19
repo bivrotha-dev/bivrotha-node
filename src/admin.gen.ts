@@ -1859,9 +1859,19 @@ export type GetRetentionResponse = {
     eventName: string | null;
     purpose: "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | null;
     days: number;
+    /** The property the policy is limited to; null = every property. */
+    propertyId?: string | null;
+    /** Where the visitor was (the country and subdivision stamped on the event), not the storage cell: a group (EU, EEA, UK), a country (DE) or a subdivision (CA-QC); null = anywhere. An event with no country matches no region. */
+    region?: string | null;
+    /** min(days, maxDays): what the policy really does. Lower than `days` only on a row stored before the ceiling was enforced. */
+    effectiveDays?: number;
   }>;
   rule: string;
   schedule: string;
+  /** The longest a raw event is kept: the deployment's event window (395 unless the operator changed it). `days` above it is refused. */
+  maxDays: number;
+  /** How long an event with no matching policy is kept (the same window). */
+  defaultDays: number;
 };
 
 export type PutRetentionRequest = {
@@ -1869,6 +1879,8 @@ export type PutRetentionRequest = {
   policy: {
     eventName: string | null;
     purpose: string | null;
+    propertyId: string | null;
+    region: string | null;
     days: number;
   };
 };
@@ -1878,6 +1890,30 @@ export type PutRetentionResponse = {
   eventName: string | null;
   purpose: "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | null;
   days: number;
+  /** The property the policy is limited to; null = every property. */
+  propertyId?: string | null;
+  /** Where the visitor was (the country and subdivision stamped on the event), not the storage cell: a group (EU, EEA, UK), a country (DE) or a subdivision (CA-QC); null = anywhere. An event with no country matches no region. */
+  region?: string | null;
+  /** min(days, maxDays): what the policy really does. Lower than `days` only on a row stored before the ceiling was enforced. */
+  effectiveDays?: number;
+  /** Present (true) on a dry run only. */
+  dryRun?: boolean;
+  /** Dry run only: the policy as it would be stored. */
+  policy?: {
+    [key: string]: unknown;
+  };
+  /** Dry run only: stored events this policy would delete on the next run that no other policy already deletes. */
+  wouldDelete?: {
+    events?: number;
+    oldestOccurredAt?: string | null;
+    /** The ten event names with the most events to delete. */
+    byEventName?: Array<{
+      eventName?: string | null;
+      events?: number;
+    }>;
+  };
+  /** Dry run only: events the policy covers that another policy already deletes. */
+  alreadyOverdue?: number;
 };
 
 export type PostDsrRequest = {
@@ -2232,7 +2268,7 @@ export type GetUsageResponse = {
 
 export type GetDataHealthResponse = {
   signals: Array<{
-    key: "volume" | "quarantine" | "consent_drop" | "destination_failures" | "schema_violations";
+    key: "volume" | "quarantine" | "consent_drop" | "destination_failures" | "schema_violations" | "retention_backlog";
     label: string;
     /** Count (volume), or a rate between 0 and 1 */
     value: number;
@@ -2253,6 +2289,16 @@ export type GetDataHealthResponse = {
     name: string;
     count: number;
   }>;
+  /** Events past their retention policy that the last hourly retention pass left behind. Org-wide, also when `propertyId` is given. */
+  retentionBacklog: {
+    events: number;
+    oldestOverdueAt: string | null;
+    /** When the backlog first became non-zero; null while nothing is overdue. */
+    overdueSince: string | null;
+    /** null until the first retention pass of the org. */
+    lastRunAt: string | null;
+    lastRunDeleted: number;
+  };
 };
 
 export type GetDebugTracesResponse = {
@@ -2736,7 +2782,16 @@ export type GetEventsVocabularyResponse = {
     jsonSchema: {
       [key: string]: unknown;
     };
+    /** Old attribute name -> the field the edge moves its value to. */
+    fieldAliases?: {
+      [key: string]: string;
+    };
+    /** The event's default purposes (ids of GET /consent/purposes). */
+    purposes?: Array<string>;
+    interestContext?: string;
   }>;
+  /** The closed list of revenue stream names a money field can feed through its `x-bv-revenue` annotation. */
+  streams?: Array<string>;
 };
 
 export type PostSchemasVocabularyResponse = {
@@ -16137,6 +16192,8 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** `1` or `true`: validate and count what the policy would delete on the next run; nothing is written and no audit entry is made. The answer is `{dryRun, policy, wouldDelete, alreadyOverdue}`. */
+      dryRun?: "1" | "true";
     };
     body: PutRetentionRequest;
     response: PutRetentionResponse;
