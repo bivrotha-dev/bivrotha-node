@@ -4,6 +4,7 @@
 
 ### Added
 
+- Admin: `aspects.custom.all`, `get`, `create`, `put`, `update` and `delete` for the org's own aspects `x.<name>` (`/aspects/custom`); `aspects.list` takes `origin` (`standard` or `org`). New types `CustomAspect` and `CustomAspectInput`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
