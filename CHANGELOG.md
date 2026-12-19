@@ -36,6 +36,7 @@
 - `limits()` (`GET /v1/limits` with the client's own credential, read once): the edge's limits (`rate.scopes`, `serverBatch`, `import`, `lookalike`, `ids`) and a `credential` block with this key's scopes, event policy (`oversize`) and live rate-bucket state. New type `EdgeLimits`.
 - Server batches: `flushAt` up to 1000 (kept to `serverBatch.maxEvents` of the edge, 100 when it says none), batch bodies over 1 KiB gzipped (`compress: false` turns it off) and a flush split by bytes so no request passes `serverBatch.maxBodyBytes`. New export `splitByBytes`.
 - `recommend()` without a `subject` (and with options a query can carry) is `GET /v1/recommend`: the answer is the same for everyone. The client keeps up to 100 answers for the `max-age` the edge sends and revalidates with `If-None-Match`, so a cached answer carries the same `recId`. Option `recommendCache: false` asks the edge every time. Requests with a subject, context, candidates, seenIds, rules, weights, a purpose or `personalWeight` stay `POST`.
+- Admin: `sensitiveTerms` (`GET /consent/sensitive-terms`), `checkSensitivity` (`POST /events/sensitivity-check`, nothing stored) and `schemaSettings.put` with `subjectMatter` (fields that describe an item, not the person).
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
@@ -79,6 +80,12 @@
 - Warns once when the API key does not start with `bvk_` (`expected a bvk_ secret key`). The key is never printed.
 - `new Admin({ token })` throws `BivrothaError` with code `not_a_management_token` when the token starts with `bvk_` or `bvp_`.
 - Feature-key examples use `features(["affinity:*", "intent"])` and a result like `{ "affinity:commerce.fashion": 0.7, intent: 2 }` instead of `interest.*`, which the edge never served. Glob rule: `*` matches any run of characters, including `/`, `.` and `:`.
+
+### Deprecated
+
+- `ProfileChange.value` (use `after`, BV-DEP-0012), `detail.segmentId` (use `audienceId`, BV-DEP-0013), and
+  `WebhookChange.change_id` / `subject_ref` (use `id` / `subject`, BV-DEP-0014, BV-DEP-0015). The
+  fields still arrive; they are removable from 0.7.0 and not before 2027-03-19.
 
 ## [0.4.0] - 2026-12-18
 

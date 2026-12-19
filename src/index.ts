@@ -1616,7 +1616,7 @@ export interface AliasBatchResult {
 export interface EventFate {
   id: string;
   status: string;
-  /** bot:/policy:/schema: when quarantined; consent:<code>, duplicate or not_stored when processed; engine_failed when failed. */
+  /** bot:/policy:/schema: when quarantined; consent:<code> or tombstoned when dropped; duplicate or not_stored when processed; engine_failed when failed. */
   reason?: FateReason;
   detail?: string[];
   propertyId?: string;
@@ -1820,6 +1820,8 @@ export interface RuleEntry {
   fix: string;
   /** A regular expression every code of a composite form matches. */
   pattern?: string;
+  /** Old spellings of the code: no longer sent, found on receipts stored before the rename. */
+  deprecatedAliases?: string[];
 }
 
 /** What GET /v1/rules answers (the whole list, or the one entry `code` resolves to). */
@@ -1982,6 +1984,8 @@ export type ReceiptReason =
   | `bot:origin_score:${string}`
   | "policy:schema"
   | "invalid_envelope"
+  | "server_only"
+  /** Deprecated alias of server_only: only a receipt stored before the rename carries it. */
   | "identifiers_server_only"
   | "schema_rejected"
   | "pii_blocked";
@@ -2077,7 +2081,7 @@ export interface Receipt {
     | "sampled"
     | "overBudget";
   /**
-   * rejected: invalid_envelope, identifiers_server_only, schema_rejected or pii_blocked. duplicate:
+   * rejected: invalid_envelope, server_only (an old receipt may say identifiers_server_only), schema_rejected or pii_blocked. duplicate:
    * dedupe_key (the same dedupeKey as an earlier event) or other_property (the id was first used
    * under another property of the organization); absent when the same id came before.
    */
@@ -4000,7 +4004,7 @@ export interface PreferenceChange {
   actor: string;
   /** Only for a backdated write: the original time of the value. */
   setAt?: string;
-  /** @deprecated Copy of `after`; removed under the deprecation policy. */
+  /** @deprecated BV-DEP-0012: use after */
   value?: unknown;
 }
 
@@ -4041,7 +4045,7 @@ export type ProfileChange = ChangeBase &
         kind: "audience_entered" | "audience_exited";
         detail: {
           audienceId: string;
-          /** @deprecated Copy of `audienceId`. */
+          /** @deprecated BV-DEP-0013: use audienceId */
           segmentId?: string;
         };
         /** Deprecated name of an audience kind. */
@@ -4070,9 +4074,9 @@ export type ProfileChange = ChangeBase &
  * deprecated names of `id` and `subject`.
  */
 export type WebhookChange = ProfileChange & {
-  /** @deprecated Same as `id`. */
+  /** @deprecated BV-DEP-0014: use id */
   change_id: number;
-  /** @deprecated Same as `subject`. */
+  /** @deprecated BV-DEP-0015: use subject */
   subject_ref: string;
 };
 

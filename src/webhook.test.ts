@@ -1,8 +1,7 @@
 // Webhook verification and typed events (DX-41): the `webhooks` section of the one conformance
 // file (sdk/conformance.json upstream, testdata/conformance.json in the public mirror).
-import { createHmac } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import whole from "../../conformance.json";
 import {
   BivrothaError,
   constructEvent,
@@ -29,17 +28,25 @@ interface Case {
   expect: { type?: string; family?: string | null; deliveryId?: string | null; error?: string };
 }
 
-const file = ["../testdata/conformance.json", "../../conformance.json"]
-  .map((p) => new URL(p, import.meta.url))
-  .find((u) => existsSync(u));
-if (!file) throw new Error("conformance.json not found");
-const cases = (JSON.parse(readFileSync(file, "utf8")) as { webhooks: { cases: Case[] } }).webhooks
-  .cases;
+const cases = (whole as unknown as { webhooks: { cases: Case[] } }).webhooks.cases;
+
+/** The legacy `sha256=<hex hmac(secret, body)>` form, signed with WebCrypto (no node: imports). */
+async function legacySignature(secret: string, body: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(body)));
+  return `sha256=${[...mac].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
 
 async function signatureOf(c: Case): Promise<string | undefined> {
   if (c.signature === "none") return undefined;
-  if (c.signature === "sha256")
-    return `sha256=${createHmac("sha256", c.secret).update(c.body).digest("hex")}`;
+  if (c.signature === "sha256") return legacySignature(c.secret, c.body);
   const secret = c.signature === "bad" ? "another secret" : c.secret;
   return signWebhook(secret, c.body, c.now + (c.skew ?? 0));
 }
@@ -120,7 +127,7 @@ describe("constructEvent", () => {
   it("verifyWebhook still returns a boolean and rejects the legacy sha256 form", async () => {
     const sig = await signWebhook("s", "{}", now);
     expect(await verifyWebhook("s", "{}", sig, { now })).toBe(true);
-    const legacy = `sha256=${createHmac("sha256", "s").update("{}").digest("hex")}`;
+    const legacy = await legacySignature("s", "{}");
     expect(await verifyWebhook("s", "{}", legacy, { now })).toBe(false);
   });
 });

@@ -153,7 +153,14 @@ describe("event ids that dedupe (EV-15, EV-17, EV-18, EV-Q2)", () => {
 
 describe("subject, purposes and atomic (EV-1, EV-5, EV-6)", () => {
   const mk = (f: typeof fetch, o: Record<string, unknown> = {}) =>
-    new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f, ...o });
+    new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      consent: ["analytics"],
+      fetch: f,
+      remoteConfig: false,
+      ...o,
+    });
 
   it("sends accountId alone when only the account is known", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
@@ -177,7 +184,13 @@ describe("subject, purposes and atomic (EV-1, EV-5, EV-6)", () => {
 
   it('purpose "inherit" leaves purposes out and passes the consent gate', async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, flushAt: 1 });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      fetch: f,
+      flushAt: 1,
+      remoteConfig: false,
+    });
     expect(await c.track("x", {}, { accountId: "u" }, { purpose: "inherit" })).toBe(true);
     await c.flush();
     expect("purposes" in body(f)).toBe(false);
