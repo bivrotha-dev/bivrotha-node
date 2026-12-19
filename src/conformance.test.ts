@@ -1308,3 +1308,61 @@ describe("shared conformance suite: traitOperators", () => {
     });
   }
 });
+
+interface CatalogCase {
+  name: string;
+  call: { op: string } & Record<string, unknown>;
+  exchanges: {
+    request: { method: string; path: string; query?: Record<string, string>; body?: unknown };
+    status: number;
+    response: unknown;
+  }[];
+  result: unknown;
+}
+
+// RC-24, RC-25, RC-27: catalog patch, ordering and import (conformance.d/rc-p10.json, section `catalog`).
+describe("shared conformance suite: catalog writes", () => {
+  const section = (whole as unknown as { catalog?: { cases: CatalogCase[] } }).catalog;
+  for (const c of section?.cases ?? []) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const queue = [...c.exchanges];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        const ex = queue.shift();
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        return new Response(JSON.stringify(ex?.response ?? {}), { status: ex?.status ?? 500 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        managementUrl: "https://app",
+        apiKey: "k",
+        fetch: f,
+        sleep: async () => {},
+        remoteConfig: false,
+      });
+      const { op, ...a } = c.call;
+      const run = (): Promise<unknown> => {
+        switch (op) {
+          case "catalog.upsert":
+            return bv.catalog.upsert(a.items as never, a as never);
+          case "catalog.patch":
+            return bv.catalog.patch(a.items as never, a as never);
+          case "catalog.import":
+            return bv.catalog.import(a as never);
+          case "catalog.importStatus":
+            return bv.catalog.importStatus(String(a.id));
+          default:
+            throw new Error(`unknown op ${op}`);
+        }
+      };
+      expect(await run()).toEqual(c.result);
+      expect(seen).toEqual(c.exchanges.map((x) => ({ query: {}, ...x.request })));
+    });
+  }
+});

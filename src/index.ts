@@ -626,7 +626,64 @@ export interface CatalogItemInput {
   owner?: string;
   locale?: string;
   updatedAt?: string;
+  /** Your own change counter: a write with a lower version than the stored one is skipped. */
+  version?: number;
   taxonomy?: Record<string, number>;
+}
+
+/**
+ * One change of `catalog.patch`: the id and any item field. A field you send is set, `null` clears
+ * it (not `available`), a field you leave out is kept; `attributes` merge by key (a key with `null`
+ * is removed); `taxonomy: null` returns the item to automatic mapping.
+ */
+export type CatalogPatchInput = { id: string } & {
+  [K in Exclude<keyof CatalogItemInput, "id">]?: K extends "available"
+    ? CatalogItemInput[K]
+    : CatalogItemInput[K] | null;
+};
+
+/** A write the server refused because the item holds a newer `updatedAt` or `version`. */
+export interface CatalogSkipped {
+  id: string;
+  reason: "stale";
+  storedUpdatedAt: string | null;
+  storedVersion: number | null;
+}
+
+/** A catalog import from a file (`catalog.import`). */
+export interface CatalogImport {
+  id: string;
+  catalog: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  url: string;
+  format: string;
+  mode: string;
+  progress: {
+    bytesRead: number;
+    linesRead: number;
+    upserted: number;
+    skipped: number;
+    rejected: number;
+    deleted: number;
+  };
+  error: string | null;
+  rejectsUrl: string | null;
+  createdAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface CatalogImportOptions {
+  /** https url of the file (NDJSON, a JSON array, CSV or product XML; gzip is detected). */
+  url: string;
+  catalog?: string;
+  format?: "ndjson" | "json" | "csv" | "product_xml";
+  compression?: "auto" | "gzip" | "none";
+  mode?: "upsert" | "replace";
+  /** A replace session of POST /catalogs/items/replace: the file only stages its ids there. */
+  replaceId?: string;
+  /** replace without replaceId: the most rejected lines that still allow the commit (default 0). */
+  maxRejects?: number;
 }
 
 export type {
@@ -3270,7 +3327,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     upsert: async (
       items: readonly CatalogItemInput[],
       o: { catalog?: string; mode?: "upsert" | "replace" } = {},
-    ): Promise<{ upserted: number; deleted?: number }> => {
+    ): Promise<{ upserted: number; deleted?: number; skipped?: CatalogSkipped[] }> => {
       if (this.#c.o.disabled || items.length === 0) return { upserted: 0 };
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const url = `${base}/api/v1/catalogs/items`;
@@ -3288,6 +3345,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       let upserted = 0;
       let deleted: number | undefined;
+      const skipped: CatalogSkipped[] = [];
       try {
         for (let i = 0; i < items.length; i += 1000) {
           const body = {
@@ -3296,14 +3354,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             items: items.slice(i, i + 1000),
             ...(replaceId ? { replaceId } : {}),
           };
-          const r = await this.#c.send<{ upserted?: number; deleted?: number }>(
-            "PUT",
-            url,
-            body,
-            uuid(),
-          );
+          const r = await this.#c.send<{
+            upserted?: number;
+            deleted?: number;
+            skipped?: CatalogSkipped[];
+          }>("PUT", url, body, uuid());
           upserted += r?.upserted ?? 0;
           if (r?.deleted !== undefined) deleted = r.deleted;
+          if (r?.skipped) skipped.push(...r.skipped);
         }
         if (replaceId) {
           const c = await this.#c.send<{ deleted: number }>(
@@ -3321,7 +3379,78 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         }
         throw e;
       }
-      return deleted === undefined ? { upserted } : { upserted, deleted };
+      return {
+        upserted,
+        ...(deleted === undefined ? {} : { deleted }),
+        ...(skipped.length ? { skipped } : {}),
+      };
+    },
+    /**
+     * Changes catalog items in place (RC-24), in chunks of 1000: a field you send is set, `null`
+     * clears it, a field you leave out is kept, `attributes` merge by key. Never creates an item:
+     * ids the catalog does not hold are returned in `notFound`. `skipped` lists writes the
+     * ordering guard refused (a patch with `updatedAt` or `version` older than the stored one).
+     */
+    patch: async (
+      items: readonly CatalogPatchInput[],
+      o: { catalog?: string } = {},
+    ): Promise<{ updated: number; notFound: string[]; skipped?: CatalogSkipped[] }> => {
+      if (this.#c.o.disabled || items.length === 0) return { updated: 0, notFound: [] };
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      const catalog = o.catalog ?? "default";
+      let updated = 0;
+      const notFound: string[] = [];
+      const skipped: CatalogSkipped[] = [];
+      for (let i = 0; i < items.length; i += 1000) {
+        const r = await this.#c.send<{
+          updated?: number;
+          notFound?: string[];
+          skipped?: CatalogSkipped[];
+        }>(
+          "PATCH",
+          `${base}/api/v1/catalogs/items`,
+          { catalog, items: items.slice(i, i + 1000) },
+          uuid(),
+        );
+        updated += r?.updated ?? 0;
+        notFound.push(...(r?.notFound ?? []));
+        if (r?.skipped) skipped.push(...r.skipped);
+      }
+      return { updated, notFound, ...(skipped.length ? { skipped } : {}) };
+    },
+    /**
+     * Queues an import of a file at an https url into a catalog (RC-27) and answers the job at
+     * once; follow it with `importStatus` or `waitForImport`.
+     */
+    import: (
+      o: CatalogImportOptions,
+    ): Promise<{ id: string; status: "queued"; statusUrl: string }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      return this.#c.send("POST", `${base}/api/v1/catalogs/items/import`, o, uuid());
+    },
+    /** The import's status and counters (`progress`). */
+    importStatus: (id: string): Promise<CatalogImport> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      const q = `id=${encodeURIComponent(id)}`;
+      return this.#c.send("GET", `${base}/api/v1/catalogs/items/import?${q}`);
+    },
+    /**
+     * Polls until the import has ended and resolves it (succeeded, failed or cancelled: check
+     * `status`). Rejects after timeoutMs (default 1 hour); the import keeps running.
+     */
+    waitForImport: async (
+      id: string,
+      o: { timeoutMs?: number; intervalMs?: number } = {},
+    ): Promise<CatalogImport> => {
+      const sleep = this.#c.o.sleep ?? defaultSleep;
+      const until = Date.now() + (o.timeoutMs ?? 3_600_000);
+      for (;;) {
+        const imp = await this.catalog.importStatus(id);
+        if (imp.status !== "queued" && imp.status !== "running") return imp;
+        const left = until - Date.now();
+        if (left <= 0) throw new Error(`catalog import ${id} is still ${imp.status}`);
+        await sleep(Math.min(o.intervalMs ?? 2000, left));
+      }
     },
   };
 
