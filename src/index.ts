@@ -159,6 +159,22 @@ export interface Contact {
   phone?: string;
 }
 
+/**
+ * What an event may trigger. `all` (default): everything. `profile_only`: profiles, traits, counters,
+ * audiences, journey state and analytics update and nothing is sent (no journey step, webhook,
+ * destination or audience notification). `none`: stored for analytics and revenue only.
+ */
+export type Effects = "all" | "profile_only" | "none";
+
+/** How the event reached us (attributes.detection); the edge completes it for a late event. */
+export interface Detection {
+  /** Your name for the path the event took, a slug of at most 64 characters, e.g. "nightly_sync". */
+  channel?: string;
+  timing?: "realtime" | "catch_up" | "backfill" | "confirmation";
+  /** Seconds between when it happened and when it reached us; the edge fills it when absent. */
+  lagSeconds?: number;
+}
+
 export interface SendOptions {
   /**
    * The purpose the event is collected for; default analytics. "inherit" sends the event with no
@@ -180,6 +196,10 @@ export interface SendOptions {
    * An invalid value is not sent.
    */
   traceparent?: string;
+  /** What the event may trigger; default all. Anything else needs a server credential. */
+  effects?: Effects;
+  /** How the event reached us, sent as attributes.detection. */
+  detection?: Detection;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -230,6 +250,8 @@ export interface Envelope {
     campaign?: Context["campaign"];
     network?: Context["network"];
   };
+  /** Absent means all. */
+  effects?: Effects;
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
   /** W3C trace context of the request the event happened in; kept beside the receipt, not in the event. */
@@ -841,6 +863,12 @@ const COUNTERS = [
 export interface BatchOptions {
   /** All or nothing (?atomic=1): one rejected event fails the call with a 400 and nothing is stored. */
   atomic?: boolean;
+  /**
+   * importEvents only: what every event without its own `effects` may trigger. Default
+   * "profile_only": history updates profiles, audiences and analytics and sends nothing. "all"
+   * makes the import behave like live traffic.
+   */
+  effects?: Effects;
 }
 
 /**
@@ -852,6 +880,13 @@ export interface ImportResult extends ReceiptCounters {
 }
 
 const atomicQuery = (o: BatchOptions): string => (o.atomic ? "?atomic=1" : "");
+const importQuery = (o: BatchOptions): string => {
+  const q = new URLSearchParams();
+  if (o.atomic) q.set("atomic", "1");
+  if (o.effects) q.set("effects", o.effects);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+};
 
 /**
  * The server client. Fail-closed on consent: nothing leaves without a granted purpose.
@@ -987,8 +1022,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       },
       ...(o.purpose === "inherit" ? {} : { purposes: [purposeWire(o.purpose ?? "analytics")] }),
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
+      ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
-      attributes: props,
+      attributes: o.detection ? { ...props, detection: o.detection } : props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },
       ...(traceparent ? { traceparent } : {}),
     };
@@ -1344,7 +1380,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * bearer only). Up to 395 days back, 1000 events per request, own rate limit, not billed as live,
    * no sampling or budgets. Event ids are kept when given, so re-running an import does not duplicate.
    * Sent in chunks of 1000; the result adds up the counters of every chunk. `atomic` is all or
-   * nothing per chunk.
+   * nothing per chunk. Imported events are profile_only by default: nothing is sent for them
+   * (`effects: "all"` opts the run in; an event's own `effects` wins).
    */
   async importEvents(
     events: {
@@ -1354,6 +1391,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       subject?: Subject;
       purpose?: Purpose | "inherit";
       eventId?: string;
+      /** This event's own effects; wins over opts.effects. */
+      effects?: Effects;
+      detection?: Detection;
     }[],
     opts: BatchOptions = {},
   ): Promise<ImportResult> {
@@ -1380,6 +1420,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             this.#envelope(e.event, e.props ?? {}, e.subject ?? {}, {
               ...(e.eventId ? { eventId: e.eventId } : {}),
               ...(e.purpose ? { purpose: e.purpose } : {}),
+              ...(e.effects ? { effects: e.effects } : {}),
+              ...(e.detection ? { detection: e.detection } : {}),
               occurredAt: new Date(e.occurredAt),
             }),
           ),
@@ -1387,7 +1429,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         .filter((e): e is Envelope => !!e);
       const r = await this.#c.send<Partial<ReceiptCounters> | undefined>(
         "POST",
-        ROUTES.bulkImport + atomicQuery(opts),
+        ROUTES.bulkImport + importQuery(opts),
         { events: chunk },
         uuid(),
       );

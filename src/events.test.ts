@@ -130,3 +130,36 @@ describe("subject, purposes and atomic (EV-1, EV-5, EV-6)", () => {
     ]);
   });
 });
+
+describe("effects and detection (MK-70, MK-71)", () => {
+  const client = (f: ReturnType<typeof vi.fn<typeof fetch>>) =>
+    new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+
+  it("importEvents sends ?effects= and per-event effects and detection", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 2 }));
+    const c = client(f);
+    const at = "2026-01-01T00:00:00Z";
+    await c.importEvents([
+      { event: "login", occurredAt: at },
+      { event: "login", occurredAt: at, effects: "all", detection: { channel: "nightly_sync" } },
+    ]);
+    expect(f.mock.calls[0]?.[0]).toBe("https://e/v1/import");
+    const [plain, own] = body(f).events;
+    expect(plain.effects).toBeUndefined();
+    expect(own).toMatchObject({ attributes: { detection: { channel: "nightly_sync" } } });
+    expect(own.effects).toBeUndefined(); // all is the wire default
+    await c.importEvents([{ event: "login", occurredAt: at, effects: "none" }], {
+      effects: "all",
+      atomic: true,
+    });
+    expect(f.mock.calls[1]?.[0]).toBe("https://e/v1/import?atomic=1&effects=all");
+    expect(body(f, 1).events[0].effects).toBe("none");
+  });
+
+  it("track and batch carry effects", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
+    const c = client(f);
+    await c.batch([{ event: "login", options: { effects: "profile_only" } }]);
+    expect(body(f).events[0].effects).toBe("profile_only");
+  });
+});
