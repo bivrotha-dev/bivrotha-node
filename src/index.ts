@@ -1848,6 +1848,8 @@ export interface RecommendRequest {
     currency?: string;
     /** Your own score for the candidate (any scale, higher is better): the caller side of `personalWeight`. */
     score?: number;
+    /** Re-rank: this candidate's item vector in the catalog's declared space, for an id the catalog does not store. Never stored. */
+    vector?: number[];
     [attr: string]: unknown;
   }>;
   seenIds?: string[];
@@ -1880,6 +1882,13 @@ export interface RecommendRequest {
    * `blend` and each item carries `scores`.
    */
   personalWeight?: number;
+  /**
+   * Item-vector blend (MK-40; needs a declared vector space on the catalog). `vector` (0..1) is the
+   * weight of vector similarity: `similar` scores `w * similarity + (1 - w) * catalog score`
+   * (default 0.7), `for_you` adds `w * similarity` to the taste score (default 0.3). 0 ignores the
+   * vectors. A slot's weights apply unless you set them here.
+   */
+  weights?: { vector?: number };
   /** 1 to 100; up to 1000 in re-rank mode (`candidateIds` or `candidates`). */
   limit?: number;
   purpose?: Purpose;
@@ -1896,7 +1905,8 @@ export interface RecommendedItem {
   relevance: number;
   /** Re-rank with `personalWeight` or `candidates[].score`: the two sides of the blend, each 0..1. */
   scores?: { caller: number; personal: number };
-  reason: { code: string; text: string; itemId?: string };
+  /** `signal` (similar, for_you): `vector` when item vectors lifted the score, `catalog` when only catalog fields did. */
+  reason: { code: string; text: string; itemId?: string; signal?: "vector" | "catalog" };
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
   source?: "first_party" | "profile_interests" | "catalog";
   /** When the ranking was computed. */
@@ -1930,7 +1940,9 @@ export interface RecommendResponse {
     | "cold_start"
     | "unknown_item"
     | "engine_unavailable"
-    | "empty_catalog";
+    | "empty_catalog"
+    /** similar or for_you could not use the item-vector index (still building, over its memory cap); catalog fields ranked. */
+    | "vector_unavailable";
   personalized: boolean;
   /** Re-rank mode: candidates you sent that were left out, and why. */
   removed?: Array<{
