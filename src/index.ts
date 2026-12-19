@@ -1038,7 +1038,68 @@ export interface Receipt {
   skewMs?: number;
   occurredAtClamped?: boolean;
   wouldBe?: string;
+  /** Dry run: the engine's verdict (outcome, transformations, schema, resulting attributes). */
+  engine?: DryRunEngine;
+  /** Dry run: what the consent step would decide (EV-24). */
+  engineConsent?: DryRunConsent;
+  /** Dry run with a server key: what identity would do (EV-24). Never sent to a public key. */
+  identity?: DryRunIdentity;
   [k: string]: unknown;
+}
+
+/** The engine's dry-run verdict; the consent and identity blocks are lifted to the receipt. */
+export interface DryRunEngine {
+  outcome: "accept" | "quarantine" | "drop";
+  quarantineReason?: string | null;
+  [k: string]: unknown;
+}
+
+/** What the engine's consent step would decide for a dry-run event. A prediction at that instant. */
+export interface DryRunConsent {
+  /** drop: no purpose survives, so the event would be consumed and not stored. */
+  decision: "allow" | "partial" | "drop" | "unknown";
+  /** allowed, no_consent_signal, withdrawn, receipt_failed, notice_version_changed, not_granted, denied, member_policy, gpc, or the anonymous-lane reason. */
+  reason: string;
+  /** "anonymous" when the edge's consent lane held the event back. */
+  lane?: "anonymous";
+  purposesKept?: PurposeName[];
+  purposesDropped?: { purpose: PurposeName; reason: string }[];
+  /** The stored consent record the decision used; null when none is stored. */
+  receiptId?: string | null;
+  consentStatus?: "known" | "withdrawn" | "unknown" | "cmp_down";
+  jurisdiction?: "opt_in" | "opt_out" | "unknown";
+  gpc?: boolean;
+  reconsentRequired?: boolean;
+  deleteRequired?: boolean;
+  networkEligible?: boolean;
+}
+
+/** An identity key as the profile API shows it. */
+export interface DryRunKey {
+  kind: "anonymous_id" | "account_id" | "contact_token" | "network_id";
+  value: string;
+}
+
+/**
+ * What identity would do with a dry-run event, server keys only. `wouldMerge` is an array because one
+ * identify can bridge more than two profiles. `skipped` is set when no identity step would run.
+ */
+export interface DryRunIdentity {
+  skipped?: "consent_drop" | "quarantine" | "policy_unavailable";
+  /** The existing profile the event would land on; null when a new one would be created. */
+  profileId?: string | null;
+  wouldCreate?: boolean;
+  wouldLink?: DryRunKey[];
+  wouldMerge?: {
+    from: string;
+    into: string;
+    eventsMoved: number;
+    fromWasGuest: boolean;
+    method: "property_id" | "account_id" | "contact_token" | "network_handoff";
+  }[];
+  conflict?: { reason: string; key?: DryRunKey; profiles: string[] } | null;
+  frozen?: boolean;
+  rulesVersion?: number;
 }
 
 /** The nine counters of a 202; every one is always present. */
@@ -1964,6 +2025,26 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       opts: EventListOptions = {},
     ): Promise<{ events: EventFate[]; nextCursor: string | null; requestId?: string }> =>
       this.#c.send("GET", `${ROUTES.events}?${eventListQuery(opts)}`),
+    /**
+     * Asks the edge what it would do with one event, and stores nothing (?dryRun=1, EV-24): the
+     * receipt's `consent` says which purposes survive (or why the event would be dropped), and
+     * `identity` whether it would create, link or merge profiles. Use it to check whether an identify
+     * would merge two people before you ship it. Both are predictions at that instant. Resolves null
+     * when the purpose is not consented or the client is disabled.
+     */
+    dryRun: async (
+      event: string,
+      props: Props = {},
+      who: Subject = {},
+      opts?: Purpose | SendOptions,
+    ): Promise<Receipt | null> => {
+      const o = this.#opts(opts);
+      if (!this.allowed(o.purpose) || this.#c.o.disabled) return null;
+      const e = this.#prepare(this.#envelope(event, props, who, o));
+      if (!e) return null;
+      const r = await this.#c.send<Receipts>("POST", `${ROUTES.events}?dryRun=1`, e, e.eventId);
+      return r.events[0] ?? null;
+    },
     /** Every event the filters match, newest first, following `nextCursor` page by page. */
     iterate: (opts: Omit<EventListOptions, "cursor"> = {}): AsyncGenerator<EventFate> =>
       this.#iterateEvents(opts),
