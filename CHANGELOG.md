@@ -4,6 +4,7 @@
 
 ### Added
 
+- Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Register`: a generated file (`bivrotha generate --live --format ts-augment
   --register=@bivrotha/node`, `bivrotha generate flags`) types `new Bivrotha()` with no type
   parameter: `track` event names and properties, `flag` keys and variants, `flagValue` keys and
