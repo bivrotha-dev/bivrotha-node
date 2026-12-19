@@ -78,6 +78,7 @@ export type PostAgentsPreviewResponse = {
 export type GetAgentsConsentResponse = {
   subject: string;
   state: "granted" | "revoked" | "unknown";
+  /** Consent scopes granted for the person: the newest answer across every id linked to the subject wins. */
   purposes: Array<string>;
   gpc: boolean;
   jurisdiction: string | null;
@@ -95,6 +96,10 @@ export type GetAgentsConsentResponse = {
     at: string | null;
     revokedAt: string | null;
   }>;
+  /** Consent scopes denied (* = everything). */
+  denied: Array<string>;
+  /** The ids whose answers were read. */
+  ids: Array<string>;
 };
 
 export type GetAgentsEventsResponse = {
@@ -1075,6 +1080,22 @@ export type GetAspectsResponse = {
       explicitConsent: boolean | null;
       updatedAt: string;
     } | null;
+    /** Who fills the aspect (MK-Q1). Nothing is guessed: an aspect with no rule stays empty until you send it. */
+    filledBy?: {
+      /** sent = only what you send fills it; derived = the engine computes it from other aspects (from); counted = the platform counts it from events (event, agg, windowDays), and a value you send wins. */
+      mode: "sent" | "derived" | "counted";
+      /** Mode derived: the aspects it is computed from. */
+      from?: Array<string>;
+      rule?: "set" | "agg" | "open" | "combine";
+      /** Mode counted: the standard event counted. */
+      event?: string;
+      /** Mode counted: every event the value reads. */
+      events?: Array<string>;
+      /** Mode counted: count, sum, avg, min, max, first, last, unique_count, last_at, most_frequent, active_days, open_count, open_age_days, add, sub, div or set. */
+      agg?: string;
+      /** Mode counted: the window the count reads. */
+      windowDays?: number;
+    };
   }>;
   total: number;
   nextCursor: string | null;
@@ -1146,6 +1167,22 @@ export type GetAspectsByKeyResponse = {
       to: string;
     }>;
   };
+  /** Who fills the aspect (MK-Q1). Nothing is guessed: an aspect with no rule stays empty until you send it. */
+  filledBy?: {
+    /** sent = only what you send fills it; derived = the engine computes it from other aspects (from); counted = the platform counts it from events (event, agg, windowDays), and a value you send wins. */
+    mode: "sent" | "derived" | "counted";
+    /** Mode derived: the aspects it is computed from. */
+    from?: Array<string>;
+    rule?: "set" | "agg" | "open" | "combine";
+    /** Mode counted: the standard event counted. */
+    event?: string;
+    /** Mode counted: every event the value reads. */
+    events?: Array<string>;
+    /** Mode counted: count, sum, avg, min, max, first, last, unique_count, last_at, most_frequent, active_days, open_count, open_age_days, add, sub, div or set. */
+    agg?: string;
+    /** Mode counted: the window the count reads. */
+    windowDays?: number;
+  };
 };
 
 export type PutAspectsByKeyOverrideRequest = {
@@ -1190,6 +1227,22 @@ export type PutAspectsByKeyOverrideResponse = {
     explicitConsent: boolean | null;
     updatedAt: string;
   } | null;
+  /** Who fills the aspect (MK-Q1). Nothing is guessed: an aspect with no rule stays empty until you send it. */
+  filledBy?: {
+    /** sent = only what you send fills it; derived = the engine computes it from other aspects (from); counted = the platform counts it from events (event, agg, windowDays), and a value you send wins. */
+    mode: "sent" | "derived" | "counted";
+    /** Mode derived: the aspects it is computed from. */
+    from?: Array<string>;
+    rule?: "set" | "agg" | "open" | "combine";
+    /** Mode counted: the standard event counted. */
+    event?: string;
+    /** Mode counted: every event the value reads. */
+    events?: Array<string>;
+    /** Mode counted: count, sum, avg, min, max, first, last, unique_count, last_at, most_frequent, active_days, open_count, open_age_days, add, sub, div or set. */
+    agg?: string;
+    /** Mode counted: the window the count reads. */
+    windowDays?: number;
+  };
 };
 
 export type GetAssistantDraftsResponse = Array<{
@@ -1300,6 +1353,8 @@ export type PostAudiencesRecommendRequest = {
       currency?: string;
     };
     currency?: string;
+    /** The caller's own score for this candidate (any scale, higher is better): the caller side of personalWeight. Not stored as an attribute. */
+    score?: number;
     [key: string]: unknown;
   }>;
   seenIds?: Array<string>;
@@ -1341,6 +1396,8 @@ export type PostAudiencesRecommendRequest = {
     excludeSeen?: boolean;
     excludePurchased?: boolean;
     excludeIds?: Array<string>;
+    /** Re-rank mode: drop candidate ids the catalog does not hold, listed in removed as unknown. Default false. */
+    knownOnly?: boolean;
   };
   rules?: {
     pin?: Array<string>;
@@ -1359,6 +1416,9 @@ export type PostAudiencesRecommendRequest = {
       max: number;
     };
   };
+  /** Re-rank mode only: blend the caller's order with the personal ranking, score = (1 - w) * caller + w * personal. 0 keeps the caller's order, 1 is the personal order. Strategy blend; items carry scores. */
+  personalWeight?: number;
+  /** 1 to 100; in re-rank mode (candidateIds or candidates) up to 1000. */
   limit?: number;
   /** Default recommendations; short or PURPOSE_ form. */
   purpose?: string;
@@ -1379,7 +1439,7 @@ export type PostAudiencesRecommendResponse = {
   recId: string;
   slot?: string;
   catalog: string;
-  /** The strategy that produced the items (keep_order in re-rank). */
+  /** The strategy that produced the items (keep_order: a re-rank with no signal; blend: a re-rank with personalWeight). */
   strategy: string;
   requestedStrategy?: string;
   fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog";
@@ -1387,10 +1447,10 @@ export type PostAudiencesRecommendResponse = {
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
-  /** Re-rank mode: candidates you sent that were left out, and why. */
+  /** Re-rank mode: candidates you sent that were left out, and why. Candidates cut only by limit are not listed. */
   removed?: Array<{
     id: string;
-    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "unavailable" | "unknown" | "diversity" | "filtered";
   }>;
   items: Array<{
     id: string;
@@ -1411,6 +1471,13 @@ export type PostAudiencesRecommendResponse = {
     updatedAt?: string;
     itemId: string;
     score: number;
+    /** The strategy's own score on a 0..1 scale before any rule; comparable across requests for the same strategy, not across strategies; not a probability. score only orders items within one answer; use relevance for thresholds. */
+    relevance: number;
+    /** Re-rank mode with personalWeight or candidates[].score: the two sides of the blend. */
+    scores?: {
+      caller: number;
+      personal: number;
+    };
     reason: {
       code: string;
       text: string;
@@ -1601,12 +1668,74 @@ export type PostSegmentsResponse = {
   segmentId: string;
 };
 
+export type PatchCatalogsFeedsRequest = {
+  /** Not accepted: a feed cannot change catalog (422 catalog_immutable) */
+  catalog?: string;
+  url?: string;
+  format?: "json" | "csv" | "product_xml";
+  mode?: "replace" | "upsert";
+  everyMinutes?: number;
+  fieldMap?: {
+    [key: string]: string;
+  };
+};
+
+export type PatchCatalogsFeedsResponse = {
+  id: string;
+  catalog: string;
+  url: string;
+  format: "json" | "csv" | "product_xml";
+  mode: "replace" | "upsert";
+  everyMinutes: number;
+  fieldMap: {
+    [key: string]: string;
+  };
+  lastOkStartedAt: string | null;
+  lastRunAt: string | null;
+  lastStatus: string | null;
+  lastError: string | null;
+  lastItems: number | null;
+  createdAt: string | null;
+};
+
+export type PostCatalogsFeedsRotateTokenResponse = {
+  id: string;
+  hookToken: string;
+};
+
+export type GetCatalogsFeedsColumnsResponse = {
+  columns: Array<{
+    /** Catalog item field (or attributes.<name>); also a fieldMap target, except _deleted */
+    field: string;
+    /** Source column names, first non-empty one wins */
+    columns: Array<string>;
+    note?: string;
+  }>;
+};
+
 export type GetSourcesResponse = Array<{
   id: string;
   name: string;
   propertyId: string | null;
   /** stored as tag:<t> scopes on the write key */
   tags: Array<string>;
+  orgId?: string;
+  /** server: a bvk_ write key for a backend. public: a bvp_ key for one shipped client (a site, an app, an extension). */
+  kind?: "server" | "public";
+  /** True for the source `default`: the property's own public key. Its id is the property id; it cannot be edited or deleted here. */
+  builtIn?: boolean;
+  /** Public sources: domains (`example.com`, `*.example.com`) or whole origins (`chrome-extension://<id>`) the key may be used from. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources: bundle ids, package names or extension ids accepted in `X-Bivrotha-App` when the request has no `Origin`. */
+  appIds?: Array<string>;
+  /** Public sources: the current bvp_ key. Not a secret. */
+  publicKey?: string | null;
+  /** Server sources: the prefix of the newest live write key. */
+  prefix?: string | null;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }>;
 
 export type PostSourcesRequest = {
@@ -1614,6 +1743,12 @@ export type PostSourcesRequest = {
   propertyId?: string;
   /** stored as tag:<t> scopes on the write key */
   tags?: Array<string>;
+  /** public needs `propertyId` and answers with `publicKey` instead of `secret`. */
+  kind?: "server" | "public";
+  /** Public sources only. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources only. */
+  appIds?: Array<string>;
 };
 
 export type PostSourcesResponse = {
@@ -1623,6 +1758,23 @@ export type PostSourcesResponse = {
   /** stored as tag:<t> scopes on the write key */
   tags: Array<string>;
   secret: string;
+  orgId?: string;
+  /** server: a bvk_ write key for a backend. public: a bvp_ key for one shipped client (a site, an app, an extension). */
+  kind?: "server" | "public";
+  /** True for the source `default`: the property's own public key. Its id is the property id; it cannot be edited or deleted here. */
+  builtIn?: boolean;
+  /** Public sources: domains (`example.com`, `*.example.com`) or whole origins (`chrome-extension://<id>`) the key may be used from. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources: bundle ids, package names or extension ids accepted in `X-Bivrotha-App` when the request has no `Origin`. */
+  appIds?: Array<string>;
+  /** Public sources: the current bvp_ key. Not a secret. */
+  publicKey?: string | null;
+  /** Server sources: the prefix of the newest live write key. */
+  prefix?: string | null;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type PatchSourcesByIdRequest = {
@@ -1630,6 +1782,10 @@ export type PatchSourcesByIdRequest = {
   propertyId?: string | null;
   /** stored as tag:<t> scopes on the write key */
   tags?: Array<string>;
+  /** Public sources only. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources only. */
+  appIds?: Array<string>;
 };
 
 export type PatchSourcesByIdResponse = {
@@ -1638,6 +1794,23 @@ export type PatchSourcesByIdResponse = {
   propertyId: string | null;
   /** stored as tag:<t> scopes on the write key */
   tags: Array<string>;
+  orgId?: string;
+  /** server: a bvk_ write key for a backend. public: a bvp_ key for one shipped client (a site, an app, an extension). */
+  kind?: "server" | "public";
+  /** True for the source `default`: the property's own public key. Its id is the property id; it cannot be edited or deleted here. */
+  builtIn?: boolean;
+  /** Public sources: domains (`example.com`, `*.example.com`) or whole origins (`chrome-extension://<id>`) the key may be used from. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources: bundle ids, package names or extension ids accepted in `X-Bivrotha-App` when the request has no `Origin`. */
+  appIds?: Array<string>;
+  /** Public sources: the current bvp_ key. Not a secret. */
+  publicKey?: string | null;
+  /** Server sources: the prefix of the newest live write key. */
+  prefix?: string | null;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type PutSourcesByIdRequest = {
@@ -1645,6 +1818,10 @@ export type PutSourcesByIdRequest = {
   propertyId?: string | null;
   /** stored as tag:<t> scopes on the write key */
   tags?: Array<string>;
+  /** Public sources only. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources only. */
+  appIds?: Array<string>;
 };
 
 export type PutSourcesByIdResponse = {
@@ -1653,6 +1830,23 @@ export type PutSourcesByIdResponse = {
   propertyId: string | null;
   /** stored as tag:<t> scopes on the write key */
   tags: Array<string>;
+  orgId?: string;
+  /** server: a bvk_ write key for a backend. public: a bvp_ key for one shipped client (a site, an app, an extension). */
+  kind?: "server" | "public";
+  /** True for the source `default`: the property's own public key. Its id is the property id; it cannot be edited or deleted here. */
+  builtIn?: boolean;
+  /** Public sources: domains (`example.com`, `*.example.com`) or whole origins (`chrome-extension://<id>`) the key may be used from. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources: bundle ids, package names or extension ids accepted in `X-Bivrotha-App` when the request has no `Origin`. */
+  appIds?: Array<string>;
+  /** Public sources: the current bvp_ key. Not a secret. */
+  publicKey?: string | null;
+  /** Server sources: the prefix of the newest live write key. */
+  prefix?: string | null;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type GetAudiencesResponse = Array<{
@@ -1937,6 +2131,7 @@ export type PostLicensesResponse = {
 };
 
 export type GetRightsResponse = Array<{
+  dsrCaseId?: string | null;
   [key: string]: unknown;
 }>;
 
@@ -1945,13 +2140,32 @@ export type PostRightsRequest = {
   email: string;
   orgId?: string;
   channel: "member" | "drop";
+  /** Instead of `email`. Any subject reference: an id as sent on events, `account:<id>`, `anon:<id>`, `email:<address>`, `hashed_email:<sha256 hex>`, `phone:<E.164>`, `hashed_phone:<sha256 hex>`, `contact:<token>`, `network:<id>`, a profile id, or `ext:<namespace>:<id>`. */
+  subject?: string;
+  /** How you verified the person. Stored with the request and copied into its evidence. Omitted: recorded as method `controller_api` with the caller's id. */
+  verified?: {
+    method: "session" | "password" | "email_code" | "sms_code" | "sso" | "document" | "support_agent" | "other";
+    /** Not in the future. */
+    at: string;
+    by: string;
+  };
+  /** Send the person one acknowledgement email (request type, case id, due date). Needs `email` and mail settings on the deployment; `emailed` says whether it went. */
+  notify?: boolean;
 };
 
 export type PostRightsResponse = {
   id: string;
+  emailed: boolean;
+  /** The case id of the requests; null when no data is held for the person. */
+  dsrCaseId: string | null;
+  /** The data-subject requests the case filed (GET /dsr/{id} for each). */
+  dsrRequestIds: Array<string>;
 };
 
 export type GetRightsByIdResponse = {
+  dsrCaseId?: string | null;
+  /** The data-subject requests the case filed (GET /dsr/{id} for each). */
+  dsrRequestIds?: Array<string>;
   [key: string]: unknown;
 };
 
@@ -2327,9 +2541,13 @@ export type PutConsentSettingsResponse = {
 };
 
 export type GetConsentSubjectResponse = {
+  /** The id asked for, as events carry it. `subject` also takes `account:<id>` and `anon:<id>`; other identifier forms are refused with 400 invalid_request (field query.subject, rule subject_form). */
   subject: string;
+  /** True when any answer or receipt exists for one of the ids. */
   found: boolean;
+  /** Purposes granted: per consent scope the newest answer across the ids wins, a denial wins a tie. */
   purposes: Array<"personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room">;
+  /** The receipts of all the ids, newest first. */
   receipts: Array<{
     id: string;
     cmp: string;
@@ -2343,6 +2561,33 @@ export type GetConsentSubjectResponse = {
     createdAt: string | null;
     jurisdiction: "opt_in" | "opt_out" | null;
     gpc: boolean;
+    /** The id the receipt was recorded on. */
+    subjectRef?: string;
+  }>;
+  /** The ids whose answers were read: the subject and every id linked to it. */
+  ids: Array<string>;
+  /** Purposes denied and not granted. */
+  denied: Array<string>;
+  /** The answer in force per consent scope. */
+  answers: Array<{
+    /** The consent scope answered, or * for a denial of everything. */
+    scope: string;
+    /** The purposes the scope covers. */
+    purposes: Array<string>;
+    value: "granted" | "denied";
+    /** When the person gave the answer. */
+    at?: string | null;
+    /** The id the answer was recorded on. */
+    subjectRef: string;
+    /** The receipt a grant created; null on a denial. */
+    receiptId?: string | null;
+    changeId: string;
+    /** How the change arrived: api, api_revoke, webhook, or the receipt's own source. */
+    source: string;
+    noticeVersion?: string;
+    /** org: holds on every property. property: only on propertyId. */
+    appliesTo: "org" | "property";
+    propertyId?: string | null;
   }>;
 };
 
@@ -2436,9 +2681,17 @@ export type PutRetentionResponse = {
 export type PostDsrRequest = {
   orgId?: string;
   kind: "access" | "delete" | "opt_out";
+  /** Any subject reference: an id as sent on events, `account:<id>`, `anon:<id>`, `email:<address>`, `hashed_email:<sha256 hex>`, `phone:<E.164>`, `hashed_phone:<sha256 hex>`, `contact:<token>`, `network:<id>`, a profile id, or `ext:<namespace>:<id>`. */
   subject: string;
   propertyId?: string;
   jurisdiction?: "gdpr" | "uk_gdpr" | "ccpa" | "lgpd" | "other";
+  /** How you verified the person. Stored with the request and copied into its evidence. Omitted: recorded as method `controller_api` with the caller's id. */
+  verified?: {
+    method: "session" | "password" | "email_code" | "sms_code" | "sso" | "document" | "support_agent" | "other";
+    /** Not in the future. */
+    at: string;
+    by: string;
+  };
 };
 
 export type PostDsrResponse = {
@@ -2451,8 +2704,14 @@ export type PostDsrResponse = {
     /** statutory deadline (GDPR 30 days, CCPA 45, opt-out 15) */
     dueAt: string | null;
     completedAt: string | null;
+    /** The case the request belongs to: GET /dsr/{caseId} answers for all its requests. */
+    parentId?: string | null;
   }>;
   jurisdiction: "gdpr" | "uk_gdpr" | "ccpa" | "lgpd" | "other";
+  /** One case per call: one request per property the person is known on, all under it. */
+  caseId: string;
+  /** false when the reference names nobody we hold. A delete or opt-out is then still filed under the reference's own id (so a later event cannot recreate the person); an unknown email, phone or token files no request. */
+  resolved: boolean;
 };
 
 export type GetDsrResponse = {
@@ -2464,8 +2723,22 @@ export type GetDsrResponse = {
     createdAt: string | null;
     /** statutory deadline (GDPR 30 days, CCPA 45, opt-out 15) */
     dueAt: string | null;
+    /** The case the request belongs to: GET /dsr/{caseId} answers for all its requests. */
+    parentId?: string | null;
   }>;
   nextCursor: string | null;
+  /** With group=case: one row per case; `requests` is then empty. */
+  cases?: Array<{
+    caseId: string;
+    kind: "access" | "delete" | "opt_out";
+    /** rejected if any request is; completed once all are. */
+    status: "received" | "in_progress" | "completed" | "rejected";
+    /** The earliest deadline. */
+    dueAt: string | null;
+    requests: number;
+    completed: number;
+    createdAt: string | null;
+  }>;
 };
 
 export type GetDsrByIdResponse = {
@@ -2512,6 +2785,61 @@ export type GetDsrByIdResponse = {
     }>;
     truncated: boolean;
   } | null;
+  /** The case the request belongs to: GET /dsr/{caseId} answers for all its requests. */
+  parentId?: string | null;
+  /** Set when `id` is a case id: the answer is then for the case as a whole. `status` is the least advanced of its requests, `dueAt` the earliest deadline, `evidence` the list of signed evidence of the completed requests, and `requests` has each request in full (with its own evidence and export). */
+  caseId?: string;
+  requests?: Array<{
+    [key: string]: unknown;
+  }>;
+};
+
+export type GetConsentTombstonesResponse = {
+  subject: string;
+  /** false when the subject was never erased; every other field is then null or false */
+  tombstoned: boolean;
+  /** true while it blocks the subject: its events are dropped and it has no profile */
+  active: boolean;
+  /** when the subject was erased (the latest erasure) */
+  since: string | null;
+  /** api_revoke: a revoke with erase on the edge; webhook: a consent platform's delete; dsr: a rights request; unknown: written before sources were recorded */
+  source: "api_revoke" | "webhook" | "dsr" | "unknown" | null;
+  propertyId: string | null;
+  /** the consent change the erasure came with */
+  changeId: string | null;
+  /** the rights request that wrote it */
+  requestId: string | null;
+  liftedAt: string | null;
+  liftedBy: string | null;
+  liftReason: string | null;
+  /** nobody lifted it, but a verified consent receipt newer than the erasure did */
+  liftedByReceipt: boolean;
+};
+
+export type DeleteConsentTombstonesRequest = {
+  reason: string;
+};
+
+export type DeleteConsentTombstonesResponse = {
+  subject: string;
+  /** false when the subject was never erased; every other field is then null or false */
+  tombstoned: boolean;
+  /** true while it blocks the subject: its events are dropped and it has no profile */
+  active: boolean;
+  /** when the subject was erased (the latest erasure) */
+  since: string | null;
+  /** api_revoke: a revoke with erase on the edge; webhook: a consent platform's delete; dsr: a rights request; unknown: written before sources were recorded */
+  source: "api_revoke" | "webhook" | "dsr" | "unknown" | null;
+  propertyId: string | null;
+  /** the consent change the erasure came with */
+  changeId: string | null;
+  /** the rights request that wrote it */
+  requestId: string | null;
+  liftedAt: string | null;
+  liftedBy: string | null;
+  liftReason: string | null;
+  /** nobody lifted it, but a verified consent receipt newer than the erasure did */
+  liftedByReceipt: boolean;
 };
 
 export type GetOrgsResponse = Array<{
@@ -2638,14 +2966,12 @@ export type PostPropertiesByIdVerifyResponse = {
   trustedProxies?: Array<string>;
 };
 
-export type KeyScope = "full" | "ingest" | "read" | "read:features" | "read:recommend" | "read:segments" | string;
-
 export type GetKeysResponse = Array<{
   id: string;
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<KeyScope>;
+  scopes: Array<string>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -2658,13 +2984,19 @@ export type GetKeysResponse = Array<{
   lastUsedAt: string | null;
   lastUsedIp: string | null;
   testMode?: boolean;
+  eraseLimitPerHour?: number | null;
 }>;
+
+export type KeyScope = "full" | "ingest" | "read" | "read:features" | "read:recommend" | "read:segments" | "consent:write" | "consent:read" | "erase" | "identity:write" | "profiles:lookup" | string;
 
 export type PostKeysRequest = {
   orgId?: string;
   propertyId?: string;
+  /** Permission scopes (at least one) and source:/tag: labels. full: every edge route except erasure. ingest: every edge write, and it covers consent:write, consent:read and identity:write. read: every read:* scope, consent:read and profiles:lookup. Narrow scopes: read:features, read:recommend, read:segments, consent:write, consent:read, identity:write, profiles:lookup. erase (revoke with erase true) is never implied by another scope, full included, and is refused on source write keys. */
   scopes: Array<KeyScope>;
   allowedIps: Array<string | string | string | string>;
+  /** Erasures (revoke with erase true) this key may ask for per clock hour; unset = the platform default, 60 */
+  eraseLimitPerHour?: number;
   expiresInDays?: number;
   name?: string;
   description?: string;
@@ -2680,7 +3012,7 @@ export type PostKeysResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<KeyScope>;
+  scopes: Array<string>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -2693,6 +3025,7 @@ export type PostKeysResponse = {
   lastUsedAt: string | null;
   lastUsedIp: string | null;
   testMode?: boolean;
+  eraseLimitPerHour?: number | null;
   secret: string;
 };
 
@@ -2701,7 +3034,7 @@ export type PostKeysByIdRotateResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<KeyScope>;
+  scopes: Array<string>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -2714,6 +3047,7 @@ export type PostKeysByIdRotateResponse = {
   lastUsedAt: string | null;
   lastUsedIp: string | null;
   testMode?: boolean;
+  eraseLimitPerHour?: number | null;
   secret: string;
   previousKey: {
     id: string;
@@ -2802,7 +3136,7 @@ export type GetDataHealthResponse = {
   /** Consent drops per reason over the same 30 days as the other signals */
   consentDropReasons: Array<{
     /** Why the policy step dropped the event (stable code) */
-    reason: "no_consent_signal" | "withdrawn" | "receipt_failed" | "notice_version_changed" | "not_granted" | "denied" | "member_policy" | "gpc";
+    reason: "no_consent_signal" | "withdrawn" | "receipt_failed" | "notice_version_changed" | "not_granted" | "denied" | "member_policy" | "gpc" | "tombstoned";
     count: number;
     /** Debugger link with recent dropped events (kept 7 days) */
     examples: string;
@@ -3273,6 +3607,23 @@ export type GetSourcesByIdResponse = {
   name: string;
   tags: Array<string>;
   propertyId: string | null;
+  orgId?: string;
+  /** server: a bvk_ write key for a backend. public: a bvp_ key for one shipped client (a site, an app, an extension). */
+  kind?: "server" | "public";
+  /** True for the source `default`: the property's own public key. Its id is the property id; it cannot be edited or deleted here. */
+  builtIn?: boolean;
+  /** Public sources: domains (`example.com`, `*.example.com`) or whole origins (`chrome-extension://<id>`) the key may be used from. Empty: the property's domains. */
+  allowedOrigins?: Array<string>;
+  /** Public sources: bundle ids, package names or extension ids accepted in `X-Bivrotha-App` when the request has no `Origin`. */
+  appIds?: Array<string>;
+  /** Public sources: the current bvp_ key. Not a secret. */
+  publicKey?: string | null;
+  /** Server sources: the prefix of the newest live write key. */
+  prefix?: string | null;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
   [key: string]: unknown;
 };
 
@@ -3282,6 +3633,37 @@ export type GetTransformationsByIdResponse = {
   version: number;
   active: boolean;
   [key: string]: unknown;
+};
+
+export type GetKnownIssuesResponse = {
+  /** YYYY-MM-DD of the newest change in the list */
+  updatedAt: string;
+  issues: Array<{
+    /** Stable id: L<n> for an open limit, K<n> for the older fixed ones */
+    id: string;
+    title: string;
+    status: "open" | "fixed";
+    area: "edge" | "management" | "sdk" | "cli" | "mcp" | "regions" | "registries" | "docs";
+    affects: {
+      /** Package name in its registry */
+      package?: string;
+      /** Affected versions of the package: comparators that must all hold, e.g. "<0.2.0" */
+      versions?: string;
+      route?: string;
+    };
+    /** YYYY-MM-DD the issue was listed */
+    since: string;
+    /** Package version that fixed it */
+    fixedIn?: string;
+    /** YYYY-MM-DD it was fixed */
+    fixedOn?: string;
+    /** What happens (Markdown) */
+    summary: string;
+    /** What to do instead (Markdown); empty once fixed */
+    workaround: string;
+    /** The page to read */
+    docs: string;
+  }>;
 };
 
 export type GetEventsVocabularyResponse = {
@@ -3300,6 +3682,12 @@ export type GetEventsVocabularyResponse = {
       type: string;
       of?: unknown;
       required?: boolean;
+      /** Default purposes of this field (see sensitiveDefaults). */
+      purposes?: Array<string>;
+      /** The revenue stream this money field feeds. */
+      "x-bv-revenue"?: {
+        stream?: string;
+      };
     }>;
     jsonSchema: {
       [key: string]: unknown;
@@ -3310,10 +3698,17 @@ export type GetEventsVocabularyResponse = {
     };
     /** The event's default purposes (ids of GET /consent/purposes). */
     purposes?: Array<string>;
-    interestContext?: string;
+    /** Whose interest the item attributes of the event are: buy (default) makes private/<key>/<value> interests, sell and source make private/<context>/<key>/<value> ones, none makes none. */
+    interestContext?: "buy" | "sell" | "source" | "none";
   }>;
   /** The closed list of revenue stream names a money field can feed through its `x-bv-revenue` annotation. */
   streams?: Array<string>;
+  /** Event -> field -> purposes: the fields restricted by default (a seller's cost, fees and net on listing_sold, cost on inventory_added, spend on listing_promoted). An org's own sensitive entry for the same attribute (PUT /schemas/settings) replaces the default. The fields are dropped at the edge from an event that carries none of the purposes, and from the profile and the destinations whose purpose is not on the list. */
+  sensitiveDefaults?: {
+    [key: string]: {
+      [key: string]: Array<string>;
+    };
+  };
 };
 
 export type PostSchemasVocabularyResponse = {
@@ -3465,6 +3860,17 @@ export type GetSchemasSettingsResponse = Array<{
   sensitive: {
     [key: string]: Array<string>;
   };
+  /** org = a row the org saved; vocabulary = the event's default restrictions, not saved by the org (override one with PUT /schemas/settings). */
+  source?: "org" | "vocabulary";
+  /** The attributes restricted now: the vocabulary defaults with the org's sensitive entries laid over them attribute by attribute. `sensitive` stays what the org saved. */
+  effective?: {
+    [key: string]: {
+      /** Purposes that may read the attribute; every other consumer gets it dropped. */
+      purposes: Array<string>;
+      /** Who restricted it: the standard vocabulary (a default) or this org's own settings. */
+      source: "vocabulary" | "org";
+    };
+  };
 }>;
 
 export type PutSchemasSettingsRequest = {
@@ -3596,6 +4002,36 @@ export type GetEventsRevenueResponse = {
     refunded: string;
     net: string;
   }>;
+};
+
+export type GetEventsFateByIdResponse = {
+  /** The edge's fate of one event (GET /v1/events/{id} on the edge). */
+  event: {
+    id: string;
+    status: "queued" | "processed" | "stored" | "dropped" | "quarantined" | "failed" | "test" | "anonymous";
+    eventName?: string;
+    reason?: string;
+    detail?: Array<string>;
+    /** Name of the source that sent the event: a source write key's name, or the built-in `default` or `property-key`. */
+    source?: string;
+    lane?: "live" | "backfill" | "test";
+    late?: boolean;
+    purposes?: {
+      claimed?: Array<string>;
+      kept?: Array<string>;
+      dropped?: Array<string>;
+      reason?: string;
+    };
+    warnings?: Array<{
+      path: string;
+      rule: string;
+    }>;
+    receivedAt?: string;
+    processedAt?: string;
+    storedAt?: string;
+    duplicateOf?: string;
+  };
+  clientId?: string;
 };
 
 export type GetFlagsResponse = Array<{
@@ -4357,7 +4793,7 @@ export type PostSuiteResponse = {
 
 export type GetDestinationsCatalogResponse = {
   items: Array<{
-    /** catalogId to create with, e.g. webhook.signed, crm.brevo, ads.meta_capi */
+    /** Canonical catalog id, the driver id: `<category>.<name>` such as `crm.<name>`, `ads.<name>`, `envelope.<name>` */
     id: string;
     name: string;
     kind: "destination";
@@ -4375,17 +4811,21 @@ export type GetDestinationsCatalogResponse = {
     configSchema: {
       [key: string]: unknown;
     };
-    /** event (or *) -> what the vendor receives */
+    /** event name (or `*`, every other name) -> what the vendor receives. Ad destinations list every v1 event name and each of its vocabulary aliases; `*` states the rule for any other name. */
     mapping: {
       [key: string]: string;
     };
+    /** Other spellings `POST /destinations` accepts as `catalogId`: the bare name (`x` for `crm.x`) when no other category has it, and `suite.<name>` for `envelope.<name>`. The answer always carries the canonical `id`. */
+    aliases: Array<string>;
+    /** What happens to an event name outside `mapping`: `custom_event` sent under its own name, `conversion` every event is the configured conversion, `audience_update` every event updates the audience, `skipped` not sent, `failed` rejected. */
+    unmapped: "custom_event" | "conversion" | "audience_update" | "skipped" | "failed";
   }>;
   source: "live" | "static";
 };
 
 export type GetDestinationsResponse = {
   catalog: Array<{
-    /** catalogId to create with, e.g. webhook.signed, crm.brevo, ads.meta_capi */
+    /** Canonical catalog id, the driver id: `<category>.<name>` such as `crm.<name>`, `ads.<name>`, `envelope.<name>` */
     id: string;
     name: string;
     kind: "destination";
@@ -4403,10 +4843,14 @@ export type GetDestinationsResponse = {
     configSchema: {
       [key: string]: unknown;
     };
-    /** event (or *) -> what the vendor receives */
+    /** event name (or `*`, every other name) -> what the vendor receives. Ad destinations list every v1 event name and each of its vocabulary aliases; `*` states the rule for any other name. */
     mapping: {
       [key: string]: string;
     };
+    /** Other spellings `POST /destinations` accepts as `catalogId`: the bare name (`x` for `crm.x`) when no other category has it, and `suite.<name>` for `envelope.<name>`. The answer always carries the canonical `id`. */
+    aliases: Array<string>;
+    /** What happens to an event name outside `mapping`: `custom_event` sent under its own name, `conversion` every event is the configured conversion, `audience_update` every event updates the audience, `skipped` not sent, `failed` rejected. */
+    unmapped: "custom_event" | "conversion" | "audience_update" | "skipped" | "failed";
   }>;
   destinations: Array<{
     id: string;
@@ -4425,6 +4869,10 @@ export type GetDestinationsResponse = {
       status: number;
       at: string;
     } | null;
+    /** Event name -> the name the destination receives, sent as it is without the driver's own name table (`{"offer_made": "Lead"}`). A key written with a vocabulary alias also renames the canonical event. */
+    eventMap?: {
+      [key: string]: string;
+    };
   }>;
   items: Array<{
     id: string;
@@ -4443,10 +4891,15 @@ export type GetDestinationsResponse = {
       status: number;
       at: string;
     } | null;
+    /** Event name -> the name the destination receives, sent as it is without the driver's own name table (`{"offer_made": "Lead"}`). A key written with a vocabulary alias also renames the canonical event. */
+    eventMap?: {
+      [key: string]: string;
+    };
   }>;
 };
 
 export type PostDestinationsRequest = {
+  /** A catalog id or one of its `aliases` (`x`, or `suite.x` for `envelope.x`); the destination is stored and answered under the canonical id. A bare name that two categories share answers 400 and lists the candidates. */
   catalogId: string;
   name: string;
   config: {
@@ -4454,6 +4907,10 @@ export type PostDestinationsRequest = {
   };
   events?: Array<string>;
   fieldMap?: {
+    [key: string]: string;
+  };
+  /** Event name -> the name the destination receives, sent as it is without the driver's own name table (`{"offer_made": "Lead"}`). A key written with a vocabulary alias also renames the canonical event. */
+  eventMap?: {
     [key: string]: string;
   };
 };
@@ -4475,9 +4932,14 @@ export type PostDestinationsResponse = {
     status: number;
     at: string;
   } | null;
+  /** Event name -> the name the destination receives, sent as it is without the driver's own name table (`{"offer_made": "Lead"}`). A key written with a vocabulary alias also renames the canonical event. */
+  eventMap?: {
+    [key: string]: string;
+  };
 };
 
 export type PutDestinationsByIdRequest = {
+  /** A catalog id or one of its `aliases` (`x`, or `suite.x` for `envelope.x`); the destination is stored and answered under the canonical id. A bare name that two categories share answers 400 and lists the candidates. */
   catalogId?: string;
   name?: string;
   config: {
@@ -4485,6 +4947,10 @@ export type PutDestinationsByIdRequest = {
   };
   events?: Array<string>;
   fieldMap?: {
+    [key: string]: string;
+  };
+  /** Event name -> the name the destination receives, sent as it is without the driver's own name table (`{"offer_made": "Lead"}`). A key written with a vocabulary alias also renames the canonical event. */
+  eventMap?: {
     [key: string]: string;
   };
 };
@@ -4506,6 +4972,10 @@ export type PutDestinationsByIdResponse = {
     status: number;
     at: string;
   } | null;
+  /** Event name -> the name the destination receives, sent as it is without the driver's own name table (`{"offer_made": "Lead"}`). A key written with a vocabulary alias also renames the canonical event. */
+  eventMap?: {
+    [key: string]: string;
+  };
 };
 
 export type PatchDestinationsByIdRequest = {
@@ -4824,6 +5294,70 @@ export type GetSourcesByIdStatsResponse = {
     quarantined: number;
     rejected: number;
   }>;
+};
+
+export type GetJobsResponse = {
+  items: Array<{
+    id: string;
+    /** `<area>.<verb>`, for example `events.import` or `audiences.export` */
+    kind: string;
+    status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+    /** what the operation has done so far; the fields depend on the kind */
+    progress: {
+      [key: string]: unknown;
+    };
+    /** set when the job has succeeded; the fields depend on the kind */
+    result: {
+      [key: string]: unknown;
+    } | null;
+    /** set when the job has failed; `stalled` = it stopped */
+    error: string | null;
+    createdAt: string;
+    startedAt: string | null;
+    finishedAt: string | null;
+  }>;
+  total: number;
+  nextCursor: string | null;
+};
+
+export type GetJobsByIdResponse = {
+  id: string;
+  /** `<area>.<verb>`, for example `events.import` or `audiences.export` */
+  kind: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  /** what the operation has done so far; the fields depend on the kind */
+  progress: {
+    [key: string]: unknown;
+  };
+  /** set when the job has succeeded; the fields depend on the kind */
+  result: {
+    [key: string]: unknown;
+  } | null;
+  /** set when the job has failed; `stalled` = it stopped */
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type PostJobsByIdCancelResponse = {
+  id: string;
+  /** `<area>.<verb>`, for example `events.import` or `audiences.export` */
+  kind: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  /** what the operation has done so far; the fields depend on the kind */
+  progress: {
+    [key: string]: unknown;
+  };
+  /** set when the job has succeeded; the fields depend on the kind */
+  result: {
+    [key: string]: unknown;
+  } | null;
+  /** set when the job has failed; `stalled` = it stopped */
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
 };
 
 export type GetJourneysResponse = Array<{
@@ -5600,12 +6134,28 @@ export type PutJourneysSettingsResponse = {
   } | null;
 };
 
+export type GetLegalAssuranceResponse = {
+  /** Date of the last change to the list */
+  version: string;
+  items: Array<{
+    id: "pentest" | "soc2" | "iso27001" | "vdp" | "backup_encryption" | "restore_test" | "threat_model" | "tenant_isolation_tests" | "dependency_audit" | "secret_scanning" | "audit_log";
+    status: "in_place" | "planned" | "not_planned";
+    /** in_place: when it was done or last passed; planned: when it is due */
+    date: string | null;
+    /** A public URL or what proves the item */
+    evidence: string | null;
+    note: string;
+  }>;
+};
+
 export type GetLookalikeResponse = {
   config: {
+    /** neighbours per query, 50..1000 (never clamped) */
     k: number;
     horizonDays: number;
     outcomes: Array<"conversion" | "aov" | "revenue" | "ltv_band" | "categories" | "brands" | "sizes" | "next_items" | "discount_responsiveness" | "return_rate" | "churn_risk" | "channel_preference" | "best_send_hour" | "segment_rates">;
     networkOptIn: boolean;
+    /** relative weights; only ratios matter; they need not sum to 1; a change applies after the next index build (queued automatically) */
     blockWeights: {
       A: number;
       B: number;
@@ -5616,6 +6166,28 @@ export type GetLookalikeResponse = {
     };
     dpEpsilon: number | null;
     updatedAt?: string | null;
+    /** read-only: blockWeights as shares of their sum (sum 1) */
+    blockWeightsNormalized?: {
+      A: number;
+      B: number;
+      C: number;
+      D: number;
+      E: number;
+      F: number;
+    };
+    /** read-only: the preset the weights equal, or custom */
+    blockWeightsPreset?: "balanced" | "cold_start" | "behaviour" | "unique_inventory" | "custom";
+    /** read-only: the weights changed and the index build that applies them has not finished */
+    pendingRebuild?: boolean;
+    /** read-only: the weights the live index was built with; queries use these until the rebuild finishes */
+    appliedBlockWeights?: {
+      A: number;
+      B: number;
+      C: number;
+      D: number;
+      E: number;
+      F: number;
+    };
   };
   index: {
     scope: "site" | "network";
@@ -5636,10 +6208,12 @@ export type GetLookalikeResponse = {
 };
 
 export type GetLookalikeConfigResponse = {
+  /** neighbours per query, 50..1000 (never clamped) */
   k: number;
   horizonDays: number;
   outcomes: Array<"conversion" | "aov" | "revenue" | "ltv_band" | "categories" | "brands" | "sizes" | "next_items" | "discount_responsiveness" | "return_rate" | "churn_risk" | "channel_preference" | "best_send_hour" | "segment_rates">;
   networkOptIn: boolean;
+  /** relative weights; only ratios matter; they need not sum to 1; a change applies after the next index build (queued automatically) */
   blockWeights: {
     A: number;
     B: number;
@@ -5650,29 +6224,56 @@ export type GetLookalikeConfigResponse = {
   };
   dpEpsilon: number | null;
   updatedAt?: string | null;
+  /** read-only: blockWeights as shares of their sum (sum 1) */
+  blockWeightsNormalized?: {
+    A: number;
+    B: number;
+    C: number;
+    D: number;
+    E: number;
+    F: number;
+  };
+  /** read-only: the preset the weights equal, or custom */
+  blockWeightsPreset?: "balanced" | "cold_start" | "behaviour" | "unique_inventory" | "custom";
+  /** read-only: the weights changed and the index build that applies them has not finished */
+  pendingRebuild?: boolean;
+  /** read-only: the weights the live index was built with; queries use these until the rebuild finishes */
+  appliedBlockWeights?: {
+    A: number;
+    B: number;
+    C: number;
+    D: number;
+    E: number;
+    F: number;
+  };
 };
 
 export type PutLookalikeConfigRequest = {
-  k: number;
-  horizonDays: number;
-  outcomes: Array<"conversion" | "aov" | "revenue" | "ltv_band" | "categories" | "brands" | "sizes" | "next_items" | "discount_responsiveness" | "return_rate" | "churn_risk" | "channel_preference" | "best_send_hour" | "segment_rates">;
-  networkOptIn: boolean;
-  blockWeights: {
-    A: number;
-    B: number;
-    C: number;
-    D: number;
-    E: number;
-    F: number;
+  k?: number;
+  horizonDays?: number;
+  outcomes?: Array<"conversion" | "aov" | "revenue" | "ltv_band" | "categories" | "brands" | "sizes" | "next_items" | "discount_responsiveness" | "return_rate" | "churn_risk" | "channel_preference" | "best_send_hour" | "segment_rates">;
+  networkOptIn?: boolean;
+  /** Relative weights per block (A..F): only the ratios matter, they need not sum to 1, each is 0..1. On PUT a block you leave out keeps its current value. A change applies after the next index build, which is queued automatically; until then queries use the weights the index was built with. */
+  blockWeights?: {
+    A?: number;
+    B?: number;
+    C?: number;
+    D?: number;
+    E?: number;
+    F?: number;
   };
-  dpEpsilon: number | null;
+  /** A named set of block weights in place of blockWeights: balanced, cold_start, behaviour, unique_inventory. */
+  blockWeightsPreset?: "balanced" | "cold_start" | "behaviour" | "unique_inventory";
+  dpEpsilon?: number | null;
 };
 
 export type PutLookalikeConfigResponse = {
+  /** neighbours per query, 50..1000 (never clamped) */
   k: number;
   horizonDays: number;
   outcomes: Array<"conversion" | "aov" | "revenue" | "ltv_band" | "categories" | "brands" | "sizes" | "next_items" | "discount_responsiveness" | "return_rate" | "churn_risk" | "channel_preference" | "best_send_hour" | "segment_rates">;
   networkOptIn: boolean;
+  /** relative weights; only ratios matter; they need not sum to 1; a change applies after the next index build (queued automatically) */
   blockWeights: {
     A: number;
     B: number;
@@ -5683,6 +6284,28 @@ export type PutLookalikeConfigResponse = {
   };
   dpEpsilon: number | null;
   updatedAt?: string | null;
+  /** read-only: blockWeights as shares of their sum (sum 1) */
+  blockWeightsNormalized?: {
+    A: number;
+    B: number;
+    C: number;
+    D: number;
+    E: number;
+    F: number;
+  };
+  /** read-only: the preset the weights equal, or custom */
+  blockWeightsPreset?: "balanced" | "cold_start" | "behaviour" | "unique_inventory" | "custom";
+  /** read-only: the weights changed and the index build that applies them has not finished */
+  pendingRebuild?: boolean;
+  /** read-only: the weights the live index was built with; queries use these until the rebuild finishes */
+  appliedBlockWeights?: {
+    A: number;
+    B: number;
+    C: number;
+    D: number;
+    E: number;
+    F: number;
+  };
 };
 
 export type GetLookalikeSeedsResponse = Array<{
@@ -5763,18 +6386,228 @@ export type GetLookalikeBacktestsResponse = Array<{
   params: {
     [key: string]: unknown;
   };
-  /** per mode (context_only, full): auc, log_loss, calibration, top_decile_lift, ... */
   result: {
-    [key: string]: {
-      [key: string]: unknown;
+    /** the run failed */
+    error?: string;
+    cut_ms?: number;
+    horizon_days?: number;
+    /** profiles in the index sample */
+    train?: number;
+    /** held-out profiles scored */
+    holdout?: number;
+    /** conversion rate of the held-out profiles */
+    base_rate?: number;
+    /** the weights the run scored (a backtest) */
+    block_weights?: {
+      A: number;
+      B: number;
+      C: number;
+      D: number;
+      E: number;
+      F: number;
     };
+    modes?: {
+      full: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      context_only: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      /** a logistic regression on the 32 context dims alone: the baseline to beat */
+      context_logistic?: {
+        auc: number | null;
+        log_loss: number;
+        top_decile_lift: number | null;
+      };
+    };
+    /** per referrer class (search, social, email, paid, direct, partner, other); only classes with 200 or more held-out profiles */
+    by_referrer?: {
+      [key: string]: {
+        full: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+        context_only: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+      };
+    };
+    /** per outcome switched on in the config: aov and revenue {n, mae, mape, bias, calibration}; categories, brands, sizes {n, hit_at_5, base_hit_at_5}; next_items {n, hit_at_10, popular_hit_at_10}; discount_responsiveness, return_rate, churn_risk {n, auc}; best_send_hour {n, mean_circular_error_hours, within_2h_share, base_within_2h_share}; channel_preference {n, top1_accuracy}; each may carry context_only */
+    outcomes?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    kind?: "tune";
+    /** a tune: the metric it ranks by */
+    metric?: "top_decile_lift" | "auc" | "log_loss" | "category_hit_rate";
+    /** a tune: every candidate scored */
+    candidates?: Array<{
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    }>;
+    /** a tune: the best of the candidates and the current weights; never applied */
+    best?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: the weights the live config holds */
+    current?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: best over current (current over best for log_loss), above 1 is better */
+    improvement?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    n?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    answered?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    auc?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    log_loss?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    baseline_top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    category_hit_rate?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    items_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    popular_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    weak?: boolean;
   } | null;
   status: "running" | "done" | "failed";
+  /** started by the weekly job, not by a request */
+  auto: boolean;
+  kind: "backtest" | "tune";
 }>;
 
 export type PostLookalikeBacktestsRequest = {
   horizonDays?: number;
   sampleMax: number;
+  /** Run under these block weights (partial: a block you leave out keeps the config's value). */
+  blockWeights?: {
+    A?: number;
+    B?: number;
+    C?: number;
+    D?: number;
+    E?: number;
+    F?: number;
+  };
+  blockWeightsPreset?: "balanced" | "cold_start" | "behaviour" | "unique_inventory";
 };
 
 export type PostLookalikeBacktestsResponse = {
@@ -5784,13 +6617,213 @@ export type PostLookalikeBacktestsResponse = {
   params: {
     [key: string]: unknown;
   };
-  /** per mode (context_only, full): auc, log_loss, calibration, top_decile_lift, ... */
   result: {
-    [key: string]: {
-      [key: string]: unknown;
+    /** the run failed */
+    error?: string;
+    cut_ms?: number;
+    horizon_days?: number;
+    /** profiles in the index sample */
+    train?: number;
+    /** held-out profiles scored */
+    holdout?: number;
+    /** conversion rate of the held-out profiles */
+    base_rate?: number;
+    /** the weights the run scored (a backtest) */
+    block_weights?: {
+      A: number;
+      B: number;
+      C: number;
+      D: number;
+      E: number;
+      F: number;
     };
+    modes?: {
+      full: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      context_only: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      /** a logistic regression on the 32 context dims alone: the baseline to beat */
+      context_logistic?: {
+        auc: number | null;
+        log_loss: number;
+        top_decile_lift: number | null;
+      };
+    };
+    /** per referrer class (search, social, email, paid, direct, partner, other); only classes with 200 or more held-out profiles */
+    by_referrer?: {
+      [key: string]: {
+        full: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+        context_only: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+      };
+    };
+    /** per outcome switched on in the config: aov and revenue {n, mae, mape, bias, calibration}; categories, brands, sizes {n, hit_at_5, base_hit_at_5}; next_items {n, hit_at_10, popular_hit_at_10}; discount_responsiveness, return_rate, churn_risk {n, auc}; best_send_hour {n, mean_circular_error_hours, within_2h_share, base_within_2h_share}; channel_preference {n, top1_accuracy}; each may carry context_only */
+    outcomes?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    kind?: "tune";
+    /** a tune: the metric it ranks by */
+    metric?: "top_decile_lift" | "auc" | "log_loss" | "category_hit_rate";
+    /** a tune: every candidate scored */
+    candidates?: Array<{
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    }>;
+    /** a tune: the best of the candidates and the current weights; never applied */
+    best?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: the weights the live config holds */
+    current?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: best over current (current over best for log_loss), above 1 is better */
+    improvement?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    n?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    answered?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    auc?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    log_loss?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    baseline_top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    category_hit_rate?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    items_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    popular_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    weak?: boolean;
   } | null;
   status: "running" | "done" | "failed";
+  /** started by the weekly job, not by a request */
+  auto: boolean;
+  kind: "backtest" | "tune";
 };
 
 export type GetLookalikeBacktestsByIdResponse = {
@@ -5800,13 +6833,213 @@ export type GetLookalikeBacktestsByIdResponse = {
   params: {
     [key: string]: unknown;
   };
-  /** per mode (context_only, full): auc, log_loss, calibration, top_decile_lift, ... */
   result: {
-    [key: string]: {
-      [key: string]: unknown;
+    /** the run failed */
+    error?: string;
+    cut_ms?: number;
+    horizon_days?: number;
+    /** profiles in the index sample */
+    train?: number;
+    /** held-out profiles scored */
+    holdout?: number;
+    /** conversion rate of the held-out profiles */
+    base_rate?: number;
+    /** the weights the run scored (a backtest) */
+    block_weights?: {
+      A: number;
+      B: number;
+      C: number;
+      D: number;
+      E: number;
+      F: number;
     };
+    modes?: {
+      full: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      context_only: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      /** a logistic regression on the 32 context dims alone: the baseline to beat */
+      context_logistic?: {
+        auc: number | null;
+        log_loss: number;
+        top_decile_lift: number | null;
+      };
+    };
+    /** per referrer class (search, social, email, paid, direct, partner, other); only classes with 200 or more held-out profiles */
+    by_referrer?: {
+      [key: string]: {
+        full: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+        context_only: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+      };
+    };
+    /** per outcome switched on in the config: aov and revenue {n, mae, mape, bias, calibration}; categories, brands, sizes {n, hit_at_5, base_hit_at_5}; next_items {n, hit_at_10, popular_hit_at_10}; discount_responsiveness, return_rate, churn_risk {n, auc}; best_send_hour {n, mean_circular_error_hours, within_2h_share, base_within_2h_share}; channel_preference {n, top1_accuracy}; each may carry context_only */
+    outcomes?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    kind?: "tune";
+    /** a tune: the metric it ranks by */
+    metric?: "top_decile_lift" | "auc" | "log_loss" | "category_hit_rate";
+    /** a tune: every candidate scored */
+    candidates?: Array<{
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    }>;
+    /** a tune: the best of the candidates and the current weights; never applied */
+    best?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: the weights the live config holds */
+    current?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: best over current (current over best for log_loss), above 1 is better */
+    improvement?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    n?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    answered?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    auc?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    log_loss?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    baseline_top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    category_hit_rate?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    items_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    popular_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    weak?: boolean;
   } | null;
   status: "running" | "done" | "failed";
+  /** started by the weekly job, not by a request */
+  auto: boolean;
+  kind: "backtest" | "tune";
 };
 
 export type PostLookalikeQueryRequest = {
@@ -5904,6 +7137,247 @@ export type PostLookalikeQueryResponse = {
   noise?: {
     epsilon: number | null;
   };
+};
+
+export type PostLookalikeTuneRequest = {
+  horizonDays?: number;
+  sampleMax: number;
+  /** Weight sets to compare, each partial over the current weights (at most 24); default: the four presets and, around the current weights, each block scaled x0.5 and x2 (16 in all). */
+  candidates?: Array<{
+    blockWeights: {
+      A?: number;
+      B?: number;
+      C?: number;
+      D?: number;
+      E?: number;
+      F?: number;
+    };
+  }>;
+  metric: "top_decile_lift" | "auc" | "log_loss" | "category_hit_rate";
+};
+
+export type PostLookalikeTuneResponse = {
+  id: string;
+  startedAt: string;
+  finishedAt: string | null;
+  params: {
+    [key: string]: unknown;
+  };
+  result: {
+    /** the run failed */
+    error?: string;
+    cut_ms?: number;
+    horizon_days?: number;
+    /** profiles in the index sample */
+    train?: number;
+    /** held-out profiles scored */
+    holdout?: number;
+    /** conversion rate of the held-out profiles */
+    base_rate?: number;
+    /** the weights the run scored (a backtest) */
+    block_weights?: {
+      A: number;
+      B: number;
+      C: number;
+      D: number;
+      E: number;
+      F: number;
+    };
+    modes?: {
+      full: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      context_only: {
+        /** held-out profiles */
+        n: number;
+        /** held-out profiles with an answer (support at least 50) */
+        answered: number;
+        auc: number | null;
+        log_loss: number;
+        calibration: Array<{
+          lo: number;
+          hi: number;
+          n: number;
+          predicted: number;
+          actual: number;
+        }>;
+        /** conversion in the top 10% by score over the base rate */
+        top_decile_lift: number | null;
+        /** top-decile lift below 1.1 */
+        weak: boolean;
+        /** full mode only: top-decile lift over the context-only logistic's */
+        lift_vs_logistic?: number | null;
+      };
+      /** a logistic regression on the 32 context dims alone: the baseline to beat */
+      context_logistic?: {
+        auc: number | null;
+        log_loss: number;
+        top_decile_lift: number | null;
+      };
+    };
+    /** per referrer class (search, social, email, paid, direct, partner, other); only classes with 200 or more held-out profiles */
+    by_referrer?: {
+      [key: string]: {
+        full: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+        context_only: {
+          /** held-out profiles */
+          n: number;
+          /** held-out profiles with an answer (support at least 50) */
+          answered: number;
+          auc: number | null;
+          log_loss: number;
+          calibration: Array<{
+            lo: number;
+            hi: number;
+            n: number;
+            predicted: number;
+            actual: number;
+          }>;
+          /** conversion in the top 10% by score over the base rate */
+          top_decile_lift: number | null;
+          /** top-decile lift below 1.1 */
+          weak: boolean;
+          /** full mode only: top-decile lift over the context-only logistic's */
+          lift_vs_logistic?: number | null;
+        };
+      };
+    };
+    /** per outcome switched on in the config: aov and revenue {n, mae, mape, bias, calibration}; categories, brands, sizes {n, hit_at_5, base_hit_at_5}; next_items {n, hit_at_10, popular_hit_at_10}; discount_responsiveness, return_rate, churn_risk {n, auc}; best_send_hour {n, mean_circular_error_hours, within_2h_share, base_within_2h_share}; channel_preference {n, top1_accuracy}; each may carry context_only */
+    outcomes?: {
+      [key: string]: {
+        [key: string]: unknown;
+      };
+    };
+    kind?: "tune";
+    /** a tune: the metric it ranks by */
+    metric?: "top_decile_lift" | "auc" | "log_loss" | "category_hit_rate";
+    /** a tune: every candidate scored */
+    candidates?: Array<{
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    }>;
+    /** a tune: the best of the candidates and the current weights; never applied */
+    best?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: the weights the live config holds */
+    current?: {
+      blockWeights: {
+        A: number;
+        B: number;
+        C: number;
+        D: number;
+        E: number;
+        F: number;
+      };
+      metrics: {
+        auc: number | null;
+        log_loss: number | null;
+        top_decile_lift: number | null;
+        category_hit_rate: number | null;
+        answered: number;
+      };
+    };
+    /** a tune: best over current (current over best for log_loss), above 1 is better */
+    improvement?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    n?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    answered?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    auc?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    log_loss?: number;
+    /** deprecated flat key of modes.full, kept for one release */
+    top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    baseline_top_decile_lift?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    category_hit_rate?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    items_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    popular_hit_at_10?: number | null;
+    /** deprecated flat key of modes.full, kept for one release */
+    weak?: boolean;
+  } | null;
+  status: "running" | "done" | "failed";
+  /** started by the weekly job, not by a request */
+  auto: boolean;
+  kind: "backtest" | "tune";
+};
+
+export type GetLookalikeBacktestsSeriesResponse = {
+  points: Array<{
+    id: string;
+    startedAt: string;
+    value: number;
+  }>;
 };
 
 export type GetLabelsResponse = {
@@ -6094,7 +7568,7 @@ export type GetKeysByIdResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<KeyScope>;
+  scopes: Array<string>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -6107,6 +7581,7 @@ export type GetKeysByIdResponse = {
   lastUsedAt: string | null;
   lastUsedIp: string | null;
   testMode?: boolean;
+  eraseLimitPerHour?: number | null;
 };
 
 export type PatchKeysByIdRequest = {
@@ -6117,8 +7592,10 @@ export type PatchKeysByIdRequest = {
   labels?: {
     [key: string]: string;
   };
+  /** Permission scopes (at least one) and source:/tag: labels. full: every edge route except erasure. ingest: every edge write, and it covers consent:write, consent:read and identity:write. read: every read:* scope, consent:read and profiles:lookup. Narrow scopes: read:features, read:recommend, read:segments, consent:write, consent:read, identity:write, profiles:lookup. erase (revoke with erase true) is never implied by another scope, full included, and is refused on source write keys. */
   scopes?: Array<KeyScope>;
   allowedIps?: Array<string | string | string | string>;
+  eraseLimitPerHour?: number | null;
   testMode?: boolean;
 };
 
@@ -6127,7 +7604,7 @@ export type PatchKeysByIdResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<KeyScope>;
+  scopes: Array<string>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -6140,6 +7617,7 @@ export type PatchKeysByIdResponse = {
   lastUsedAt: string | null;
   lastUsedIp: string | null;
   testMode?: boolean;
+  eraseLimitPerHour?: number | null;
 };
 
 export type TokenScope = "*:read" | "*:write" | "account:read" | "account:write" | "agents:read" | "agents:write" | "analytics:read" | "analytics:write" | "aspects:read" | "aspects:write" | "assistant:read" | "assistant:write" | "audiences:read" | "audiences:write" | "audit:read" | "audit:write" | "audit-export:read" | "audit-export:write" | "auth:read" | "auth:write" | "batch:read" | "batch:write" | "billing:read" | "billing:write" | "catalogs:read" | "catalogs:write" | "changelog:read" | "changelog:write" | "collaborations:read" | "collaborations:write" | "computed-traits:read" | "computed-traits:write" | "config:read" | "config:write" | "connectors:read" | "connectors:write" | "consent:read" | "consent:write" | "data-health:read" | "data-health:write" | "debug:read" | "debug:write" | "destinations:read" | "destinations:write" | "dsr:read" | "dsr:write" | "events:read" | "events:write" | "experiments:read" | "experiments:write" | "flags:read" | "flags:write" | "handoff:read" | "handoff:write" | "hostnames:read" | "hostnames:write" | "identity:read" | "identity:write" | "integrations:read" | "integrations:write" | "invitations:read" | "invitations:write" | "journeys:read" | "journeys:write" | "keys:read" | "keys:write" | "labels:read" | "labels:write" | "learn:read" | "learn:write" | "legal:read" | "legal:write" | "licenses:read" | "licenses:write" | "limits:read" | "limits:write" | "listings:read" | "listings:write" | "lookalike:read" | "lookalike:write" | "mappings:read" | "mappings:write" | "network:read" | "network:write" | "network-insights:read" | "network-insights:write" | "oauth:read" | "oauth:write" | "observability:read" | "observability:write" | "orgs:read" | "orgs:write" | "predictions:read" | "predictions:write" | "preferences:read" | "preferences:write" | "profiles:read" | "profiles:write" | "properties:read" | "properties:write" | "recommend:read" | "recommend:write" | "requests:read" | "requests:write" | "retention:read" | "retention:write" | "rights:read" | "rights:write" | "roles:read" | "roles:write" | "schemas:read" | "schemas:write" | "scim:read" | "scim:write" | "sdk-config:read" | "sdk-config:write" | "segments:read" | "segments:write" | "service-accounts:read" | "service-accounts:write" | "sources:read" | "sources:write" | "sso:read" | "sso:write" | "status:read" | "status:write" | "suite:read" | "suite:write" | "taxonomy:read" | "taxonomy:write" | "tokens:read" | "tokens:write" | "transformations:read" | "transformations:write" | "usage:read" | "usage:write" | "users:read" | "users:write" | "warehouse:read" | "warehouse:write" | "webhooks:read" | "webhooks:write";
@@ -6192,6 +7670,8 @@ export type GetWebhooksResponse = Array<{
   lastStatus: number | null;
   lastError: string | null;
   failures: number;
+  /** Version of the body shape this webhook receives; 1 = the WebhookEvent envelope. */
+  payloadVersion: number;
 }>;
 
 export type PostWebhooksRequest = {
@@ -6213,6 +7693,8 @@ export type PostWebhooksResponse = {
   lastStatus: number | null;
   lastError: string | null;
   failures: number;
+  /** Version of the body shape this webhook receives; 1 = the WebhookEvent envelope. */
+  payloadVersion: number;
   secret: string;
 };
 
@@ -6267,6 +7749,8 @@ export type GetWebhooksByIdResponse = {
   lastStatus: number | null;
   lastError: string | null;
   failures: number;
+  /** Version of the body shape this webhook receives; 1 = the WebhookEvent envelope. */
+  payloadVersion: number;
 };
 
 export type PatchWebhooksByIdRequest = {
@@ -6288,6 +7772,8 @@ export type PatchWebhooksByIdResponse = {
   lastStatus: number | null;
   lastError: string | null;
   failures: number;
+  /** Version of the body shape this webhook receives; 1 = the WebhookEvent envelope. */
+  payloadVersion: number;
 };
 
 export type PostWebhooksByIdTestResponse = {
@@ -6449,9 +7935,23 @@ export type GetChangelogResponse = {
   version: string;
   entries: Array<{
     date: string;
-    kind: "added" | "changed" | "deprecated" | "fixed";
+    kind: "added" | "changed" | "deprecated" | "fixed" | "breaking" | "gating" | "pricing" | "limits";
     ids: Array<string>;
     text: string;
+    /** Stable id of the entry (the feed guid). */
+    id: string;
+    /** A caller written against the previous behaviour must change. */
+    breaking: boolean;
+    area: "api" | "edge" | "sdk" | "cli" | "mcp" | "dashboard" | "docs";
+    /** Package name -> the first version that contains the change. */
+    packages?: {
+      [key: string]: string;
+    };
+    /** The API-Version date the change shipped under. */
+    apiVersion?: string;
+    host?: "edge" | "management";
+    /** The day from which an announced change applies. */
+    effective?: string;
   }>;
 };
 
@@ -6518,6 +8018,8 @@ export type GetOpenapiJsonResponse = {
 export type GetReferenceMdResponse = string;
 
 export type GetTypesTsResponse = string;
+
+export type GetChangelogFeedXmlResponse = string;
 
 export type GetNetworkResponse = {
   /** private: leaves: Nothing. Events, profiles and interests stay inside your org. Returns: Nothing from the network. First-party profiles, audiences and recommendations still work. | network: leaves: Scored interests on shared taxonomy nodes, only for visitors who granted network_contribution, minus blocked branches and events. Never raw events, attributes, traits or identifiers. Contact identifiers are linked across sites only as network-scoped tokens, and only with network_linking consent. Returns: Cold-start interests for consenting visitors first seen elsewhere on the network, network lookalikes, and niche benchmarks (with benchmark contribution on). | collab: leaves: Everything `network` shares, plus participation in clean-room collaborations you approve: the agreed fields of consenting members, HMAC-tokenised per collaboration, inside the room only. Returns: Everything `network` returns, plus clean-room outputs (overlap counts, secure match, segment insight, measurement, lookalikes, multi-touch) above the agreed k floor. */
@@ -7149,6 +8651,25 @@ export type GetLimitsResponse = {
   maxPageSize?: number;
   maxBatchRequests?: number;
   idempotencyKeyTtlHours?: number;
+  /** How long the fate of an event can be read, by status (GET /v1/events on the edge). The same numbers the edge publishes at GET /v1/limits; a backfill event has the same periods as a live one. */
+  receiptRetentionSeconds?: {
+    /** A stored event: the event retention period. */
+    stored?: number;
+    /** Consumed and not stored (duplicate). */
+    processed?: number;
+    /** Consumed and dropped: by consent, or because the subject is erased. */
+    dropped?: number;
+    /** A test-mode event. */
+    test?: number;
+    /** An anonymous-lane receipt. */
+    anonymous?: number;
+    /** A held event, payload included: bot, policy or schema quarantine. */
+    quarantined?: number;
+    /** A dead-lettered event, payload included. */
+    failed?: number;
+  };
+  /** How long the debugger's trace rows are kept. */
+  traceRetentionSeconds?: number;
 };
 
 export type GetRequestsResponse = {
@@ -7274,6 +8795,8 @@ export type GetStatusSubscriptionsResponse = {
     id: string;
     url: string;
     createdAt: string;
+    /** How deliveries are signed: v1 = `t=<unix>,v1=<hex hmac-sha256 of t.body>` (every subscription created or renewed from 2026-12-19); sha256 = the legacy `sha256=<hex hmac of body>` of older subscriptions. */
+    signatureScheme?: "v1" | "sha256";
   }>;
 };
 
@@ -7285,6 +8808,8 @@ export type PostStatusSubscriptionsResponse = {
   id: string;
   url: string;
   secret: string;
+  /** How deliveries are signed: v1 = `t=<unix>,v1=<hex hmac-sha256 of t.body>` (every subscription created or renewed from 2026-12-19); sha256 = the legacy `sha256=<hex hmac of body>` of older subscriptions. */
+  signatureScheme?: "v1" | "sha256";
 };
 
 export type GetPredictionsResponse = Array<{
@@ -8245,6 +9770,8 @@ export type PostRecommendRequest = {
       currency?: string;
     };
     currency?: string;
+    /** The caller's own score for this candidate (any scale, higher is better): the caller side of personalWeight. Not stored as an attribute. */
+    score?: number;
     [key: string]: unknown;
   }>;
   seenIds?: Array<string>;
@@ -8286,6 +9813,8 @@ export type PostRecommendRequest = {
     excludeSeen?: boolean;
     excludePurchased?: boolean;
     excludeIds?: Array<string>;
+    /** Re-rank mode: drop candidate ids the catalog does not hold, listed in removed as unknown. Default false. */
+    knownOnly?: boolean;
   };
   rules?: {
     pin?: Array<string>;
@@ -8304,6 +9833,9 @@ export type PostRecommendRequest = {
       max: number;
     };
   };
+  /** Re-rank mode only: blend the caller's order with the personal ranking, score = (1 - w) * caller + w * personal. 0 keeps the caller's order, 1 is the personal order. Strategy blend; items carry scores. */
+  personalWeight?: number;
+  /** 1 to 100; in re-rank mode (candidateIds or candidates) up to 1000. */
   limit?: number;
   /** Default recommendations; short or PURPOSE_ form. */
   purpose?: string;
@@ -8318,7 +9850,7 @@ export type PostRecommendResponse = {
   recId: string;
   slot?: string;
   catalog: string;
-  /** The strategy that produced the items (keep_order in re-rank). */
+  /** The strategy that produced the items (keep_order: a re-rank with no signal; blend: a re-rank with personalWeight). */
   strategy: string;
   requestedStrategy?: string;
   fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog";
@@ -8326,10 +9858,10 @@ export type PostRecommendResponse = {
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
-  /** Re-rank mode: candidates you sent that were left out, and why. */
+  /** Re-rank mode: candidates you sent that were left out, and why. Candidates cut only by limit are not listed. */
   removed?: Array<{
     id: string;
-    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "unavailable" | "unknown" | "diversity" | "filtered";
   }>;
   items: Array<{
     id: string;
@@ -8350,6 +9882,13 @@ export type PostRecommendResponse = {
     updatedAt?: string;
     itemId: string;
     score: number;
+    /** The strategy's own score on a 0..1 scale before any rule; comparable across requests for the same strategy, not across strategies; not a probability. score only orders items within one answer; use relevance for thresholds. */
+    relevance: number;
+    /** Re-rank mode with personalWeight or candidates[].score: the two sides of the blend. */
+    scores?: {
+      caller: number;
+      personal: number;
+    };
     reason: {
       code: string;
       text: string;
@@ -8597,6 +10136,8 @@ export type PutCatalogsSlotsRequest = {
     excludeSeen?: boolean;
     excludePurchased?: boolean;
     excludeIds?: Array<string>;
+    /** Re-rank mode: drop candidate ids the catalog does not hold, listed in removed as unknown. Default false. */
+    knownOnly?: boolean;
   };
   rules: {
     pin?: Array<string>;
@@ -8636,6 +10177,12 @@ export type GetCatalogsFeedsResponse = Array<{
   lastError: string | null;
   lastItems: number | null;
   createdAt: string | null;
+  /** Column mapping: item field (id, title, price, owner, ... or attributes.<name>) -> source column of the feed, matched case-insensitively with an optional g: prefix. An explicit mapping wins over the default column names and consumes its column. At most 64 entries; an unknown target answers 422 feed_field_map_target. */
+  fieldMap?: {
+    [key: string]: string;
+  };
+  /** Start of the last successful run; {lastRunAt} in a delta url is this time */
+  lastOkStartedAt?: string | null;
 }>;
 
 export type PostCatalogsFeedsRequest = {
@@ -8644,6 +10191,9 @@ export type PostCatalogsFeedsRequest = {
   format: "json" | "csv" | "product_xml";
   mode: "replace" | "upsert";
   everyMinutes: number;
+  fieldMap: {
+    [key: string]: string;
+  };
 };
 
 export type PostCatalogsFeedsResponse = {
@@ -8659,6 +10209,12 @@ export type PostCatalogsFeedsResponse = {
   lastItems: number | null;
   createdAt: string | null;
   hookToken: string;
+  /** Column mapping: item field (id, title, price, owner, ... or attributes.<name>) -> source column of the feed, matched case-insensitively with an optional g: prefix. An explicit mapping wins over the default column names and consumes its column. At most 64 entries; an unknown target answers 422 feed_field_map_target. */
+  fieldMap?: {
+    [key: string]: string;
+  };
+  /** Start of the last successful run; {lastRunAt} in a delta url is this time */
+  lastOkStartedAt?: string | null;
 };
 
 export type PutCatalogsFeedsRequest = {
@@ -8667,6 +10223,9 @@ export type PutCatalogsFeedsRequest = {
   format: "json" | "csv" | "product_xml";
   mode: "replace" | "upsert";
   everyMinutes: number;
+  fieldMap: {
+    [key: string]: string;
+  };
 };
 
 export type PutCatalogsFeedsResponse = {
@@ -8683,6 +10242,12 @@ export type PutCatalogsFeedsResponse = {
   createdAt: string | null;
   hookToken: string;
   replaced: string;
+  /** Column mapping: item field (id, title, price, owner, ... or attributes.<name>) -> source column of the feed, matched case-insensitively with an optional g: prefix. An explicit mapping wins over the default column names and consumes its column. At most 64 entries; an unknown target answers 422 feed_field_map_target. */
+  fieldMap?: {
+    [key: string]: string;
+  };
+  /** Start of the last successful run; {lastRunAt} in a delta url is this time */
+  lastOkStartedAt?: string | null;
 };
 
 export type PostCatalogsFeedsRunResponse = {
@@ -8695,6 +10260,11 @@ export type PostCatalogsFeedsRunResponse = {
     reason: string;
   }>;
   error?: string;
+  /** Rows kept but with a value dropped (an invalid extra image, an unreadable sale window) */
+  warnings?: Array<{
+    row?: number;
+    reason?: string;
+  }>;
 };
 
 export type PostCatalogsFeedsHookResponse = {
@@ -9166,7 +10736,7 @@ export type PostTokensRequest = {
   name: string;
   expiresInDays: number;
   readOnly: boolean;
-  /** Required, e.g. ["keys:write", "*:read"]; a write scope implies read on it and "*:write" is every call the user may make. A token cannot mint a wider one. */
+  /** Required, e.g. ["keys:write", "*:read"]; a write scope implies read on it and "*:write" is every call the user may make. A token cannot mint a wider one, and a scope that names no resource is refused (400 invalid_request). */
   scopes: Array<TokenScope>;
 };
 
@@ -9304,6 +10874,22 @@ export type DeleteSsoResponse = {
   removed: boolean;
 };
 
+export type PostSourcesByIdRotateResponse = {
+  id: string;
+  name: string;
+  kind?: "server" | "public";
+  /** the new bvp_ key of a public source */
+  publicKey: string | null;
+  /** the new bvk_ secret of a server source, shown once */
+  secret?: string;
+  /** the key that was replaced and when it stops working; null when it stopped at once */
+  previousKey: {
+    validUntil: string;
+    [key: string]: unknown;
+  } | null;
+  [key: string]: unknown;
+};
+
 export type GetWarehouseModelsResponse = Array<{
   propertyId: string;
   name: string;
@@ -9367,11 +10953,2186 @@ export type GetWarehouseRunsResponse = Array<{
   deadLettered: number;
 }>;
 
+export type GetWebhooksEventTypesResponse = {
+  items: Array<{
+    type: string;
+    family: "data" | "management" | "alert" | "incident" | "journey";
+    summary: string;
+    description: string;
+    /** API version (YYYY-MM-DD) that first delivered the type */
+    since: string;
+    deprecated: boolean;
+    /** the type that replaces a deprecated one */
+    successor?: string;
+    /** a sample request body */
+    example: unknown;
+    /** JSON Schema of the request body */
+    schema: {
+      [key: string]: unknown;
+    };
+    /** management types: JSON Schema of the envelope's detail */
+    detailSchema?: {
+      [key: string]: unknown;
+    };
+  }>;
+};
+
+export type PostWebhooksByIdDeliveriesByDeliveryIdRedeliverResponse = {
+  id: string;
+  /** the x-bivrotha-delivery value; the same for every attempt */
+  eventId: string;
+  type: string;
+  status: "pending" | "done" | "dead";
+  attempts: number;
+  nextAt: string | null;
+  lastStatus: number | null;
+  lastError: string | null;
+  createdAt: string;
+};
+
+export type PostWebhooksByIdReplayRequest = {
+  since: string;
+  /** default now; at most 30 days after since */
+  until?: string;
+  /** only these types (exact, prefix.* or *); default: the webhook's own patterns */
+  types?: Array<string>;
+  /** dead: deliveries that ran out of attempts, plus events the webhook never got a delivery for (it was disabled or created later); failed: also deliveries still retrying; all: also delivered ones */
+  status: "dead" | "failed" | "all";
+};
+
+export type PostWebhooksByIdReplayResponse = {
+  /** deliveries queued by this call */
+  queued: number;
+  /** matching events left alone: already queued, or outside the status filter */
+  skipped: number;
+  /** set when the call stopped at 5000 rows: call again with since = nextSince */
+  nextSince: string | null;
+};
+
+export type WebhookEvent = {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "account.export";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  source: "bivrotha";
+  status: "firing";
+  request_id: string;
+  fingerprint: string;
+  /** alert kind, e.g. schema_drift */
+  kind: string;
+  severity: string;
+  message: string;
+  value?: number;
+  org_id: string;
+  property_id: string;
+  occurred_at: string;
+} | {
+  source: "bivrotha";
+  status: "resolved";
+  request_id: string;
+  fingerprint: string;
+  /** alert kind, e.g. schema_drift */
+  kind: string;
+  severity: string;
+  message: string;
+  value?: number;
+  org_id: string;
+  property_id: string;
+  occurred_at: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.dashboard.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.dashboard.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.dashboard.share";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.dashboard.unshare";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.dashboard.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.monitor.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.monitor.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.monitor.pause";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.monitor.resume";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.monitor.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.report.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.report.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.report.share";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.report.unshare";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "analytics.report.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "aspect.override";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "aspect.override_delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "assistant.agent_call";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "assistant.draft_approve";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "assistant.draft_create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "assistant.draft_reject";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "audience.destination.add";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** id of the audience destination */
+    id: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "audience.destination.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** id of the audience destination */
+    id: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "audience.export";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    rows: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "audience.members";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** the purpose the read was made under */
+    purpose: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "audience.members.write";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    add?: number;
+    remove?: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  audience_id: string;
+  /** deprecated copy of audience_id */
+  segment_id: string;
+  profile_id: string | null;
+  /** the subject key the membership is held under */
+  subject_ref: string | null;
+  /** ISO 8601 time of the change */
+  at: string;
+  /** exits only: why the member left when it was not the definition (e.g. consent) */
+  reason?: string;
+  profile: {
+    /** the profile's current features (up to 200); empty on consent exits */
+    features: {
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+} | {
+  audience_id: string;
+  /** deprecated copy of audience_id */
+  segment_id: string;
+  profile_id: string | null;
+  /** the subject key the membership is held under */
+  subject_ref: string | null;
+  /** ISO 8601 time of the change */
+  at: string;
+  /** exits only: why the member left when it was not the definition (e.g. consent) */
+  reason?: string;
+  profile: {
+    /** the profile's current features (up to 200); empty on consent exits */
+    features: {
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "audit.export_webhook";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "benchmark.contribute_grant";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "benchmark.contribute_revoke";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "billing.checkout_started";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "billing.identity_linked";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "billing.identity_unlinked";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "billing.plan_change";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    plan: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.feed.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.feed.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.put";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.replace.abort";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.replace.begin";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.replace.commit";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "config.apply";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "config.approval.approve";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "config.approval.reject";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "config.approval.request";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "config.policy";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "connector_source.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "connector_source.disable";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "connector_source.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.member_policy.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.preference_centre.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.settings.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** the rights request that finished */
+  request_id: string;
+  /** the subject whose data you must also drop */
+  subject_ref: string;
+  [key: string]: unknown;
+} | {
+  /** the rights request that finished */
+  request_id: string;
+  /** the subject whose data you must also drop */
+  subject_ref: string;
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "dsr.access";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "dsr.completed";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    requestId: string;
+    /** the case the request belongs to */
+    caseId: string | null;
+    kind: "access" | "delete" | "opt_out";
+    status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+    /** how the request was filed: api, member, drop or portal */
+    channel: string;
+    propertyId: string | null;
+    /** the statutory deadline */
+    dueAt: string | null;
+    completedAt: string | null;
+    /** dsr.rejected only */
+    reasonCode?: string | null;
+    /** subj_ hash as in the audit log; never the raw subject */
+    subjectHash: string;
+    /** GET it with your API token for status and signed evidence */
+    evidenceUrl: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "dsr.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "dsr.due_soon";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    requestId: string;
+    /** the case the request belongs to */
+    caseId: string | null;
+    kind: "access" | "delete" | "opt_out";
+    status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+    /** how the request was filed: api, member, drop or portal */
+    channel: string;
+    propertyId: string | null;
+    /** the statutory deadline */
+    dueAt: string | null;
+    completedAt: string | null;
+    /** dsr.rejected only */
+    reasonCode?: string | null;
+    /** subj_ hash as in the audit log; never the raw subject */
+    subjectHash: string;
+    /** GET it with your API token for status and signed evidence */
+    evidenceUrl: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "dsr.opt_out";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "dsr.overdue";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    requestId: string;
+    /** the case the request belongs to */
+    caseId: string | null;
+    kind: "access" | "delete" | "opt_out";
+    status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+    /** how the request was filed: api, member, drop or portal */
+    channel: string;
+    propertyId: string | null;
+    /** the statutory deadline */
+    dueAt: string | null;
+    completedAt: string | null;
+    /** dsr.rejected only */
+    reasonCode?: string | null;
+    /** subj_ hash as in the audit log; never the raw subject */
+    subjectHash: string;
+    /** GET it with your API token for status and signed evidence */
+    evidenceUrl: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "dsr.rejected";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    requestId: string;
+    /** the case the request belongs to */
+    caseId: string | null;
+    kind: "access" | "delete" | "opt_out";
+    status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+    /** how the request was filed: api, member, drop or portal */
+    channel: string;
+    propertyId: string | null;
+    /** the statutory deadline */
+    dueAt: string | null;
+    completedAt: string | null;
+    /** dsr.rejected only */
+    reasonCode?: string | null;
+    /** subj_ hash as in the audit log; never the raw subject */
+    subjectHash: string;
+    /** GET it with your API token for status and signed evidence */
+    evidenceUrl: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "event.refund";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "event_policy.save";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "events.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "experiment.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "experiment.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "experiment.start";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "experiment.stop";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "experiment.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "flag.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "flag.kill";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    propertyId?: string;
+    reason?: string | null;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "flag.save";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    propertyId?: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "handoff.disable";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "handoff.enable";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  type: "incident.created";
+  incident: {
+    id: string;
+    title: string;
+    /** none, minor, major or critical */
+    impact: string;
+    state: "investigating" | "identified" | "monitoring" | "resolved";
+    components: Array<string>;
+    startedAt: string;
+    resolvedAt: string | null;
+    /** every update, oldest first */
+    updates: Array<{
+      state: "investigating" | "identified" | "monitoring" | "resolved";
+      message: string;
+      at: string;
+    }>;
+  };
+} | {
+  type: "incident.resolved";
+  incident: {
+    id: string;
+    title: string;
+    /** none, minor, major or critical */
+    impact: string;
+    state: "investigating" | "identified" | "monitoring" | "resolved";
+    components: Array<string>;
+    startedAt: string;
+    resolvedAt: string | null;
+    /** every update, oldest first */
+    updates: Array<{
+      state: "investigating" | "identified" | "monitoring" | "resolved";
+      message: string;
+      at: string;
+    }>;
+  };
+} | {
+  type: "incident.updated";
+  incident: {
+    id: string;
+    title: string;
+    /** none, minor, major or critical */
+    impact: string;
+    state: "investigating" | "identified" | "monitoring" | "resolved";
+    components: Array<string>;
+    startedAt: string;
+    resolvedAt: string | null;
+    /** every update, oldest first */
+    updates: Array<{
+      state: "investigating" | "identified" | "monitoring" | "resolved";
+      message: string;
+      at: string;
+    }>;
+  };
+} | {
+  /** id of the change row */
+  change_id: string | number;
+  subject_ref: string;
+  kind: "interest_crossed";
+  detail: {
+    [key: string]: unknown;
+  };
+  /** ISO 8601 time of the change */
+  at: string;
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "journey.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** deterministic per send: a retried send carries the same id */
+  id: string;
+  /** journey.send */
+  name: string;
+  tenant_id: string;
+  property_id: string;
+  subject: string;
+  occurred_at: string;
+  attributes: {
+    template: string;
+    step: string;
+    journey_id: string;
+    version: number;
+    profile_id: string;
+    send_id: number;
+    /** why the send failed */
+    reason: string;
+    [key: string]: unknown;
+  };
+  context: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+} | {
+  /** deterministic per send: a retried send carries the same id */
+  id: string;
+  /** journey.send */
+  name: string;
+  tenant_id: string;
+  property_id: string;
+  subject: string;
+  occurred_at: string;
+  attributes: {
+    template: string;
+    step: string;
+    journey_id: string;
+    version: number;
+    profile_id: string;
+    send_id: number;
+    [key: string]: unknown;
+  };
+  context: {
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "journey.publish";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    id: string;
+    version: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "journey.settings";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "journey.status";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "key.issue";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** null for an org-wide key */
+    propertyId: string | null;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "key.revoke";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "key.revoke_leaked";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** where the key was found */
+    foundAt: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "key.rotate";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** null for an org-wide key */
+    propertyId: string | null;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "key.rotate_overlap";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** id of the new key */
+    replacedBy: string;
+    /** 0 = revoked at once */
+    overlapSeconds: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "key.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    name?: string | null;
+    description?: string | null;
+    labels?: {
+      [key: string]: string;
+    };
+    allowedIps?: Array<string>;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "legal.dpa_sign";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "lookalike.backtest";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "lookalike.config";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "lookalike.explain_sensitive";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "lookalike.seed";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "member.add";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "member.invite";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "member.invite_revoke";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "member.remove";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "member.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "network.controls.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "org.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "org.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "org.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "org.verification.rejected";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "org.verification.request";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "org.verification.verified";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "prediction.retire";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "prediction.save";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** id of the change row */
+  change_id: string | number;
+  subject_ref: string;
+  kind: "preference_changed";
+  detail: {
+    [key: string]: unknown;
+  };
+  /** ISO 8601 time of the change */
+  at: string;
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.archive";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    archived: true;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.domain_verified";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    domain: string;
+    /** dns or meta */
+    method: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.public_key_rotate";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    /** how long the old key stays valid */
+    overlapSeconds: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.unarchive";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    archived: false;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "recommend.slot.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "recommend.slot.put";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "retention.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "retention.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "role.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "role.save";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "schema.register";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    eventName: string;
+    version: number;
+    defaultSharing?: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "schema_settings.save";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    compatibility: string;
+    /** names of the fields marked sensitive */
+    sensitive: Array<string>;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "scim.token_issue";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** id of the change row */
+  change_id: string | number;
+  subject_ref: string;
+  kind: "score_moved";
+  detail: {
+    [key: string]: unknown;
+  };
+  /** ISO 8601 time of the change */
+  at: string;
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "sdk_config.save";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "segment.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    name: string;
+    purpose: string;
+    usage: string;
+    /** smallest audience size that may be activated */
+    kMin: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  audience_id: string;
+  /** deprecated copy of audience_id */
+  segment_id: string;
+  profile_id: string | null;
+  /** the subject key the membership is held under */
+  subject_ref: string | null;
+  /** ISO 8601 time of the change */
+  at: string;
+  /** exits only: why the member left when it was not the definition (e.g. consent) */
+  reason?: string;
+  profile: {
+    /** the profile's current features (up to 200); empty on consent exits */
+    features: {
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+} | {
+  audience_id: string;
+  /** deprecated copy of audience_id */
+  segment_id: string;
+  profile_id: string | null;
+  /** the subject key the membership is held under */
+  subject_ref: string | null;
+  /** ISO 8601 time of the change */
+  at: string;
+  /** exits only: why the member left when it was not the definition (e.g. consent) */
+  reason?: string;
+  profile: {
+    /** the profile's current features (up to 200); empty on consent exits */
+    features: {
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "service_account.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "service_account.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "service_account.token";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "sso.configure";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "sso.remove";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.event_names";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.redeliver";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.relay.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.relay.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.replay";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.test";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "webhook.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+};
+
 export type EdgeActor = {
   /** person, staff, system, automation or agent. */
   kind?: string;
   id?: string;
   onBehalfOf?: string;
+};
+
+export type EdgeAliasRequest = {
+  /** The anonymous (device) id to join. */
+  anonymousId: string;
+  /** The account it now belongs to. */
+  accountId: string;
+};
+
+export type EdgeAliasResult = {
+  /** The profile both ids now resolve to. */
+  profileId: string;
+  /** true when two existing profiles were merged. */
+  merged: boolean;
+  /** true when the account already had a profile. */
+  accountWasKnown: boolean;
+  /** Earlier anonymous events re-attributed to the profile. */
+  eventsMoved: number;
 };
 
 export type EdgeApp = {
@@ -9408,6 +13169,153 @@ export type EdgeCatalogEntry = {
   mapping?: {
     [key: string]: string;
   };
+};
+
+export type EdgeCompatContext = {
+  page?: {
+    url?: string;
+    referrer?: string;
+  };
+  userAgent?: string;
+  locale?: string;
+  timezone?: string;
+  consent?: {
+    /** Category -> granted. Granted categories become the event's purposes; absent: analytics. */
+    categoryPreferences?: {
+      [key: string]: boolean;
+    };
+  };
+  [key: string]: unknown;
+};
+
+export type EdgeCompatMessage = {
+  event: string;
+  userId?: string;
+  anonymousId?: string;
+  properties?: {
+    [key: string]: unknown;
+  };
+  context?: EdgeCompatContext;
+  messageId?: string;
+  timestamp?: string;
+  type?: string;
+} | {
+  userId: string;
+  anonymousId?: string;
+  traits?: {
+    [key: string]: unknown;
+  };
+  context?: EdgeCompatContext;
+  messageId?: string;
+  timestamp?: string;
+  type?: string;
+} | {
+  name?: string;
+  userId?: string;
+  anonymousId?: string;
+  properties?: {
+    [key: string]: unknown;
+  };
+  context?: EdgeCompatContext;
+  messageId?: string;
+  timestamp?: string;
+  type?: string;
+} | {
+  groupId: string;
+  userId?: string;
+  anonymousId?: string;
+  traits?: {
+    [key: string]: unknown;
+  };
+  context?: EdgeCompatContext;
+  messageId?: string;
+  timestamp?: string;
+  type?: string;
+} | {
+  previousId: string;
+  userId: string;
+  context?: EdgeCompatContext;
+  messageId?: string;
+  timestamp?: string;
+  type?: string;
+} | {
+  batch: Array<{
+    type: "track" | "identify" | "page" | "screen" | "group" | "alias";
+    [key: string]: unknown;
+  }>;
+};
+
+export type EdgeConsentAnswer = {
+  /** The consent scope answered (analytics, personalization_site, personalization_network, network_contribution, network_linking, measurement, advertising, data_licensing), or * for a denial of everything. */
+  scope: string;
+  /** The purposes the scope covers. */
+  purposes: Array<string>;
+  value: "granted" | "denied";
+  /** When the person gave the answer. */
+  at: string;
+  /** The id the answer was recorded on. */
+  subjectRef: string;
+  /** The receipt a grant created. Absent on a denial. */
+  receiptId?: string;
+  /** The consent change that carried the answer. */
+  changeId: string;
+  /** How the change arrived: api, api_revoke, webhook, or the receipt's own source for a receipt recorded directly. */
+  source: string;
+  noticeVersion?: string;
+  /** org: the answer holds on every property. property: only on propertyId. */
+  appliesTo: "org" | "property";
+  /** The property the answer was collected on. */
+  propertyId?: string;
+};
+
+export type EdgeConsentReceipt = {
+  id: string;
+  /** The consent platform's own receipt id, when it sent one. */
+  cmpReceiptId?: string;
+  propertyId?: string;
+  /** The consent scopes as stored. */
+  scopes: Array<string>;
+  /** The scopes as canonical purposes. */
+  purposes: Array<EdgePurpose>;
+  noticeVersion: string;
+  /** Where the receipt came from: api, or the consent platform adapter's name. */
+  source?: string;
+  /** True when the receipt's signature was verified; receipts set through the API are unverified. */
+  verified: boolean;
+  revokedAt?: string;
+  createdAt: string;
+  /** The id the receipt was recorded on. */
+  subjectRef?: string;
+};
+
+export type EdgeConsentRecorded = {
+  status: "accepted";
+  subject: string;
+  /** Consent scope -> granted, as recorded. */
+  scopes: {
+    [key: string]: boolean;
+  };
+  changeId: string;
+};
+
+export type EdgeConsentSetResult = {
+  status: "accepted";
+  subject: string;
+  /** The consent scopes recorded: scope -> granted. */
+  scopes: {
+    [key: string]: boolean;
+  };
+  changeId: string;
+};
+
+export type EdgeConsentState = {
+  subject: string;
+  /** true when any receipt exists, live or revoked. */
+  found: boolean;
+  /** Purposes granted by the live receipts. */
+  purposes: Array<EdgePurpose>;
+  /** The newest receipts, newest first (at most 100). */
+  receipts: Array<EdgeConsentReceipt>;
 };
 
 export type EdgeDestination = {
@@ -9455,24 +13363,10 @@ export type EdgeEnvelope = {
   /** Client clock at send time; occurredAt is shifted by (receivedAt - sentAt) to remove clock skew. */
   sentAt?: string;
   test?: boolean;
-  subject: {
-    /** Anonymous or account id; the subject you read back. */
-    propertyIdScoped: string;
-    accountId?: string;
-    /** Server credentials only. */
-    identifiers?: Array<{
-      kind?: string;
-      value?: string;
-      /** Whether the identifier was verified. */
-      verified?: boolean;
-      /** The id space the identifier belongs to. */
-      namespace?: string;
-    }>;
-    /** The subject id belongs to another system. */
-    external?: boolean;
-  };
+  subject: unknown | unknown;
   consentRef?: string;
-  purposes: Array<EdgePurpose>;
+  /** Optional. Omitted: the event takes the subject's stored consent purposes; with nothing stored it takes the region's default purposes (opt-out regions) or goes to the anonymous lane (opt-in regions). Sent: only purposes that are also stored are kept. The receipt's purposes and purposesSource say what was applied. */
+  purposes?: Array<EdgePurpose>;
   context?: {
     pageUrl?: string;
     referrer?: string;
@@ -9509,6 +13403,10 @@ export type EdgeEnvelope = {
     sdkVersion?: string;
     /** The import a historical event came from. */
     importId?: string;
+    /** Set by the edge from the credential, never by a client: the name of the source that sent the event; `default` for the property's own public key, `property-key` for a property secret or bearer token. */
+    source?: string;
+    /** Set by the edge: the source's id, which never changes (the property id for `default`). */
+    sourceId?: string;
   };
   /** The group (account, store, team) the event belongs to. */
   groupId?: string;
@@ -9533,6 +13431,8 @@ export type EdgeEnvelope = {
   traitMeta?: {
     [key: string]: unknown;
   };
+  /** Per-event opt-out: SHARING_PRIVATE keeps this event out of the network even on a network property; a private property is always private. */
+  sharing?: "SHARING_PRIVATE" | "SHARING_NETWORK";
 };
 
 export type EdgeError = {
@@ -9549,6 +13449,8 @@ export type EdgeError = {
   region?: string;
   /** wrong_region (421): the region of the edge that refused it. */
   edgeRegion?: string;
+  /** app_not_allowed: the X-Bivrotha-App received. */
+  app?: string;
 };
 
 export type EdgeExplainEvent = {
@@ -9561,12 +13463,50 @@ export type EdgeFate = {
   id: string;
   propertyId?: string;
   eventName?: string;
-  status: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous";
+  status: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous" | "dropped";
   /** quarantined: bot:<rule>, policy:<rule> or schema:<rule>; anonymous: the consent-lane reason. */
   reason?: string;
   detail?: Array<string>;
   receivedAt?: string;
   occurredAt?: string;
+  /** Name of the source that sent the event: a source write key's name, or the built-in `default` (the property's public key) or `property-key` (a secret key or token). Absent for an event from before sources. */
+  source?: string;
+  subject?: EdgeFateSubject;
+  /** The profile the subject resolved to. Only GET /v1/events/{id} resolves it; absent when the subject has no profile or the engine did not answer. */
+  profileId?: string;
+  purposes?: EdgeFatePurposes;
+  /** The findings the 202 carried for this event. */
+  warnings?: Array<{
+    path: string;
+    rule: string;
+    message?: string;
+  }>;
+  /** live: POST /v1/events and /v1/batch; backfill: POST /v1/import; test: test mode. */
+  lane?: "live" | "backfill" | "test";
+  /** true when occurredAt was more than an hour behind receivedAt. */
+  late?: boolean;
+  /** When the engine finished with the event (processed, dropped, quarantined or dead-lettered). */
+  processedAt?: string;
+  /** When the event was written to the event store. */
+  storedAt?: string;
+  /** The id of the stored event this one repeats. Present only when reason is duplicate. */
+  duplicateOf?: string;
+};
+
+export type EdgeFatePurposes = {
+  /** The purposes the sender put on the event. */
+  claimed?: Array<string>;
+  /** The purposes the engine processed the event for. */
+  kept?: Array<string>;
+  /** The purposes on the stored envelope that consent did not allow (effective minus kept). */
+  dropped?: Array<string>;
+  /** Why purposes were dropped: consent:<policy code> (tombstoned for an erased subject), or the consent-lane reason of an anonymous event. */
+  reason?: string;
+};
+
+export type EdgeFateSubject = {
+  anonymousId?: string;
+  accountId?: string;
 };
 
 export type EdgeFieldError = {
@@ -9587,6 +13527,77 @@ export type EdgeFlag = {
   rollout_pct?: number;
 };
 
+export type EdgeGroupDeleteResult = {
+  groupId: string;
+  /** false when the group did not exist. */
+  deleted: boolean;
+};
+
+export type EdgeGroupList = {
+  groups: Array<{
+    groupId: string;
+    kind: string;
+    /** Number of members. */
+    members: number;
+    updatedAt: string;
+  }>;
+  /** Deprecated paging value: pass as after. */
+  next?: string | null;
+  /** Pass as cursor for the next page; null on the last page. */
+  nextCursor?: string | null;
+};
+
+export type EdgeGroupMember = {
+  /** Anonymous or account id. */
+  subject: string;
+  /** The member's role in the group. */
+  role?: string;
+};
+
+export type EdgeGroupResponse = {
+  groupId: string;
+  /** false: no such group; the other fields are empty. */
+  known: boolean;
+  /** The purpose the roll-up was read for. */
+  purpose: string;
+  /** account, store, team, ...; null for an unknown group. */
+  kind: string | null;
+  traits: {
+    [key: string]: unknown;
+  };
+  createdAt?: string;
+  updatedAt?: string;
+  /** Aggregates over the members whose consent allows the purpose. */
+  rollup: {
+    [key: string]: unknown;
+  };
+  members?: Array<EdgeGroupMember>;
+  /** Deprecated paging value: pass as after. */
+  nextMember?: string | null;
+  /** Pass as cursor for the next page of members; null on the last page. */
+  nextCursor?: string | null;
+};
+
+export type EdgeGroupWrite = {
+  /** Lower-case word, e.g. account, store, team. */
+  kind?: string;
+  /** Merged into the stored traits. */
+  traits?: {
+    [key: string]: unknown;
+  };
+  /** Replaces the member list. Not together with addMembers or removeMembers. */
+  members?: Array<EdgeGroupMember>;
+  addMembers?: Array<EdgeGroupMember>;
+  removeMembers?: Array<EdgeGroupMember>;
+};
+
+export type EdgeGroupWriteResult = {
+  groupId: string;
+  ok: boolean;
+};
+
+export type EdgeIdentifierKind = "email" | "phone" | "hashed_email" | "uid2" | "euid" | "rampid" | "id5" | "panorama";
+
 export type EdgeLimits = {
   maxBodyBytes?: number;
   maxInflatedBytes?: number;
@@ -9599,6 +13610,28 @@ export type EdgeLimits = {
   maxFutureSeconds?: number;
   ratePerKeyPerSecond?: number;
   purposes?: Array<string>;
+  /** How long the fate of an event can be read, by status. Backfill events have the same periods as live ones. The numbers are the ones the engine's retention job enforces. */
+  receiptRetentionSeconds?: {
+    /** A stored event: the event retention period. */
+    stored?: number;
+    /** Consumed and dropped: by consent, or because the subject is erased. */
+    dropped?: number;
+    /** Consumed and not stored (duplicate). */
+    processed?: number;
+    /** A test-mode event. */
+    test?: number;
+    /** An anonymous-lane receipt. */
+    anonymous?: number;
+    /** A held event, payload included: bot, policy or schema quarantine. */
+    quarantined?: number;
+    /** A dead-lettered event, payload included. */
+    failed?: number;
+  };
+  /** How long the debugger's trace rows are kept. */
+  traceRetentionSeconds?: number;
+  /** How many distinct account ids one anonymous id may be sent with from server credentials in 24 hours. Past it the anonymous id is ignored for the event and the receipt warns (rule shared_anonymous_id). */
+  sharedAnonymousIdAccounts?: number;
+  maxRecommendBodyBytes?: number;
 };
 
 export type EdgeLookalikeConsent = {
@@ -9650,6 +13683,44 @@ export type EdgeParty = {
     }>;
   };
   groupId?: string;
+};
+
+export type EdgePreferenceHistory = {
+  subject: string;
+  history: Array<{
+    key: string;
+    /** The earlier value; null when there was none. */
+    from?: unknown;
+    /** The new value; null when it was cleared. */
+    to?: unknown;
+    source: string;
+    setBy: string;
+    at: string;
+  }>;
+  nextCursor?: string | null;
+};
+
+export type EdgePreferences = {
+  subject: string;
+  /** PUT only: how many values changed. */
+  changed?: number;
+  /** key -> the value in force. */
+  preferences: {
+    [key: string]: {
+      value: unknown;
+      source: "stated" | "inferred" | "network";
+      confidence: number;
+      updatedAt: string;
+      /** Server credentials only: who or what set it. */
+      setBy?: string;
+    };
+  };
+};
+
+export type EdgePreferencesCleared = {
+  subject: string;
+  /** How many values were removed. */
+  cleared: number;
 };
 
 export type EdgeProfile = {
@@ -9750,6 +13821,42 @@ export type EdgeProfile = {
   [key: string]: unknown;
 };
 
+export type EdgeProfileChanges = {
+  changes: Array<{
+    /** The change id; ids only grow. */
+    id: number;
+    subject?: string;
+    kind: string;
+    detail?: {
+      [key: string]: unknown;
+    };
+    at?: string;
+    [key: string]: unknown;
+  }>;
+  /** Pass as after to read on; equal to the request's after when nothing is new. */
+  next: string;
+};
+
+export type EdgeProfileLookupRequest = {
+  /** Identifiers in any form: an id, account:, anon:, email:, phone:, ext:. */
+  subjects: Array<string>;
+  purpose: EdgePurpose;
+  /** Comma-separated sections, as on GET /v1/profiles/{subject}. */
+  include?: string;
+  /** Comma-separated keys or globs. */
+  keys?: string;
+  explain?: boolean;
+};
+
+export type EdgeProfileLookupResponse = {
+  /** One entry per subject, in order: the profile document, or {subject, error, message} when that lookup failed. */
+  profiles: Array<EdgeProfile | {
+    subject: string;
+    error: string;
+    message?: string;
+  }>;
+};
+
 export type EdgePurpose = "personalization" | "analytics" | "advertising" | "recommendations" | "measurement" | "research" | "security" | "clean_room" | "PURPOSE_PERSONALIZATION" | "PURPOSE_ANALYTICS" | "PURPOSE_ADVERTISING" | "PURPOSE_RECOMMENDATIONS" | "PURPOSE_MEASUREMENT" | "PURPOSE_RESEARCH" | "PURPOSE_SECURITY" | "PURPOSE_CLEAN_ROOM" | "personalisation" | "personalize" | "functional" | "necessary" | "ads" | "marketing" | "recommendation" | "cleanroom";
 
 export type EdgeReceipt = {
@@ -9760,7 +13867,7 @@ export type EdgeReceipt = {
   clientId?: string;
   /** anonymous: consent lane, counted but never stored or profiled (has an id; GET /v1/events/{id} answers anonymous). sampled/overBudget: dropped by the property's sampling rules or daily budget. */
   status: "accepted" | "quarantined" | "duplicate" | "test" | "rejected" | "valid" | "anonymous" | "sampled" | "overBudget";
-  /** quarantined: bot:<rule>; rejected: the error code; anonymous: declined, no_subject, opt_in_default... */
+  /** quarantined: bot:<rule> or policy:<reason>. rejected: the error code, one of invalid_envelope, identifiers_server_only, schema_rejected (the property's schemaMode is reject) or pii_blocked (its piiMode is block); fields names each path and rule. anonymous: declined, no_subject, opt_in_no_consent, consent_ref_unverified. */
   reason?: string;
   fields?: Array<EdgeFieldError>;
   skewMs?: number;
@@ -9781,27 +13888,45 @@ export type EdgeReceipt = {
   engineError?: string;
   /** Findings on an event that was still accepted. rule no_stored_consent (path purposes): the subject has no stored consent, so the engine drops every purpose but security (no_consent_signal); record consent first. Other rules are schema, PII and sensitive-field findings. */
   warnings?: Array<EdgeFieldError>;
+  /** Short names of the purposes the event carries after the consent step. Absent on rejected and anonymous events. */
+  purposes?: Array<string>;
+  /** Where purposes came from: claimed (the event's own purposes, limited to the stored ones when consent is stored), stored (the subject's stored consent; the event sent none) or region_default (an opt-out region's default purposes; nothing stored). */
+  purposesSource?: "claimed" | "stored" | "region_default";
   /** Present when the event was sent under an alias of a standard vocabulary event (for example add_to_cart): the canonical name it was checked, stored and forwarded under (item_added). A name the org registered its own schema for is never rewritten. */
   canonicalName?: string;
 };
 
 export type EdgeReceipts = {
+  /** Events stored. */
   accepted: number;
+  /** Events held for review (bot filter or schemaMode quarantine). */
   quarantined: number;
-  rejected?: number;
-  duplicate?: number;
-  test?: number;
-  valid?: number;
-  dryRun?: boolean;
+  /** Events refused; each receipt carries reason and fields. */
+  rejected: number;
+  /** Events whose id was already stored by an earlier request. */
+  duplicate: number;
+  /** Test events, kept for the debugger only. */
+  test: number;
+  /** Dry run: events that passed every check. */
+  valid: number;
+  /** true when the request carried ?dryRun=1: nothing was stored. */
+  dryRun: boolean;
+  /** Dry run only: what the answer holds. */
   note?: string;
   events: Array<EdgeReceipt>;
   requestId: string;
   /** Every event's warnings, flattened: eventId, path and rule (see Receipt.warnings). */
-  warnings?: Array<{
+  warnings: Array<{
     eventId?: string;
     path?: string;
     rule?: string;
   }>;
+  /** Events counted in the anonymous lane (no consent or no subject); never stored or profiled. */
+  anonymous: number;
+  /** Events dropped by the property's sampling rules. */
+  sampled: number;
+  /** Events dropped by the property's daily event budget. */
+  overBudget: number;
 };
 
 export type EdgeRecommendFilters = {
@@ -9819,6 +13944,8 @@ export type EdgeRecommendFilters = {
   excludeSeen?: boolean;
   excludePurchased?: boolean;
   excludeIds?: Array<string>;
+  /** Re-rank mode: drop candidate ids the catalog does not hold, and list them in removed with reason unknown. With inStock (the default) only ids the catalog holds and can sell come back. */
+  knownOnly?: boolean;
 };
 
 export type EdgeRecommendRequest = {
@@ -9855,18 +13982,23 @@ export type EdgeRecommendRequest = {
       currency?: string;
     };
     currency?: string;
+    /** The caller's own score for this candidate (a search engine's relevance, any scale, higher is better). It is the caller side of personalWeight and is not stored as an attribute. */
+    score?: number;
     [key: string]: unknown;
   }>;
   /** Excluded, and the seed for co-visitation. */
   seenIds?: Array<string>;
   filters?: EdgeRecommendFilters;
   rules?: EdgeRecommendRules;
+  /** Items to return. 1 to 100 in catalog mode; in re-rank mode (candidateIds or candidates) up to 1000, so every candidate can come back. Send fields:["id"] with a large limit. */
   limit?: number;
   purpose?: EdgePurpose;
   /** Catalog fields to return; id, score and reason are always present. */
   fields?: Array<string>;
   /** Management API only: the property whose flag binds a slot's experiment. */
   propertyId?: string;
+  /** Re-rank mode only (needs candidateIds or candidates). Blends the caller's order with the personal ranking: score = (1 - w) * caller + w * personal. caller is candidates[].score min-max scaled over the kept candidates (all equal = 1), or, when no candidate carries a score, 1 - i/n by position. personal is the personal score max-scaled over the request, 0 for a candidate with no personal signal. 0 returns the caller's order, 1 the personal order with no-signal candidates after it in your order. The response strategy is blend and each item carries scores {caller, personal}. */
+  personalWeight?: number;
 };
 
 export type EdgeRecommendResponse = {
@@ -9874,6 +14006,7 @@ export type EdgeRecommendResponse = {
   recId: string;
   slot?: string;
   catalog: string;
+  /** The strategy that produced the items. keep_order: a re-rank found no signal and kept your order. blend: a re-rank with personalWeight. requestedStrategy then names what was asked. */
   strategy: string;
   requestedStrategy?: string;
   fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog";
@@ -9884,7 +14017,8 @@ export type EdgeRecommendResponse = {
   /** Re-rank mode: candidates you sent that were left out, and why (seen, viewed, purchased, hidden, excluded, filtered). */
   removed?: Array<{
     id: string;
-    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+    /** seen (in seenIds), viewed, purchased, hidden, excluded (filters.excludeIds), unknown (not in the catalog; filters.knownOnly), unavailable (out of stock or available:false), diversity (rules.diversity cap) or filtered (any other filter). Candidates cut only by limit are not listed. */
+    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered" | "unavailable" | "unknown" | "diversity";
   }>;
   items: Array<{
     id: string;
@@ -9911,6 +14045,13 @@ export type EdgeRecommendResponse = {
       code: string;
       text: string;
       itemId?: string;
+    };
+    /** The strategy's own score on a 0..1 scale, before the stated boost, boost, bury and pin rules. Comparable across requests for the same strategy; for popular, popular_in_segment, viewed_together and bought_together it is relative to the strongest item at request time. Not comparable across strategies and not a probability. score only orders items within one answer; use relevance for thresholds. Candidates with no signal and pinned items with none of their own report 0. */
+    relevance: number;
+    /** Re-rank mode, when personalWeight is set or a candidate carried a score: the two sides of the blend, each 0..1. score is their blend when personalWeight is set. */
+    scores?: {
+      caller: number;
+      personal: number;
     };
   }>;
 };
@@ -9939,6 +14080,60 @@ export type EdgeScreen = {
   density?: number;
 };
 
+export type EdgeSdkConfig = {
+  /** Kill switch: false stops all collection for the property. */
+  enabled?: boolean;
+  disabledEvents?: Array<string>;
+  disabledSdkVersions?: Array<string>;
+  allowEvents?: Array<string>;
+  denyEvents?: Array<string>;
+  sampling?: {
+    default?: number;
+    events?: {
+      [key: string]: number;
+    };
+  };
+  redact?: Array<string>;
+  batch?: {
+    size?: number;
+    intervalMs?: number;
+  };
+  /** Overrides the edge endpoint, e.g. a regional host. */
+  endpoint?: string;
+  autocapture?: {
+    [key: string]: unknown;
+  };
+  plugins?: Array<string>;
+  /** Event glob -> the purpose it needs. */
+  purposes?: {
+    [key: string]: string;
+  };
+  slots?: {
+    [key: string]: unknown;
+  };
+  maxAccountsPerDevice?: number;
+  /** Origin of the rights portal of this deployment, when it serves one. */
+  rightsPortal?: string;
+  [key: string]: unknown;
+};
+
+export type EdgeStoredConsent = {
+  /** The id asked for, as events carry it. The path also takes account:<id> and anon:<id>; other identifier forms are refused with 400 invalid_request (field subject, rule subject_form). */
+  subject: string;
+  /** The ids whose answers were read: the subject and every id linked to it. */
+  ids: Array<string>;
+  /** True when any answer or receipt exists for one of the ids. */
+  found: boolean;
+  /** Purposes granted. */
+  purposes: Array<string>;
+  /** Purposes denied and not granted. A denied purpose is never collected, whatever an event claims and whatever the region default is. */
+  denied: Array<string>;
+  /** The answer that wins per consent scope. */
+  answers: Array<EdgeConsentAnswer>;
+  /** The receipts of all the ids, newest first (at most 100). */
+  receipts: Array<EdgeConsentReceipt>;
+};
+
 export type EdgeTrace = {
   /** Trace context of the sending request. */
   traceparent?: string;
@@ -9963,6 +14158,7 @@ export const ADMIN_OPERATIONS = {
   deleteCatalogsSlots: ["DELETE", "/catalogs/slots"],
   deleteComputedTraits: ["DELETE", "/computed-traits"],
   deleteConnectorsByConnectorBySourceKey: ["DELETE", "/connectors/{connector}/{sourceKey}"],
+  deleteConsentTombstones: ["DELETE", "/consent/tombstones"],
   deleteDestinationsById: ["DELETE", "/destinations/{id}"],
   deleteEvents: ["DELETE", "/events"],
   deleteExperimentsById: ["DELETE", "/experiments/{id}"],
@@ -10014,6 +14210,7 @@ export const ADMIN_OPERATIONS = {
   edgeDeletePreferences: ["DELETE", "/v1/profiles/{subject}/preferences"],
   edgeGetConsent: ["GET", "/v1/consent/{subject}"],
   edgeGetEvent: ["GET", "/v1/events/{id}"],
+  edgeGetEventFates: ["POST", "/v1/events/fates"],
   edgeGetFeatures: ["GET", "/v1/profiles/{subject}/features"],
   edgeGetFlags: ["GET", "/v1/flags"],
   edgeGetGroup: ["GET", "/v1/groups/{group}"],
@@ -10107,9 +14304,11 @@ export const ADMIN_OPERATIONS = {
   getBillingInvoices: ["GET", "/billing/invoices"],
   getCatalogs: ["GET", "/catalogs"],
   getCatalogsFeeds: ["GET", "/catalogs/feeds"],
+  getCatalogsFeedsColumns: ["GET", "/catalogs/feeds/columns"],
   getCatalogsItems: ["GET", "/catalogs/items"],
   getCatalogsSlots: ["GET", "/catalogs/slots"],
   getChangelog: ["GET", "/changelog"],
+  getChangelogFeedXml: ["GET", "/changelog/feed.xml"],
   getCollaborations: ["GET", "/collaborations"],
   getCollaborationsById: ["GET", "/collaborations/{id}"],
   getCollaborationsByIdRuns: ["GET", "/collaborations/{id}/runs"],
@@ -10130,6 +14329,7 @@ export const ADMIN_OPERATIONS = {
   getConsentPurposes: ["GET", "/consent/purposes"],
   getConsentSettings: ["GET", "/consent/settings"],
   getConsentSubject: ["GET", "/consent/subject"],
+  getConsentTombstones: ["GET", "/consent/tombstones"],
   getDataHealth: ["GET", "/data-health"],
   getDebugTraces: ["GET", "/debug/traces"],
   getDestinations: ["GET", "/destinations"],
@@ -10139,6 +14339,7 @@ export const ADMIN_OPERATIONS = {
   getDsr: ["GET", "/dsr"],
   getDsrById: ["GET", "/dsr/{id}"],
   getEvents: ["GET", "/events"],
+  getEventsFateById: ["GET", "/events/fate/{id}"],
   getEventsPolicy: ["GET", "/events/policy"],
   getEventsRefunds: ["GET", "/events/refunds"],
   getEventsRevenue: ["GET", "/events/revenue"],
@@ -10160,6 +14361,8 @@ export const ADMIN_OPERATIONS = {
   getIntegrations: ["GET", "/integrations"],
   getInvitations: ["GET", "/invitations"],
   getInvitationsById: ["GET", "/invitations/{id}"],
+  getJobs: ["GET", "/jobs"],
+  getJobsById: ["GET", "/jobs/{id}"],
   getJourneys: ["GET", "/journeys"],
   getJourneysById: ["GET", "/journeys/{id}"],
   getJourneysByIdStats: ["GET", "/journeys/{id}/stats"],
@@ -10167,8 +14370,10 @@ export const ADMIN_OPERATIONS = {
   getJourneysSettings: ["GET", "/journeys/settings"],
   getKeys: ["GET", "/keys"],
   getKeysById: ["GET", "/keys/{id}"],
+  getKnownIssues: ["GET", "/known-issues"],
   getLabels: ["GET", "/labels"],
   getLabelsByKindById: ["GET", "/labels/{kind}/{id}"],
+  getLegalAssurance: ["GET", "/legal/assurance"],
   getLegalDpa: ["GET", "/legal/dpa"],
   getLegalSubprocessors: ["GET", "/legal/subprocessors"],
   getLicenses: ["GET", "/licenses"],
@@ -10179,6 +14384,7 @@ export const ADMIN_OPERATIONS = {
   getLookalike: ["GET", "/lookalike"],
   getLookalikeBacktests: ["GET", "/lookalike/backtests"],
   getLookalikeBacktestsById: ["GET", "/lookalike/backtests/{id}"],
+  getLookalikeBacktestsSeries: ["GET", "/lookalike/backtests/series"],
   getLookalikeConfig: ["GET", "/lookalike/config"],
   getLookalikeIndex: ["GET", "/lookalike/index"],
   getLookalikeSeeds: ["GET", "/lookalike/seeds"],
@@ -10267,10 +14473,12 @@ export const ADMIN_OPERATIONS = {
   getWebhooks: ["GET", "/webhooks"],
   getWebhooksById: ["GET", "/webhooks/{id}"],
   getWebhooksByIdDeliveries: ["GET", "/webhooks/{id}/deliveries"],
+  getWebhooksEventTypes: ["GET", "/webhooks/event-types"],
   getWebhooksRelay: ["GET", "/webhooks/relay"],
   patchAnalyticsDashboardsById: ["PATCH", "/analytics/dashboards/{id}"],
   patchAnalyticsMonitorsById: ["PATCH", "/analytics/monitors/{id}"],
   patchAnalyticsReportsById: ["PATCH", "/analytics/reports/{id}"],
+  patchCatalogsFeeds: ["PATCH", "/catalogs/feeds"],
   patchConnectorsByConnectorBySourceKey: ["PATCH", "/connectors/{connector}/{sourceKey}"],
   patchDestinationsById: ["PATCH", "/destinations/{id}"],
   patchExperimentsById: ["PATCH", "/experiments/{id}"],
@@ -10314,6 +14522,7 @@ export const ADMIN_OPERATIONS = {
   postBillingWebhook: ["POST", "/billing/webhook"],
   postCatalogsFeeds: ["POST", "/catalogs/feeds"],
   postCatalogsFeedsHook: ["POST", "/catalogs/feeds/hook"],
+  postCatalogsFeedsRotateToken: ["POST", "/catalogs/feeds/rotate-token"],
   postCatalogsFeedsRun: ["POST", "/catalogs/feeds/run"],
   postCatalogsItemsReplace: ["POST", "/catalogs/items/replace"],
   postCatalogsItemsReplaceCommit: ["POST", "/catalogs/items/replace/commit"],
@@ -10344,6 +14553,7 @@ export const ADMIN_OPERATIONS = {
   postIntegrations: ["POST", "/integrations"],
   postInvitations: ["POST", "/invitations"],
   postInvitationsAccept: ["POST", "/invitations/accept"],
+  postJobsByIdCancel: ["POST", "/jobs/{id}/cancel"],
   postJourneys: ["POST", "/journeys"],
   postJourneysById: ["POST", "/journeys/{id}"],
   postJourneysByIdDryRun: ["POST", "/journeys/{id}/dry-run"],
@@ -10359,6 +14569,7 @@ export const ADMIN_OPERATIONS = {
   postLookalikeQuery: ["POST", "/lookalike/query"],
   postLookalikeRebuild: ["POST", "/lookalike/rebuild"],
   postLookalikeSeeds: ["POST", "/lookalike/seeds"],
+  postLookalikeTune: ["POST", "/lookalike/tune"],
   postNetworkInsightsContribute: ["POST", "/network-insights/contribute"],
   postOauthToken: ["POST", "/oauth/token"],
   postObservabilityChannels: ["POST", "/observability/channels"],
@@ -10384,6 +14595,7 @@ export const ADMIN_OPERATIONS = {
   postServiceAccounts: ["POST", "/service-accounts"],
   postServiceAccountsByIdTokens: ["POST", "/service-accounts/{id}/tokens"],
   postSources: ["POST", "/sources"],
+  postSourcesByIdRotate: ["POST", "/sources/{id}/rotate"],
   postStatusIncidents: ["POST", "/status/incidents"],
   postStatusSubscriptions: ["POST", "/status/subscriptions"],
   postSuite: ["POST", "/suite"],
@@ -10398,6 +14610,8 @@ export const ADMIN_OPERATIONS = {
   postWarehouseModels: ["POST", "/warehouse/models"],
   postWarehouseModelsByIdRun: ["POST", "/warehouse/models/{id}/run"],
   postWebhooks: ["POST", "/webhooks"],
+  postWebhooksByIdDeliveriesByDeliveryIdRedeliver: ["POST", "/webhooks/{id}/deliveries/{deliveryId}/redeliver"],
+  postWebhooksByIdReplay: ["POST", "/webhooks/{id}/replay"],
   postWebhooksByIdTest: ["POST", "/webhooks/{id}/test"],
   postWebhooksRelay: ["POST", "/webhooks/relay"],
   postWebhooksRelayByToken: ["POST", "/webhooks/relay/{token}"],
@@ -10655,6 +14869,18 @@ export interface AdminOperations {
     body?: undefined;
     response: void;
   };
+  /** DELETE /consent/tombstones: Lift a subject's tombstone, with a reason */
+  deleteConsentTombstones: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
+      subject?: string;
+    };
+    body: DeleteConsentTombstonesRequest;
+    response: DeleteConsentTombstonesResponse;
+  };
   /** DELETE /destinations/{id}: Delete a destination */
   deleteDestinationsById: {
     path: {
@@ -10674,7 +14900,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       eventId?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       /** ISO 8601 instant (or YYYY-MM-DD where noted). */
       from?: string;
@@ -10881,7 +15107,7 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       property?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
@@ -11124,12 +15350,8 @@ export interface AdminOperations {
   edgeAlias: {
     path: Record<string, never>;
     query: Record<string, never>;
-    body: {
-      [key: string]: unknown;
-    };
-    response: {
-      [key: string]: unknown;
-    };
+    body: EdgeAliasRequest;
+    response: EdgeAliasResult;
   };
   /** GET /v1/connectors/{name}: One-time endpoint verification some sources run before sending webhooks; carries no data. 404 when the connector has no challenge or the request does not match it. */
   edgeAnswerConnectorChallenge: {
@@ -11143,7 +15365,7 @@ export interface AdminOperations {
       [key: string]: unknown;
     };
   };
-  /** POST /v1/batch: Send 1 to 100 events; partial success */
+  /** POST /v1/batch: Send 1 to 100 events; each event is judged on its own */
   edgeBatch: {
     path: Record<string, never>;
     query: {
@@ -11151,6 +15373,8 @@ export interface AdminOperations {
       dryRun?: "1" | "true";
       /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
       test?: "1" | "true";
+      /** 1: all or nothing: any rejected event fails the request with 400 and nothing is stored. Default: each event is judged on its own. */
+      atomic?: "1" | "true";
     };
     body: {
       events: Array<EdgeEnvelope>;
@@ -11169,10 +15393,15 @@ export interface AdminOperations {
     path: {
       kind: "track" | "identify" | "page" | "screen" | "group" | "alias" | "batch";
     };
-    query: Record<string, never>;
-    body: {
-      [key: string]: unknown;
+    query: {
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
+      dryRun?: "1" | "true";
+      /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
+      test?: "1" | "true";
+      /** 1: all or nothing: any rejected event fails the request with 400 and nothing is stored. Default: each event is judged on its own. */
+      atomic?: "1" | "true";
     };
+    body: EdgeCompatMessage;
     response: void;
   };
   /** POST /v1/destinations: Create a destination from a catalog entry */
@@ -11198,9 +15427,7 @@ export interface AdminOperations {
     };
     query: Record<string, never>;
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgeGroupDeleteResult;
   };
   /** DELETE /v1/profiles/{subject}/preferences: Clear communication preferences. */
   edgeDeletePreferences: {
@@ -11209,9 +15436,7 @@ export interface AdminOperations {
     };
     query: Record<string, never>;
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgePreferencesCleared;
   };
   /** GET /v1/consent/{subject}: Stored consent for a subject (server credentials only). */
   edgeGetConsent: {
@@ -11220,9 +15445,7 @@ export interface AdminOperations {
     };
     query: Record<string, never>;
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgeConsentState;
   };
   /** GET /v1/events/{id}: Did it arrive? The fate of one event (server credentials only) */
   edgeGetEvent: {
@@ -11235,6 +15458,25 @@ export interface AdminOperations {
     response: {
       event: EdgeFate;
       clientId?: string;
+      requestId: string;
+    };
+  };
+  /** POST /v1/events/fates: The fates of up to 1000 events in one call (server credentials only) */
+  edgeGetEventFates: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: {
+      /** Event ids, any UUID, 1 to 1000 entries. */
+      ids: Array<string>;
+    };
+    response: {
+      events: Array<EdgeFate>;
+      /** The ids with no event, exactly as sent. */
+      unknown: Array<string>;
+      /** Stored id to the id you sent, only for ids that were mapped to a v7. */
+      clientIds: {
+        [key: string]: string;
+      };
       requestId: string;
     };
   };
@@ -11285,9 +15527,7 @@ export interface AdminOperations {
     };
     query: Record<string, never>;
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgeGroupResponse;
   };
   /** GET /v1/limits: The limits this edge enforces */
   edgeGetLimits: {
@@ -11329,9 +15569,7 @@ export interface AdminOperations {
     };
     query: Record<string, never>;
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgePreferences;
   };
   /** GET /v1/profiles/{subject}: The subject's profile (traits, identities, consent), filtered to what the caller may read. */
   edgeGetProfile: {
@@ -11373,21 +15611,38 @@ export interface AdminOperations {
   /** POST /v1/group: Same envelope; eventName is forced to group (associate a subject with an account/company). */
   edgeGroup: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
+      dryRun?: "1" | "true";
+      /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
+      test?: "1" | "true";
+    };
     body: EdgeEnvelope;
     response: void;
   };
   /** POST /v1/identify: Same envelope; eventName is forced to identify. subject.identifiers (email, phone, partner ids) need server credentials. */
   edgeIdentify: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
+      dryRun?: "1" | "true";
+      /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
+      test?: "1" | "true";
+    };
     body: EdgeEnvelope;
     response: void;
   };
   /** POST /v1/import: Backfill historical events (server credentials only). Events may be up to 395 days old; rate limited at a fifth of the live rate on separate counters. */
   edgeImportEvents: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
+      dryRun?: "1" | "true";
+      /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
+      test?: "1" | "true";
+      /** 1: all or nothing: any rejected event fails the request with 400 and nothing is stored. Default: each event is judged on its own. */
+      atomic?: "1" | "true";
+    };
     body: {
       events: Array<EdgeEnvelope>;
     };
@@ -11437,20 +15692,38 @@ export interface AdminOperations {
     body?: undefined;
     response: Array<EdgeDestination>;
   };
-  /** GET /v1/events: Newest events of the property in any lane, by status and subject (server credentials only) */
+  /** GET /v1/events: Events of the property in any lane, newest first, filtered and paged (server credentials only) */
   edgeListEvents: {
     path: Record<string, never>;
     query: {
-      /** One status; searched over every queued event of the property, not only the newest `limit`. */
+      /** One status; searched over every queued event of the property, not only the newest `limit`. status=quarantined lists bot, policy and schema quarantine alike, each with its `detail`. */
       status?: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous";
       /** One person, in any form the profile API takes: anon:, account:, email:, hashed_email:, network:, ext:<namespace>:<id> or a bare id. Resolved through the identity graph, so events under any of the person's ids are listed. */
       subject?: string;
       limit?: number;
+      /** Exact event name. */
+      eventName?: string;
+      /** Prefix of the fate's `reason`, for example `schema:` or `policy:unknown_event`. % and _ are literal. */
+      reason?: string;
+      /** Name of the source that sent the event; the literal `-` means events sent without a source write key (the built-in sources `default` and `property-key`, and events from before sources). Anonymous-lane events have no source. */
+      source?: string;
+      /** Only events received at or after this time (RFC 3339, inclusive). */
+      from?: string;
+      /** Only events received before this time (RFC 3339, exclusive). */
+      to?: string;
+      /** The `nextCursor` of the previous page. Opaque: do not build it. `after` is accepted as an alias. */
+      cursor?: string;
+      /** Alias of `cursor`. */
+      after?: string;
+      /** `json` (default) or `ndjson`: one fate per line, no wrapper object, the next page's cursor in the X-Next-Cursor header. */
+      format?: "json" | "ndjson";
     };
     body?: undefined;
     response: {
       events: Array<EdgeFate>;
       requestId: string;
+      /** Pass as `cursor` for the next page; null on the last page. */
+      nextCursor: string | null;
     };
   };
   /** GET /v1/groups: List groups by id (groupId, kind, members, updatedAt); page with after=next; server credentials only. */
@@ -11461,9 +15734,7 @@ export interface AdminOperations {
       limit?: number;
     };
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgeGroupList;
   };
   /** GET /v1/profiles/{subject}/messages: The visitor's unread in-app messages (journey sends to the in_app channel), newest first. */
   edgeListInAppMessages: {
@@ -11588,12 +15859,8 @@ export interface AdminOperations {
   edgeLookupProfile: {
     path: Record<string, never>;
     query: Record<string, never>;
-    body: {
-      [key: string]: unknown;
-    };
-    response: {
-      [key: string]: unknown;
-    };
+    body: EdgeProfileLookupRequest;
+    response: EdgeProfileLookupResponse;
   };
   /** POST /v1/visitor-tokens: Mint a visitor token for one anonymous id (server credentials only) */
   edgeMintVisitorToken: {
@@ -11624,12 +15891,18 @@ export interface AdminOperations {
       scope?: string;
     };
   };
-  /** GET /v1/pixel: Browser image transport: one batch as base64url JSON {"events":[...]} in ?d=, public key in ?k=. Same ingest path as POST /v1/batch. */
+  /** GET /v1/pixel: Browser image transport: one batch as base64url JSON {"events":[...]} in ?d=, public key in ?k=. Same ingest path as POST /v1/batch. Answers the same 202 receipts body. */
   edgePixel: {
     path: Record<string, never>;
     query: {
       d: string;
       k?: string;
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
+      dryRun?: "1" | "true";
+      /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
+      test?: "1" | "true";
+      /** 1: all or nothing: any rejected event fails the request with 400 and nothing is stored. Default: each event is judged on its own. */
+      atomic?: "1" | "true";
     };
     body?: undefined;
     response: void;
@@ -11641,9 +15914,7 @@ export interface AdminOperations {
     };
     query: Record<string, never>;
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgePreferenceHistory;
   };
   /** GET /v1/profiles/changes/stream: Server-sent events of profile changes; reconnect with Last-Event-ID. Streams close after 10 minutes. */
   edgeProfileChangeStream: {
@@ -11666,9 +15937,7 @@ export interface AdminOperations {
       names?: "current" | "legacy";
     };
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgeProfileChanges;
   };
   /** PUT /v1/groups/{group}: Set group traits; server credentials only. */
   edgePutGroup: {
@@ -11676,12 +15945,8 @@ export interface AdminOperations {
       group: string;
     };
     query: Record<string, never>;
-    body: {
-      [key: string]: unknown;
-    };
-    response: {
-      [key: string]: unknown;
-    };
+    body: EdgeGroupWrite;
+    response: EdgeGroupWriteResult;
   };
   /** PUT /v1/profiles/{subject}/preferences: Set preferences: stated by default, or inferred/network with a confidence (server only). */
   edgePutPreferences: {
@@ -11703,9 +15968,7 @@ export interface AdminOperations {
       confidence?: number;
       [key: string]: unknown;
     };
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgePreferences;
   };
   /** POST /v1/profiles/{subject}/messages/read: Mark in-app messages read (shown or dismissed); ids of other visitors never match. */
   edgeReadInAppMessages: {
@@ -11851,8 +16114,10 @@ export interface AdminOperations {
       subject: string;
     };
     query: {
+      /** Comma-separated purposes to withdraw. Omitted: every purpose. */
       purposes?: string;
-      erase?: string;
+      /** 1 or true: also delete the subject's stored events and tombstone the subject; always withdraws every purpose. Needs the `erase` scope. */
+      erase?: "1" | "true";
     };
     body?: undefined;
     response: {
@@ -11873,19 +16138,22 @@ export interface AdminOperations {
       k?: string;
     };
     body?: undefined;
-    response: {
-      [key: string]: unknown;
-    };
+    response: EdgeSdkConfig;
   };
   /** POST /v1/segment/{kind}: Deprecated alias of POST /v1/compat/{kind}; answers with Deprecation and Link headers. */
   edgeSegmentCompat: {
     path: {
       kind: "track" | "identify" | "page" | "screen" | "group" | "alias" | "batch";
     };
-    query: Record<string, never>;
-    body: {
-      [key: string]: unknown;
+    query: {
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
+      dryRun?: "1" | "true";
+      /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
+      test?: "1" | "true";
+      /** 1: all or nothing: any rejected event fails the request with 400 and nothing is stored. Default: each event is judged on its own. */
+      atomic?: "1" | "true";
     };
+    body: EdgeCompatMessage;
     response: void;
   };
   /** PUT /v1/consent/{subject}: Record consent: purposes map, or grant/deny lists; optional noticeVersion, region, bannerVariant. */
@@ -11894,19 +16162,8 @@ export interface AdminOperations {
       subject: string;
     };
     query: Record<string, never>;
-    body: {
-      purposes?: {
-        [key: string]: boolean;
-      };
-      grant?: Array<string>;
-      deny?: Array<string>;
-      noticeVersion?: string;
-      region?: string;
-      bannerVariant?: string;
-    };
-    response: {
-      [key: string]: unknown;
-    };
+    body: unknown | unknown | unknown;
+    response: EdgeConsentSetResult;
   };
   /** GET /v1/signals: Internal: per-property ingest signals for the alerts job (BV_SIGNALS_TOKEN bearer). Not for integrators. */
   edgeSignals: {
@@ -11959,7 +16216,12 @@ export interface AdminOperations {
   /** POST /v1/traits: Same envelope; eventName is forced to traits; attributes are the traits. */
   edgeTraits: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** 1: run every check and return, per valid event, the normalised envelope, the engine's transformation and schema verdict (engine) and the destinations it would reach; store and send nothing. */
+      dryRun?: "1" | "true";
+      /** 1: test event (also X-Bivrotha-Test: 1 header or "test": true in the body). */
+      test?: "1" | "true";
+    };
     body: EdgeEnvelope;
     response: void;
   };
@@ -11970,7 +16232,8 @@ export interface AdminOperations {
     };
     query: Record<string, never>;
     body: {
-      [key: string]: unknown;
+      /** Turn delivery to this destination on or off. */
+      enabled: boolean;
     };
     response: EdgeDestination;
   };
@@ -11990,6 +16253,8 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
+      subject: string;
     };
     body?: undefined;
     response: GetAgentsConsentResponse;
@@ -12662,7 +16927,7 @@ export interface AdminOperations {
       action?: string;
       actor?: string;
       target?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       since?: string;
       until?: string;
@@ -12734,7 +16999,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetCatalogsResponse;
   };
-  /** GET /catalogs/feeds: Catalog feeds with their last run */
+  /** GET /catalogs/feeds: Catalog feeds with their last run. A plain call answers the array; a listing call (limit, sort or filter) answers {items, ..., columns}, columns being the source column names per catalog field */
   getCatalogsFeeds: {
     path: Record<string, never>;
     query: {
@@ -12754,6 +17019,17 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetCatalogsFeedsResponse;
+  };
+  /** GET /catalogs/feeds/columns: The column names a feed is read by, per catalog field (the same list as docs/reference/catalog-feed-columns) */
+  getCatalogsFeedsColumns: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetCatalogsFeedsColumnsResponse;
   };
   /** GET /catalogs/items: Page a catalog's items by id (?catalog=&cursor=&limit=), or one item (?id=) */
   getCatalogsItems: {
@@ -12796,9 +17072,34 @@ export interface AdminOperations {
   /** GET /changelog: Dated changelog and deprecations of /api/v1 */
   getChangelog: {
     path: Record<string, never>;
-    query: Record<string, never>;
+    query: {
+      /** true: only breaking changes. */
+      breaking?: boolean;
+      /** Only entries dated on or after this day (YYYY-MM-DD). */
+      since?: string;
+      /** Only entries of one area. */
+      area?: "api" | "edge" | "sdk" | "cli" | "mcp" | "dashboard" | "docs";
+      /** Only entries that name this package in `packages`, e.g. @bivrotha/sdk. */
+      package?: string;
+    };
     body?: undefined;
     response: GetChangelogResponse;
+  };
+  /** GET /changelog/feed.xml: Public: RSS 2.0 feed of the changelog, one item per entry */
+  getChangelogFeedXml: {
+    path: Record<string, never>;
+    query: {
+      /** true: only breaking changes. */
+      breaking?: boolean;
+      /** Only entries dated on or after this day (YYYY-MM-DD). */
+      since?: string;
+      /** Only entries of one area. */
+      area?: "api" | "edge" | "sdk" | "cli" | "mcp" | "dashboard" | "docs";
+      /** Only entries that name this package in `packages`, e.g. @bivrotha/sdk. */
+      package?: string;
+    };
+    body?: undefined;
+    response: string;
   };
   /** GET /collaborations: Collaborations this org is a party to */
   getCollaborations: {
@@ -13100,11 +17401,23 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Profile subject id. */
-      subject?: string;
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
+      subject: string;
     };
     body?: undefined;
     response: GetConsentSubjectResponse;
+  };
+  /** GET /consent/tombstones: A subject's tombstone: whether it was erased, by what, and whether that still applies */
+  getConsentTombstones: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
+      subject?: string;
+    };
+    body?: undefined;
+    response: GetConsentTombstonesResponse;
   };
   /** GET /data-health: Data health over 30 days for the org or one property: volume, quarantine, consent-drop, destination failure and schema violation rates, worst first */
   getDataHealth: {
@@ -13124,7 +17437,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       propertyId?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       since?: string;
       /** Page size, 1..1000 (default 1000). */
@@ -13221,6 +17534,10 @@ export interface AdminOperations {
       cursor?: string;
       /** Page size, 1..1000 (default 1000). */
       limit?: number;
+      /** Only the requests of this case. */
+      caseId?: string;
+      /** `case`: one row per case (in `cases`, with its request count) instead of one per request. */
+      group?: "case";
     };
     body?: undefined;
     response: GetDsrResponse;
@@ -13246,6 +17563,19 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetEventsResponse;
+  };
+  /** GET /events/fate/{id}: What became of one event: its fate as the edge reports it */
+  getEventsFateById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      propertyId: string;
+    };
+    body?: undefined;
+    response: GetEventsFateByIdResponse;
   };
   /** GET /events/policy: A property's event policy: schemaMode, piiMode, sampling and daily budgets per event name */
   getEventsPolicy: {
@@ -13290,7 +17620,7 @@ export interface AdminOperations {
       /** ISO 8601 instant. */
       to?: string;
       propertyId?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
     };
     body?: undefined;
@@ -13442,7 +17772,7 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       decisions?: "1";
     };
@@ -13454,7 +17784,7 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       property?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
@@ -13470,7 +17800,7 @@ export interface AdminOperations {
       org?: string;
       namespace?: string;
       externalId?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
@@ -13563,6 +17893,42 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetInvitationsByIdResponse;
+  };
+  /** GET /jobs: Long-running management operations of the org, newest first */
+  getJobs: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+      /** only jobs of this kind, for example events.import (comma = any of) */
+      kind?: string;
+      /** only jobs in this status (comma = any of) */
+      status?: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+    };
+    body?: undefined;
+    response: GetJobsResponse;
+  };
+  /** GET /jobs/{id}: One job: status, progress and its result or error */
+  getJobsById: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: GetJobsByIdResponse;
   };
   /** GET /journeys: List journeys with latest definition and send counts */
   getJourneys: {
@@ -13659,6 +18025,21 @@ export interface AdminOperations {
     body?: undefined;
     response: GetKeysByIdResponse;
   };
+  /** GET /known-issues: What does not work yet, and the workaround for each */
+  getKnownIssues: {
+    path: Record<string, never>;
+    query: {
+      /** Default open. */
+      status?: "open" | "fixed" | "all";
+      area?: "edge" | "management" | "sdk" | "cli" | "mcp" | "regions" | "registries" | "docs";
+      /** Package name in its registry, e.g. @bivrotha/node. */
+      package?: string;
+      /** A version of `package` (x.y.z); ignored without `package`. */
+      version?: string;
+    };
+    body?: undefined;
+    response: GetKnownIssuesResponse;
+  };
   /** GET /labels: Resources of any kind whose labels match a selector */
   getLabels: {
     path: Record<string, never>;
@@ -13692,6 +18073,24 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetLabelsByKindByIdResponse;
+  };
+  /** GET /legal/assurance: What security assurance exists, is planned or is not planned (CS-88) */
+  getLegalAssurance: {
+    path: Record<string, never>;
+    query: {
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+    };
+    body?: undefined;
+    response: GetLegalAssuranceResponse;
   };
   /** GET /legal/dpa: The org's DPA signatures and whether the current version is signed */
   getLegalDpa: {
@@ -13791,7 +18190,7 @@ export interface AdminOperations {
     body?: undefined;
     response: GetLookalikeResponse;
   };
-  /** GET /lookalike/backtests: Recent backtests (newest first, 50) */
+  /** GET /lookalike/backtests: Recent backtests and tunes (newest first, 50 by default; limit 1..200 and cursor page within the newest 200 runs; auto=true keeps the weekly runs) */
   getLookalikeBacktests: {
     path: Record<string, never>;
     query: {
@@ -13807,11 +18206,13 @@ export interface AdminOperations {
       search?: string;
       /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
       "filter[field]"?: string;
+      /** true: only the weekly runs the job starts itself; false: only requested runs. */
+      auto?: boolean;
     };
     body?: undefined;
     response: GetLookalikeBacktestsResponse;
   };
-  /** GET /lookalike/backtests/{id}: One backtest: AUC, log-loss, calibration, lift vs base and vs a logistic baseline */
+  /** GET /lookalike/backtests/{id}: One backtest or tune: result.modes (full, context_only, context_logistic), by_referrer and per-outcome metrics, or a tune's candidates, best and current */
   getLookalikeBacktestsById: {
     path: {
       id: string;
@@ -13822,6 +18223,22 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetLookalikeBacktestsByIdResponse;
+  };
+  /** GET /lookalike/backtests/series: One backtest metric over time (oldest first), one point per run */
+  getLookalikeBacktestsSeries: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Dotted path into the result. */
+      metric?: "modes.full.auc" | "modes.full.log_loss" | "modes.full.top_decile_lift" | "modes.context_only.auc" | "modes.context_only.log_loss" | "modes.context_only.top_decile_lift" | "modes.full.lift_vs_logistic" | "modes.context_logistic.auc" | "modes.context_logistic.log_loss" | "modes.context_logistic.top_decile_lift" | "outcomes.aov.mae" | "outcomes.aov.mape" | "outcomes.aov.bias" | "outcomes.revenue.mae" | "outcomes.revenue.bias" | "outcomes.categories.hit_at_5" | "outcomes.brands.hit_at_5" | "outcomes.sizes.hit_at_5" | "outcomes.next_items.hit_at_10" | "outcomes.discount_responsiveness.auc" | "outcomes.return_rate.auc" | "outcomes.churn_risk.auc" | "outcomes.best_send_hour.mean_circular_error_hours" | "outcomes.best_send_hour.within_2h_share" | "outcomes.channel_preference.top1_accuracy";
+      /** true: only the weekly runs the job starts itself; false: only requested runs. */
+      auto?: boolean;
+      /** The newest N runs, 1..500 (default 104, two years of weekly runs). */
+      limit?: number;
+    };
+    body?: undefined;
+    response: GetLookalikeBacktestsSeriesResponse;
   };
   /** GET /lookalike/config: Lookalike settings: k (>= 50), horizon, outcomes, network opt-in, block weights, DP */
   getLookalikeConfig: {
@@ -14096,7 +18513,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       name?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
     };
     body?: undefined;
@@ -14118,7 +18535,7 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       purpose?: string;
       include?: string;
@@ -14138,7 +18555,7 @@ export interface AdminOperations {
     query: {
       org?: string;
       after?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       /** Page size, 1..1000 (default 1000). */
       limit?: number;
@@ -14218,7 +18635,7 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       purpose?: string;
       property?: string;
@@ -14233,7 +18650,7 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       history?: string;
       property?: string;
@@ -14585,7 +19002,7 @@ export interface AdminOperations {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
       segment: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject: string;
     };
     body?: undefined;
@@ -15098,6 +19515,24 @@ export interface AdminOperations {
     body?: undefined;
     response: GetWebhooksByIdDeliveriesResponse;
   };
+  /** GET /webhooks/event-types: Every webhook event type Bivrotha sends, with a sample body and its JSON Schema */
+  getWebhooksEventTypes: {
+    path: Record<string, never>;
+    query: {
+      /** Page size, 1..1000 (default 1000). */
+      limit?: number;
+      /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
+      cursor?: string;
+      /** Comma-separated fields; prefix - for descending, e.g. -createdAt,name. */
+      sort?: string;
+      /** Case-insensitive substring over name, key, id, email. */
+      search?: string;
+      /** Equality filter on a top-level field, comma = any of, e.g. filter[environment]=prod,staging. */
+      "filter[field]"?: string;
+    };
+    body?: undefined;
+    response: GetWebhooksEventTypesResponse;
+  };
   /** GET /webhooks/relay: List live relays, or with relayId stream a relay's deliveries (SSE) */
   getWebhooksRelay: {
     path: Record<string, never>;
@@ -15145,6 +19580,18 @@ export interface AdminOperations {
     };
     body: PatchAnalyticsReportsByIdRequest;
     response: PatchAnalyticsReportsByIdResponse;
+  };
+  /** PATCH /catalogs/feeds: Change feed ?id= in place: the id, the change-hook token and the run history stay (catalog cannot change) */
+  patchCatalogsFeeds: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      id?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PatchCatalogsFeedsRequest;
+    response: PatchCatalogsFeedsResponse;
   };
   /** PATCH /connectors/{connector}/{sourceKey}: Change a source's purposes and/or mapping (POST it again to rotate secrets) */
   patchConnectorsByConnectorBySourceKey: {
@@ -15601,6 +20048,18 @@ export interface AdminOperations {
     body?: undefined;
     response: PostCatalogsFeedsHookResponse;
   };
+  /** POST /catalogs/feeds/rotate-token: Issue a new change-hook token for feed ?id=, shown once; the old token stops working at once */
+  postCatalogsFeedsRotateToken: {
+    path: Record<string, never>;
+    query: {
+      org?: string;
+      id?: string;
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: PostCatalogsFeedsRotateTokenResponse;
+  };
   /** POST /catalogs/feeds/run: Run a feed now (?id=) */
   postCatalogsFeedsRun: {
     path: Record<string, never>;
@@ -15609,6 +20068,8 @@ export interface AdminOperations {
       id?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
+      /** true leaves {lastRunAt} and {lastRunAtUnix} in a delta url empty, which asks the source for everything */
+      full?: boolean;
     };
     body?: undefined;
     response: PostCatalogsFeedsRunResponse;
@@ -15922,6 +20383,18 @@ export interface AdminOperations {
     body: PostInvitationsAcceptRequest;
     response: PostInvitationsAcceptResponse;
   };
+  /** POST /jobs/{id}/cancel: Cancel a queued or running job */
+  postJobsByIdCancel: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: PostJobsByIdCancelResponse;
+  };
   /** POST /journeys: Create a draft journey */
   postJourneys: {
     path: Record<string, never>;
@@ -16046,7 +20519,7 @@ export interface AdminOperations {
     body: PostListingsRequest;
     response: PostListingsResponse;
   };
-  /** POST /lookalike/backtests: Start a backtest: context-only and full vectors vs actual conversion; one at a time */
+  /** POST /lookalike/backtests: Start a backtest: context-only and full vectors vs actual conversion, optionally under other block weights (blockWeights or blockWeightsPreset; the live index is untouched); one at a time */
   postLookalikeBacktests: {
     path: Record<string, never>;
     query: {
@@ -16085,6 +20558,16 @@ export interface AdminOperations {
     };
     body: PostLookalikeSeedsRequest;
     response: PostLookalikeSeedsResponse;
+  };
+  /** POST /lookalike/tune: Compare block weights: the current weights and each candidate scored on one sample; nothing is applied */
+  postLookalikeTune: {
+    path: Record<string, never>;
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostLookalikeTuneRequest;
+    response: PostLookalikeTuneResponse;
   };
   /** POST /network-insights/contribute: Grant or revoke the org's benchmark contribution consent (the consent network insights need). Owner only; audited */
   postNetworkInsightsContribute: {
@@ -16332,6 +20815,22 @@ export interface AdminOperations {
     body: PostSourcesRequest;
     response: PostSourcesResponse;
   };
+  /** POST /sources/{id}/rotate: Rotate a source's key; the old key keeps working for overlapHours (default 24) */
+  postSourcesByIdRotate: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+      /** Hours the old key stays valid at the edge (default 24; 0 revokes it now). */
+      overlapHours?: number;
+      /** Deprecated alias of overlapHours. */
+      graceHours?: number;
+    };
+    body?: undefined;
+    response: PostSourcesByIdRotateResponse;
+  };
   /** POST /status/incidents: Operator only (bearer STATUS_ADMIN_TOKEN): open an incident, or post an update with id */
   postStatusIncidents: {
     path: Record<string, never>;
@@ -16470,6 +20969,31 @@ export interface AdminOperations {
     body: PostWebhooksRequest;
     response: PostWebhooksResponse;
   };
+  /** POST /webhooks/{id}/deliveries/{deliveryId}/redeliver: Send one delivery again (same event id, attempts start over) */
+  postWebhooksByIdDeliveriesByDeliveryIdRedeliver: {
+    path: {
+      id: string;
+      deliveryId: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body?: undefined;
+    response: PostWebhooksByIdDeliveriesByDeliveryIdRedeliverResponse;
+  };
+  /** POST /webhooks/{id}/replay: Queue again what a time window delivered, failed to deliver or missed */
+  postWebhooksByIdReplay: {
+    path: {
+      id: string;
+    };
+    query: {
+      /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
+      orgId?: string;
+    };
+    body: PostWebhooksByIdReplayRequest;
+    response: PostWebhooksByIdReplayResponse;
+  };
   /** POST /webhooks/{id}/test: Send a signed webhook.test event now and return the endpoint's answer */
   postWebhooksByIdTest: {
     path: {
@@ -16569,7 +21093,7 @@ export interface AdminOperations {
     body: PutCatalogsRequest;
     response: PutCatalogsResponse;
   };
-  /** PUT /catalogs/feeds: Update feed ?id= by replacing it (new id and hookToken, shown once) */
+  /** PUT /catalogs/feeds: Deprecated: replaces the feed (new id and hookToken). Use PATCH. */
   putCatalogsFeeds: {
     path: Record<string, never>;
     query: {
@@ -16752,7 +21276,7 @@ export interface AdminOperations {
     body: PutJourneysSettingsRequest;
     response: PutJourneysSettingsResponse;
   };
-  /** PUT /lookalike/config: Replace lookalike settings; k below 50 is rejected (never clamped), networkOptIn needs a network or collab property */
+  /** PUT /lookalike/config: Update lookalike settings: a field left out keeps its value (blockWeights block by block, or a blockWeightsPreset); k below 50 is rejected (never clamped), networkOptIn needs a network or collab property; changed block weights queue an index rebuild (pendingRebuild) */
   putLookalikeConfig: {
     path: Record<string, never>;
     query: {
@@ -16812,7 +21336,7 @@ export interface AdminOperations {
     path: Record<string, never>;
     query: {
       org?: string;
-      /** Profile subject id. */
+      /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
       property?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
