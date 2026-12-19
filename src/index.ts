@@ -310,6 +310,12 @@ export interface SendOptions {
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
   /**
+   * Correct the stored event of `eventId` in place (EV-101; needs `eventId` and a key with the
+   * `events:correct` scope, `full` covers it). Sent at once, not batched: the stored event is taken
+   * away and this one stored under the same id. See `events.replace`.
+   */
+  replace?: boolean;
+  /**
    * W3C trace context to attach to this event (`00-<trace id>-<parent id>-<flags>`). Default: the
    * incoming request's `traceparent` (the middleware reads it), else the active OpenTelemetry span.
    * An invalid value is not sent.
@@ -1432,6 +1438,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (!this.allowed(o.purpose)) return false;
     this.#check(event, props);
     if (this.#c.o.disabled) return true;
+    if (o.replace) {
+      const r = await this.events.replace(o.eventId ?? "", event, props, who, o);
+      return r !== null;
+    }
     const e = this.#prepare(this.#envelope(event, props, who, o));
     if (e) this.#c.enqueue(e);
     return true;
@@ -2125,6 +2135,32 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       const e = this.#prepare(this.#envelope(event, props, who, o));
       if (!e) return null;
       const r = await this.#c.send<Receipts>("POST", `${ROUTES.events}?dryRun=1`, e, e.eventId);
+      return r.events[0] ?? null;
+    },
+    /**
+     * Corrects one stored event in place under the same id (EV-101): send the whole corrected event.
+     * The edge takes the stored event away and stores this one, so counters, audiences and rollups
+     * behave as if it had arrived first; refunds stay attached. Needs a server key with the
+     * `events:correct` scope (a public key is refused with ServerOnlyError). The receipt's status is
+     * `replaced`. Sending the same correction again changes nothing. Resolves null when the purpose
+     * is not consented or the client is disabled.
+     */
+    replace: async (
+      eventId: string,
+      event: string,
+      props: Props = {},
+      who: Subject = {},
+      opts?: Purpose | SendOptions,
+    ): Promise<Receipt | null> => {
+      if (!eventId)
+        throw new BivrothaError(0, "replace needs the eventId of the stored event", "invalid_event", [
+          { path: "eventId", rule: "required" },
+        ]);
+      const o = this.#opts(opts);
+      if (!this.allowed(o.purpose) || this.#c.o.disabled) return null;
+      const e = this.#prepare(this.#envelope(event, props, who, { ...o, eventId }));
+      if (!e) return null;
+      const r = await this.#c.send<Receipts>("POST", `${ROUTES.events}?replace=1`, e, e.eventId);
       return r.events[0] ?? null;
     },
     /** Every event the filters match, newest first, following `nextCursor` page by page. */
