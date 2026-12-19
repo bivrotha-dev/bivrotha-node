@@ -4,8 +4,7 @@
 
 /** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
 export type ProfileSection =
-  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "aspects" | "affinities" | "state";
-
+  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "aspects" | "affinities" | "state" | "freshness";
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
   "preferences",
@@ -22,6 +21,7 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "aspects",
   "affinities",
   "state",
+  "freshness",
 ];
 
 /** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
@@ -62,6 +62,29 @@ export interface SectionOptions {
   scope?: "merged" | "property";
   interests?: InterestOptions;
   lastEvents?: LastEventsOptions;
+}
+
+/**
+ * The `freshness` section (ask for it with `include: ["freshness"]`; PF-8): when each part of the
+ * document was last computed and when the engine's next scheduled runs are due. ISO times; null
+ * when not known (no stored state, no job has run yet, or the read was denied).
+ */
+export interface ProfileFreshness {
+  /** The profile state's last write: the person's last processed event. */
+  traits: string | null;
+  interests: string | null;
+  computed: string | null;
+  /** The moment of the read: interest scores and aspect confidence are decayed to it. */
+  interestsDecayedAt: string;
+  preferences: string | null;
+  segments: { computedAt: string | null; nextRunAt: string | null };
+  predictions: {
+    scoredAt: string | null;
+    nextRunAt: string | null;
+    /** Every active model; `scoredAt` null means it has not scored yet. */
+    models: Record<string, { scoredAt: string | null; trainedAt: string | null }>;
+  };
+  lookalikes: { scoredAt: string | null; nextRunAt: string | null };
 }
 
 /** Which lists of a profile document were cut to their cap. Present only when one was. */

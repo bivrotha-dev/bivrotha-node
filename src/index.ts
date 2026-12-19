@@ -49,6 +49,7 @@ import {
   type GroupListFilter,
   groupListQuery,
   type SectionOptions,
+  type ProfileFreshness,
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
@@ -105,6 +106,7 @@ export type {
   GroupListFilter,
   InterestOptions,
   LastEventsOptions,
+  ProfileFreshness,
   ProfileGroup,
   ProfileSection,
   ProfileTruncated,
@@ -1449,6 +1451,7 @@ export interface GroupListResult {
 export interface Profile {
   known?: boolean;
   asOf?: string;
+  /** An aspect value also has `confidence` (after decay) and `method`; see the traits guide. */
   traits?: Props;
   preferences?: Record<
     string,
@@ -1464,6 +1467,8 @@ export interface Profile {
   consent?: { purposes?: string[]; receipt?: string; jurisdiction?: string };
   /** The org's own intent and lifecycle (PF-3): `{intent: {value: "compare", code: 2, since}, ...}`. */
   state?: ProfileDocument["state"];
+  /** Only when `include` names `freshness` (PF-8). */
+  freshness?: ProfileFreshness;
   [k: string]: unknown;
 }
 
