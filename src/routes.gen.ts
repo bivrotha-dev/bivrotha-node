@@ -29,6 +29,8 @@ export const ROUTES = {
   segmentMembership: "/v1/segments/{segment}/membership/{subject}",
   consent: "/v1/consent/{subject}",
   visitorTokensRevoke: "/v1/visitor-tokens/revoke",
+  appChallenge: "/v1/app-tokens/challenge",
+  appTokens: "/v1/app-tokens",
   status: "/v1/status",
   eventFates: "/v1/events/fates",
   rules: "/v1/rules",
