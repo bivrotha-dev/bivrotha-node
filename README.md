@@ -347,6 +347,36 @@ app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (re
 // Next.js: const body = await req.text(); verifyWebhook(secret, body, req.headers.get("x-bivrotha-signature"))
 ```
 
+`constructEvent` verifies the request and returns the typed event, for every Bivrotha webhook (data, management, alert, incident and journey). Narrow on `event.type` to get typed `event.data`:
+
+```ts
+import { constructEvent } from "@bivrotha/node";
+
+app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (req, res) => {
+  let event;
+  try {
+    event = await constructEvent(process.env.BV_WEBHOOK_SECRET!, req.body, req.headers);
+  } catch {
+    return res.sendStatus(401); // BivrothaError, code webhook_signature_invalid
+  }
+  switch (event.type) {
+    case "key.rotate":
+      console.log("key rotated", event.data.target, event.data.detail.propertyId);
+      break;
+    case "audience_entered":
+      console.log(event.data.profile_id, "entered", event.data.audience_id);
+      break;
+    default:
+      break; // a type added after this SDK version: event.family is null, event.data untyped
+  }
+  res.sendStatus(204); // de-duplicate on event.deliveryId: retries and replays reuse it
+});
+
+// Next.js: constructEvent(secret, await req.text(), req.headers)
+```
+
+`WEBHOOK_TYPES` maps every type to its family and `SAMPLE_WEBHOOKS` holds a sample body of each, for tests. Pass `{ strict: true }` to refuse types this SDK version does not know (`webhook_unknown_type`). The types are generated from the API's OpenAPI `webhooks` section (`node scripts/gen-webhooks.mjs`).
+
 ## Runtimes
 
 | Runtime                         | Status                                                                             |
