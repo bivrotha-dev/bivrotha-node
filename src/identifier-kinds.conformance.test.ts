@@ -1,7 +1,8 @@
 // The identifier-kinds section of the one conformance file (F-P14): sdk/conformance.json, on a fake edge.
 import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
-import { Bivrotha, type Identifier, type Purpose } from "./index.js";
+import type { OrgIdentifier } from "./identifier-kinds.js";
+import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {
   name: string;
@@ -9,7 +10,7 @@ interface Case {
   call: {
     event: string;
     props: Record<string, unknown>;
-    subject: { accountId: string; identifiers: Identifier[] };
+    subject: { accountId: string; identifiers: OrgIdentifier[] };
     purpose: string;
   };
   request: { path: string; query: string; subject: Record<string, unknown> };
