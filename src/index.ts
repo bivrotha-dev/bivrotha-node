@@ -4109,7 +4109,60 @@ export type RecommendStrategy =
   | "price_dropped"
   | "popular"
   | "newest"
+  | "lookalike"
   | "for_query";
+
+/**
+ * Every `reason.code` of a recommend answer: a closed list (network/internal/recommend/reasons.go),
+ * so a new strategy adds a value, which is an additive change. Translate from the code, not from
+ * `reason.text`. `interests` is for_you's code and `interest` the re-rank's.
+ */
+export type RecommendReasonCode =
+  | "interests"
+  | "viewed_together"
+  | "bought_together"
+  | "similar"
+  | "trending"
+  | "popular"
+  | "popular_in_segment"
+  | "new_for_you"
+  | "recently_viewed"
+  | "back_in_stock"
+  | "price_dropped"
+  | "newest"
+  | "lookalike"
+  | "pinned"
+  | "candidate"
+  | "stated_preference"
+  | "interest";
+
+/** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
+export type RecommendField =
+  | "title"
+  | "url"
+  | "image"
+  | "price"
+  | "previousPrice"
+  | "currency"
+  | "brand"
+  | "category"
+  | "attributes"
+  | "available"
+  | "stock"
+  | "owner"
+  | "locale"
+  | "updatedAt";
+
+/** Answered with every item whatever `fields` selects; naming one changes nothing. */
+export type RecommendAlwaysField =
+  | "id"
+  | "itemId"
+  | "score"
+  | "relevance"
+  | "scores"
+  | "reason"
+  | "source"
+  | "asOf";
 
 export interface RecommendRule {
   /** id, brand, category, owner, locale, currency or attributes.<key> */
@@ -4126,7 +4179,7 @@ export interface LookalikeContext {
   landingUrl?: string;
   /** 0-23, the visitor's local hour. */
   localHour?: number;
-  events?: { type: string; itemId?: string }[];
+  events?: { type: string; itemId?: string; query?: string }[];
 }
 
 export interface LookalikeOptions {
@@ -4230,8 +4283,20 @@ export interface RecommendSession {
 export interface RecommendRequest {
   /** The id you send as the event subject; omit for anonymous (non-personal) recommendations. */
   subject?: string;
-  /** Where the person is, for the region's consent default (CS-3): country "US", subdivision "QC". */
-  context?: { country?: string; subdivision?: string };
+  /**
+   * The lookalike strategy's arrival context (referrer, utm, userAgent, landingUrl, localHour 0-23,
+   * events): required for a visitor with no `subject`, ignored by every other strategy. Validated
+   * on every request (a bad value answers 400 by field path). `country` and `subdivision` are the
+   * stated place for the region's consent default (CS-3, server credentials): the edge reads and
+   * removes them first.
+   */
+  context?: LookalikeContext & { country?: string; subdivision?: string };
+  /**
+   * Lookalike strategy only: the banner state for this visitor. `personalization_site` lets the
+   * lookalike use the visitor's personal dimensions. It never grants network use and never grants
+   * the request purpose: `personalized` is decided by stored consent.
+   */
+  consent?: { purposes: string[] };
   /** A slot defined in config: supplies catalog, strategy, filters, rules and an experiment. */
   slot?: string;
   catalog?: string;
@@ -4317,7 +4382,12 @@ export interface RecommendRequest {
   /** 1 to 100; up to 1000 in re-rank mode (`candidateIds` or `candidates`). */
   limit?: number;
   purpose?: Purpose;
-  fields?: string[];
+  /**
+   * Catalog fields to return per item (at most 32; an unknown name answers 400 naming `fields[n]`).
+   * The names in `RecommendAlwaysField` are always returned. `price` brings `previousPrice` and
+   * `currency`; `available` comes with `price`, `stock` or when named; `updatedAt` only when named.
+   */
+  fields?: Array<RecommendField | RecommendAlwaysField>;
 }
 
 export interface RecommendedItem {
@@ -4331,7 +4401,13 @@ export interface RecommendedItem {
   /** Re-rank with `personalWeight` or `candidates[].score`: the two sides of the blend, each 0..1. */
   scores?: { caller: number; personal: number; query?: number };
   /** `signal` (similar, for_you): `vector` when item vectors lifted the score, `catalog` when only catalog fields did. */
-  reason: { code: string; text: string; itemId?: string; signal?: "vector" | "catalog"; matched?: string[] };
+  reason: {
+    code: RecommendReasonCode;
+    text: string;
+    itemId?: string;
+    signal?: "vector" | "catalog";
+    matched?: string[];
+  };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
@@ -4408,7 +4484,13 @@ export interface RecommendResponse {
     | "empty_scope"
     | "empty_catalog"
     /** similar or for_you could not use the item-vector index (still building, over its memory cap); catalog fields ranked. */
-    | "vector_unavailable";
+    | "vector_unavailable"
+    /** lookalike: fewer than 50 similar past visitors. popular was served. */
+    | "insufficient_support"
+    /** lookalike: the index is still building. popular was served. */
+    | "index_building"
+    /** lookalike: the property has no lookalike index. popular was served. */
+    | "not_configured";
   personalized: boolean;
   /** The request's scope, echoed. */
   scope?: { owner: string };
