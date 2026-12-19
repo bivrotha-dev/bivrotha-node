@@ -15,6 +15,12 @@
   popularity, co_purchase, reputation, lookalike_outcomes or predictions, at send time or later
   (PATCH /v1/events/{id}). `EventFate.excludeFrom` reads it back. New types `ExcludeFrom`,
   `EventExcluded`.
+- `aliasBatch(pairs, { dryRun })` (`POST /v1/alias/batch`): up to 1000 pairs per request (longer lists are chunked), one row per pair with a status (merged, linked, noop, denied, conflict, frozen, invalid), `observedAt` per pair for back-filling history, and the counts.
+- `AliasConflictError`: a 409 `identity_conflict` or `identity_frozen` from alias carries `details` (`conflictId`, `reason`, `accounts`, `profiles`, or `profileId`, `keys`, `cap`).
+
+### Changed
+
+- `alias()` is gated on personalization consent by default (it was analytics), matching what the engine checks. Without it nothing is sent and the call resolves `null`. An explicit purpose argument is still accepted; the docs stop showing it. Callers that granted only analytics must grant personalization to alias.
 - `Register`: a generated file (`bivrotha generate --live --format ts-augment
   --register=@bivrotha/node`, `bivrotha generate flags`) types `new Bivrotha()` with no type
   parameter: `track` event names and properties, `flag` keys and variants, `flagValue` keys and
