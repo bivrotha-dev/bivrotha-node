@@ -67,6 +67,14 @@ export interface PreferenceBatchResponse {
   failed: number;
   ok: boolean;
 }
+export type PanelSection = "computed" | "preferences" | "groups";
+export interface PanelLayout {
+  include: PanelSection[];
+  /** Up to 20 trait keys. */
+  traits: string[];
+  /** Rows of interests and last actions, 1 to 20. */
+  top: number;
+}
 
 export type Environment = "dev" | "staging" | "prod";
 export type SharingMode = "private" | "network" | "collab";
@@ -1005,6 +1013,49 @@ export class Admin {
         },
       }),
   };
+
+  /**
+   * Customer traits and the support panel (PF-12, PF-16). Removing a trait queues a `traits`
+   * event with null for the key (answers `status: "queued"` and the event id; GET /v1/events/{id} shows how it settled).
+   */
+  readonly profiles = {
+    removeTrait: (subject: string, key: string) =>
+      this.request<Json>("DELETE", "/profiles/traits", { query: { subject, key } }),
+    /** One page of a person's trait changes, newest first; pass `nextCursor` back as `cursor`. */
+    traitHistory: (subject: string, q: { key?: string; limit?: number; cursor?: string } = {}) =>
+      this.request<{ subject: string; history: Json[]; nextCursor: string | null }>(
+        "GET",
+        "/profiles/traits/history",
+        { query: { subject, ...q } },
+      ),
+    /** Every change, page by page. */
+    allTraitHistory: (subject: string, q: { key?: string; limit?: number } = {}) =>
+      this.#history(subject, q),
+    /** The support panel; `include`, `traits` and `top` win over the saved layout. */
+    panel: (subject: string, q: { include?: PanelSection[]; traits?: string[]; top?: number } = {}) =>
+      this.request<Json>("GET", "/profiles/panel", {
+        query: {
+          subject,
+          include: q.include?.join(","),
+          traits: q.traits?.join(","),
+          top: q.top,
+        },
+      }),
+    panelLayout: () => this.request<PanelLayout>("GET", "/profiles/panel/layout"),
+    setPanelLayout: (layout: PanelLayout, orgId?: string) =>
+      this.request<PanelLayout>("PUT", "/profiles/panel/layout", {
+        body: { ...layout, orgId: this.#org(orgId) },
+      }),
+  };
+
+  async *#history(subject: string, q: { key?: string; limit?: number }): AsyncGenerator<Json> {
+    let cursor: string | undefined;
+    do {
+      const page = await this.profiles.traitHistory(subject, cursor ? { ...q, cursor } : q);
+      yield* page.history;
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+  }
 
   /** The aspect vocabulary (GET /aspects) and the org's overrides of it. */
   readonly aspects = {
