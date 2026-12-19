@@ -497,10 +497,28 @@ export interface Profile {
 
 export interface ConsentState {
   subject: string;
+  /** The subject and every id linked to it: consent is read for the person. */
+  ids: string[];
   found: boolean;
   purposes: PurposeName[];
+  denied: PurposeName[];
+  /** The answer in force per scope, with the id it was recorded on. */
+  answers: {
+    scope: string;
+    purposes: PurposeName[];
+    value: "granted" | "denied";
+    at?: string;
+    subjectRef: string;
+    receiptId?: string;
+    changeId: string;
+    source: string;
+    noticeVersion?: string;
+    appliesTo: "org" | "property";
+    propertyId?: string;
+  }[];
   receipts: {
     id: string;
+    subjectRef: string;
     scopes: string[];
     purposes: PurposeName[];
     verified: boolean;
