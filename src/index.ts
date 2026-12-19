@@ -1706,7 +1706,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * Adds entries to a list preference without sending the whole list (PF-73). An entry is a
      * value or `{value, weight?, expiresAt?, addedAt?, note?}`; `ttlDays` is how long a
      * `hidden_items` entry without `expiresAt` lasts (default 90). A list past its cap loses its
-     * oldest entries, and `warnings` says so (`code: "truncated"`).
+     * oldest entries, and `warnings` says so (`code: "truncated"`). Needs the personalization purpose
+     * (`ok: false` and nothing sent without it).
      */
     add: (
       subject: string,
@@ -1716,7 +1717,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     ): Promise<
       { warnings?: Array<PreferenceWarning | TruncatedWarning> } & Record<string, unknown>
     > =>
-      this.#c.o.disabled
+      !this.allowed("personalization")
+        ? Promise.resolve({ ok: false })
+        : this.#c.o.disabled
         ? Promise.resolve({})
         : this.#c.send(
             "PATCH",
@@ -1742,14 +1745,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             },
             uuid(),
           ),
-    /** Removes values from a list preference. */
+    /** Removes values from a list preference. Needs the personalization purpose (`ok: false` without it). */
     remove: (
       subject: string,
       key: string,
       values: string | string[],
       opts: { actor?: string } = {},
     ): Promise<Record<string, unknown>> =>
-      this.#c.o.disabled
+      !this.allowed("personalization")
+        ? Promise.resolve({ ok: false })
+        : this.#c.o.disabled
         ? Promise.resolve({})
         : this.#c.send(
             "PATCH",
