@@ -135,3 +135,22 @@ it("reads and lifts a tombstone by subject, sending the reason as the body", asy
   expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({ reason: "signed up again" });
   expect(lifted.active).toBe(false);
 });
+
+it("reads the sensitive-term list, checks a payload and saves item fields", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.sensitiveTerms({ version: 2 });
+  await a.checkSensitivity({ attributes: { title: "Kids bike" }, eventName: "view", locale: "de" });
+  await a.schemaSettings.put({ eventName: "*", subjectMatter: { title: "item" } });
+  expect(f.mock.calls.map(([u, i]) => `${i?.method ?? "GET"} ${String(u)}`)).toEqual([
+    "GET https://app/api/v1/consent/sensitive-terms?orgId=o1&version=2",
+    "POST https://app/api/v1/events/sensitivity-check?orgId=o1",
+    "PUT https://app/api/v1/schemas/settings?orgId=o1",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({
+    attributes: { title: "Kids bike" },
+    eventName: "view",
+    locale: "de",
+  });
+  expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).subjectMatter).toEqual({ title: "item" });
+});
