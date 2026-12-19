@@ -4,6 +4,7 @@
 
 ### Added
 
+- Consent notice versions and consent age (CS-18, CS-19): `ConsentState.reconsent` and `pendingNotice`, and `expired`, `expiredAt`, `expiresAt`, `expiresInDays`, `reconsent` and `pendingNotice` on `ConsentPurposeState`.
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
   events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.
