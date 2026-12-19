@@ -1511,6 +1511,40 @@ export interface Profile {
   [k: string]: unknown;
 }
 
+/** Which case the ids of one person are in (EV-86). */
+export type ConsentCase =
+  | "none"
+  | "anonymous_only"
+  | "account_only"
+  | "both_agree"
+  | "both_disagree";
+
+/** The receipt (or revocation) whose answer decides when a person's ids disagree: the newest. */
+export interface GoverningReceipt {
+  /** null for a denial that is not a revocation. */
+  id: string | null;
+  /** The id the receipt was recorded on. */
+  subject: string;
+  createdAt: string | null;
+  revoked: boolean;
+  changeId: string;
+  source: string;
+}
+
+/** Consent across linked ids explained: one rule, per purpose the newest answer wins (EV-86, EV-Q10). */
+export interface EffectiveConsent {
+  case: ConsentCase;
+  purposes: PurposeName[];
+  denied: PurposeName[];
+  governingReceipt: GoverningReceipt | null;
+  governedBy: { receiptId: string | null; subject: string } | null;
+  answers: {
+    scope: string;
+    value: "granted" | "denied";
+    governedBy: { receiptId: string | null; subject: string; changeId: string };
+  }[];
+}
+
 /** One purpose or scope of the consent state (CS-16). */
 export interface ConsentPurposeState {
   /** `unset` is never asked; `default` is not asked but the person's region collects it by default. */
@@ -1530,6 +1564,8 @@ export type ConsentPurposeStates = Record<PurposeName, ConsentPurposeState>;
 
 export interface ConsentState {
   subject: string;
+  /** The person-level consent and the receipt each answer rests on (EV-86). */
+  effective?: EffectiveConsent;
   /** The property the read was made as (CS-13); null when none. */
   propertyId?: string | null;
   /** The region the defaults were judged in. */
@@ -1624,6 +1660,8 @@ export interface AliasResult {
   merged: boolean;
   accountWasKnown: boolean;
   eventsMoved: number;
+  /** consent_conflict: the two ids had answered differently; the newest answer decides per purpose. */
+  warnings?: { code: string; governingReceipt?: GoverningReceipt | null }[];
 }
 
 /** One pair of aliasBatch: the anonymous id and the account it belongs to. */
@@ -2142,6 +2180,13 @@ export interface Receipt {
    */
   payloadMatches?: boolean;
   canonicalName?: string;
+  /**
+   * The share of events like this one the property's sampling rules keep (0 < rate < 1): on a
+   * `sampled` receipt the rate it was dropped at, on a kept one the rate it stands for (the stored
+   * event carries it and analytics weights counts by 1/sampleRate). Set by the edge; a value sent
+   * in the envelope is cleared. Absent when every event is kept.
+   */
+  sampleRate?: number;
   fields?: ReceiptField[];
   warnings?: ReceiptField[];
   /** The purposes the event carries after the consent step, short names. */
@@ -2163,6 +2208,17 @@ export interface Receipt {
   engine?: DryRunEngine;
   /** Dry run: what the consent step would decide (EV-24). */
   engineConsent?: DryRunConsent;
+  /**
+   * How the consent step judged the event; on a dry run it also carries the person-level case, the
+   * receipt that governs (server keys only) and the purposes the ledger allows (EV-86).
+   */
+  consent?: {
+    basis?: string;
+    case?: ConsentCase;
+    governingReceipt?: GoverningReceipt | null;
+    purposesAllowed?: PurposeName[];
+    [k: string]: unknown;
+  };
   /** Dry run with a server key: what identity would do (EV-24). Never sent to a public key. */
   identity?: DryRunIdentity;
   /** Present on a write that waited (EV-19). */
@@ -3034,11 +3090,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.send("PUT", ROUTES.group.replace("{group}", encodeURIComponent(groupId)), body);
   }
 
-  /** Group rolled up from members' consent-gated documents for `purpose` (default analytics). */
+  /**
+   * Group rolled up from members' consent-gated documents for `purpose` (default analytics).
+   * `profile` is the group's own profile (computed traits of its kind, audiences of groups,
+   * predictions, interests), null while nothing has been attributed to it.
+   */
   getGroup(
     groupId: string,
     opts: { purpose?: string; after?: string; limit?: number } = {},
-  ): Promise<Record<string, unknown>> {
+  ): Promise<Record<string, unknown> & { profile?: GroupOwnProfile | null }> {
     const q = new URLSearchParams();
     if (opts.purpose) q.set("purpose", opts.purpose);
     if (opts.after) q.set("after", opts.after);
@@ -4057,6 +4117,15 @@ export interface ProfileOptions extends SectionOptions {
 
 /** One stated or inferred preference (generated from the edge OpenAPI). */
 export type { Preference } from "./edge-types.gen.js";
+
+/** The group's own profile (MK-4): what the group is, as opposed to the roll-up of its members. */
+export interface GroupOwnProfile {
+  /** Computed traits of the group's kind (`unit: "group"`), by name. */
+  computed: Record<string, unknown>;
+  audiences: { id: string; name: string }[];
+  predictions: { model: string; score: number }[];
+  interests: { node: string; score: number }[];
+}
 
 export interface GroupMember {
   subject: string;
