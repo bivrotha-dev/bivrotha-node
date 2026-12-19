@@ -382,6 +382,14 @@ app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (re
 
 `WEBHOOK_TYPES` maps every type to its family and `SAMPLE_WEBHOOKS` holds a sample body of each, for tests. Pass `{ strict: true }` to refuse types this SDK version does not know (`webhook_unknown_type`). The types are generated from the API's OpenAPI `webhooks` section (`node scripts/gen-webhooks.mjs`).
 
+## Test mode
+
+`new Bivrotha({ test: true })`, or `BIVROTHA_TEST=1` in the environment, sends `X-Bivrotha-Test: 1` on
+every edge call. The edge validates and answers as usual and keeps the events out of profiles, audiences,
+destinations, billing and the network; reads return real data. An explicit `test` (including `false`)
+wins over the environment, and the client logs one line at startup when test mode is on. See
+[Test mode and sandboxes](https://bivrotha.com/docs/guides/test-mode).
+
 ## Runtimes
 
 | Runtime                         | Status                                                                             |

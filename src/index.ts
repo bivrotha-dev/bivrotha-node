@@ -1,5 +1,5 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
-import { envDefault } from "./env.js";
+import { envDefault, envTest } from "./env.js";
 import {
   BivrothaError,
   type FieldError,
@@ -22,7 +22,7 @@ export type PreferenceSource = {
 };
 
 export type { RemoteConfig } from "./config.js";
-export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
+export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
 export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
@@ -258,6 +258,13 @@ export interface ClientOptions {
   beforeSend?: (e: Envelope) => Envelope | null | undefined;
   /** Accept every call, send nothing (CI, local dev). Reads return empty results. */
   disabled?: boolean;
+  /**
+   * Test mode: every edge call carries `X-Bivrotha-Test: 1`. The edge validates and answers as
+   * usual, keeps the events out of profiles, audiences, destinations, billing and the network, and
+   * marks every response `Bivrotha-Test: 1`; reads return real data. Default from
+   * BIVROTHA_TEST=1; an explicit value (including `false`) wins over the environment.
+   */
+  test?: boolean;
   /** Validate track() against this plan. */
   trackingPlan?: TrackingPlan;
   /** "throw" rejects bad events, "warn" logs them. Default "warn" outside NODE_ENV=production, else off. */
@@ -435,6 +442,8 @@ class Core {
         headers["user-agent"] = `bivrotha-node/${SDK_VERSION}`;
         if (body !== undefined) headers["content-type"] = "application/json";
         if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
+        // edge calls only: an absolute URL is the management API
+        if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
         if (stream) headers.accept = "text/event-stream";
         const timeout = stream ? undefined : AbortSignal.timeout(o.timeoutMs ?? 10_000);
         const sig = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
@@ -810,6 +819,7 @@ export function withEnvDefaults(o: ClientOptions): ClientOptions {
   if (out.propertyId === undefined && propertyId) out.propertyId = propertyId;
   if (out.baseUrl === undefined && out.region === undefined && baseUrl) out.baseUrl = baseUrl;
   if (out.managementUrl === undefined && managementUrl) out.managementUrl = managementUrl;
+  if (out.test === undefined && envTest()) out.test = true;
   return out;
 }
 
@@ -832,6 +842,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         throw new Error("propertyId is required with a bvk_ apiKey");
       }
       for (const p of o.consent ?? []) purposeWire(p);
+    }
+    if (!core && o.test && !o.disabled) {
+      const msg =
+        "bivrotha: test mode is on; events are validated but never reach profiles, destinations or billing";
+      if (o.logger?.warn) o.logger.warn(msg);
+      else console.warn(msg);
     }
     this.#c = core ?? new Core(o);
     this.#s = state ?? { consent: o.consent, subject: {}, context: undefined };
