@@ -24,7 +24,8 @@ it("redact removes listed keys", () => {
 it("purposes accept both forms and the British spelling", () => {
   expect(purposeName("PURPOSE_ANALYTICS")).toBe("analytics");
   expect(purposeName("personalisation")).toBe("personalization");
-  expect(purposeName("functional")).toBe("security"); // alias, as on the edge (internal/purpose)
+  expect(purposeName("necessary")).toBe("security"); // alias, as on the edge (internal/purpose)
+  expect(purposeName("functional")).toBeUndefined(); // CS-26: a CMP category, not a purpose
   expect(purposeWire("clean_room")).toBe("PURPOSE_CLEAN_ROOM");
   expect(() => purposeWire("nope")).toThrow();
 });

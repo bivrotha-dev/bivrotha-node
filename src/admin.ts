@@ -1087,6 +1087,18 @@ export class Admin {
   };
 
   /**
+   * A property's consent signing keys (CS-24): the public Ed25519 keys that verify a consent
+   * platform's webhooks and receipts and signed `consent.set` writes. `put` replaces the whole set.
+   * `test` runs a webhook payload through the consent service's checks without recording it.
+   */
+  readonly consentKeys = {
+    get: (propertyId: string) =>
+      this.request<Json>("GET", "/consent/cmp-keys", { query: { propertyId } }),
+    put: (body: Json) => this.request<Json>("PUT", "/consent/cmp-keys", { body }),
+    test: (body: Json) => this.request<Json>("POST", "/consent/cmp-keys/test", { body }),
+  };
+
+  /**
    * A subject's tombstone: whether it was erased, by what, and whether that still applies. The
    * subject is the id as it was erased (the property-scoped id or the account id). Tombstones
    * cannot be listed: only a keyed hash of each subject is stored.

@@ -15,13 +15,19 @@ export type PurposeName = (typeof PURPOSES)[number];
 const ALIASES = {
   personalisation: "personalization",
   personalize: "personalization",
-  functional: "security",
   necessary: "security",
   ads: "advertising",
   marketing: "advertising",
   recommendation: "recommendations",
   cleanroom: "clean_room",
 } as const satisfies Record<string, PurposeName>;
+
+/** Names refused because they have two readings; `functional` is a CMP category name, never a purpose (CS-26). */
+const AMBIGUOUS: Record<string, readonly PurposeName[]> = { functional: ["security", "personalization"] };
+
+/** The readings of a refused ambiguous name (`functional`), or undefined for any other name. */
+export const ambiguousPurpose = (p: string): readonly PurposeName[] | undefined =>
+  AMBIGUOUS[p.trim().replace(/^PURPOSE_/i, "").toLowerCase()];
 
 export type PurposeAlias = keyof typeof ALIASES;
 /** Either form is accepted everywhere: `"analytics"` or `"PURPOSE_ANALYTICS"` (CON-1). */
@@ -41,6 +47,10 @@ export function purposeName(p: string): PurposeName | undefined {
 /** Wire form for the edge envelope (`PURPOSE_ANALYTICS`). Throws on an unknown purpose. */
 export function purposeWire(p: string): `PURPOSE_${Uppercase<PurposeName>}` {
   const n = purposeName(p);
+  if (!n && ambiguousPurpose(p))
+    throw new TypeError(
+      `purpose "${p}" is ambiguous: send security (strictly necessary, not consent-based) or personalization; map a CMP category named functional with categoryMap`,
+    );
   if (!n) throw new TypeError(`unknown purpose "${p}"; one of ${PURPOSES.join(", ")}`);
   return `PURPOSE_${n.toUpperCase() as Uppercase<PurposeName>}`;
 }
