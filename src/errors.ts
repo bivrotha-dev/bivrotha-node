@@ -4,6 +4,13 @@ export interface FieldError {
   message?: string;
 }
 
+/** The next step an error names (DX-91): a CLI command, the call that fixes it, the docs page. */
+export interface Fix {
+  cli?: string;
+  api?: { method: string; path: string; headers?: Record<string, string>; body?: object };
+  docs: string;
+}
+
 /** What the edge says about the rate-limit bucket a request was counted in (RateLimit-* headers). */
 export interface RateLimitInfo {
   /** Capacity (burst) of the tightest bucket. */
@@ -35,9 +42,12 @@ export function parseRateLimit(h: Headers): RateLimitInfo | undefined {
 /**
  * Every failed call throws this. Mirrors the API error shape
  * `{error, message, fields:[{path, rule}], requestId, docs, retryable, retryAfter}` (API-3, DX-81).
+ * `fix` is the body's next step when its code has one (DX-91): `fix.api` is the call to make,
+ * `fix.cli` the command, `fix.docs` the page.
  */
 export class BivrothaError extends Error {
   override readonly name: string = "BivrothaError";
+  readonly fix?: Fix;
   constructor(
     /** HTTP status; 0 for network errors and timeouts. */
     readonly status: number,
@@ -78,6 +88,7 @@ export class BivrothaError extends Error {
       docs?: unknown;
       retryable?: unknown;
       retryAfter?: unknown;
+      fix?: unknown;
       requiredPlan?: unknown;
       feature?: unknown;
       resource?: unknown;
@@ -102,6 +113,8 @@ export class BivrothaError extends Error {
     const fields = Array.isArray(j.fields)
       ? j.fields.filter((f): f is FieldError => !!f && typeof f.path === "string")
       : [];
+    const fix = asFix(j.fix);
+    const withFix = <E extends BivrothaError>(e: E): E => (fix ? Object.assign(e, { fix }) : e);
     const args = [
       res.status,
       str(j.message) ?? (text.slice(0, 500) || code),
@@ -113,41 +126,53 @@ export class BivrothaError extends Error {
       typeof j.retryable === "boolean" ? j.retryable : undefined,
     ] as const;
     if (code === "plan_upgrade_required") {
-      return new PlanUpgradeRequiredError(...args, str(j.requiredPlan), str(j.feature));
+      return withFix(new PlanUpgradeRequiredError(...args, str(j.requiredPlan), str(j.feature)));
     }
     if (code === "plan_limit_reached") {
       const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-      return new PlanLimitReachedError(...args, {
-        resource: str(j.resource),
-        limit: n(j.limit),
-        used: n(j.used),
-        plan: str(j.plan),
-        upgradeUrl: str(j.upgradeUrl),
-      });
+      return withFix(
+        new PlanLimitReachedError(...args, {
+          resource: str(j.resource),
+          limit: n(j.limit),
+          used: n(j.used),
+          plan: str(j.plan),
+          upgradeUrl: str(j.upgradeUrl),
+        }),
+      );
     }
     if (res.status === 400 && fields.some((f) => f.rule === "invalid_cursor")) {
       const [s, m, , ...rest] = args;
-      return new InvalidCursorError(s, m, "invalid_cursor", ...rest);
+      return withFix(new InvalidCursorError(s, m, "invalid_cursor", ...rest));
     }
-    if (code === "server_only") return new ServerOnlyError(...args);
+    if (code === "server_only") return withFix(new ServerOnlyError(...args));
     if (res.status === 421 && code === "wrong_region") {
-      return new WrongRegionError(...args, str(j.region) ?? "", str(j.edgeRegion), str(j.endpoint));
+      return withFix(
+        new WrongRegionError(...args, str(j.region) ?? "", str(j.edgeRegion), str(j.endpoint)),
+      );
     }
     if (res.status === 429 && code === "rate_limited") {
       const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-      return new RateLimitError(...args, {
-        scope: str(j.scope),
-        limit: n(j.limit),
-        burst: n(j.burst),
-        retryAfterMs: n(j.retryAfterMs),
-        rateLimit: parseRateLimit(res.headers),
-      });
+      return withFix(
+        new RateLimitError(...args, {
+          scope: str(j.scope),
+          limit: n(j.limit),
+          burst: n(j.burst),
+          retryAfterMs: n(j.retryAfterMs),
+          rateLimit: parseRateLimit(res.headers),
+        }),
+      );
     }
     if (code === "identity_conflict" || code === "identity_frozen")
-      return new AliasConflictError(...args, j.details);
-    return new BivrothaError(...args);
+      return withFix(new AliasConflictError(...args, j.details));
+    return withFix(new BivrothaError(...args));
   }
 }
+
+/** The body's `fix` when it has the shape of one (a `docs` string), else undefined. */
+const asFix = (v: unknown): Fix | undefined =>
+  v && typeof v === "object" && typeof (v as { docs?: unknown }).docs === "string"
+    ? (v as Fix)
+    : undefined;
 
 /** 402 plan_upgrade_required: the org's plan lacks `feature`; upgrade to `requiredPlan`. */
 export class PlanUpgradeRequiredError extends BivrothaError {

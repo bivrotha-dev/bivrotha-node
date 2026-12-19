@@ -856,7 +856,12 @@ interface ErrorModelCase {
   status: number;
   headers: Record<string, string>;
   body: unknown;
-  expect: { code?: string; retryable?: boolean; retryAfter?: number | null };
+  expect: {
+    code?: string;
+    retryable?: boolean;
+    retryAfter?: number | null;
+    fix?: Record<string, unknown> | null;
+  };
 }
 
 describe("shared conformance suite: error model (DX-81)", () => {
@@ -870,6 +875,8 @@ describe("shared conformance suite: error model (DX-81)", () => {
       if (c.expect.code !== undefined) expect(e.code).toBe(c.expect.code);
       if (c.expect.retryable !== undefined) expect(e.retryable).toBe(c.expect.retryable);
       if (c.expect.retryAfter !== undefined) expect(e.retryAfter ?? null).toBe(c.expect.retryAfter);
+      if (c.expect.fix === null) expect(e.fix).toBeUndefined();
+      else if (c.expect.fix !== undefined) expect(e.fix).toMatchObject(c.expect.fix);
     });
   }
 });
