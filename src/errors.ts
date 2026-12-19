@@ -24,8 +24,13 @@ export class BivrothaError extends Error {
     super(message);
   }
 
-  /** True for 408, 429, 5xx and network errors: the SDK retries these. */
+  /**
+   * True for 408, 429, 5xx and network errors: the SDK retries these. Not `erase_rate_limited`:
+   * that 429 is the key's hourly cap on erasures, its Retry-After can be most of an hour, so it is
+   * thrown at once with `retryAfter` set.
+   */
   get retryable(): boolean {
+    if (this.code === "erase_rate_limited") return false;
     return this.status === 0 || this.status === 408 || this.status === 429 || this.status >= 500;
   }
 

@@ -47,9 +47,15 @@ export interface Property {
 export interface ApiKey {
   id: string;
   propertyId?: string | null;
-  /** Permission scopes (ingest, read, read:features, read:recommend, read:segments) and source:/tag: labels. */
+  /**
+   * Permission scopes (full, ingest, read, read:features, read:recommend, read:segments,
+   * consent:write, consent:read, identity:write, profiles:lookup, erase) and source:/tag: labels.
+   * erase is never implied by another scope.
+   */
   scopes: string[];
   allowedIps?: string[];
+  /** The key's cap on erasures per clock hour; null = the platform default (60). */
+  eraseLimitPerHour?: number | null;
   expiresAt?: string | null;
   lastUsedAt?: string | null;
   lastUsedIp?: string | null;
