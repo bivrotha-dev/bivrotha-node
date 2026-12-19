@@ -1527,8 +1527,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   visitorToken(
     subject: string,
     opts: { ttlSeconds?: number } = {},
-  ): Promise<{ token: string; header: string; expiresAt: string }> {
+  ): Promise<{ token: string; header: string; issuedAt: string; expiresAt: string }> {
     return this.#c.send("POST", ROUTES.visitorTokens, { subject, ...opts });
+  }
+
+  /**
+   * Revokes every visitor token issued so far for one anonymous id (CS-79): they are refused with
+   * `visitor_token_revoked`, and tokens minted afterwards work. Erasing a person and withdrawing
+   * every purpose do this on their own; use it for a sign-out or a suspected leak. Idempotent.
+   */
+  revokeVisitorTokens(subject: string): Promise<{ subject: string; revokedAt: string }> {
+    return this.#c.send("DELETE", `${ROUTES.visitorTokens}?subject=${encodeURIComponent(subject)}`);
   }
 
   /**
