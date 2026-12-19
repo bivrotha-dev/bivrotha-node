@@ -42,7 +42,7 @@ await visitor.importEvents([
 ]); // history, up to 395 days
 ```
 
-Vocabulary, schema modes, PII guard, sampling and imports: docs/events-and-schemas.md.
+Vocabulary, schema modes, PII guard, sampling and imports: https://bivrotha.com/docs/events-and-schemas.
 
 ## Flags, evaluated locally
 
@@ -55,10 +55,16 @@ await visitor.flag("checkout_v2", accountId, { traits: { plan } }); // "control"
 await visitor.flagValue("checkout_limits", accountId, { maxItems: 10 }); // typed: boolean, number, string or JSON
 ```
 
-`new Bivrotha({ ..., flags: { stream: true } })` keeps the rule set current over a stream.
+The rule set is fetched once (`GET /v1/flags`), cached, and refreshed by a server-sent stream (`new Bivrotha({ ..., flags: { stream: true } })`) or by polling. Evaluation is in memory and matches the engine and the browser SDK bucket for bucket.
 
-Without the `personalization` purpose every flag returns its default and no `$exposure` is sent.
-Rule format, operators and experiments: `docs/flags.md` in the Bivrotha repository.
+```ts
+const variant = await visitor.flag("new_checkout", "u_1", { fallback: "control" });
+const decision = await visitor.flagDecision("pricing", "u_1"); // { variant, value, exposure, reason }
+const all = await visitor.flags("u_1");
+```
+
+Without the `personalization` purpose every flag returns its fallback and no `$exposure` is sent. With it, the first time a subject is bucketed into a variant a `$exposure` event is queued (with `analytics` consent).
+Rule format, operators and experiments: https://bivrotha.com/docs/flags.
 
 Purposes accept either form (`analytics` or `PURPOSE_ANALYTICS`). Stored consent and revoke:
 
@@ -67,8 +73,6 @@ await bivrotha.consent.set(userId, ["analytics"], { deny: ["advertising"] });
 await bivrotha.consent.get(userId); // { found, purposes, receipts }
 const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects says what happens next
 ```
-
-## API
 
 ## Consent and purposes
 
@@ -204,18 +208,6 @@ bv.track("signup", { plan: "team" }); // compile error
 
 With `validate: "warn"` (the default outside `NODE_ENV=production`) violations are logged; `"throw"` rejects with a `BivrothaError` whose `code` is `invalid_event` and `fields` lists each problem.
 
-## Flags, evaluated locally
-
-The ruleset is fetched once (`GET /v1/flags`), cached, and refreshed by a server-sent stream (`flags: { stream: true }`) or by polling. Evaluation is in memory and matches the engine and the browser SDK bucket for bucket.
-
-```ts
-const variant = await visitor.flag("new_checkout", "u_1", { fallback: "control" });
-const decision = await visitor.flagDecision("pricing", "u_1"); // { variant, value, exposure, reason }
-const all = await visitor.flags("u_1");
-```
-
-Without the `personalization` purpose a flag returns its fallback. The first time a subject is bucketed into a variant, a `$exposure` event is queued (with `analytics` consent).
-
 ## Errors
 
 Every failure is a `BivrothaError`: `status` (0 for network), `code` (`invalid_envelope`, `rate_limited`, …), `message`, `fields: [{ path, rule }]`, `requestId`, `retryAfter` (seconds), `docs`, and `retryable`.
@@ -307,8 +299,8 @@ import { callAdmin } from "@bivrotha/node/admin-gen";
 await callAdmin(admin, "getSourcesByIdStats", { path: { id } }); // operationId
 ```
 
-The monorepo gate regenerates it from the app's document (app/src/server/openapi/admin-gen.test.ts)
-and fails when the committed file is stale; `UPDATE_ADMIN_GEN=1` rewrites it.
+It is regenerated from the management API's OpenAPI document, and the release check fails when
+the committed file is stale.
 
 ## Testing
 
