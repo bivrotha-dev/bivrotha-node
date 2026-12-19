@@ -582,6 +582,73 @@ export interface InterestPreview {
 /** The re-key job `interests.aliases.apply` starts: a `Job` of kind `interests.alias_apply`. */
 export type InterestApplyJob = Job & { jobId: string };
 
+export type AccountExportStatus =
+  | "queued"
+  | "running"
+  | "done"
+  | "failed"
+  | "cancelled"
+  | "expired";
+/** One file an account export wrote. `url` (valid an hour) only on `accountExport.get` of a platform-bucket run. */
+export interface AccountExportPart {
+  name: string;
+  table: string;
+  rows: number;
+  bytes: number;
+  sha256: string;
+  url?: string;
+}
+/** A background account export or schedule: GET /account/exports/{id}. */
+export interface AccountExport {
+  id: string;
+  status: AccountExportStatus;
+  scope: "config" | "data" | "all";
+  tables: string[];
+  since: string | null;
+  connectionId: string | null;
+  prefix: string;
+  schedule: { intervalSeconds: number; nextRunAt: string; active: boolean } | null;
+  scheduledFrom: string | null;
+  parts: AccountExportPart[];
+  counts: Record<string, number>;
+  progress: Record<string, unknown>;
+  error: string | null;
+  createdBy: string;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  expiresAt: string | null;
+}
+export interface AccountExportRequest {
+  scope?: "config" | "data" | "all";
+  /** Tables to export; each must be a table of `accountExport.schema()`. */
+  tables?: string[];
+  /** Only rows changed on or after this RFC 3339 time. */
+  since?: string;
+  /** An s3, gcs or azure warehouse connection to write to; without it the platform bucket is used. */
+  connectionId?: string;
+  prefix?: string;
+  schedule?: { intervalSeconds: number };
+}
+/** What an export contains, without rows: GET /account/export/schema. */
+export interface AccountExportSchema {
+  format: string;
+  orgId: string;
+  schemaVersion: number;
+  tables: string[];
+  scope: Record<string, "config" | "data">;
+  incremental: Record<string, boolean>;
+  columns: Record<string, { name: string; type: string; nullable: boolean }[]>;
+  /** JSON Schema of the `row` of each table. */
+  schema: Record<string, Record<string, unknown>>;
+  removedColumns: Record<string, string[]>;
+  excludedTables: { table: string; reason: string }[];
+  excluded: string[];
+  consent: "all" | "current";
+  networkDerived: "labelled";
+  consistency: "snapshot" | "per-table";
+}
+
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
@@ -1082,6 +1149,74 @@ export class Admin {
       this.request<{ items: InterestPreview[] }>("POST", "/interests/normalize", {
         body: { kind, values },
       }),
+  };
+
+  /** Account export: everything the org has stored, in the background or as one stream. */
+  readonly accountExport = {
+    /** Tables, columns and JSON Schema of an export, without rows. */
+    schema: (q: { scope?: "config" | "data" | "all"; tables?: string[] } = {}) =>
+      this.request<AccountExportSchema>("GET", "/account/export/schema", {
+        query: { scope: q.scope, tables: q.tables?.join(",") },
+      }),
+    /** Queues an export; 202 with the run (or schedule). Follow it with `get` or `wait`. */
+    create: (body: AccountExportRequest = {}) =>
+      this.request<AccountExport>("POST", "/account/exports", { body }),
+    list: (q: { limit?: number } = {}) =>
+      this.request<{ items: AccountExport[] }>("GET", "/account/exports", { query: q }),
+    /** One run; a done run kept in the platform bucket carries a download `url` per part. */
+    get: (id: string) => this.request<AccountExport>("GET", `/account/exports/${enc(id)}`),
+    /** Cancels a queued or running run, or stops a schedule; 409 conflict once a single run has ended. */
+    cancel: (id: string) => this.request<AccountExport>("DELETE", `/account/exports/${enc(id)}`),
+    /**
+     * Polls until the export has ended and resolves it (done, failed, cancelled or expired: check
+     * `status`). Rejects with code `job_wait_timeout` after timeoutMs (default 1 hour); the export
+     * keeps running.
+     */
+    wait: async (
+      id: string,
+      o: { timeoutMs?: number; intervalMs?: number } = {},
+    ): Promise<AccountExport> => {
+      const until = Date.now() + (o.timeoutMs ?? 3_600_000);
+      for (;;) {
+        const x = await this.accountExport.get(id);
+        if (x.status !== "queued" && x.status !== "running") return x;
+        const left = until - Date.now();
+        if (left <= 0)
+          throw new BivrothaError(0, `export ${id} is still ${x.status}`, "job_wait_timeout");
+        await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 5000, left)));
+      }
+    },
+    /**
+     * The whole export as one NDJSON stream (GET /account/export): a manifest line, a `{table,row}`
+     * line per row and a closing `{done, counts, sha256}` line. `gzip` returns it compressed;
+     * `consent: "current"` leaves out rows of subjects without standing consent. Small accounts only:
+     * use `create` for large ones. The response is returned as it is; read `body`.
+     */
+    stream: async (
+      q: {
+        scope?: "config" | "data" | "all";
+        tables?: string[];
+        since?: string;
+        gzip?: boolean;
+        consent?: "all" | "current";
+      } = {},
+    ): Promise<Response> => {
+      const p = new URLSearchParams();
+      const all = {
+        orgId: this.#o.orgId,
+        scope: q.scope,
+        tables: q.tables?.join(","),
+        since: q.since,
+        consent: q.consent,
+        gzip: q.gzip ? "1" : undefined,
+      };
+      for (const [k, v] of Object.entries(all)) if (v) p.set(k, v);
+      const res = await (this.#o.fetch ?? fetch)(`${this.#o.baseUrl}/api/v1/account/export?${p}`, {
+        headers: { authorization: `Bearer ${this.#o.token}` },
+      });
+      if (!res.ok) throw new BivrothaError(res.status, `account export: HTTP ${res.status}`);
+      return res;
+    },
   };
 
   readonly vocabulary = {
