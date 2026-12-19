@@ -286,9 +286,24 @@ interface IngestCase {
         props: Record<string, unknown>;
         subject: Record<string, string>;
         purpose: string;
+        /** Send options: wait and timeoutMs (EV-19). */
+        options?: { wait?: "processed"; timeoutMs?: number };
       }
-    | { op: "batch" | "import"; events: IngestEvent[]; atomic?: boolean };
-  request: { path: string; query: string; subject: Record<string, string>; absent?: string[] };
+    | {
+        op: "batch" | "import";
+        events: IngestEvent[];
+        atomic?: boolean;
+        /** The batch call's defaults argument (EV-20). */
+        defaults?: Record<string, unknown>;
+      };
+  request: {
+    path: string;
+    query: string;
+    subject: Record<string, string>;
+    absent?: string[];
+    /** The `defaults` object of the body, compared exactly (EV-20). */
+    defaults?: Record<string, unknown>;
+  };
   response?: unknown;
   result?: Record<string, unknown>;
 }
@@ -315,9 +330,18 @@ describe("shared conformance suite: ingest", () => {
         flushAt: 1,
       });
       const call = c.call;
-      const opts = call.op === "track" ? {} : { atomic: call.atomic === true };
+      const opts =
+        call.op === "track"
+          ? {}
+          : { atomic: call.atomic === true, ...(call.defaults ? { defaults: call.defaults } : {}) };
       let result: unknown;
-      if (call.op === "track") {
+      if (call.op === "track" && call.options?.wait) {
+        result = await bv.track(call.event, call.props, call.subject, {
+          purpose: call.purpose as Purpose,
+          wait: "processed",
+          ...(call.options.timeoutMs ? { timeoutMs: call.options.timeoutMs } : {}),
+        });
+      } else if (call.op === "track") {
         result = await bv.track(call.event, call.props, call.subject, call.purpose as Purpose);
       } else if (call.op === "batch") {
         result = await bv.batch(call.events, opts);
@@ -334,6 +358,7 @@ describe("shared conformance suite: ingest", () => {
       const sent = (body.events as Record<string, unknown>[] | undefined)?.[0] ?? body;
       expect(sent.subject).toEqual(c.request.subject);
       for (const k of c.request.absent ?? []) expect(k in sent).toBe(false);
+      if (c.request.defaults) expect(body.defaults).toEqual(c.request.defaults);
       if (c.result) expect(result).toMatchObject(c.result);
     });
   }
