@@ -1,5 +1,14 @@
 # @bivrotha/node changelog
 
+## [Unreleased]
+
+### Added
+
+- Events: `events.list(opts)` (filters `status`, `subject`, `eventName`, `reason`, `source`, `from`,
+  `to`, `cursor`, `limit`; returns `nextCursor`), `events.iterate(opts)` (async generator over every
+  page) and `events.fates(ids)` (`POST /v1/events/fates`, chunks of 1000). `EventFate` gains
+  `source`, `lane`, `purposes`, `warnings`, `late`, `processedAt`, `storedAt`, `duplicateOf`.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added

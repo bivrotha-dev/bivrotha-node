@@ -527,17 +527,69 @@ export interface AliasResult {
   eventsMoved: number;
 }
 
-/** One event's fate, as GET /v1/events/{id} and GET /v1/events return it. */
+/** One event's fate, as GET /v1/events/{id}, GET /v1/events and POST /v1/events/fates return it. */
 export interface EventFate {
   id: string;
   status: string;
+  /** bot:/policy:/schema: when quarantined; consent:<code>, duplicate or not_stored when processed; engine_failed when failed. */
   reason?: string;
   detail?: string[];
   propertyId?: string;
   eventName?: string;
+  /** Name of the source write key that sent the event. */
+  source?: string;
+  subject?: { anonymousId?: string; accountId?: string };
+  /** Only GET /v1/events/{id} resolves it. */
+  profileId?: string;
+  purposes?: { claimed?: string[]; kept?: string[]; dropped?: string[]; reason?: string };
+  warnings?: { path: string; rule: string; message?: string }[];
+  lane?: "live" | "backfill" | "test";
+  late?: boolean;
   receivedAt?: string;
   occurredAt?: string;
+  processedAt?: string;
+  storedAt?: string;
+  duplicateOf?: string;
   [k: string]: unknown;
+}
+
+/** Filters and paging of GET /v1/events (events.list, events.iterate). */
+export interface EventListOptions {
+  status?: "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous";
+  subject?: string;
+  eventName?: string;
+  /** Prefix of the fate's reason, for example `schema:` or `policy:unknown_event`. */
+  reason?: string;
+  /** A source write key name; `-` means events sent without one. */
+  source?: string;
+  /** receivedAt range: from inclusive, to exclusive; a Date or an RFC 3339 string. */
+  from?: Date | string;
+  to?: Date | string;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string;
+  limit?: number;
+}
+
+/** What POST /v1/events/fates answers. */
+export interface EventFates {
+  events: EventFate[];
+  /** The ids with no event, as you sent them. */
+  unknown: string[];
+  /** Stored id to the id you sent, for ids that were mapped to a v7. */
+  clientIds: Record<string, string>;
+  requestId?: string;
+}
+
+/** The query string of GET /v1/events. */
+function eventListQuery(o: EventListOptions): URLSearchParams {
+  const q = new URLSearchParams();
+  const time = (v: Date | string) => (v instanceof Date ? v.toISOString() : v);
+  for (const k of ["status", "subject", "eventName", "reason", "source", "cursor"] as const)
+    if (o[k]) q.set(k, o[k]);
+  if (o.from) q.set("from", time(o.from));
+  if (o.to) q.set("to", time(o.to));
+  if (o.limit) q.set("limit", String(o.limit));
+  return q;
 }
 
 /** Result of importEvents; skipped = events whose purpose is not in this client's consent. */
@@ -1223,33 +1275,44 @@ export class Bivrotha<E extends EventMap = EventMap> {
     get: (eventId: string): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
       this.#c.send("GET", ROUTES.eventFate.replace("{id}", encodeURIComponent(eventId))),
     /**
-     * Newest events of the property in any lane, by status and subject (P0-3): for checking that
-     * events arrive when you no longer have their ids.
+     * Events of the property in any lane, newest first (P0-3, EV-31): for checking that events arrive
+     * when you no longer have their ids. Filter by status, subject, eventName, reason prefix, source
+     * and time; pass `nextCursor` back as `cursor` for the next page.
      */
     list: (
-      opts: {
-        status?:
-          | "queued"
-          | "processed"
-          | "stored"
-          | "quarantined"
-          | "failed"
-          | "test"
-          | "anonymous";
-        subject?: string;
-        limit?: number;
-      } = {},
-    ): Promise<{
-      events: EventFate[];
-      requestId?: string;
-    }> => {
-      const q = new URLSearchParams();
-      if (opts.status) q.set("status", opts.status);
-      if (opts.subject) q.set("subject", opts.subject);
-      if (opts.limit) q.set("limit", String(opts.limit));
-      return this.#c.send("GET", `${ROUTES.events}?${q}`);
+      opts: EventListOptions = {},
+    ): Promise<{ events: EventFate[]; nextCursor: string | null; requestId?: string }> =>
+      this.#c.send("GET", `${ROUTES.events}?${eventListQuery(opts)}`),
+    /** Every event the filters match, newest first, following `nextCursor` page by page. */
+    iterate: (opts: Omit<EventListOptions, "cursor"> = {}): AsyncGenerator<EventFate> =>
+      this.#iterateEvents(opts),
+    /**
+     * The fates of many ids in one call (EV-34): up to 1000 ids per call, one rate-limit unit. Longer
+     * lists are sent in chunks of 1000 and the answers joined.
+     */
+    fates: async (ids: string[]): Promise<EventFates> => {
+      const out: EventFates = { events: [], unknown: [], clientIds: {} };
+      for (let i = 0; i < ids.length; i += 1000) {
+        const r = await this.#c.send<EventFates>("POST", ROUTES.eventFates, {
+          ids: ids.slice(i, i + 1000),
+        });
+        out.events.push(...r.events);
+        out.unknown.push(...r.unknown);
+        Object.assign(out.clientIds, r.clientIds);
+        if (r.requestId) out.requestId = r.requestId;
+      }
+      return out;
     },
   };
+
+  async *#iterateEvents(opts: Omit<EventListOptions, "cursor">): AsyncGenerator<EventFate> {
+    let cursor: string | undefined;
+    do {
+      const page = await this.events.list({ ...opts, ...(cursor ? { cursor } : {}) });
+      yield* page.events;
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+  }
 
   /**
    * Mints a visitor token for one anonymous id (PRO-6). Hand it to the page (the browser SDK's
