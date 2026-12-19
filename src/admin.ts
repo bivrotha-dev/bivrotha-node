@@ -252,6 +252,56 @@ export interface PropertyReadiness {
   checkedAt: string;
   steps: ReadinessStep[];
 }
+/** The first-response target of one severity on one plan; null is best effort (GET /support). */
+export interface SupportTarget {
+  minutes: number;
+  clock: "business" | "24x7";
+  label: string;
+}
+/** What a plan is promised: channel, hours and the first-response target per severity. */
+export interface PlanSupport {
+  channel: "email" | "named_contact";
+  hours: "business" | "24x7";
+  /** An S1 also pages the operator out of hours. */
+  emergency: boolean;
+  firstResponse: Record<"S1" | "S2" | "S3" | "S4", SupportTarget | null>;
+}
+/** GET /support: public; with an org it adds the plan, its targets and the Enterprise contact. */
+export interface SupportInfo {
+  email: string;
+  hours: string;
+  timezone: string;
+  severities: { id: "S1" | "S2" | "S3" | "S4"; name: string; definition: string }[];
+  plans: Record<string, PlanSupport>;
+  plan?: string;
+  targets?: PlanSupport;
+  namedContact?: { name: string; email: string } | null;
+  sharedChannelUrl?: string | null;
+}
+export interface SupportTicketSummary {
+  /** `SUP-<n>` */
+  id: string;
+  subject: string;
+  severity: "S1" | "S2" | "S3" | "S4";
+  status: "open" | "answered" | "closed";
+  createdAt: string;
+  /** null on a plan with best-effort support. */
+  firstResponseDue: string | null;
+}
+export interface SupportTicket extends SupportTicketSummary {
+  description: string;
+  contactEmail: string;
+  attached: { orgId: string; plan: string; requestIds: string[]; recentErrors: number };
+}
+export interface SupportReport {
+  subject: string;
+  description: string;
+  severity: "S1" | "S2" | "S3" | "S4";
+  /** x-request-id values of failed calls (up to 20); their log rows are attached. */
+  requestIds?: string[];
+  /** Default: the org's first technical contact, else the caller. */
+  contactEmail?: string;
+}
 export interface ApiKey {
   id: string;
   propertyId?: string | null;
@@ -2411,6 +2461,21 @@ export class Admin {
       this.request<LimitIncreaseRequest[]>("GET", "/limits/increase-requests", {
         query: { orgId: this.#org(orgId) },
       }),
+  };
+
+  /** Support (OP-89): how to reach it, its targets, and tickets with the request context attached. */
+  readonly support = {
+    /** Email, hours, severities and every plan's targets; with an org also its plan and Enterprise contact. */
+    info: () => this.request<SupportInfo>("GET", "/support"),
+    /** Reports a problem; `emergency` is true when an S1 paged the operator out of hours. */
+    report: (b: SupportReport) =>
+      this.request<SupportTicket & { emergency: boolean }>("POST", "/support/tickets", {
+        body: b,
+      }),
+    list: (q: { limit?: number } = {}) =>
+      this.request<SupportTicketSummary[]>("GET", "/support/tickets", { query: q }),
+    /** 404 `not_found` for an unknown id and for another org's ticket. */
+    get: (id: string) => this.request<SupportTicket>("GET", `/support/tickets/${enc(id)}`),
   };
 
   /** Public status (OPS-1, OP-67): the external prober's windows and each SLO's monthly attainment. */

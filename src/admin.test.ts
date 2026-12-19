@@ -397,3 +397,29 @@ it("batch_not_atomic is a BatchNotAtomicError that names the requests", async ()
   expect(e.routes).toEqual(routes);
   expect(e.code).toBe("batch_not_atomic");
 });
+
+it("reports a problem, lists tickets and reads one with its id escaped", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.support.info();
+  await a.support.report({
+    subject: "Lookups fail",
+    description: "503 since 14:05",
+    severity: "S2",
+    requestIds: ["req_1"],
+  });
+  await a.support.list({ limit: 5 });
+  await a.support.get("SUP-12");
+  expect(f.mock.calls.map(([u, i]) => `${i?.method} ${String(u)}`)).toEqual([
+    "GET https://app/api/v1/support?orgId=o1",
+    "POST https://app/api/v1/support/tickets?orgId=o1",
+    "GET https://app/api/v1/support/tickets?orgId=o1&limit=5",
+    "GET https://app/api/v1/support/tickets/SUP-12?orgId=o1",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({
+    subject: "Lookups fail",
+    description: "503 since 14:05",
+    severity: "S2",
+    requestIds: ["req_1"],
+  });
+});
