@@ -135,3 +135,11 @@ it("reads and lifts a tombstone by subject, sending the reason as the body", asy
   expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({ reason: "signed up again" });
   expect(lifted.active).toBe(false);
 });
+
+it("deprecations.list asks GET /deprecations for the window (DX-54)", async () => {
+  const body = { windowDays: 7, items: [], sdkVersions: [], clean: true };
+  const f = vi.fn<typeof fetch>(async () => ok(body));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
+  expect(await a.deprecations.list({ days: 7 })).toEqual(body);
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/deprecations?orgId=o1&days=7");
+});

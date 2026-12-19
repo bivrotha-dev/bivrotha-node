@@ -1,4 +1,5 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
+import { warnDeprecated } from "./deprecation.js";
 import { envDefault } from "./env.js";
 import {
   BivrothaError,
@@ -235,7 +236,7 @@ export interface ClientOptions {
   maxQueueSize?: number;
   /** Retries for 408/429/5xx/network errors with full jitter, honouring Retry-After. */
   retry?: { maxRetries?: number; baseMs?: number; maxMs?: number };
-  /** @deprecated use retry.maxRetries */
+  /** @deprecated BV-DEP-0006: use retry.maxRetries */
   maxRetries?: number;
   /**
    * An undici dispatcher passed to fetch: keep-alive (`new Agent({ keepAliveTimeout })`) or a proxy
@@ -331,6 +332,8 @@ class Core {
 
   constructor(readonly o: ClientOptions) {
     this.baseUrl = (o.baseUrl ?? REGION_ENDPOINTS[o.region ?? "us"]).replace(/\/+$/, "");
+    if (o.maxRetries !== undefined)
+      warnDeprecated("BV-DEP-0006", "maxRetries", "0.4.0", "0.6.0", "retry.maxRetries", o.logger);
     this.retry = {
       maxRetries: o.retry?.maxRetries ?? o.maxRetries ?? 3,
       baseMs: o.retry?.baseMs ?? 100,
