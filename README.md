@@ -318,7 +318,13 @@ Catalog writes also work from the edge client with its server key:
 `await bv.catalog.upsert(items, { catalog: "shop" })` (PUT `/api/v1/catalogs/items` on
 `managementUrl`, default `https://app.bivrotha.com`, in chunks of 1000). With
 `{ mode: "replace" }` the items not sent are deleted; more than 1000 items go through a replace
-session (begin, chunks, commit), so nothing is deleted until every chunk is in.
+session (begin, chunks, commit), so nothing is deleted until every chunk is in. An upsert replaces
+each item (omitted fields are cleared); `bv.catalog.patch([{ id, price: 80, brand: null }], { catalog })`
+changes only the fields sent (`null` clears, unknown ids come back in `notFound`, chunks of 1000).
+Items may carry `updatedAt` or `version`: an older write is skipped and returned in `skipped`
+(PUT and PATCH answers). A file at an https url loads in the background:
+`const { id } = await bv.catalog.import({ url, catalog: "shop", mode: "replace" })`, then
+`await bv.catalog.waitForImport(id)` (progress and rejected-line counts in `.progress`).
 
 Base URL `https://app.bivrotha.com`, paths under `/api/v1`, bearer token from `net login` or a CI token.
 
