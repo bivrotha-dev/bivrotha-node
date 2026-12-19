@@ -80,6 +80,10 @@ export class BivrothaError extends Error {
       retryAfter?: unknown;
       requiredPlan?: unknown;
       feature?: unknown;
+      resource?: unknown;
+      used?: unknown;
+      plan?: unknown;
+      upgradeUrl?: unknown;
       scope?: unknown;
       limit?: unknown;
       burst?: unknown;
@@ -106,6 +110,16 @@ export class BivrothaError extends Error {
     ] as const;
     if (code === "plan_upgrade_required") {
       return new PlanUpgradeRequiredError(...args, str(j.requiredPlan), str(j.feature));
+    }
+    if (code === "plan_limit_reached") {
+      const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+      return new PlanLimitReachedError(...args, {
+        resource: str(j.resource),
+        limit: n(j.limit),
+        used: n(j.used),
+        plan: str(j.plan),
+        upgradeUrl: str(j.upgradeUrl),
+      });
     }
     if (res.status === 400 && fields.some((f) => f.rule === "invalid_cursor")) {
       const [s, m, , ...rest] = args;
@@ -142,6 +156,44 @@ export class PlanUpgradeRequiredError extends BivrothaError {
     readonly feature?: string,
   ) {
     super(status, message, code, fields, requestId, retryAfter, docs, retryable);
+  }
+}
+
+/**
+ * 402 plan_limit_reached: the org's plan allows `limit` of `resource` (a kind such as
+ * `properties_prod`, `properties_non_prod` or `custom_schemas`) and it already has `used`. Existing
+ * resources are untouched; only the create is refused. `upgradeUrl` is where to change plan.
+ */
+export class PlanLimitReachedError extends BivrothaError {
+  override readonly name: string = "PlanLimitReachedError";
+  readonly resource?: string;
+  readonly limit?: number;
+  readonly used?: number;
+  readonly plan?: string;
+  readonly upgradeUrl?: string;
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    retryable: boolean | undefined,
+    detail: {
+      resource?: string | undefined;
+      limit?: number | undefined;
+      used?: number | undefined;
+      plan?: string | undefined;
+      upgradeUrl?: string | undefined;
+    } = {},
+  ) {
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable);
+    if (detail.resource !== undefined) this.resource = detail.resource;
+    if (detail.limit !== undefined) this.limit = detail.limit;
+    if (detail.used !== undefined) this.used = detail.used;
+    if (detail.plan !== undefined) this.plan = detail.plan;
+    if (detail.upgradeUrl !== undefined) this.upgradeUrl = detail.upgradeUrl;
   }
 }
 

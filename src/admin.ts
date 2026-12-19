@@ -68,6 +68,45 @@ export interface PreferenceBatchResponse {
   ok: boolean;
 }
 
+/** GET /limits?orgId= (OP-59, OP-62): what an org is held to and what it uses. */
+export interface OrgLimits {
+  plan: string;
+  effective: {
+    plan: string;
+    edge: { propertyRps: number; orgRps: number };
+    mgmtPerMin: number;
+    /** The operator's override of the plan's rates, or null. */
+    override: {
+      propertyRps: number | null;
+      orgRps: number | null;
+      mgmtPerMin: number | null;
+      reason: string;
+      expiresAt: string | null;
+    } | null;
+  };
+  /** Every resource-count limit of the plan; a null limit is unlimited. */
+  resources: {
+    kind: string;
+    limit: number | null;
+    used: number;
+    perProperty?: { propertyId: string; used: number }[];
+  }[];
+  [k: string]: unknown;
+}
+
+/** A customer's request for a higher rate limit (POST /limits/increase-requests). */
+export interface LimitIncreaseRequest {
+  id: string;
+  orgId: string;
+  scope: "property" | "org" | "mgmt";
+  requested: number;
+  reason: string;
+  status: "open" | "approved" | "declined";
+  createdAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+}
+
 export type Environment = "dev" | "staging" | "prod";
 export type SharingMode = "private" | "network" | "collab";
 
@@ -1553,6 +1592,32 @@ export class Admin {
      */
     claimSla: (period: string) =>
       this.request<SlaClaim>("POST", "/billing/sla/claims", { body: { period } }),
+  };
+
+  /**
+   * Limits of an org (OP-59, OP-62): the rate limits it is held to (its plan's, or an operator's
+   * override) and every resource-count limit of its plan with current use. A create past a limit throws
+   * `PlanLimitReachedError` (402 `plan_limit_reached`).
+   */
+  readonly limits = {
+    /** `effective` rate limits and `resources` with use; needs data.read. */
+    get: (orgId?: string) =>
+      this.request<OrgLimits>("GET", "/limits", { query: { orgId: this.#org(orgId) } }),
+    /** Asks an operator for a higher rate limit (needs org.manage); answers the open request. */
+    requestIncrease: (b: {
+      scope: "property" | "org" | "mgmt";
+      requested: number;
+      reason: string;
+      orgId?: string;
+    }) =>
+      this.request<LimitIncreaseRequest>("POST", "/limits/increase-requests", {
+        body: { ...b, orgId: this.#org(b.orgId) },
+      }),
+    /** The org's requests, newest first. */
+    increaseRequests: (orgId?: string) =>
+      this.request<LimitIncreaseRequest[]>("GET", "/limits/increase-requests", {
+        query: { orgId: this.#org(orgId) },
+      }),
   };
 
   /** Public status (OPS-1, OP-67): the external prober's windows and each SLO's monthly attainment. */

@@ -10,6 +10,7 @@ import {
   Bivrotha,
   BivrothaError,
   InvalidCursorError,
+  PlanLimitReachedError,
   PlanUpgradeRequiredError,
   type Purpose,
   ServerOnlyError,
@@ -171,7 +172,16 @@ interface MgmtCase {
     response: unknown;
   }[];
   result?: unknown;
-  error?: { status: number; code: string; requiredPlan?: string; feature?: string };
+  error?: {
+    status: number;
+    code: string;
+    requiredPlan?: string;
+    feature?: string;
+    resource?: string;
+    limit?: number;
+    used?: number;
+    plan?: string;
+  };
 }
 
 const collect = async <T>(g: AsyncIterable<T>) => {
@@ -272,6 +282,14 @@ describe("shared conformance suite: management", () => {
               orgId: String(a.orgId),
               ...(a.sourceKey ? { sourceKey: String(a.sourceKey) } : {}),
             });
+          case "limits.get":
+            return admin.limits.get(String(a.orgId));
+          case "limits.requestIncrease":
+            return admin.limits.requestIncrease(a as never);
+          case "limits.increaseRequests":
+            return admin.limits.increaseRequests(String(a.orgId));
+          case "properties.create":
+            return admin.properties.create(a as never);
           default:
             throw new Error(`unknown op ${op}`);
         }
@@ -285,6 +303,7 @@ describe("shared conformance suite: management", () => {
         const e = (out as { e: unknown }).e;
         const cls = {
           plan_upgrade_required: PlanUpgradeRequiredError,
+          plan_limit_reached: PlanLimitReachedError,
           invalid_cursor: InvalidCursorError,
           server_only: ServerOnlyError,
         }[c.error.code];

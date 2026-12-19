@@ -4,6 +4,7 @@
 
 ### Added
 
+- Limits (OP-59, OP-62): `Admin.limits.get(orgId)` (the rate limits the org is held to, its plan's or an operator's override, and every resource-count limit with current use), `Admin.limits.requestIncrease` and `Admin.limits.increaseRequests`; a create past a plan's limit throws `PlanLimitReachedError` (`402 plan_limit_reached`: `resource`, `limit`, `used`, `plan`, `upgradeUrl`). New types `OrgLimits` and `LimitIncreaseRequest`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
