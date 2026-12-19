@@ -157,6 +157,129 @@ describe("LocalFlags", () => {
     lf?.close();
   });
 
+  it("serves a necessary flag without consent, but records no exposure without analytics (AJ-67)", async () => {
+    const nec: Flag = { ...flag, key: "release", purpose: "necessary" };
+    const mk = (consented: (p: string) => boolean) => {
+      const t = {
+        ...transport(vi.fn<typeof fetch>().mockImplementation(async () => json(doc([nec, flag])))),
+        consented,
+      };
+      return { t, lf: new LocalFlags(t, { mode: "manual" }) };
+    };
+    const none = mk(() => false);
+    await none.lf.ready();
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++)
+      seen.add(none.lf.variant("release", { anonymousId: `a${i}`, consent: [] }));
+    expect([...seen].sort()).toEqual(["b", "control"]);
+    expect(none.t.exposure).not.toHaveBeenCalled();
+    // a personalization flag stays closed
+    expect(none.lf.variant("checkout", { anonymousId: "a1" })).toBe("control");
+    // with analytics (but still no personalization) the exposure is recorded
+    const analytics = mk((p) => p === "analytics");
+    await analytics.lf.ready();
+    for (let i = 0; i < 40; i++) analytics.lf.variant("release", { anonymousId: `a${i}` });
+    expect(analytics.t.exposure.mock.calls.length).toBeGreaterThan(10);
+    // an explicit bucketId decides the bucket, whatever the ids are
+    const v = analytics.lf.variant("release", { anonymousId: "x", bucketId: "same" });
+    expect(analytics.lf.variant("release", { accountId: "y", bucketId: "same" })).toBe(v);
+  });
+
+  it("keeps a first_seen_id variant across signup and learns the first id from the lookup (AJ-68)", async () => {
+    const fsi: Flag = { ...flag, key: "fsi", bucket_by: "first_seen_id" };
+    const f = vi.fn<typeof fetch>().mockImplementation(async (u) => {
+      if (String(u).includes("subject="))
+        return json({
+          ...doc([fsi]),
+          bucketId: "anon-1",
+          segments: [],
+          traits: {},
+          preferences: {},
+        });
+      return json(doc([fsi]));
+    });
+    const lf = new LocalFlags(transport(f), { mode: "manual" });
+    await lf.ready();
+    const before = lf.variant("fsi", { anonymousId: "anon-1", firstSeenId: "anon-1" });
+    const after = lf.variant("fsi", { accountId: "acct-9", firstSeenId: "anon-1" });
+    expect(after).toBe(before);
+    const user = await lf.resolve({ accountId: "acct-9" });
+    expect(user.firstSeenId).toBe("anon-1");
+    expect(lf.variant("fsi", user)).toBe(before);
+  });
+
+  it("looks a person up once per ttl, merges what the caller passed and bounds the cache (AJ-69)", async () => {
+    const vip: Flag = {
+      ...flag,
+      key: "vip_banner",
+      rollout_pct: 0,
+      rules: [
+        { conditions: [{ attr: "audience", op: "in", value: ["seg-1"] }], variant: "b" },
+        { conditions: [{ attr: "preference.tier", op: "eq", value: "gold" }], variant: "b" },
+      ],
+    };
+    const f = vi.fn<typeof fetch>().mockImplementation(async (u) => {
+      const who = new URL(String(u)).searchParams.get("subject");
+      return json({
+        ...doc([vip]),
+        subject: who,
+        segments: who === "u_1" ? ["seg-1"] : [],
+        traits: { plan: "pro" },
+        preferences: { tier: "gold" },
+      });
+    });
+    const now = vi.spyOn(Date, "now");
+    let t = 1_000_000;
+    now.mockImplementation(() => t);
+    const lf = new LocalFlags(transport(f), {
+      mode: "manual",
+      lookup: { ttlMs: 60_000, maxEntries: 2 },
+    });
+    await lf.ready();
+    expect(lf.variant("vip_banner", { accountId: "u_1" })).toBe("control"); // not looked up yet
+    const u = await lf.resolve({ accountId: "u_1", traits: { plan: "team" } });
+    expect(u).toMatchObject({ segments: ["seg-1"], traits: { plan: "team" } }); // the caller wins
+    expect(lf.variant("vip_banner", u)).toBe("b");
+    const calls = () => f.mock.calls.filter(([x]) => String(x).includes("subject=")).length;
+    expect(calls()).toBe(1);
+    expect(f.mock.calls[1]?.[0]).toBe("https://e/v1/flags?subject=u_1");
+    await lf.resolve({ accountId: "u_1" });
+    t += 59_000;
+    await lf.resolve({ accountId: "u_1" });
+    expect(calls()).toBe(1); // within the ttl: no request
+    t += 2_000;
+    await lf.resolve({ accountId: "u_1" });
+    expect(calls()).toBe(2); // expired
+    // at most maxEntries people are kept: u_1 is dropped once two newer ones arrived
+    await lf.resolve({ accountId: "u_2" });
+    await lf.resolve({ accountId: "u_3" });
+    expect(calls()).toBe(4);
+    await lf.resolve({ accountId: "u_1" });
+    expect(calls()).toBe(5);
+    await lf.resolve({ accountId: "u_3" });
+    expect(calls()).toBe(5);
+    // without the personalization purpose, or without an id, nothing is asked
+    const none = new LocalFlags(transport(f, false), { mode: "manual" });
+    await none.ready();
+    expect(await none.resolve({ accountId: "u_9" })).toEqual({ accountId: "u_9" });
+    expect(await lf.resolve({})).toEqual({});
+    expect(calls()).toBe(5);
+    now.mockRestore();
+  });
+
+  it("returns the user unchanged and reports when the lookup fails (AJ-69)", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(doc([flag])))
+      .mockResolvedValueOnce(new Response("no", { status: 503 }));
+    const onError = vi.fn();
+    const lf = new LocalFlags(transport(f), { mode: "manual", onError });
+    await lf.ready();
+    const user = { accountId: "u_1" };
+    expect(await lf.resolve(user)).toBe(user);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
   it("splits roughly by weight", () => {
     let n = 0;
     for (let i = 0; i < 2000; i++) if (evaluate(flag, `u${i}`, true).variant === "b") n++;
@@ -204,6 +327,27 @@ describe("FlagStore", () => {
   });
 });
 
+describe("client flags: purpose and bucket id", () => {
+  it("serves necessary flags without the personalization purpose and nothing else", async () => {
+    const t = createTestClient({ flags: { pollMs: 0 } });
+    t.edge.flags = [
+      { ...flag, key: "release", purpose: "necessary", variants: [{ key: "new", weight: 1 }] },
+      { ...flag, variants: [{ key: "new", weight: 1 }] },
+    ];
+    const bare = t.client.withConsent(["analytics"]);
+    expect(await bare.flag("release", undefined, { bucketId: "id1" })).toBe("new");
+    expect(await bare.flag("checkout", "u1")).toBe("control");
+    expect(await bare.flags("u1")).toEqual({ release: "new" });
+    const d = await bare.flagDecision("release", undefined);
+    expect(d).toMatchObject({ variant: "control", reason: "default" }); // no id: a split needs one
+    expect(await t.tracked("$exposure")).toHaveLength(2); // id1 and u1
+    // without analytics either: served, but no exposure
+    expect(await t.client.withConsent([]).flag("release", "u2")).toBe("new");
+    expect(await t.tracked("$exposure")).toHaveLength(2);
+    await t.client.shutdown();
+  });
+});
+
 describe("client flags", () => {
   it("evaluates locally, fails closed without personalization, logs one exposure", async () => {
     const t = createTestClient({ flags: { pollMs: 0 } });
@@ -230,6 +374,12 @@ describe("shared v2 vectors (sdk/flags-v2-vectors.json)", () => {
   });
   it.each(v.cases)("$name", (c) => {
     const f = v.flags.find((x) => x.key === c.flag) as Flag;
+    expect(evaluateWith(f, c.ctx)).toEqual(c.expect);
+  });
+  // v3: purpose, bucket_by with bucket_id, preference.<key>
+  const v3 = (vectors as unknown as { v3: { flags: Flag[]; cases: typeof v.cases } }).v3;
+  it.each(v3.cases)("v3: $name", (c) => {
+    const f = v3.flags.find((x) => x.key === c.flag) as Flag;
     expect(evaluateWith(f, c.ctx)).toEqual(c.expect);
   });
 });
