@@ -163,3 +163,45 @@ describe("effects and detection (MK-70, MK-71)", () => {
     expect(body(f).events[0].effects).toBe("profile_only");
   });
 });
+
+describe("actor (F-P10)", () => {
+  const make = (extra: object = {}) => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      consent: ["analytics"],
+      flushAt: 1,
+      fetch: f,
+      ...extra,
+    });
+    return { c, f };
+  };
+
+  it("an event carries no actor unless one is set", async () => {
+    const { c, f } = make();
+    await c.identify({ accountId: "u1" });
+    expect(body(f).actor).toBeUndefined();
+  });
+
+  it("the client's actor is the default and a call's actor replaces it", async () => {
+    const { c, f } = make({ actor: { kind: "automation", id: "rule_1" } });
+    await c.identify({ accountId: "u1" });
+    expect(body(f, 0).actor).toEqual({ kind: "automation", id: "rule_1" });
+    await c.group(
+      "g1",
+      {},
+      { accountId: "u1" },
+      { actor: { kind: "agent", id: "agt_1", onBehalfOf: "u1" } },
+    );
+    expect(body(f, 1).actor).toEqual({ kind: "agent", id: "agt_1", onBehalfOf: "u1" });
+  });
+
+  it("an imported event takes its own actor", async () => {
+    const { c, f } = make();
+    await c.importEvents([
+      { event: "purchase", occurredAt: "2026-01-01T00:00:00Z", actor: { kind: "system" } },
+    ]);
+    expect(body(f).events[0].actor).toEqual({ kind: "system" });
+  });
+});

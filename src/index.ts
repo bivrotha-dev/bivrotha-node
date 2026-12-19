@@ -181,7 +181,23 @@ export interface Detection {
   lagSeconds?: number;
 }
 
+/** Who caused an event. An event with no actor is by a person. */
+export type ActorKind = "person" | "staff" | "system" | "automation" | "agent";
+export interface Actor {
+  kind: ActorKind;
+  /** The actor's own id (a staff member, an agent, a rule); at most 128 bytes. */
+  id?: string;
+  /** The account or profile the actor acted for. */
+  onBehalfOf?: string;
+}
+
 export interface SendOptions {
+  /**
+   * Who caused the event, in place of the client's `actor` option. Events by staff, system,
+   * automation or agent actors do not count as the subject's own activity (last seen, sessions,
+   * frequency, lifecycle).
+   */
+  actor?: Actor;
   /**
    * The purpose the event is collected for; default analytics. "inherit" sends the event with no
    * purposes: the edge gives it the subject's stored consent purposes, else the region's default
@@ -299,6 +315,8 @@ export interface Envelope {
   groupId?: string;
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
+  /** Who caused the event; absent means a person. */
+  actor?: Actor;
   /** W3C trace context of the request the event happened in; kept beside the receipt, not in the event. */
   traceparent?: string;
 }
@@ -353,6 +371,11 @@ export interface ClientOptions {
   managementUrl?: string;
   /** Granted purposes. Fail-closed: unset means nothing is sent. Per visitor, use withConsent. */
   consent?: readonly Purpose[];
+  /**
+   * Who causes the events of this client when it runs as staff, a system, a rule or an agent;
+   * leave it unset for events by the people themselves. `SendOptions.actor` overrides it per call.
+   */
+  actor?: Actor;
   /** Per-attempt request timeout. Default 10s. */
   timeoutMs?: number;
   /** Events per batch; reaching it flushes at once. Default 20. 1 sends each event on its own. */
@@ -1073,6 +1096,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     };
     const at = o.occurredAt ?? new Date();
     const traceparent = pickTraceparent(o.traceparent, this.#s.traceparent);
+    const actor = o.actor ?? this.#c.o.actor;
     return {
       eventId: id,
       eventName: event,
@@ -1094,6 +1118,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       attributes: o.detection ? { ...props, detection: o.detection } : props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },
       ...(traceparent ? { traceparent } : {}),
+      ...(actor ? { actor } : {}),
     };
   }
 
@@ -1461,6 +1486,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       /** This event's own effects; wins over opts.effects. */
       effects?: Effects;
       detection?: Detection;
+      /** Who caused the event; default the client's `actor`, else a person. */
+      actor?: Actor;
     }[],
     opts: BatchOptions = {},
   ): Promise<ImportResult> {
@@ -1489,6 +1516,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
               ...(e.purpose ? { purpose: e.purpose } : {}),
               ...(e.effects ? { effects: e.effects } : {}),
               ...(e.detection ? { detection: e.detection } : {}),
+              ...(e.actor ? { actor: e.actor } : {}),
               occurredAt: new Date(e.occurredAt),
             }),
           ),

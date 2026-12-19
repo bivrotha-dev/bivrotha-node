@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Admin } from "./admin.js";
 import {
+  type Actor,
   Bivrotha,
   BivrothaError,
   InvalidCursorError,
@@ -378,6 +379,7 @@ interface IngestCase {
         purpose: string;
         /** Further send options (e.g. groupId), merged with the purpose. */
         options?: Record<string, unknown>;
+        actor?: Actor;
       }
     | {
         op: "batch" | "import";
@@ -392,6 +394,7 @@ interface IngestCase {
     absent?: string[];
     /** The top-level groupId of the event sent. */
     groupId?: string;
+    actor?: Actor;
   };
   response?: unknown;
   result?: Record<string, unknown>;
@@ -429,7 +432,13 @@ describe("shared conformance suite: ingest", () => {
           call.event,
           call.props,
           call.subject,
-          call.options ? { purpose: call.purpose as Purpose, ...call.options } : (call.purpose as Purpose),
+          call.options || call.actor
+            ? {
+                purpose: call.purpose as Purpose,
+                ...(call.options ?? {}),
+                ...(call.actor ? { actor: call.actor } : {}),
+              }
+            : (call.purpose as Purpose),
         );
       } else if (call.op === "batch") {
         result = await bv.batch(call.events, opts);
@@ -446,6 +455,7 @@ describe("shared conformance suite: ingest", () => {
       const sent = (body.events as Record<string, unknown>[] | undefined)?.[0] ?? body;
       expect(sent.subject).toEqual(c.request.subject);
       if (c.request.groupId !== undefined) expect(sent.groupId).toBe(c.request.groupId);
+      if (c.request.actor) expect(sent.actor).toEqual(c.request.actor);
       for (const k of c.request.absent ?? []) expect(k in sent).toBe(false);
       if (c.result) expect(result).toMatchObject(c.result);
     });
