@@ -182,6 +182,21 @@ it("reads the SLA month, claims its credit and reads the prober's windows", asyn
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ period: "2027-01" });
 });
 
+it("reads and sets the profile change thresholds", async () => {
+  const f = vi.fn<typeof fetch>(async () =>
+    ok({ interestThreshold: 0.5, scoreDelta: 0.05, updatedAt: "2026-12-19T10:00:00.000Z" }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.profileChangeSettings.get();
+  const set = await a.profileChangeSettings.set({ scoreDelta: 0.05 });
+  expect(f.mock.calls.map(([u, i]) => `${i?.method} ${String(u)}`)).toEqual([
+    "GET https://app/api/v1/profiles/change-settings?orgId=o1",
+    "PUT https://app/api/v1/profiles/change-settings?orgId=o1",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({ scoreDelta: 0.05 });
+  expect(set.scoreDelta).toBe(0.05);
+});
+
 it("reads and lifts a tombstone by subject, sending the reason as the body", async () => {
   const f = vi.fn<typeof fetch>(async () =>
     ok({ subject: "u 1", tombstoned: true, active: false }),

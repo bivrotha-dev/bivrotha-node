@@ -437,6 +437,13 @@ export interface CatalogItem {
   taxonomy: Record<string, number>;
 }
 
+/** The org-wide thresholds of the profile change feed; `updatedAt` is null while the defaults apply. */
+export interface ProfileChangeSettings {
+  interestThreshold: number;
+  scoreDelta: number;
+  updatedAt: string | null;
+}
+
 /** A subject's deletion marker (GET /consent/tombstones). */
 export interface Tombstone {
   subject: string;
@@ -2334,6 +2341,17 @@ export class Admin {
       body: { reason: o.reason },
     });
   }
+
+  /**
+   * The org's profile change thresholds (IN-47): an interest crosses upwards at `interestThreshold`
+   * (default 0.5) and a score move of `scoreDelta` (default 0.1) is recorded. `set` changes the
+   * fields given and keeps the others. A destination's own `crosses` line is recorded on top.
+   */
+  readonly profileChangeSettings = {
+    get: () => this.request<ProfileChangeSettings>("GET", "/profiles/change-settings"),
+    set: (body: { interestThreshold?: number; scoreDelta?: number }) =>
+      this.request<ProfileChangeSettings>("PUT", "/profiles/change-settings", { body }),
+  };
 
   /**
    * The sensitive-term list the event scanner uses: terms with the languages they apply to and
