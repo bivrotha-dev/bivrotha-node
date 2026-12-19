@@ -274,6 +274,8 @@ describe("shared conformance suite: management", () => {
               orgId: String(a.orgId),
               ...(a.sourceKey ? { sourceKey: String(a.sourceKey) } : {}),
             });
+          case "readiness.get":
+            return admin.properties.readiness(String(a.id));
           default:
             throw new Error(`unknown op ${op}`);
         }
