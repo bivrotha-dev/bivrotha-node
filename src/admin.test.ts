@@ -168,3 +168,11 @@ it("dryRun: true asks for the would-be result and types it", async () => {
   await a.request("GET", "/flags/f");
   expect(String(f.mock.calls[1]?.[0])).not.toContain("dryRun");
 });
+
+it("deprecations.list asks GET /deprecations for the window (DX-54)", async () => {
+  const body = { windowDays: 7, items: [], sdkVersions: [], clean: true };
+  const f = vi.fn<typeof fetch>(async () => ok(body));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
+  expect(await a.deprecations.list({ days: 7 })).toEqual(body);
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/deprecations?orgId=o1&days=7");
+});

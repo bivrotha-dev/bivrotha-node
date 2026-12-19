@@ -166,6 +166,35 @@ export interface Job {
   finishedAt: string | null;
 }
 
+/** What the org still uses that is deprecated (GET /deprecations, DX-54). */
+export interface DeprecationReport {
+  windowDays: number;
+  /** Soonest sunset first. */
+  items: {
+    kind: "route" | "parameter" | "field" | "event_name" | "sdk_symbol";
+    key: string;
+    count: number;
+    lastSeenAt: string;
+    lastActor: string | null;
+    successor: string;
+    /** YYYY-MM-DD */
+    since: string;
+    /** YYYY-MM-DD */
+    sunset: string;
+    daysLeft: number;
+    docs: string;
+  }[];
+  sdkVersions: {
+    sdk: string;
+    version: string;
+    events: number;
+    lastSeenAt: string;
+    status: "ok" | "update_recommended" | "below_min_supported" | "disabled";
+  }[];
+  /** Nothing deprecated was used and no SDK version is below its minimum. */
+  clean: boolean;
+}
+
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
@@ -292,7 +321,7 @@ export class Admin {
       this.request<{
         publicKey: string;
         previousKey?: { publicKey: string; validUntil: string } | null;
-        /** @deprecated use previousKey.validUntil */
+        /** @deprecated BV-DEP-0007: use previousKey.validUntil */
         previousKeyValidUntil?: string | null;
       }>("POST", `/properties/${encodeURIComponent(propertyId)}/public-key/rotate`, { query: o }),
     revoke: (id: string) => this.request<void>("DELETE", `/keys/${encodeURIComponent(id)}`),
@@ -359,6 +388,12 @@ export class Admin {
         await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 2000, left)));
       }
     },
+  };
+
+  /** The deprecated routes, parameters, fields and event names the org still uses (1 to 90 days, default 30). */
+  readonly deprecations = {
+    list: (q: { days?: number } = {}) =>
+      this.request<DeprecationReport>("GET", "/deprecations", { query: q }),
   };
 
   readonly vocabulary = {
