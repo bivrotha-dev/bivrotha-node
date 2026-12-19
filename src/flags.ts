@@ -44,7 +44,14 @@ export interface Flag {
   purpose?: "personalization" | "necessary";
   /** What the bucket is hashed on (AJ-68): `subject` (default), `first_seen_id` or `group:<kind>`. */
   bucket_by?: string;
+  /**
+   * The flags SDK level this flag needs (AJ-73), set by the edge when a rule uses a level 3
+   * operator or the flag buckets by group. An SDK below it serves the default; see `FLAGS_SDK_LEVEL`.
+   */
+  min_sdk?: number;
 }
+/** The flags SDK level of this evaluator: 3 = group bucketing, `semver_*`, `before` and `after`. */
+export const FLAGS_SDK_LEVEL = 3;
 export interface Decision {
   variant: string;
   value?: unknown;
@@ -76,6 +83,11 @@ export interface EvalContext {
   preferences?: Record<string, unknown> | undefined;
   /** The id a flag with `bucket_by` other than `subject` is hashed on (AJ-68); empty = `subject`. */
   bucket_id?: string | undefined;
+  /**
+   * The person's group id per group kind (AJ-70): what a `bucket_by: "group:<kind>"` flag is
+   * hashed on. A kind with no id has no bucket: the flag serves its default, no exposure.
+   */
+  groups?: Record<string, string> | undefined;
 }
 
 const MASK = (1n << 64n) - 1n;
@@ -92,6 +104,49 @@ export function bucket(salt: string, flag: string, subject: string): number {
 
 const variantValue = (f: Flag, key: string): unknown =>
   f.variants.find((v) => v.key === key)?.value ?? key;
+
+/**
+ * `3.10.0`, `v3.2`, `1.2.3-rc.1+b5`: up to three dot-separated integers after an optional `v`, any
+ * `-pre` or `+build` suffix ignored, missing parts 0. Anything else is not a version (null).
+ */
+export function parseSemver(s: unknown): [number, number, number] | null {
+  if (typeof s !== "string") return null;
+  const core = (s.replace(/^[vV]/, "").split(/[-+]/, 1)[0] ?? "").split(".");
+  if (core.length > 3 || !core.every((p) => /^\d+$/.test(p))) return null;
+  const n = core.map(Number);
+  if (!n.every(Number.isSafeInteger)) return null;
+  return [n[0] ?? 0, n[1] ?? 0, n[2] ?? 0];
+}
+
+function compareSemver(a: unknown, b: unknown): number | null {
+  const x = parseSemver(a);
+  const y = parseSemver(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] as number) < (y[i] as number) ? -1 : 1;
+  return 0;
+}
+
+const RELATIVE = /^([+-])(\d+)([smhdw])$/;
+const RFC3339 = /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/;
+const UNIT_MS = { s: 1e3, m: 6e4, h: 36e5, d: 864e5, w: 6048e5 } as const;
+
+/**
+ * A time as Unix ms: an RFC 3339 string or a number of ms. A condition's value may also be a
+ * relative offset (`-30d`, `+2h`), resolved against `now`: without `now` it matches nothing.
+ */
+function timeMs(v: unknown, now: number | undefined, relative: boolean): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const r = relative ? RELATIVE.exec(v) : null;
+  if (r) {
+    if (now === undefined) return null;
+    const ms = Number(r[2]) * UNIT_MS[r[3] as keyof typeof UNIT_MS];
+    return now + (r[1] === "-" ? -ms : ms);
+  }
+  if (!RFC3339.test(v)) return null;
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? null : t;
+}
 
 /** One targeting condition; a missing attribute only satisfies the negative operators. */
 export function matches(c: Condition, ctx: EvalContext): boolean {
@@ -123,6 +178,20 @@ export function matches(c: Condition, ctx: EvalContext): boolean {
   if (missing) return false;
   const o = cmp(actual);
   switch (c.op) {
+    case "semver_gte":
+    case "semver_lt":
+    case "semver_eq": {
+      const s = compareSemver(actual, c.value);
+      if (s === null) return false;
+      return c.op === "semver_gte" ? s >= 0 : c.op === "semver_lt" ? s < 0 : s === 0;
+    }
+    case "before":
+    case "after": {
+      const a = timeMs(actual, ctx.now, false);
+      const w = timeMs(c.value, ctx.now, true);
+      if (a === null || w === null) return false;
+      return c.op === "before" ? a < w : a > w;
+    }
     case "in":
     case "eq":
       return anyIn(actual);
@@ -142,6 +211,18 @@ export function matches(c: Condition, ctx: EvalContext): boolean {
   }
 }
 
+/**
+ * The hash input of a flag: the subject, the stable id of its `bucket_by` or, for `group:<kind>`,
+ * the person's group id of that kind: no fallback to the subject, so two people of one group share
+ * a variant and a person with no such group is not assigned (AJ-70).
+ */
+export function bucketIdOf(flag: Flag, ctx: EvalContext): string | undefined {
+  const by = flag.bucket_by ?? "subject";
+  if (by === "subject") return ctx.subject;
+  if (by.startsWith("group:")) return ctx.groups?.[by.slice(6)] || undefined;
+  return ctx.bucket_id || ctx.subject;
+}
+
 /** Pure local evaluation of ruleset v2; mirrors the engine so server and SDK agree. */
 export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
   const decide = (variant: string, exposure: boolean): Decision => ({
@@ -153,10 +234,9 @@ export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
   const total = flag.variants.reduce((s, v) => s + v.weight, 0);
   const necessary = flag.purpose === "necessary";
   if (!flag.enabled || total === 0) return def;
+  if ((flag.min_sdk ?? 0) > FLAGS_SDK_LEVEL) return def; // written for a newer evaluator
   if (!necessary && (!ctx.personalization || !ctx.subject)) return def;
-  // The hash input: the subject, or the stable id of the flag's bucket_by.
-  const hashId =
-    (flag.bucket_by ?? "subject") === "subject" ? ctx.subject : ctx.bucket_id || ctx.subject;
+  const hashId = bucketIdOf(flag, ctx);
   const envs = flag.environments ?? [];
   if (envs.length && !(ctx.environment && envs.includes(ctx.environment))) return def;
   if (ctx.now !== undefined) {
@@ -244,6 +324,13 @@ export interface FlagUser {
    * fills it.
    */
   firstSeenId?: string | undefined;
+  /**
+   * The person's group id per group kind, for flags with `bucket_by: "group:<kind>"` (AJ-70):
+   * `{ store: "s_9" }`. Everyone in one group gets the same variant; without an id of the flag's
+   * kind the default is served and no exposure is recorded. `flags.resolve(user)` fills the kinds
+   * some flag buckets by from the person's group memberships; what the caller passes wins.
+   */
+  groups?: Record<string, string> | undefined;
   /** This visitor's granted purposes; default: the client's. Flags need `personalization`. */
   consent?: string[] | undefined;
 }
@@ -272,7 +359,13 @@ export interface FlagsTransport {
   fetch: typeof fetch;
   sleep(ms: number): Promise<void>;
   consented(purpose: string, user: FlagUser): boolean;
-  exposure(flag: string, variant: string, user: FlagUser): Promise<unknown>;
+  /** `attributes` are extra `$exposure` attributes: `group_kind` and `group_id` for a group flag. */
+  exposure(
+    flag: string,
+    variant: string,
+    user: FlagUser,
+    attributes?: Record<string, string>,
+  ): Promise<unknown>;
 }
 
 const EXPOSURE_MEMORY = 50_000;
@@ -285,6 +378,7 @@ interface SubjectDoc {
   traits?: Record<string, unknown>;
   preferences?: Record<string, unknown>;
   bucketId?: string;
+  groups?: Record<string, string>;
 }
 
 export class LocalFlags {
@@ -297,6 +391,7 @@ export class LocalFlags {
   #abort = new AbortController();
   #timer: ReturnType<typeof setInterval> | undefined;
   #seen = new Map<string, true>();
+  #warned = new Set<string>();
   #lookups = new Map<string, { at: number; doc: SubjectDoc }>();
   #inflight = new Map<string, Promise<SubjectDoc | undefined>>();
   readonly #ready: Promise<void>;
@@ -386,17 +481,35 @@ export class LocalFlags {
       traits: user.traits,
       preferences: user.preferences,
       bucket_id: user.bucketId ?? user.firstSeenId,
+      groups: user.groups,
       environment: this.#o.environment ?? this.#env,
       now: Date.now(),
     });
+    if ((flag.min_sdk ?? 0) > FLAGS_SDK_LEVEL && !this.#warned.has(key)) {
+      this.#warned.add(key);
+      this.#o.onError?.(
+        new Error(
+          `flag "${key}" needs flags SDK level ${flag.min_sdk} and this SDK is level ${FLAGS_SDK_LEVEL}: serving its default variant; update the SDK`,
+        ),
+      );
+    }
     // the exposure is analytics data: it needs that purpose, whatever the flag's own
     if (
       d.exposure &&
       subject &&
       this.#o.exposures !== false &&
       this.#t.consented("analytics", user)
-    )
-      this.#expose(key, d.variant, subject, user);
+    ) {
+      const kind = flag.bucket_by?.startsWith("group:") ? flag.bucket_by.slice(6) : undefined;
+      const groupId = kind ? user.groups?.[kind] : undefined;
+      this.#expose(
+        key,
+        d.variant,
+        groupId ?? subject,
+        user,
+        kind && groupId ? { group_kind: kind, group_id: groupId } : undefined,
+      );
+    }
     return d;
   }
 
@@ -419,6 +532,7 @@ export class LocalFlags {
     merged.traits = { ...doc.traits, ...user.traits };
     merged.preferences = { ...doc.preferences, ...user.preferences };
     merged.firstSeenId ??= doc.bucketId;
+    if (doc.groups) merged.groups = { ...doc.groups, ...user.groups };
     return merged;
   }
 
@@ -458,14 +572,24 @@ export class LocalFlags {
     }
   }
 
-  #expose(key: string, variant: string, subject: string, user: FlagUser) {
-    const id = `${key}\u0000${variant}\u0000${subject}`;
+  /** `bucketId`: the id the decision was hashed on (the subject, or the group id of a group flag). */
+  #expose(
+    key: string,
+    variant: string,
+    bucketId: string,
+    user: FlagUser,
+    attributes?: Record<string, string>,
+  ) {
+    const id = `${key}\u0000${variant}\u0000${bucketId}`;
     if (this.#seen.has(id)) return;
     this.#seen.set(id, true);
     // Bounded memory: forget the oldest; at worst one duplicate exposure, which readouts dedupe.
     const oldest = this.#seen.keys().next().value;
     if (this.#seen.size > EXPOSURE_MEMORY && oldest !== undefined) this.#seen.delete(oldest);
-    this.#t.exposure(key, variant, user).catch((e) => this.#o.onError?.(e));
+    const sent = attributes
+      ? this.#t.exposure(key, variant, user, attributes)
+      : this.#t.exposure(key, variant, user);
+    sent.catch((e) => this.#o.onError?.(e));
   }
 
   variant(key: string, user: FlagUser, fallback = "control"): string {

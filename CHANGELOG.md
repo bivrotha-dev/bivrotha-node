@@ -4,6 +4,7 @@
 
 ### Added
 
+- Flags level 3: `FlagUser.groups` (`{ store: "s_9" }`) for `bucket_by: "group:<kind>"` (a person without a group of the kind gets the default and no exposure; the `$exposure` event carries `group_kind` and `group_id`; `flags.resolve` fills the groups from the profile), the operators `semver_gte`, `semver_lt`, `semver_eq`, `before` and `after`, and `min_sdk`: a flag above `FLAGS_SDK_LEVEL` (3) serves its default and is reported once through `onError`. `parseSemver` is exported.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
