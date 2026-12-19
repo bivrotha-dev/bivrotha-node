@@ -11,6 +11,10 @@
   `confirmEnvironment` (`x-confirm-environment`). New types `ConfigVersion`, `Reverted`,
   `RevertOptions`.
 - Rate limits: a `429 rate_limited` is a `RateLimitError` with `scope` (the bucket that refused), `limit`, `burst`, `retryAfterMs` and `rateLimit` (the `RateLimit-*` headers); the retry waits `retryAfterMs`. `bv.rateLimit` is `{ limit, remaining, resetSeconds, scope }` from the last answer. New exports `RateLimitError`, `RateLimitInfo`.
+- `excludeFrom` send option and `events.exclude(eventId, excludeFrom)` (MK-104): keep an event out of
+  popularity, co_purchase, reputation, lookalike_outcomes or predictions, at send time or later
+  (PATCH /v1/events/{id}). `EventFate.excludeFrom` reads it back. New types `ExcludeFrom`,
+  `EventExcluded`.
 - `Register`: a generated file (`bivrotha generate --live --format ts-augment
   --register=@bivrotha/node`, `bivrotha generate flags`) types `new Bivrotha()` with no type
   parameter: `track` event names and properties, `flag` keys and variants, `flagValue` keys and

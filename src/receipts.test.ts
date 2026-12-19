@@ -84,4 +84,37 @@ describe("event receipts (EV-31, EV-34)", () => {
     expect(r.unknown).toHaveLength(1498);
     expect(Object.keys(r.clientIds)).toHaveLength(2);
   });
+
+  it("track sends excludeFrom on the envelope and omits it when empty (MK-104)", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const c = mk(f);
+    await c.track(
+      "item_viewed",
+      {},
+      { accountId: "u" },
+      { excludeFrom: ["popularity", "reputation"] },
+    );
+    await c.track("item_viewed", {}, { accountId: "u" }, { excludeFrom: [] });
+    await c.flush();
+    const sent = f.mock.calls.flatMap((x) => {
+      const b = JSON.parse(String((x[1] as RequestInit).body));
+      return Array.isArray(b) ? b : (b.events ?? [b]);
+    });
+    expect(sent[0].excludeFrom).toEqual(["popularity", "reputation"]);
+    expect("excludeFrom" in sent[1]).toBe(false);
+  });
+
+  it("events.exclude PATCHes the id with the list (MK-104)", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () =>
+        json({ id: "e1", excludeFrom: ["popularity"], changed: true, requestId: "r" }),
+      );
+    const r = await mk(f).events.exclude("e1", ["popularity"]);
+    expect(r).toMatchObject({ id: "e1", excludeFrom: ["popularity"], changed: true });
+    expect(url(f, 0).pathname).toBe("/v1/events/e1");
+    const init = f.mock.calls[0]?.[1] as RequestInit;
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(String(init.body))).toEqual({ excludeFrom: ["popularity"] });
+  });
 });

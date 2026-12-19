@@ -588,3 +588,72 @@ describe("shared conformance suite: dry-run", () => {
     });
   }
 });
+
+interface ExcludeCase {
+  name: string;
+  call: {
+    op: "track" | "events.exclude";
+    event?: string;
+    subject?: Record<string, string>;
+    eventId?: string;
+    excludeFrom?: string[];
+  };
+  path?: string;
+  body?: Record<string, unknown>;
+  absent?: string[];
+  exchange?: {
+    request: { method: string; path: string; query: Record<string, string>; body?: unknown };
+    status: number;
+    response: unknown;
+  };
+  result?: unknown;
+}
+
+describe("shared conformance suite: exclude (MK-104)", () => {
+  for (const c of (whole as unknown as { exclude: { cases: ExcludeCase[] } }).exclude.cases) {
+    it(c.name, async () => {
+      const seen: {
+        method?: string;
+        path: string;
+        query: Record<string, string>;
+        body?: unknown;
+      }[] = [];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        return new Response(JSON.stringify(c.exchange?.response ?? {}), {
+          status: c.exchange?.status ?? 200,
+        });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        consent: ["analytics"],
+        fetch: f,
+        remoteConfig: false,
+      });
+      if (c.call.op === "events.exclude") {
+        const out = await bv.events.exclude(
+          c.call.eventId ?? "",
+          (c.call.excludeFrom ?? []) as never,
+        );
+        expect(seen).toEqual(c.exchange ? [c.exchange.request] : []);
+        expect(out).toEqual(c.result);
+        return;
+      }
+      await bv.track(c.call.event ?? "", {}, c.call.subject ?? {}, {
+        excludeFrom: c.call.excludeFrom as never,
+      });
+      await bv.flush();
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.path).toBe(c.path);
+      expect(seen[0]?.body).toMatchObject(c.body ?? {});
+      for (const k of c.absent ?? []) expect(seen[0]?.body).not.toHaveProperty(k);
+    });
+  }
+});

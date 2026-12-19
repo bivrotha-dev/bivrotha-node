@@ -212,6 +212,35 @@ export interface SendOptions {
    * add the person to the group; membership comes from group() and PUT /v1/groups.
    */
   groupId?: string;
+  /** Keep the event out of these aggregates (MK-104), for example a seller's view of their own item. */
+  excludeFrom?: ExcludeFrom[];
+}
+
+/**
+ * The aggregates an event can be kept out of (MK-104). The event is still stored, counted in
+ * revenue and kept in the person's own history.
+ *   popularity          trending, popular, popular_in_segment, viewed_together
+ *   co_purchase         bought_together
+ *   reputation          computed traits and the counters audiences read
+ *   lookalike_outcomes  the outcomes lookalike models learn from
+ *   predictions         the features and labels prediction models train on
+ */
+export type ExcludeFrom =
+  | "popularity"
+  | "co_purchase"
+  | "reputation"
+  | "lookalike_outcomes"
+  | "predictions";
+
+/** What PATCH /v1/events/{id} answers (events.exclude). */
+export interface EventExcluded {
+  id: string;
+  /** The list after the change. */
+  excludeFrom: ExcludeFrom[];
+  /** False when the event already had exactly this list. */
+  changed: boolean;
+  clientId?: string;
+  requestId?: string;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -246,6 +275,8 @@ export interface Envelope {
   /** Absent with the send option purpose: "inherit". */
   purposes?: string[];
   consentRef?: string;
+  /** The aggregates the event is kept out of (MK-104). */
+  excludeFrom?: ExcludeFrom[];
   context?: {
     pageUrl?: string;
     referrer?: string;
@@ -762,6 +793,8 @@ export interface EventFate {
   processedAt?: string;
   storedAt?: string;
   duplicateOf?: string;
+  /** The aggregates the event is kept out of (MK-104); absent when none. */
+  excludeFrom?: ExcludeFrom[];
   [k: string]: unknown;
 }
 
@@ -1056,6 +1089,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
       ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
       ...(o.groupId ? { groupId: o.groupId } : {}),
+      ...(o.excludeFrom?.length ? { excludeFrom: o.excludeFrom } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: o.detection ? { ...props, detection: o.detection } : props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },
@@ -1639,6 +1673,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     /** An event's fate: accepted, quarantined with a reason, or dropped for consent (EDGE-7). */
     get: (eventId: string): Promise<{ event: EventFate; clientId?: string; requestId?: string }> =>
       this.#c.send("GET", ROUTES.eventFate.replace("{id}", encodeURIComponent(eventId))),
+    /**
+     * Keeps a stored event out of aggregates after the fact (MK-104), or puts it back with an empty
+     * list. The list replaces the earlier one. Popularity stops counting the event at once; counters
+     * are rebuilt; lookalike outcomes and predictions follow at their next nightly run.
+     */
+    exclude: (eventId: string, excludeFrom: ExcludeFrom[]): Promise<EventExcluded> =>
+      this.#c.send("PATCH", ROUTES.eventFate.replace("{id}", encodeURIComponent(eventId)), {
+        excludeFrom,
+      }),
     /**
      * Events of the property in any lane, newest first (P0-3, EV-31): for checking that events arrive
      * when you no longer have their ids. Filter by status, subject, eventName, reason prefix, source
