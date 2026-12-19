@@ -47,6 +47,42 @@ export interface Property {
   nicheNode?: string | null;
   [k: string]: unknown;
 }
+/** Who Bivrotha emails, by category; a category with no address goes to the org owners. */
+export interface OrgContacts {
+  /** Deprecations, incidents, key expiry. */
+  technical: string[];
+  /** Quota warnings and invoices. */
+  billing: string[];
+  /** Security incidents and breach notices. */
+  security: string[];
+  /** Breach notices, sub-processor changes, DPA updates. */
+  privacy: string[];
+}
+export interface Org {
+  id: string;
+  legalName: string;
+  displayName?: string | null;
+  jurisdictions: string[];
+  contacts?: OrgContacts;
+  /** When an owner last confirmed the contacts; null = never. */
+  contactsConfirmedAt?: string | null;
+  [k: string]: unknown;
+}
+/** A notice Bivrotha sent the org (GET /notices). */
+export interface OrgNotice {
+  id: string;
+  orgId: string;
+  kind: "deprecation" | "security" | "legal";
+  category: keyof OrgContacts;
+  subject: string;
+  text: string;
+  effective: string | null;
+  reference: string | null;
+  recipients: number;
+  emailed: number;
+  failed: number;
+  createdAt: string;
+}
 export interface ApiKey {
   id: string;
   propertyId?: string | null;
@@ -276,6 +312,28 @@ export class Admin {
 
   readonly orgs = {
     list: () => this.request<{ id: string; name: string }[]>("GET", "/orgs"),
+    get: (orgId?: string) =>
+      this.request<Org>("GET", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
+    /** Change names, jurisdictions or notice contacts; a contacts key sent replaces that category. */
+    update: (
+      b: {
+        legalName?: string;
+        displayName?: string | null;
+        jurisdictions?: string[];
+        contacts?: Partial<OrgContacts>;
+      },
+      orgId?: string,
+    ) =>
+      this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
+    /** Confirm the notice contacts as they are (owners; asked once a year). */
+    confirmContacts: (orgId?: string) =>
+      this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/contacts/confirm`),
+  };
+
+  /** The deprecation, security and legal notices Bivrotha sent the org, newest first. */
+  readonly notices = {
+    list: (q: { limit?: number; kind?: OrgNotice["kind"]; category?: keyof OrgContacts } = {}) =>
+      this.request<OrgNotice[]>("GET", "/notices", { query: q }),
   };
 
   readonly properties = {

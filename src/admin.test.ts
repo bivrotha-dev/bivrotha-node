@@ -45,6 +45,25 @@ it("throws typed errors", async () => {
   });
 });
 
+it("reads and sets the org's notice contacts and lists its notices", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.orgs.update({ contacts: { security: ["sec@example.com"] } });
+  await a.orgs.confirmContacts();
+  await a.notices.list({ kind: "security", limit: 5 });
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/orgs/o1?orgId=o1");
+  expect(f.mock.calls[0]?.[1]?.method).toBe("PATCH");
+  expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
+    contacts: { security: ["sec@example.com"] },
+  });
+  expect(String(f.mock.calls[1]?.[0])).toBe(
+    "https://app/api/v1/orgs/o1/contacts/confirm?orgId=o1",
+  );
+  expect(String(f.mock.calls[2]?.[0])).toBe(
+    "https://app/api/v1/notices?orgId=o1&kind=security&limit=5",
+  );
+});
+
 it("key hygiene, public-key rotation and audit routes", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
