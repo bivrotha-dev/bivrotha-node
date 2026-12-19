@@ -40,6 +40,7 @@ export const ROUTES = {
   whoami: "/v1/whoami",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
+  importStatus: "/v1/import/status",
   consentChange: "/v1/consent/changes/{changeId}",
   handoffIssue: "/v1/handoff/issue",
   handoffRedeem: "/v1/handoff/redeem",
