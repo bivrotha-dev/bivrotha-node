@@ -863,6 +863,11 @@ const DEFAULT_BATCH_BYTES = 5 * 1024 * 1024;
 /** Batch bodies over this size are gzipped. */
 const GZIP_OVER_BYTES = 1024;
 
+/** An import body over this size is gzipped (importEvents `gzip` overrides it). */
+const IMPORT_GZIP_OVER_BYTES = 64 * 1024;
+/** Marks a body for a gzip choice the caller made; JSON.stringify skips symbol keys, so it is never sent. */
+const GZIP = Symbol("bivrotha.gzip");
+
 /** The JSON text gzipped, or undefined when it is not over `over` bytes or this runtime cannot gzip. */
 async function gzipOver(text: string, over: number): Promise<ArrayBuffer | undefined> {
   if (text.length <= over || typeof CompressionStream === "undefined") return undefined;
@@ -1143,11 +1148,25 @@ class Core {
             : { authorization: `Bearer ${await this.token()}` };
         headers["user-agent"] = `bivrotha-node/${SDK_VERSION}`;
         if (o.apiVersion) headers["api-version"] = o.apiVersion;
-        let payload: string | ArrayBuffer | undefined =
-          body !== undefined ? JSON.stringify(body) : undefined;
+        const text = body !== undefined ? JSON.stringify(body) : undefined;
+        let payload: string | ArrayBuffer | undefined = text;
         if (body !== undefined) headers["content-type"] = "application/json";
-        if (payload !== undefined && path === ROUTES.batch && o.compress !== false) {
-          const gz = await gzipOver(payload, GZIP_OVER_BYTES);
+        // an import is gzipped over 64 KiB; the caller's `gzip` (importEvents) decides either way
+        const gzipPref =
+          typeof body === "object" && body !== null
+            ? (body as { [GZIP]?: boolean })[GZIP]
+            : undefined;
+        let over: number | undefined;
+        if (path === ROUTES.batch) over = GZIP_OVER_BYTES;
+        else if (path.split("?")[0] === ROUTES.bulkImport)
+          over = gzipPref === true ? 0 : IMPORT_GZIP_OVER_BYTES;
+        if (
+          text !== undefined &&
+          over !== undefined &&
+          o.compress !== false &&
+          gzipPref !== false
+        ) {
+          const gz = await gzipOver(text, over);
           if (gz) {
             payload = gz;
             headers["content-encoding"] = "gzip";
@@ -1158,9 +1177,8 @@ class Core {
         if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
         if (stream) headers.accept = "text/event-stream";
         if (conditional?.ifNoneMatch) headers["if-none-match"] = conditional.ifNoneMatch;
-        const payload = body !== undefined ? JSON.stringify(body) : undefined;
         const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
-        sent = call.begin(attempt, url, headers, payload);
+        sent = call.begin(attempt, url, headers, text);
         const timeout = stream ? undefined : AbortSignal.timeout((o.timeoutMs ?? 10_000) + extraMs);
         const sig = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
         const init: RequestInit & { dispatcher?: unknown } = {
@@ -2106,6 +2124,12 @@ export interface Receipt {
   consent?: ReceiptConsent;
   skewMs?: number;
   occurredAtClamped?: boolean;
+  /** The 1-based physical line of the row in an NDJSON import (blank lines counted); absent for a JSON body. */
+  line?: number;
+  /** What the event may trigger: all, profile_only or none. Imported events default to profile_only. */
+  effects?: Effects;
+  /** Dry run: what the event's effects keep it out of ("destinations" when it is not effects all). */
+  effectsOff?: "destinations"[];
   /** How old the event was on arrival: receivedAt minus occurredAt, in seconds (EV-25). */
   ageSeconds?: number;
   /** The event is older than the property's late-event rule allows; history on the backfill lane is not late. */
@@ -2216,6 +2240,10 @@ export interface Receipts extends ReceiptCounters {
   requestId: string;
   /** Present on a write that waited (EV-19). */
   wait?: WaitOutcome;
+  /** POST /v1/import: the run's importId, when one was sent. */
+  importId?: string;
+  /** POST /v1/import: the run's default effects. */
+  effects?: Effects;
 }
 
 const COUNTERS = [
@@ -2240,8 +2268,36 @@ export interface BatchOptions {
    * makes the import behave like live traffic.
    */
   effects?: Effects;
+  /**
+   * importEvents only (?dryRun=1): run every check and store nothing. The result counts `valid`
+   * and `rejected` rows and lists the rejected ones in `errors`; nothing is imported.
+   */
+  dryRun?: boolean;
+  /**
+   * importEvents only: a label for the run, stamped on every event as provenance.importId
+   * (at most 256 characters), so the events of one import can be found again.
+   */
+  importId?: string;
+  /**
+   * importEvents only: gzip the request bodies. Default: bodies over 64 KiB are gzipped (unless
+   * the client was built with `compress: false`); `true` gzips every body, `false` none.
+   */
+  gzip?: boolean;
   /** Fields the events share, sent once (EV-20). */
   defaults?: BatchDefaults;
+}
+
+/** One import row that was not accepted as sent (ImportResult.errors). */
+export interface ImportRowError {
+  /** The row's position in the `events` array passed to importEvents (0-based). */
+  index: number;
+  /** The id the row was sent under (the one you gave, else the derived one). */
+  id?: string;
+  status: Receipt["status"];
+  /** For example invalid_envelope, schema_rejected, pii_blocked, policy:schema. */
+  reason?: string;
+  /** What is wrong, by path, as the edge reported it (`events[<chunk row>].<path>`). */
+  fields: ReceiptField[];
 }
 
 /**
@@ -2250,17 +2306,35 @@ export interface BatchOptions {
  */
 export interface ImportResult extends ReceiptCounters {
   skipped: number;
+  /** true for a dry run (`dryRun: true`): nothing was stored; absent otherwise. */
+  dryRun?: true;
+  /**
+   * Every row that was not taken as sent (status rejected, quarantined, anonymous, sampled or
+   * overBudget; duplicates are counted in `duplicate`, not listed), across all chunks, in row
+   * order. `index` is the row's position in the array you passed.
+   */
+  errors: ImportRowError[];
   /** true when at least one chunk was sent and every chunk was entirely duplicates: a re-run of an import that already landed. */
   replayed: boolean;
   /** Duplicates whose body differs from the first one, added up over the chunks. */
   payloadMismatches: number;
 }
 
+/** Receipt statuses of an import row that are not errors: stored, would be stored, or a re-run. */
+const IMPORT_OK: ReadonlySet<Receipt["status"]> = new Set([
+  "accepted",
+  "valid",
+  "test",
+  "duplicate",
+]);
+
 const atomicQuery = (o: BatchOptions): string => (o.atomic ? "?atomic=1" : "");
 const importQuery = (o: BatchOptions): string => {
   const q = new URLSearchParams();
   if (o.atomic) q.set("atomic", "1");
   if (o.effects) q.set("effects", o.effects);
+  if (o.dryRun) q.set("dryRun", "1");
+  if (o.importId) q.set("importId", o.importId);
   const s = q.toString();
   return s ? `?${s}` : "";
 };
@@ -3069,6 +3143,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * Sent in chunks of 1000; the result adds up the counters of every chunk. `atomic` is all or
    * nothing per chunk. Imported events are profile_only by default: nothing is sent for them
    * (`effects: "all"` opts the run in; an event's own `effects` wins).
+   *
+   * One bad row does not stop the others: the result lists every row that was not accepted in
+   * `errors` (with the row's index in `events`), and `rejected` counts them. `dryRun: true` checks
+   * the rows and stores nothing. `importId` stamps the run on its events. A body over 64 KiB is
+   * gzipped (`gzip` overrides).
    */
   async importEvents(
     events: {
@@ -3097,35 +3176,67 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       sampled: 0,
       overBudget: 0,
       skipped: 0,
+      errors: [],
       replayed: false,
       payloadMismatches: 0,
     };
+    if (opts.dryRun) total.dryRun = true;
     let chunks = 0;
     let replayedChunks = 0;
-    const items = events.filter((e) => this.allowed(e.purpose));
+    // each row the consent filter keeps, with its position in `events` (what errors[].index names)
+    const items: { e: (typeof events)[number]; at: number }[] = [];
+    events.forEach((e, at) => {
+      if (this.allowed(e.purpose)) items.push({ e, at });
+    });
     total.skipped = events.length - items.length;
     if (this.#c.o.disabled) return { ...total, accepted: items.length };
     for (let i = 0; i < items.length; i += 1000) {
       if (i > 0) await this.#c.pause();
-      const chunk = items
-        .slice(i, i + 1000)
-        .map((e) =>
-          this.#prepare(
-            this.#envelope(e.event, e.props ?? {}, e.subject ?? {}, {
-              eventId: e.eventId ?? importEventId(e),
-              ...(e.purpose ? { purpose: e.purpose } : {}),
-              ...(e.effects ? { effects: e.effects } : {}),
-              ...(e.detection ? { detection: e.detection } : {}),
-              ...(e.actor ? { actor: e.actor } : {}),
-              occurredAt: new Date(e.occurredAt),
-            }),
-          ),
-        )
-        .filter((e): e is Envelope => !!e);
+      const at: number[] = []; // events[] position of each envelope of this chunk
+      const chunk: Envelope[] = [];
+      for (const { e, at: pos } of items.slice(i, i + 1000)) {
+        const env = this.#prepare(
+          this.#envelope(e.event, e.props ?? {}, e.subject ?? {}, {
+            eventId: e.eventId ?? importEventId(e),
+            ...(e.purpose ? { purpose: e.purpose } : {}),
+            ...(e.effects ? { effects: e.effects } : {}),
+            ...(e.detection ? { detection: e.detection } : {}),
+            ...(e.actor ? { actor: e.actor } : {}),
+            occurredAt: new Date(e.occurredAt),
+          }),
+        );
+        if (!env) continue;
+        chunk.push(env);
+        at.push(pos);
+      }
       const r = await this.#c.send<
-        (Partial<ReceiptCounters> & { replayed?: boolean; payloadMismatches?: number }) | undefined
-      >("POST", ROUTES.bulkImport + importQuery(opts), { events: chunk, ...defaultsBody(opts) }, uuid());
+        | (Partial<ReceiptCounters> & {
+            replayed?: boolean;
+            payloadMismatches?: number;
+            events?: Receipt[];
+          })
+        | undefined
+      >(
+        "POST",
+        ROUTES.bulkImport + importQuery(opts),
+        {
+          events: chunk,
+          ...defaultsBody(opts),
+          ...(opts.gzip === undefined ? {} : { [GZIP]: opts.gzip }),
+        },
+        uuid(),
+      );
       for (const k of COUNTERS) total[k] += r?.[k] ?? 0;
+      for (const rc of r?.events ?? []) {
+        if (IMPORT_OK.has(rc.status)) continue;
+        total.errors.push({
+          index: at[rc.index] ?? rc.index,
+          ...(rc.id ? { id: rc.id } : {}),
+          status: rc.status,
+          ...(rc.reason ? { reason: rc.reason } : {}),
+          fields: rc.fields ?? [],
+        });
+      }
       total.payloadMismatches += r?.payloadMismatches ?? 0;
       chunks++;
       if (r?.replayed) replayedChunks++;

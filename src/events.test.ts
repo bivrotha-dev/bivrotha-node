@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { gunzipSync } from "node:zlib";
 import { Bivrotha, eventIdFrom } from "./index.js";
 
 const json = (b: unknown) => new Response(JSON.stringify(b), { status: 202 });
@@ -30,7 +31,13 @@ describe("group and import (EV-9, EV-11)", () => {
       const n = JSON.parse(String(init?.body)).events.length;
       return json({ accepted: n, quarantined: 0 });
     });
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      consent: ["analytics"],
+      compress: false,
+      fetch: f,
+    });
     const events = Array.from({ length: 1500 }, (_, i) => ({
       event: "purchase",
       occurredAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
@@ -50,6 +57,7 @@ describe("group and import (EV-9, EV-11)", () => {
       sampled: 0,
       overBudget: 0,
       skipped: 1,
+      errors: [],
       replayed: false,
       payloadMismatches: 0,
     });
@@ -339,5 +347,76 @@ describe("seq (EV-26)", () => {
         fields: [{ path: "seq", rule: "min" }],
       });
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("import receipts, dry run, importId and gzip (EV-95, EV-98)", () => {
+  const at = "2026-01-01T00:00:00Z";
+  const client = (f: ReturnType<typeof vi.fn<typeof fetch>>, extra: object = {}) =>
+    new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f, ...extra });
+
+  it("lists every row that was not accepted by its place in the array passed", async () => {
+    const rejected = {
+      index: 3,
+      id: "id3",
+      status: "rejected",
+      reason: "schema_rejected",
+      fields: [{ path: "events[3].attributes.revenue", rule: "money" }],
+    };
+    const answers = [
+      {
+        accepted: 998,
+        rejected: 1,
+        duplicate: 1,
+        events: [rejected, { index: 4, status: "duplicate" }],
+      },
+      { quarantined: 1, events: [{ index: 0, status: "quarantined", reason: "policy:schema" }] },
+    ];
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(answers.shift()));
+    const c = client(f, { compress: false });
+    // row 0 is dropped by the consent filter, so every later row sits one place further in `events`
+    const events = [
+      { event: "x", occurredAt: at, purpose: "advertising" as const },
+      ...Array.from({ length: 1001 }, (_, i) => ({ event: "x", occurredAt: at, props: { n: i } })),
+    ];
+    const r = await c.importEvents(events);
+    expect(r).toMatchObject({ skipped: 1, rejected: 1, duplicate: 1, quarantined: 1 });
+    expect(r.errors).toEqual([
+      { ...rejected, index: 4 },
+      { index: 1001, status: "quarantined", reason: "policy:schema", fields: [] },
+    ]);
+  });
+
+  it("dryRun and importId are query parameters; a dry run is marked", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => json({ valid: 1, events: [{ index: 0, status: "valid" }] }));
+    const rows = [{ event: "x", occurredAt: at }];
+    const r = await client(f).importEvents(rows, { dryRun: true, importId: "orders 2026" });
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/import?dryRun=1&importId=orders+2026");
+    expect(r).toMatchObject({ dryRun: true, valid: 1, errors: [] });
+    expect(await client(f).importEvents(rows)).not.toHaveProperty("dryRun");
+  });
+
+  it("gzips an import body over 64 KiB, or always with gzip: true, never with gzip: false", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
+    const c = client(f);
+    const small = [{ event: "x", occurredAt: at }];
+    const big = Array.from({ length: 400 }, (_, i) => ({
+      event: "x",
+      occurredAt: at,
+      props: { n: i, note: "z".repeat(200) },
+    }));
+    await c.importEvents(small);
+    await c.importEvents(big);
+    await c.importEvents(small, { gzip: true });
+    await c.importEvents(big, { gzip: false });
+    const enc = (i: number) =>
+      (f.mock.calls[i]?.[1]?.headers as Record<string, string>)["content-encoding"];
+    expect([enc(0), enc(1), enc(2), enc(3)]).toEqual([undefined, "gzip", "gzip", undefined]);
+    const sent = f.mock.calls[2]?.[1]?.body as ArrayBuffer;
+    expect(JSON.parse(gunzipSync(Buffer.from(sent)).toString()).events).toHaveLength(1);
+    // the choice is never part of the body
+    expect(String(f.mock.calls[3]?.[1]?.body)).not.toContain("gzip");
   });
 });
