@@ -6,6 +6,8 @@ Server-side client for Bivrotha: consent-first events, profiles, preferences, fl
 npm install @bivrotha/node
 ```
 
+Formats: ESM only, Node 20.3 or later. From CommonJS use `await import("@bivrotha/node")`, or `require()` on Node 22 and later. Source maps ship with the package. Jest needs `transformIgnorePatterns` (or `--experimental-vm-modules`) for an ESM-only package; Vitest needs nothing.
+
 ```ts
 import { Bivrotha } from "@bivrotha/node";
 
