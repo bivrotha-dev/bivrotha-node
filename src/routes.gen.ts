@@ -29,4 +29,6 @@ export const ROUTES = {
   segmentMembership: "/v1/segments/{segment}/membership/{subject}",
   consent: "/v1/consent/{subject}",
   eventFates: "/v1/events/fates",
+  profileContacts: "/v1/profiles/{subject}/contacts",
+  profileContact: "/v1/profiles/{subject}/contacts/{id}",
 } as const;

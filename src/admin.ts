@@ -140,6 +140,29 @@ export interface Tombstone {
   liftedByReceipt: boolean;
 }
 
+/**
+ * One email or phone number of a subject (GET /identity/contacts). `masked` is a hint such as
+ * `o***@example.com` or `+1***23`; the raw value is never returned, by any call.
+ */
+export interface SubjectContact {
+  /** Opaque id; pass it to `identity.contacts.remove`. It is not the value. */
+  id: string;
+  kind: "email" | "phone";
+  masked: string;
+  addedAt: string;
+  /** The event name that brought it, for example `identify`. */
+  source: string;
+  method: string;
+  networkLinked: boolean;
+}
+
+/** The contacts your events sent for one subject. */
+export interface SubjectContactList {
+  subject: string;
+  profileId: string;
+  contacts: SubjectContact[];
+}
+
 export type Aspect = GetAspectsResponse["items"][number];
 export type AspectQuery = {
   search?: string;
@@ -506,6 +529,22 @@ export class Admin {
   readonly consentSettings = {
     get: () => this.request<Json>("GET", "/consent/settings"),
     put: (body: Json) => this.request<Json>("PUT", "/consent/settings", { body }),
+  };
+
+  /**
+   * A subject's emails and phone numbers, masked. `list` answers the contacts your own events
+   * sent; `remove` takes one off the subject by the id `list` returned (404 `not_found` when it is
+   * not the subject's). Replace one by sending `replaces` with an identify.
+   */
+  readonly identity = {
+    contacts: {
+      list: (subject: string): Promise<SubjectContactList> =>
+        this.request<SubjectContactList>("GET", "/identity/contacts", { query: { subject } }),
+      remove: (subject: string, id: string): Promise<{ removed: boolean }> =>
+        this.request<{ removed: boolean }>("DELETE", `/identity/contacts/${enc(id)}`, {
+          query: { subject },
+        }),
+    },
   };
 
   /**
