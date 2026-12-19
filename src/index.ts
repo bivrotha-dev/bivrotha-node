@@ -1633,12 +1633,27 @@ export interface ConsentChange {
   effects: ConsentChangeEffect[];
 }
 
+/** One id of a profile document's `identities` section. */
+export interface ProfileIdentity {
+  /** anonymous_id, account_id, person_id, external_id, device_id, contact_token, network_id or an org-declared kind. */
+  kind: string;
+  id: string;
+  /** external_id only: the namespace the id lives in. */
+  namespace?: string;
+  firstSeen?: string | null;
+  lastSeen?: string | null;
+  /** anonymous_id and device_id only: accounts seen on it; above 1 the device is shared (PF-22). */
+  sharedWith?: number;
+}
+
 /** Result of alias (POST /v1/alias). */
 export interface AliasResult {
   profileId: string;
   merged: boolean;
   accountWasKnown: boolean;
   eventsMoved: number;
+  /** An earlier guest profile of this visitor expired: its history was not re-attached (PF-Q9). */
+  previousGuestExpired?: boolean;
 }
 
 /** One pair of aliasBatch: the anonymous id and the account it belongs to. */
