@@ -9,7 +9,7 @@ import {
 } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
-import { ROUTES } from "./routes.gen.js";
+import { REGIONS, ROUTES } from "./routes.gen.js";
 
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 export type PreferenceSource = {
@@ -92,13 +92,7 @@ export type FlagVariant<K extends FlagKey> = VariantOf<RegisteredFlags[K]>;
 /** The value type of flag `K`. */
 export type FlagValue<K extends FlagKey> = ValueOf<RegisteredFlags[K]>;
 
-export type Region = "us" | "eu" | "uk" | "apac";
-export const REGION_ENDPOINTS: Record<Region, string> = {
-  us: "https://edge.bivrotha.com",
-  eu: "https://edge.eu.bivrotha.com",
-  uk: "https://edge.uk.bivrotha.com",
-  apac: "https://edge.apac.bivrotha.com",
-};
+export type Region = keyof typeof REGIONS;
 
 export interface Identifier {
   kind: "email" | "phone" | "device" | "network_id" | (string & {});
@@ -207,8 +201,12 @@ export interface CatalogItemInput {
 }
 
 export interface ClientOptions {
-  /** Edge base URL. Default from `region`, else https://edge.bivrotha.com. */
+  /** Edge base URL. Wins over `region`; default from `region`, else https://edge.bivrotha.com. */
   baseUrl?: string;
+  /**
+   * Regional edge host (`edge-<region>.bivrotha.com`). On the first send the client reads
+   * GET /v1/status once; a region that is not listed live logs one warning and uses the default host.
+   */
   region?: Region;
   /** Static server key. Mutually exclusive with clientId/clientSecret. */
   apiKey?: string;
@@ -315,7 +313,7 @@ export function checkEvent(plan: TrackingPlan, event: string, props: Props): str
 
 /** Shared by a client and every withConsent/forRequest child: one queue, one token, one cache. */
 class Core {
-  readonly baseUrl: string;
+  #base: string;
   readonly retry: { maxRetries: number; baseMs: number; maxMs: number };
   readonly flushAt: number;
   readonly validate: "throw" | "warn" | false;
@@ -330,7 +328,8 @@ class Core {
   #closed = false;
 
   constructor(readonly o: ClientOptions) {
-    this.baseUrl = (o.baseUrl ?? REGION_ENDPOINTS[o.region ?? "us"]).replace(/\/+$/, "");
+    this.#base = (o.baseUrl ?? REGIONS[o.region ?? "us"] ?? REGIONS.us).replace(/\/+$/, "");
+    this.#regionCheck = o.baseUrl === undefined && o.region !== undefined && o.region !== "us";
     this.retry = {
       maxRetries: o.retry?.maxRetries ?? o.maxRetries ?? 3,
       baseMs: o.retry?.baseMs ?? 100,
@@ -361,6 +360,43 @@ class Core {
     if (this.#exposed.size >= 10_000) this.#exposed.clear();
     this.#exposed.add(k);
     return true;
+  }
+
+  /** The edge base URL in use (the default host when the configured region is not live). */
+  get baseUrl(): string {
+    return this.#base;
+  }
+
+  #regionCheck: boolean;
+  #regionChecked: Promise<void> | undefined;
+
+  /** First send with a `region`: one GET /v1/status; not listed live (or unreadable) falls back to the default host. */
+  #checkRegion(): Promise<void> | undefined {
+    if (!this.#regionCheck) return undefined;
+    this.#regionChecked ??= (async () => {
+      const region = this.o.region as Region;
+      let live = false;
+      try {
+        const res = await (this.o.fetch ?? fetch)(`${REGIONS.us}${ROUTES.status}`, {
+          headers: { "user-agent": `bivrotha-node/${SDK_VERSION}` },
+          signal: AbortSignal.timeout(this.o.timeoutMs ?? 10_000),
+        });
+        if (res.ok) {
+          const j = (await res.json()) as { endpoints?: Record<string, string> };
+          live = typeof j.endpoints?.[region] === "string";
+        }
+      } catch {
+        // unreadable status: treated as not live, below
+      }
+      if (live) return;
+      this.#base = REGIONS.us;
+      const msg =
+        `region "${region}" is not live yet: using ${REGIONS.us}, where its data is served by the ` +
+        "shared cell. Leave `region` unset until a region is announced as live.";
+      if (this.o.logger?.warn) this.o.logger.warn(msg);
+      else console.warn(msg);
+    })();
+    return this.#regionChecked;
   }
 
   #warnedNoSubject = false;
@@ -415,6 +451,7 @@ class Core {
     const o = this.o;
     const f = o.fetch ?? fetch;
     const sleep = o.sleep ?? defaultSleep;
+    await this.#checkRegion();
     for (let attempt = 0; ; attempt++) {
       let err: BivrothaError;
       try {

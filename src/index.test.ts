@@ -32,13 +32,42 @@ const mk = (f: typeof fetch, o: Overrides = {}) =>
 
 describe("client", () => {
   it("defaults the base URL from the region", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const f = vi.fn<typeof fetch>().mockImplementation(async (u) =>
+      String(u).endsWith("/v1/status")
+        ? json({ endpoints: { eu: "https://edge-eu.bivrotha.com" } })
+        : json({}),
+    );
     await mk(f, { baseUrl: undefined, region: "eu" }).segments.isMember("s", "u");
-    expect(String(f.mock.calls[0]?.[0])).toBe(
-      "https://edge.eu.bivrotha.com/v1/segments/s/membership/u",
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://edge.bivrotha.com/v1/status");
+    expect(String(f.mock.calls[1]?.[0])).toBe(
+      "https://edge-eu.bivrotha.com/v1/segments/s/membership/u",
     );
     await mk(f, { baseUrl: undefined }).segments.isMember("s", "u");
-    expect(String(f.mock.calls[1]?.[0])).toMatch(/^https:\/\/edge\.bivrotha\.com\//);
+    expect(String(f.mock.calls[2]?.[0])).toMatch(/^https:\/\/edge\.bivrotha\.com\//);
+  });
+
+  it("a region that is not live warns once and uses the default host", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ endpoints: {} }));
+    const warn = vi.fn();
+    const bv = mk(f, { baseUrl: undefined, region: "eu", logger: { warn } as never });
+    await bv.segments.isMember("s", "u");
+    await bv.segments.isMember("s", "u");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('region "eu" is not live');
+    expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/v1/status"))).toHaveLength(1);
+    expect(String(f.mock.calls[1]?.[0])).toBe(
+      "https://edge.bivrotha.com/v1/segments/s/membership/u",
+    );
+  });
+
+  it("an explicit base URL wins over the region and reads no status", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    await mk(f, { baseUrl: "https://collect.example.com", region: "eu" }).segments.isMember(
+      "s",
+      "u",
+    );
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0]?.[0])).toMatch(/^https:\/\/collect\.example\.com\//);
   });
 
   it("retries 5xx with the same idempotency key", async () => {
