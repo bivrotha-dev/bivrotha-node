@@ -292,6 +292,9 @@ await admin.audiences.create({
 await admin.flags.put(propertyId, { key: "new_checkout", enabled: true, default_variant: "control", variants: [...], audience: null, rollout_pct: 10 });
 await admin.flags.kill(propertyId, "new_checkout", "error spike"); // off on every SDK next refresh
 await admin.schemas.get("signup");          // GET /schemas/{event}
+await admin.sensitiveTerms({ version: 2 }); // the sensitive-term list (terms, languages, strength, version)
+await admin.checkSensitivity({ eventName: "listing_viewed", locale: "de-AT", attributes: { title: "Cancer ribbon" } }); // scan a payload, stores nothing
+await admin.schemaSettings.put({ eventName: "listing_viewed", subjectMatter: { title: "item" } }); // fields that describe an item, not the person
 await admin.catalog.upsert(items);          // chunks of 1000
 await admin.sources.list();                 // also destinations, journeys, predictions,
 await admin.destinations.catalog();         // connectors, transformations, consentSettings,

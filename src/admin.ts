@@ -1649,9 +1649,9 @@ export class Admin {
    * their strength, and the matching rule. Public. `version` fails with `unknown_version` (404)
    * when it is not the current one.
    */
-  sensitiveTerms(o: { version?: number } = {}): Promise<SensitiveTerms> {
+  sensitiveTerms(o?: { version?: number }): Promise<SensitiveTerms> {
     return this.request<SensitiveTerms>("GET", "/consent/sensitive-terms", {
-      query: { version: o.version },
+      query: { version: o?.version },
     });
   }
 
@@ -1660,28 +1660,22 @@ export class Admin {
    * of inference (`no_inference`), with the matched term. The event's item fields apply; `locale`
    * (for example `de-AT`) selects the terms by language. Nothing is stored.
    */
-  checkSensitivity(b: {
-    attributes: Record<string, unknown>;
-    eventName?: string;
-    locale?: string;
-  }): Promise<SensitivityCheck> {
+  // prettier-ignore
+  checkSensitivity(b: { attributes: Record<string, unknown>; eventName?: string; locale?: string }): Promise<SensitivityCheck> {
     return this.request<SensitivityCheck>("POST", "/events/sensitivity-check", { body: b });
   }
 
   /**
    * Per-event schema settings: allowed schema changes, sensitive attributes and the fields that
    * describe an item (`subjectMatter`, so a sensitive word in a product title keeps the event).
-   * `put` replaces the whole row; the event name `*` is the default row for every event.
+   * Declare item fields with `schemaSettings.put({ eventName, subjectMatter: { title: "item" } })`
+   * (`compatibility` and `sensitive` are accepted too). `put` replaces the whole row; the event name `*` is the default row for every event.
    */
   readonly schemaSettings = {
     list: (event?: string) =>
       this.request<SchemaSettings[]>("GET", "/schemas/settings", { query: { event } }),
-    put: (b: {
-      eventName: string;
-      compatibility?: SchemaSettings["compatibility"];
-      sensitive?: SchemaSettings["sensitive"];
-      subjectMatter?: SchemaSettings["subjectMatter"];
-    }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
+    // prettier-ignore
+    put: (b: { eventName: string; subjectMatter?: Record<string, "item">; compatibility?: SchemaSettings["compatibility"]; sensitive?: SchemaSettings["sensitive"] }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
   };
 
   /**

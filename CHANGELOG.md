@@ -4,6 +4,7 @@
 
 ### Added
 
+- Admin: `sensitiveTerms` (`GET /consent/sensitive-terms`), `checkSensitivity` (`POST /events/sensitivity-check`, nothing stored) and `schemaSettings.put` with `subjectMatter` (fields that describe an item, not the person).
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
@@ -40,6 +41,12 @@
 - Warns once when the API key does not start with `bvk_` (`expected a bvk_ secret key`). The key is never printed.
 - `new Admin({ token })` throws `BivrothaError` with code `not_a_management_token` when the token starts with `bvk_` or `bvp_`.
 - Feature-key examples use `features(["affinity:*", "intent"])` and a result like `{ "affinity:commerce.fashion": 0.7, intent: 2 }` instead of `interest.*`, which the edge never served. Glob rule: `*` matches any run of characters, including `/`, `.` and `:`.
+
+### Deprecated
+
+- `ProfileChange.value` (use `after`, BV-DEP-0009), `detail.segmentId` (use `audienceId`, BV-DEP-0010), and
+  `WebhookChange.change_id` / `subject_ref` (use `id` / `subject`, BV-DEP-0011, BV-DEP-0012). The
+  fields still arrive; they are removable from 0.7.0 and not before 2027-03-19.
 
 ## [0.4.0] - 2026-12-18
 

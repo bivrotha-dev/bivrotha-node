@@ -2925,7 +2925,7 @@ export interface PreferenceChange {
   actor: string;
   /** Only for a backdated write: the original time of the value. */
   setAt?: string;
-  /** @deprecated Copy of `after`; removed under the deprecation policy. */
+  /** @deprecated BV-DEP-0009: use after */
   value?: unknown;
 }
 
@@ -2936,7 +2936,7 @@ export type ProfileChange = ChangeBase &
         kind: "audience_entered" | "audience_exited";
         detail: {
           audienceId: string;
-          /** @deprecated Copy of `audienceId`. */
+          /** @deprecated BV-DEP-0010: use audienceId */
           segmentId?: string;
         };
         /** Deprecated name of an audience kind. */
@@ -2964,9 +2964,9 @@ export type ProfileChange = ChangeBase &
  * deprecated names of `id` and `subject`.
  */
 export type WebhookChange = ProfileChange & {
-  /** @deprecated Same as `id`. */
+  /** @deprecated BV-DEP-0011: use id */
   change_id: number;
-  /** @deprecated Same as `subject`. */
+  /** @deprecated BV-DEP-0012: use subject */
   subject_ref: string;
 };
 
