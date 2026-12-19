@@ -352,10 +352,51 @@ export type AspectChangesQuery = {
   affected?: boolean;
   limit?: number;
 };
+/** A list of values: one, or several sent as a comma list (any of them matches). */
+type OneOrMany = string | string[];
 export type AspectQuery = {
+  /** Substring over key, label, description, aliases, synonyms and enum values. */
   search?: string;
-  domain?: string;
-  sensitivity?: string;
+  domain?: OneOrMany;
+  sensitivity?: OneOrMany;
+  /** Aspect types, e.g. `["enum", "multi_enum"]`. */
+  type?: OneOrMany;
+  /** Sources, e.g. `"declared"`. */
+  sources?: OneOrMany;
+  /** Purposes the org has after its overrides, e.g. `"advertising"`. */
+  purposes?: OneOrMany;
+  pii?: OneOrMany;
+  explicitConsent?: boolean;
+  /** Only the aspects this org has an override on (`true`) or none on (`false`). */
+  overridden?: boolean;
+  /** Only the aspects this org has not disabled (`true`) or has disabled (`false`). */
+  enabled?: boolean;
+  /** Keep only these fields of each item (an unknown name is a 400). */
+  fields?: string[];
+  /** Add each item's relations (`relations: { out, in }`). */
+  relations?: boolean;
+  /** Comma-separated fields, `-` for descending: `-label`, `domain,key`. */
+  sort?: string;
+  limit?: number;
+};
+/** One hit of {@link Admin.aspects}.search: an aspect, its score (0 to 1) and why it matched. */
+export type AspectSearchHit = Aspect & {
+  score: number;
+  reason: {
+    fields: ("key" | "label" | "alias" | "synonym" | "value" | "description" | "substring")[];
+    terms: string[];
+    text: string;
+  };
+};
+export type AspectSearchResult = {
+  query: { text: string; terms: string[] };
+  items: AspectSearchHit[];
+};
+export type AspectSearchQuery = {
+  /** Domains to search in. */
+  domain?: OneOrMany;
+  sensitivity?: OneOrMany;
+  /** 1 to 50, default 10. */
   limit?: number;
 };
 
@@ -669,6 +710,23 @@ type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
+const many = (v: OneOrMany | undefined) => (Array.isArray(v) ? v.join(",") : v);
+/** An aspect list query as URL parameters (lists are comma-joined, flags sent as true or false). */
+const aspectQuery = (q: AspectQuery & { cursor?: string }): Query => {
+  const { domain, sensitivity, type, sources, purposes, pii, fields, ...rest } = q;
+  return {
+    ...Object.fromEntries(
+      Object.entries(rest).map(([k, v]) => [k, typeof v === "boolean" ? String(v) : v]),
+    ),
+    domain: many(domain),
+    sensitivity: many(sensitivity),
+    type: many(type),
+    sources: many(sources),
+    purposes: many(purposes),
+    pii: many(pii),
+    fields: fields?.join(","),
+  } as Query;
+};
 /** A change-feed query as URL parameters (`affected` is sent as the text true or false). */
 const changesQuery = (q: AspectChangesQuery & { cursor?: string }): Query => ({
   ...q,
@@ -910,9 +968,17 @@ export class Admin {
   readonly aspects = {
     /** One page; pass `nextCursor` back as `cursor`, or use `all`. */
     list: (q: AspectQuery & { cursor?: string } = {}) =>
-      this.request<GetAspectsResponse>("GET", "/aspects", { query: q }),
+      this.request<GetAspectsResponse>("GET", "/aspects", { query: aspectQuery(q) }),
     /** Every aspect matching `q`, page by page. */
-    all: (q: AspectQuery = {}) => this.paginate<Aspect>("/aspects", q),
+    all: (q: AspectQuery = {}) => this.paginate<Aspect>("/aspects", aspectQuery(q)),
+    /**
+     * Ranked, explained search over the standard map: a word, a phrase or a sentence. Each hit is an
+     * aspect with `score` (0 to 1) and `reason` (which fields matched which words).
+     */
+    search: (q: string, o: AspectSearchQuery = {}) =>
+      this.request<AspectSearchResult>("GET", "/aspects/search", {
+        query: { q, domain: many(o.domain), sensitivity: many(o.sensitivity), limit: o.limit },
+      }),
     /** One aspect with its relations and graph to `depth` (1 or 2). */
     get: (key: string, depth?: 1 | 2) =>
       this.request<GetAspectsByKeyResponse>("GET", `/aspects/${enc(key)}`, { query: { depth } }),

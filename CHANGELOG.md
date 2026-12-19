@@ -4,6 +4,7 @@
 
 ### Added
 
+- `Admin.aspects.search(q, { domain, sensitivity, limit })`: ranked search over the standard aspect map, each hit with `score` and `reason` (types `AspectSearchResult`, `AspectSearchHit`, `AspectSearchQuery`). `AspectQuery` gains `type`, `sources`, `purposes`, `pii`, `explicitConsent`, `overridden`, `enabled`, `fields`, `relations` and `sort`; `domain` and `sensitivity` take a list.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

@@ -206,6 +206,8 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.list(q);
           case "aspects.all":
             return collect(admin.aspects.all(q));
+          case "aspects.search":
+            return admin.aspects.search(String(a.q), { limit: a.limit as number });
           case "aspects.changes":
             return admin.aspects.changes(q as never);
           case "aspects.allChanges":

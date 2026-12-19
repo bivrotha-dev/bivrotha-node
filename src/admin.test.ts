@@ -236,6 +236,57 @@ it("aspect map version and change feed", async () => {
   expect(seen).toEqual([{ key: "a.x" }]);
 });
 
+it("aspects.search asks GET /aspects/search with q, domains and limit (PF-51)", async () => {
+  const hit = {
+    key: "resale_secondhand.flipping_activity",
+    score: 0.71,
+    reason: { fields: ["label"], terms: ["reseller"], text: "label matches 'reseller'" },
+  };
+  const f = vi.fn<typeof fetch>(async () =>
+    ok({ query: { text: "reseller", terms: ["reseller"] }, items: [hit] }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  const r = await a.aspects.search("reseller", { domain: ["marketplace_seller", "resale_secondhand"], limit: 5 });
+  expect(r.items[0]?.score).toBe(0.71);
+  const u = new URL(String(f.mock.calls[0]?.[0]));
+  expect(u.pathname).toBe("/api/v1/aspects/search");
+  expect([...u.searchParams.entries()]).toEqual(
+    expect.arrayContaining([
+      ["q", "reseller"],
+      ["domain", "marketplace_seller,resale_secondhand"],
+      ["limit", "5"],
+    ]),
+  );
+});
+
+it("aspects.list sends the named filters, fields and relations (PF-55, PF-Q13)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ version: 4, items: [], total: 0, nextCursor: null }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.aspects.list({
+    purposes: "advertising",
+    sources: ["declared"],
+    type: ["enum", "multi_enum"],
+    overridden: true,
+    explicitConsent: false,
+    fields: ["key", "type"],
+    relations: true,
+    sort: "-label",
+    limit: 5,
+  });
+  const q = new URL(String(f.mock.calls[0]?.[0])).searchParams;
+  expect(Object.fromEntries(q)).toMatchObject({
+    purposes: "advertising",
+    sources: "declared",
+    type: "enum,multi_enum",
+    overridden: "true",
+    explicitConsent: "false",
+    fields: "key,type",
+    relations: "true",
+    sort: "-label",
+    limit: "5",
+  });
+});
+
 it("preferences.setBatch PUTs the rows with Date times as ISO strings (PF-77)", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({ results: [], written: 1, failed: 0, ok: true }));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
