@@ -20,6 +20,19 @@ export type PreferenceSource = {
   actor?: string;
 };
 
+/**
+ * An entry of `not_interested` or `category` that looks like a node but is neither a network node
+ * (dotted, GET /v1/network/taxonomy) nor `private/<kind>/<value>`. The write still succeeds: item
+ * ids stay legal. `suggestion` is the dotted form when swapping `/` for `.` names a listed node.
+ */
+export type PreferenceWarning = {
+  code: "unknown_interest_node";
+  key: string;
+  value: string;
+  message?: string;
+  suggestion?: string;
+};
+
 export type { RemoteConfig } from "./config.js";
 export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 export * from "./flags.js";
@@ -564,7 +577,10 @@ export interface Profile {
     string,
     { value: unknown; source?: string; confidence?: number; updatedAt?: string }
   >;
-  interests?: Record<string, number | { score: number; source?: string }>;
+  interests?: Record<
+    string,
+    number | { score: number; source?: string; nodeKind?: "network" | "private" }
+  >;
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
@@ -1121,6 +1137,27 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         uuid(),
       );
       return true;
+    },
+    /**
+     * Like `set`, and answers what the edge said: `warnings` lists entries of `not_interested` or
+     * `category` that look like a node but are not one (nothing is rejected). `ok` is false when
+     * the personalization purpose is not granted and nothing was sent.
+     */
+    put: async (
+      subject: string,
+      values: Record<string, unknown>,
+      opts: PreferenceSource = {},
+    ): Promise<{ ok: boolean; warnings: PreferenceWarning[] }> => {
+      if (!this.allowed("personalization")) return { ok: false, warnings: [] };
+      if (this.#c.o.disabled) return { ok: true, warnings: [] };
+      const q = opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : "";
+      const out = await this.#c.send<{ warnings?: PreferenceWarning[] }>(
+        "PUT",
+        ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) + q,
+        { values, source: opts.source, confidence: opts.confidence },
+        uuid(),
+      );
+      return { ok: true, warnings: out?.warnings ?? [] };
     },
     clear: (subject: string): Promise<{ subject: string; cleared: number }> =>
       this.#c.send(
