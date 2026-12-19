@@ -1015,6 +1015,33 @@ export interface RevokeResult {
   erase: boolean;
   effects: string[];
   changeId: string;
+  /** `/v1/consent/changes/{changeId}`: what `consent.change` reads. */
+  statusUrl?: string;
+}
+
+/** One effect of a consent change (GET /v1/consent/changes/{changeId}). */
+export interface ConsentChangeEffect {
+  effect: string;
+  status: "pending" | "done" | "failed" | "not_applicable";
+  completedAt: string | null;
+  /** Set on `destination_removed`. */
+  destinationId?: string;
+  detail?: Record<string, unknown>;
+}
+
+/** Where a revoke, erase or consent write stands: its effects, each pending, done, failed or not applicable. */
+export interface ConsentChange {
+  changeId: string;
+  kind: "revoke" | "set" | "webhook";
+  source: string;
+  /** The keyed hash of the subject, never the id. */
+  subject: string;
+  revoked: string[];
+  erase: boolean;
+  createdAt: string;
+  status: "pending" | "completed" | "failed";
+  completedAt: string | null;
+  effects: ConsentChangeEffect[];
 }
 
 /** Result of alias (POST /v1/alias). */
@@ -2536,6 +2563,28 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         { subject, ...(purposes ? { purposes: purposes.map(purposeWire) } : {}), ...o },
         uuid(),
       );
+    },
+    /** Where a change stands (CS-34): the `changeId` a revoke, a consent write or a webhook returned. Needs scope consent:read. */
+    change: (changeId: string): Promise<ConsentChange> =>
+      this.#c.send("GET", ROUTES.consentChange.replace("{changeId}", encodeURIComponent(changeId))),
+    /** The plan's name for `change`: every server SDK exposes it as `getConsentChange(changeId)`. */
+    getConsentChange: (changeId: string): Promise<ConsentChange> => this.consent.change(changeId),
+    /**
+     * Polls `change` until no effect is pending (status completed or failed) and returns it.
+     * Rejects with the last read when `timeoutMs` (default 15 minutes, the longest published
+     * removal window of an event receiver or an ad audience) passes first.
+     */
+    waitForChange: async (
+      changeId: string,
+      o: { timeoutMs?: number; intervalMs?: number } = {},
+    ): Promise<ConsentChange> => {
+      const end = Date.now() + (o.timeoutMs ?? 900_000);
+      for (;;) {
+        const c = await this.consent.change(changeId);
+        if (c.status !== "pending") return c;
+        if (Date.now() >= end) throw new Error(`consent change ${changeId} is still pending`);
+        await new Promise((r) => setTimeout(r, o.intervalMs ?? 2000));
+      }
     },
   };
 

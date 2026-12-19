@@ -36,6 +36,7 @@ export const ROUTES = {
   whoami: "/v1/whoami",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
+  consentChange: "/v1/consent/changes/{changeId}",
 } as const;
 
 /** Regional edge base URLs, by `region` option value. */
