@@ -143,34 +143,70 @@ export interface EventSchema {
   defaultSharing?: "private" | "network";
   [k: string]: unknown;
 }
-/** Comparison operators of the audience definition (GET /audiences/schema). */
-export type AudienceCmp = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains" | "exists";
+/** Comparisons of a count or a number (event counts, computed traits, prediction scores). */
+export type AudienceCountCmp = "eq" | "ne" | "gt" | "gte" | "lt" | "lte";
+/** Comparison operators of the audience definition (GET /audiences/schema); `neq` is accepted for `ne`. */
+export type AudienceCmp =
+  | AudienceCountCmp
+  | "neq"
+  | "contains"
+  | "exists"
+  | "not_exists"
+  | "in"
+  | "not_in"
+  | "starts_with"
+  | "within_last"
+  | "within_next"
+  | "before"
+  | "after";
 type Scalar = string | number | boolean;
+/**
+ * A condition on a value: `in` / `not_in` take a list (1 to 100), `exists` / `not_exists` none,
+ * `within_last` / `within_next` whole seconds from now (not in an event's `where`), `before` /
+ * `after` an RFC 3339 time, the rest one value.
+ */
+export interface AudienceCond {
+  op: AudienceCmp;
+  value?: Scalar | Scalar[];
+}
 /** One rule of an audience definition; mirrors the segment AST v2 the API validates. */
 export type AudiencePredicate =
   | { type: "interest"; node: string; min_score: number }
   | { type: "intent"; is: "browse" | "research" | "compare" | "purchase_ready" }
-  | { type: "recency"; within_days: number }
+  /** Exactly one of `within_days` (1 to 366) and `within_secs` (60 to 31622400). */
+  | { type: "recency"; within_days?: number; within_secs?: number }
   | { type: "frequency"; min_events: number }
   | { type: "affinity"; vector: Record<string, number>; min_cosine: number }
   | {
       type: "event";
       name: string;
-      where: { path: string; op: AudienceCmp; value: Scalar }[];
-      op: AudienceCmp;
+      where?: ({ path: string } & AudienceCond)[];
+      op?: AudienceCountCmp;
+      /** 0 to 1000000; at most 500 with `window_secs`. */
       count: number;
-      window_days: number;
+      /** Exactly one of `window_days` (1 to 366) and `window_secs` (60 to 2678400). */
+      window_days?: number;
+      window_secs?: number;
     }
-  | { type: "trait"; path: string; op: AudienceCmp; value: Scalar }
-  | { type: "computed"; name: string; op: AudienceCmp; value: number }
+  | ({ type: "trait"; path: string } & AudienceCond)
+  | { type: "computed"; name: string; op: AudienceCountCmp; value: number }
+  | { type: "computed"; name: string; op: "within_last" | "within_next"; value: number }
+  | { type: "computed"; name: string; op: "before" | "after"; value: string }
   | {
       type: "sequence";
       first: string;
       then: string;
-      then_absent: boolean;
-      within_days: number;
-      window_days: number;
-    };
+      then_absent?: boolean;
+      /** Exactly one of `within_days` (0 to 366) and `within_secs` (1 to 2678400). */
+      within_days?: number;
+      within_secs?: number;
+      /** Exactly one of `window_days` (1 to 366) and `window_secs` (60 to 2678400). */
+      window_days?: number;
+      window_secs?: number;
+    }
+  | ({ type: "preference"; key: string } & AudienceCond)
+  | { type: "prediction"; model: string; op: AudienceCountCmp; value: number }
+  | { type: "lookalike"; seed: string; min_percentile: number };
 /** A boolean tree of predicates, at most 16 levels deep. */
 export type AudienceNode =
   | { op: "and" | "or"; children: AudienceNode[] }
@@ -180,10 +216,30 @@ export interface AudienceDefinition {
   version: 2;
   root: AudienceNode;
 }
+/** How soon membership follows a change (GET /audiences/{id}); `null` where no rule needs it. */
+export interface AudienceRefresh {
+  triggers: ("event" | "scores" | "preferences" | "schedule" | "timer")[];
+  /** Deprecated: always false. */
+  idleLag: boolean;
+  /** Seconds between sweeps of idle profiles (windows in days). */
+  sweepSeconds: number | null;
+  /** Seconds until an edited definition applies to every profile. */
+  definitionSyncSeconds: number;
+  scoresSeconds: number | null;
+  preferencesSeconds: number | null;
+  /** Seconds within which an exact window (seconds) or relative time is noticed. */
+  timedSeconds: number | null;
+}
 export interface Audience {
   id: string;
   name: string;
   definition: AudienceDefinition;
+  /** GET only. */
+  refresh?: AudienceRefresh | null;
+  /** GET only: why the stored definition would no longer pass validation, else null. */
+  invalid?: { path: string; rule: string }[] | null;
+  /** After a save: `matches_most_profiles` when a live journey or destination now targets nearly everyone. */
+  warnings?: { code: "matches_most_profiles"; estimate: number; profiles: number }[];
   [k: string]: unknown;
 }
 export interface CatalogItem {
