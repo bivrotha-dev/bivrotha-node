@@ -6,7 +6,7 @@ export interface FieldError {
 
 /**
  * Every failed call throws this. Mirrors the API error shape
- * `{error, message, fields:[{path, rule}], requestId, docs}` (API-3).
+ * `{error, message, fields:[{path, rule}], requestId, docs, retryable, retryAfter}` (API-3, DX-81).
  */
 export class BivrothaError extends Error {
   override readonly name: string = "BivrothaError";
@@ -17,20 +17,25 @@ export class BivrothaError extends Error {
     readonly code: string = status ? `http_${status}` : "network_error",
     readonly fields: FieldError[] = [],
     readonly requestId?: string,
-    /** Seconds the server asked us to wait (Retry-After). */
+    /** Seconds to wait before a retry: the body's `retryAfter`, else the Retry-After header. */
     readonly retryAfter?: number,
     readonly docs?: string,
+    /** The body's `retryable`: the server's own answer, when it sent one. */
+    private readonly bodyRetryable?: boolean,
   ) {
     super(message);
   }
 
   /**
-   * True for 408, 429, 5xx and network errors: the SDK retries these. Not `erase_rate_limited`:
-   * that 429 is the key's hourly cap on erasures, its Retry-After can be most of an hour, so it is
+   * Whether the same request can succeed later without a change: the body's `retryable` when the
+   * server sent it, else (an older server, a proxy's page, a network error) true for 408, 429, 5xx
+   * and status 0. `erase_rate_limited` is never retried by the SDK even on an older server: that
+   * 429 is the key's hourly cap on erasures, its Retry-After can be most of an hour, so it is
    * thrown at once with `retryAfter` set.
    */
   get retryable(): boolean {
     if (this.code === "erase_rate_limited") return false;
+    if (this.bodyRetryable !== undefined) return this.bodyRetryable;
     return this.status === 0 || this.status === 408 || this.status === 429 || this.status >= 500;
   }
 
@@ -43,6 +48,8 @@ export class BivrothaError extends Error {
       fields?: unknown;
       requestId?: unknown;
       docs?: unknown;
+      retryable?: unknown;
+      retryAfter?: unknown;
       requiredPlan?: unknown;
       feature?: unknown;
     } = {};
@@ -61,8 +68,9 @@ export class BivrothaError extends Error {
       code,
       fields,
       str(j.requestId) ?? res.headers.get("x-request-id") ?? undefined,
-      parseRetryAfter(res.headers.get("retry-after")),
+      positive(j.retryAfter) ?? parseRetryAfter(res.headers.get("retry-after")),
       str(j.docs),
+      typeof j.retryable === "boolean" ? j.retryable : undefined,
     ] as const;
     if (code === "plan_upgrade_required") {
       return new PlanUpgradeRequiredError(...args, str(j.requiredPlan), str(j.feature));
@@ -87,10 +95,11 @@ export class PlanUpgradeRequiredError extends BivrothaError {
     requestId: string | undefined,
     retryAfter: number | undefined,
     docs: string | undefined,
+    retryable: boolean | undefined,
     readonly requiredPlan?: string,
     readonly feature?: string,
   ) {
-    super(status, message, code, fields, requestId, retryAfter, docs);
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable);
   }
 }
 
@@ -103,6 +112,10 @@ export class InvalidCursorError extends BivrothaError {
 export class ServerOnlyError extends BivrothaError {
   override readonly name: string = "ServerOnlyError";
 }
+
+/** A body's `retryAfter`: a positive number of seconds, else undefined. */
+const positive = (v: unknown): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined;
 
 /** Retry-After as seconds: delta-seconds or an HTTP date. */
 export function parseRetryAfter(v: string | null, now = Date.now()): number | undefined {

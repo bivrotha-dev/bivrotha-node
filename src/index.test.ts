@@ -65,6 +65,25 @@ describe("client", () => {
     expect(sleep.mock.calls[0]?.[0]).toBeGreaterThanOrEqual(2000);
   });
 
+  it("does not retry a 5xx whose body says retryable false (DX-81)", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ error: "internal", retryable: false }, 500))
+      .mockResolvedValueOnce(json({}));
+    await expect(mk(f).segments.isMember("s", "u")).rejects.toMatchObject({ code: "internal" });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits the body's retryAfter before retrying a 429 (DX-81)", async () => {
+    const sleep = vi.fn(noSleep);
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ error: "rate_limited", retryable: true, retryAfter: 3 }, 429))
+      .mockResolvedValueOnce(json({}));
+    await mk(f, { sleep }).segments.isMember("s", "u");
+    expect(sleep.mock.calls[0]?.[0]).toBeGreaterThanOrEqual(3000);
+  });
+
   it("retries network errors and times out", async () => {
     const f = vi
       .fn<typeof fetch>()

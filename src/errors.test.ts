@@ -41,3 +41,44 @@ describe("consent scope and erase cap errors (CS-33)", () => {
     expect((await BivrothaError.from(res(429, { error: "rate_limited" }))).retryable).toBe(true);
   });
 });
+
+describe("retryable and retryAfter come from the body (DX-81)", () => {
+  it("a 503 whose body says retryable false is not retried", async () => {
+    const e = await BivrothaError.from(
+      res(503, { error: "profile_unavailable", message: "m", retryable: false }),
+    );
+    expect(e.retryable).toBe(false);
+  });
+
+  it("the body's retryAfter beats the header; without one the header serves", async () => {
+    const both = await BivrothaError.from(
+      res(429, { error: "rate_limited", retryable: true, retryAfter: 5 }, { "retry-after": "9" }),
+    );
+    expect(both.retryAfter).toBe(5);
+    const header = await BivrothaError.from(
+      res(429, { error: "rate_limited" }, { "retry-after": "9" }),
+    );
+    expect(header.retryAfter).toBe(9);
+  });
+
+  it("erase_rate_limited is never retried, whatever an older body says", async () => {
+    const e = await BivrothaError.from(
+      res(429, { error: "erase_rate_limited", retryable: true, retryAfter: 1800 }),
+    );
+    expect(e).toMatchObject({ retryAfter: 1800 });
+    expect(e.retryable).toBe(false);
+  });
+
+  it("the plan error keeps its own fields next to the new ones", async () => {
+    const e = await BivrothaError.from(
+      res(402, {
+        error: "plan_upgrade_required",
+        requiredPlan: "growth",
+        feature: "sso",
+        retryable: false,
+      }),
+    );
+    expect(e).toMatchObject({ requiredPlan: "growth", feature: "sso" });
+    expect(e.retryable).toBe(false);
+  });
+});
