@@ -248,6 +248,10 @@ describe("shared conformance suite: management", () => {
             return admin.billing.get();
           case "vocabulary.install":
             return admin.vocabulary.install(a as { version?: string; merge?: boolean });
+          case "identity.contacts.list":
+            return admin.identity.contacts.list(String(a.subject));
+          case "identity.contacts.remove":
+            return admin.identity.contacts.remove(String(a.subject), String(a.id));
           case "tombstone.get":
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":

@@ -130,6 +130,25 @@ export const REGION_ENDPOINTS: Record<Region, string> = {
 export interface Identifier {
   kind: "email" | "phone" | "device" | "network_id" | (string & {});
   value: string;
+  /**
+   * Email or phone only (server credentials): the old value this one replaces. It is removed from
+   * the subject, with its hashed form, before `value` is linked. When the subject holds no such
+   * value the event is still accepted and its receipt warns `replaces_not_found`.
+   */
+  replaces?: string;
+}
+
+/** One email or phone of a subject, masked: the raw value is never returned (GET /v1/profiles/{subject}/contacts). */
+export interface ProfileContact {
+  /** Opaque id for `contacts.remove`; not the value. */
+  id: string;
+  kind: "email" | "phone";
+  /** For example `o***@example.com` or `+1***23`. */
+  masked: string;
+  addedAt: string;
+  source: string;
+  method: string;
+  networkLinked: boolean;
 }
 
 export interface Subject {
@@ -1399,6 +1418,33 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         ROUTES.preferenceHistory.replace("{subject}", encodeURIComponent(subject)) +
           `?limit=${limit}`,
       ),
+  };
+
+  /**
+   * A subject's emails and phone numbers, masked (server only). `list` answers the contacts your
+   * own events sent; `remove` takes one off the subject by the id `list` returned and rejects with
+   * a 404 BivrothaError when it is not the subject's. To swap one for another send `replaces`
+   * with an identify.
+   */
+  readonly contacts = {
+    list: (
+      subject: string,
+    ): Promise<{ subject: string; profileId: string; contacts: ProfileContact[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ subject, profileId: "", contacts: [] })
+        : this.#c.send(
+            "GET",
+            ROUTES.profileContacts.replace("{subject}", encodeURIComponent(subject)),
+          ),
+    remove: (subject: string, id: string): Promise<{ removed: boolean }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ removed: false })
+        : this.#c.send(
+            "DELETE",
+            ROUTES.profileContact
+              .replace("{subject}", encodeURIComponent(subject))
+              .replace("{id}", encodeURIComponent(id)),
+          ),
   };
 
   /** Up to 100 subjects in one call; a failing subject carries its own `error`. */
