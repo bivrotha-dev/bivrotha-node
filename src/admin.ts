@@ -876,6 +876,38 @@ export interface InterestPreview {
   /** The interest nodes an event carrying the value builds (`private/<kind>/<value>`). */
   nodes: string[];
 }
+/** Intent and lifecycle rules (PF-4), the fields a scope sets; one left out takes the default. */
+export interface ProfileStateRulesInput {
+  lifecycle?: {
+    lapsingAfterDays?: number;
+    newMaxSessions?: number;
+    engagedMinSessions?: number;
+    engagedWithinDays?: number;
+    /** null: the org's own session count. */
+    sessionEvents?: string[] | null;
+    /** null: any event by the person is activity. */
+    activityEvents?: string[] | null;
+  };
+  intent?: {
+    windowDays?: number;
+    purchaseReadyEvents?: string[];
+    compareEvents?: string[];
+    researchEvents?: string[];
+    viewEvents?: string[];
+    researchMinViews?: number;
+  };
+}
+/** The rules in force for a scope, every default filled in. */
+export interface ProfileStateRules {
+  /** Whose rules these are: the property's own, the org's, or the published defaults. */
+  source: "default" | "org" | "property";
+  property: string | null;
+  rules: Required<{ [K in keyof ProfileStateRulesInput]: Required<NonNullable<ProfileStateRulesInput[K]>> }>;
+  /** Only the fields this scope's row sets. */
+  stored: ProfileStateRulesInput;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
 /** The re-key job `interests.aliases.apply` starts: a `Job` of kind `interests.alias_apply`. */
 export type InterestApplyJob = Job & { jobId: string };
 
@@ -1884,6 +1916,24 @@ export class Admin {
     normalize: (kind: string, values: string[]) =>
       this.request<{ items: InterestPreview[] }>("POST", "/interests/normalize", {
         body: { kind, values },
+      }),
+  };
+
+  /**
+   * The rules behind a profile's `intent` and `lifecycle` (PF-4), per org and per property. A
+   * property's rules replace the org's wholesale; a field left out takes the default.
+   */
+  readonly profileStateRules = {
+    /** The rules in force for the org, or for `property`. */
+    get: (q: { property?: string } = {}) =>
+      this.request<ProfileStateRules>("GET", "/profiles/state-rules", { query: q }),
+    /** Stores the scope's rules, replacing what was there; `{}` restores the defaults. */
+    set: (b: ProfileStateRulesInput & { property?: string }) =>
+      this.request<ProfileStateRules>("PUT", "/profiles/state-rules", { body: b }),
+    /** Drops the scope's own rules: the next level up applies again. */
+    clear: (q: { property?: string } = {}) =>
+      this.request<ProfileStateRules & { deleted: boolean }>("DELETE", "/profiles/state-rules", {
+        query: q,
       }),
   };
 

@@ -1462,6 +1462,8 @@ export interface Profile {
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
   consent?: { purposes?: string[]; receipt?: string; jurisdiction?: string };
+  /** The org's own intent and lifecycle (PF-3): `{intent: {value: "compare", code: 2, since}, ...}`. */
+  state?: ProfileDocument["state"];
   [k: string]: unknown;
 }
 
@@ -4086,6 +4088,16 @@ export interface Maturity {
   events: number;
   days: number;
   basis: ("network" | "context" | "first_party")[];
+}
+
+/** One state of a profile (`state` section, PF-3): its name, the number the `intent` / `lifecycle` feature carries, and since when. */
+export interface ProfileStateValue<V extends string> {
+  value: V;
+  code: number;
+  /** When the person reached it; null when that is not known. */
+  since: string | null;
+  /** explain: the rule that decided it and the events it counted. */
+  explain?: { rule: string; events: { name: string; count: number; last: string | null }[] };
 }
 
 /** A profile read (GET /v1/profiles/{subject}); generated from the edge OpenAPI schema `Profile`. */

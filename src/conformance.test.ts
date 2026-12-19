@@ -305,6 +305,12 @@ describe("shared conformance suite: management", () => {
             return admin.support.get(String(a.id));
           case "status.probes":
             return admin.status.probes(a as { component?: string; bucket?: "5m" | "1h" | "1d" });
+          case "profile.stateRules.get":
+            return admin.profileStateRules.get(q);
+          case "profile.stateRules.set":
+            return admin.profileStateRules.set(a as never);
+          case "profile.stateRules.clear":
+            return admin.profileStateRules.clear(q);
           case "interests.aliases.list":
             return admin.interests.aliases.list(q);
           case "interests.aliases.set":

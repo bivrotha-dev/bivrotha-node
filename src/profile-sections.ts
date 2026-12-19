@@ -4,7 +4,7 @@
 
 /** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
 export type ProfileSection =
-  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "aspects" | "affinities";
+  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "aspects" | "affinities" | "state";
 
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
@@ -21,6 +21,7 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "behavior",
   "aspects",
   "affinities",
+  "state",
 ];
 
 /** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
