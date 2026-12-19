@@ -123,6 +123,24 @@ it("exposes billing: plan and usage, invoices, plan change", async () => {
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ plan: "growth" });
 });
 
+it("reads the SLA month, claims its credit and reads the prober's windows", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.billing.sla({ period: "2027-01" });
+  await a.billing.sla();
+  await a.billing.claimSla("2027-01");
+  await a.status.probes({ component: "lookup", bucket: "1h" });
+  await a.status.sloHistory("lookup_availability", 6);
+  expect(f.mock.calls.map(([u, i]) => `${i?.method} ${String(u)}`)).toEqual([
+    "GET https://app/api/v1/billing/sla?orgId=o1&period=2027-01",
+    "GET https://app/api/v1/billing/sla?orgId=o1",
+    "POST https://app/api/v1/billing/sla/claims?orgId=o1",
+    "GET https://app/api/v1/status/probes?orgId=o1&component=lookup&bucket=1h",
+    "GET https://app/api/v1/status/slos/lookup_availability/history?orgId=o1&months=6",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ period: "2027-01" });
+});
+
 it("reads and lifts a tombstone by subject, sending the reason as the body", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({ subject: "u 1", tombstoned: true, active: false }));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });

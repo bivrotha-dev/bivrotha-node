@@ -243,6 +243,12 @@ describe("shared conformance suite: management", () => {
             return admin.billing.get();
           case "vocabulary.install":
             return admin.vocabulary.install(a as { version?: string; merge?: boolean });
+          case "billing.sla":
+            return admin.billing.sla(a as { period?: string });
+          case "billing.claimSla":
+            return admin.billing.claimSla(String(a.period));
+          case "status.probes":
+            return admin.status.probes(a as { component?: string; bucket?: "5m" | "1h" | "1d" });
           case "tombstone.get":
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":

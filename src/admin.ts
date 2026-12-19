@@ -163,6 +163,68 @@ export interface Job {
   finishedAt: string | null;
 }
 
+/** One SLO of the SLA month (GET /billing/sla). `met` is null when nothing was measured. */
+export interface SlaSlo {
+  id: string;
+  /** Percent, e.g. 99.9. */
+  target: number;
+  /** Percent measured by the external prober; null when nothing was measured. */
+  attained: number | null;
+  met: boolean | null;
+}
+/** The org's SLA month (OP-64): attainment per covered SLO and the credit it earns. */
+export interface SlaReport {
+  period: string;
+  plan: string;
+  /** Any paid plan. */
+  eligible: boolean;
+  slos: SlaSlo[];
+  /** 0, 10, 25 or 50: the highest tier any covered SLO earned. */
+  creditPercent: number;
+  /** null on contract pricing. */
+  creditUsd: number | null;
+  status: "none" | "eligible" | "claimed" | "applied";
+  /** False until the prober had 30 days of data before the month. */
+  effective: boolean;
+  effectiveFrom: string | null;
+  /** Last day (YYYY-MM-DD) a claim for this period is accepted. */
+  claimBy: string;
+}
+export interface SlaClaim {
+  orgId: string;
+  period: string;
+  creditPercent: number;
+  amountUsd: number;
+  status: "claimed" | "applied";
+}
+/** A window of the external prober's results (GET /status/probes). */
+export interface ProbeWindow {
+  component: string;
+  region: string;
+  windowStart: string;
+  probes: number;
+  failures: number;
+  availability: number | null;
+  p50Ms: number | null;
+  p95Ms: number | null;
+  p99Ms: number | null;
+  latencyMet: boolean | null;
+}
+export interface ProbesQuery {
+  component?: string;
+  region?: string;
+  from?: string;
+  to?: string;
+  /** Default 5m. */
+  bucket?: "5m" | "1h" | "1d";
+}
+export interface SloMonth {
+  month: string;
+  attainment: number | null;
+  windowsMeasured: number;
+  met: boolean | null;
+}
+
 type Query = Record<string, string | number | undefined>;
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
@@ -564,6 +626,34 @@ export class Admin {
     /** Owner only. */
     changePlan: (plan: PostBillingRequest["plan"]) =>
       this.request<PostBillingResponse>("POST", "/billing", { body: { plan } }),
+    /** The SLA month (default this month): attainment per covered SLO and the credit earned. */
+    sla: (o: { period?: string } = {}) =>
+      this.request<SlaReport>("GET", "/billing/sla", { query: o }),
+    /**
+     * Claims the credit for a closed month, within 30 days after it ends (owner only). Throws
+     * `sla_no_credit_due`, `sla_already_claimed`, `sla_claim_window_closed`, `sla_period_open`,
+     * `sla_not_effective` (409) or `sla_not_eligible` (403).
+     */
+    claimSla: (period: string) =>
+      this.request<SlaClaim>("POST", "/billing/sla/claims", { body: { period } }),
+  };
+
+  /** Public status (OPS-1, OP-67): the external prober's windows and each SLO's monthly attainment. */
+  readonly status = {
+    /** Probe results in 5-minute (default), hourly or daily windows. */
+    probes: (q: ProbesQuery = {}) =>
+      this.request<{ bucket: string; from: string; to: string; windows: ProbeWindow[] }>(
+        "GET",
+        "/status/probes",
+        { query: { ...q } },
+      ),
+    /** One SLO's attainment per month, oldest first (`months` 1..24, default 12). */
+    sloHistory: (id: string, months?: number) =>
+      this.request<{ id: string; objective: number; history: SloMonth[] }>(
+        "GET",
+        `/status/slos/${enc(id)}/history`,
+        { query: { months } },
+      ),
   };
 
   /** Usage per property and event name. */
