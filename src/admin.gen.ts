@@ -2725,6 +2725,7 @@ export type GetUsersResponse = Array<{
   role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer" | string;
   propertyId: string | null;
   environment?: "dev" | "staging" | "prod" | null;
+  mfa?: boolean;
 }>;
 
 export type PostUsersRequest = {
@@ -2745,6 +2746,7 @@ export type GetUsersByIdResponse = Array<{
   role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer" | string;
   propertyId: string | null;
   environment?: "dev" | "staging" | "prod" | null;
+  mfa?: boolean;
 }>;
 
 export type PatchUsersByIdRequest = {
@@ -2760,6 +2762,7 @@ export type PatchUsersByIdResponse = Array<{
   role: "owner" | "admin" | "analyst" | "developer" | "approver" | "viewer" | string;
   propertyId: string | null;
   environment?: "dev" | "staging" | "prod" | null;
+  mfa?: boolean;
 }>;
 
 export type GetUsageResponse = {
