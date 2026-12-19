@@ -4,6 +4,15 @@
 
 ### Added
 
+- Instrumentation (DX-37): options `onRequest`, `onResponse` (once per attempt), `onCall` (once per
+  call, after the last attempt: `{ op, attempts, status, durationMs, requestId, idempotencyKey, ok }`),
+  `tracer` (an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent
+  on every attempt) and `traceparent()`. `op` is the route's name (`opOf(method, path)`), `oauth.token`
+  for the token call and the operationId on `Admin` (`adminOpOf(method, path)`, generated). Types
+  `RequestInfo`, `ResponseInfo`, `CallInfo`, `Tracer`. The test kit's `edge.requests` records headers and
+  the memory edge echoes `X-Request-Id`.
+- Request ids (DX-92): every attempt sends `X-Request-Id` (option `requestId`, default a UUIDv7);
+  `BivrothaError.requestId` also names the id that was sent when there was no answer.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

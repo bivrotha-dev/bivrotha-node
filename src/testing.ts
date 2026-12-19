@@ -10,8 +10,13 @@ import { ROUTES } from "./routes.gen.js";
 export interface MemoryEdge {
   /** Every event envelope received, in order (events, batch, identify, traits). */
   readonly events: Envelope[];
-  /** Every request: method, path and parsed body. */
-  readonly requests: { method: string; path: string; body: unknown }[];
+  /** Every request: method, path, parsed body and headers (names lower-cased). */
+  readonly requests: {
+    method: string;
+    path: string;
+    body: unknown;
+    headers: Record<string, string>;
+  }[];
   /** Serve these from GET /v1/flags. */
   flags: Flag[];
   /** Serve this from GET /v1/profiles/{subject}. */
@@ -26,6 +31,7 @@ export interface MemoryEdge {
 
 export function memoryEdge(): MemoryEdge {
   const failures: number[] = [];
+  let minted = 0;
   const edge: MemoryEdge = {
     events: [],
     requests: [],
@@ -44,39 +50,49 @@ export function memoryEdge(): MemoryEdge {
       const url = new URL(String(input));
       const method = init?.method ?? "GET";
       const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
-      edge.requests.push({ method, path: url.pathname + url.search, body });
-      const fail = failures.shift();
-      if (fail) return json({ error: `http_${fail}`, message: "injected failure" }, fail);
-      const p = url.pathname;
-      if (
-        method === "POST" &&
-        (p === ROUTES.events || p === ROUTES.identify || p === ROUTES.traits)
-      ) {
-        edge.events.push(body as Envelope);
-        return json({ accepted: 1 }, 202);
-      }
-      if (method === "POST" && p === ROUTES.batch) {
-        const evs = (body as { events: Envelope[] }).events;
-        edge.events.push(...evs);
-        return json({ accepted: evs.length }, 202);
-      }
-      if (p === ROUTES.flags) return json({ flags: edge.flags });
-      if (p === ROUTES.sdkConfig) return json({ error: "not_found" }, 404);
-      let m = p.match(/^\/v1\/segments\/([^/]+)\/membership\/([^/]+)$/);
-      if (m) {
-        const member = !!edge.segments[decodeURIComponent(m[1] ?? "")]?.includes(
-          decodeURIComponent(m[2] ?? ""),
-        );
-        return json({ member });
-      }
-      m = p.match(/^\/v1\/profiles\/([^/]+)$/);
-      if (m) {
-        const prof = edge.profiles[decodeURIComponent(m[1] ?? "")];
-        return json(prof ? { known: true, ...prof } : { known: false });
-      }
-      if (p === ROUTES.recommend) return json({ items: [] });
-      return json({ ok: true });
+      const headers = Object.fromEntries(
+        [...new Headers(init?.headers).entries()].map(([k, v]) => [k.toLowerCase(), v]),
+      );
+      edge.requests.push({ method, path: url.pathname + url.search, body, headers });
+      // like the edge: the caller's X-Request-Id is kept, else one is minted, and it is echoed
+      const rid = headers["x-request-id"] ?? `mem-${++minted}`;
+      const res = await answer(method, url, body);
+      res.headers.set("x-request-id", rid);
+      return res;
     },
+  };
+  const answer = async (method: string, url: URL, body: unknown): Promise<Response> => {
+    const fail = failures.shift();
+    if (fail) return json({ error: `http_${fail}`, message: "injected failure" }, fail);
+    const p = url.pathname;
+    if (
+      method === "POST" &&
+      (p === ROUTES.events || p === ROUTES.identify || p === ROUTES.traits)
+    ) {
+      edge.events.push(body as Envelope);
+      return json({ accepted: 1 }, 202);
+    }
+    if (method === "POST" && p === ROUTES.batch) {
+      const evs = (body as { events: Envelope[] }).events;
+      edge.events.push(...evs);
+      return json({ accepted: evs.length }, 202);
+    }
+    if (p === ROUTES.flags) return json({ flags: edge.flags });
+    if (p === ROUTES.sdkConfig) return json({ error: "not_found" }, 404);
+    let m = p.match(/^\/v1\/segments\/([^/]+)\/membership\/([^/]+)$/);
+    if (m) {
+      const member = !!edge.segments[decodeURIComponent(m[1] ?? "")]?.includes(
+        decodeURIComponent(m[2] ?? ""),
+      );
+      return json({ member });
+    }
+    m = p.match(/^\/v1\/profiles\/([^/]+)$/);
+    if (m) {
+      const prof = edge.profiles[decodeURIComponent(m[1] ?? "")];
+      return json(prof ? { known: true, ...prof } : { known: false });
+    }
+    if (p === ROUTES.recommend) return json({ items: [] });
+    return json({ ok: true });
   };
   return edge;
 }
