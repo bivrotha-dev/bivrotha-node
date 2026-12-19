@@ -2099,6 +2099,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * Stated preferences by default; inference never overwrites them (PREF-1). A server may record
      * what a model inferred or the network supplied with `source`, `confidence` and `actor` (who
      * or what set them; kept in the history, PREF-5). Needs the personalization purpose.
+     *
+     * Price ranges: `price_band` is one {@link PriceBand} for everything, `price_bands` a
+     * {@link CategoryPriceBand} per category (at most 100, one per category; a second band for the
+     * same category is a 422). Recommendations use them when a slot or request sets the rule
+     * `price_bands: {mode: "lift" | "filter"}`; `price_bands` falls back to `price_band` for a
+     * category without a band.
      */
     set: async (
       subject: string,
@@ -3120,6 +3126,12 @@ export interface RecommendPreferenceRule {
   /** Lift only, 0 to 5, default 0.5 (x1.5). */
   weight?: number;
 }
+
+/** A price range the person shops in (`price_band`): 0 <= min <= max, an ISO-4217 currency. */
+export type PriceBand = { min: number; max: number; currency: string };
+
+/** A price range for one category (an entry of `price_bands`): a taxonomy node such as `fashion/watches`, or the site's own category label. */
+export type CategoryPriceBand = PriceBand & { category: string };
 
 /** The intent of one conversation (MK-94), for one call: it overrides the stored preferences, applies without consent and is stored only when `persist` is true. */
 export interface RecommendSession {
