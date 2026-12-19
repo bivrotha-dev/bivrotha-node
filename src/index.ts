@@ -2244,6 +2244,41 @@ export interface BatchOptions {
   defaults?: BatchDefaults;
 }
 
+/** The imported events of an organisation that the engine has not processed yet (GET /v1/import/status). */
+export interface ImportStatus {
+  /** Imported events waiting for the engine. */
+  queued: number;
+  /** When the oldest of them was queued (RFC 3339); null when none waits. */
+  oldestQueuedAt: string | null;
+  /** Imported events the engine finished in the last 60 seconds. */
+  processedLastMinute: number;
+  /** `queued` at that pace, in seconds; 0 when nothing waits, null when nothing was processed in the last minute. */
+  estimatedSecondsToDrain: number | null;
+  requestId?: string;
+}
+
+/** What an import answer says about the organisation's events bucket (RateLimit-* with scope=import_events). */
+interface ImportPace {
+  remaining: number;
+  rate: number;
+}
+
+type ImportChunkAnswer = Partial<ReceiptCounters> & {
+  replayed?: boolean;
+  payloadMismatches?: number;
+};
+
+/** Times one import chunk is sent again after a 429 before the error is thrown. */
+const IMPORT_RETRIES = 10;
+
+/** The events bucket from an import answer's headers; undefined when the edge counts requests only. */
+function importPace(h: Headers): ImportPace | undefined {
+  if (!/(^|;)\s*scope=import_events\b/.test(h.get("ratelimit-policy") ?? "")) return undefined;
+  const rate = Number(h.get("ratelimit-limit"));
+  const remaining = Number(h.get("ratelimit-remaining"));
+  return Number.isFinite(rate) && Number.isFinite(remaining) ? { remaining, rate } : undefined;
+}
+
 /**
  * Result of importEvents: the counters of every chunk added up; skipped = events whose purpose
  * is not in this client's consent.
@@ -3102,6 +3137,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     };
     let chunks = 0;
     let replayedChunks = 0;
+    // the events bucket as the last answer left it: tokens left and refill per second (EV-99)
+    let pace: ImportPace | undefined;
     const items = events.filter((e) => this.allowed(e.purpose));
     total.skipped = events.length - items.length;
     if (this.#c.o.disabled) return { ...total, accepted: items.length };
@@ -3122,9 +3159,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           ),
         )
         .filter((e): e is Envelope => !!e);
-      const r = await this.#c.send<
-        (Partial<ReceiptCounters> & { replayed?: boolean; payloadMismatches?: number }) | undefined
-      >("POST", ROUTES.bulkImport + importQuery(opts), { events: chunk, ...defaultsBody(opts) }, uuid());
+      // wait until the bucket holds this chunk instead of being refused for it
+      if (pace && pace.rate > 0 && pace.remaining < chunk.length)
+        await (this.#c.o.sleep ?? defaultSleep)(
+          Math.ceil((chunk.length - pace.remaining) / pace.rate) * 1000,
+        );
+      const sent = await this.#sendImportChunk(chunk, opts);
+      pace = sent.pace;
+      const r = sent.body;
       for (const k of COUNTERS) total[k] += r?.[k] ?? 0;
       total.payloadMismatches += r?.payloadMismatches ?? 0;
       chunks++;
@@ -3132,6 +3174,50 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     }
     total.replayed = chunks > 0 && replayedChunks === chunks;
     return total;
+  }
+
+  /**
+   * One import request. A 429 (`rate_limited`, scope `import_events` or `import_backlog`) is waited
+   * out for its Retry-After and the same chunk is sent again with the same event ids and the same
+   * idempotency key, up to IMPORT_RETRIES times, then the error is thrown.
+   */
+  async #sendImportChunk(
+    chunk: Envelope[],
+    opts: BatchOptions,
+  ): Promise<{ body: ImportChunkAnswer | undefined; pace: ImportPace | undefined }> {
+    const key = uuid();
+    const body = { events: chunk, ...defaultsBody(opts) };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await this.#c.raw("POST", ROUTES.bulkImport + importQuery(opts), body, key);
+        const text = await res.text();
+        return {
+          body: (text ? JSON.parse(text) : undefined) as ImportChunkAnswer | undefined,
+          pace: importPace(res.headers),
+        };
+      } catch (e) {
+        if (!(e instanceof RateLimitError) || attempt >= IMPORT_RETRIES) throw e;
+        const secs = e.retryAfter ?? Math.ceil((e.retryAfterMs ?? 0) / 1000);
+        await (this.#c.o.sleep ?? defaultSleep)(Math.max(1, secs) * 1000);
+      }
+    }
+  }
+
+  /**
+   * The imported events that have not been processed yet (GET /v1/import/status; property secret
+   * or bearer only): how many wait, since when, how many were processed in the last minute and when
+   * the queue would be empty at that pace. A backfill that sends faster than the engine drains is
+   * refused with `429` scope `import_backlog` once `queued` is above `import.maxBacklogEvents`.
+   */
+  async importStatus(): Promise<ImportStatus> {
+    if (this.#c.o.disabled)
+      return {
+        queued: 0,
+        oldestQueuedAt: null,
+        processedLastMinute: 0,
+        estimatedSecondsToDrain: 0,
+      };
+    return this.#c.send<ImportStatus>("GET", ROUTES.importStatus);
   }
 
   /**
