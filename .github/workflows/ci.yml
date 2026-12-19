@@ -1,0 +1,106 @@
+name: ci
+on:
+  # ci/** branches let the monorepo run a mirror's CI (e.g. the runtime smoke) before release.
+  push: { branches: [main, "ci/**"], tags: ["v*"] }
+  pull_request:
+  # The promote job: daily, and by hand with force=true for a security fix.
+  schedule: [{ cron: "0 6 * * *" }]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Move latest to the release on next now, without the soak (security fixes)"
+        type: boolean
+        default: false
+permissions: { contents: read }
+jobs:
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # vitest 5 needs Node 22.12+; the Node 20.3 engines floor runs in the runtimes job.
+      matrix: { node: [22, 24] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}" }
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck --if-present
+      - run: npm test
+  # Non-Node runtimes the README claims, run only by SDKs that ship test/runtime-smoke.mjs.
+  runtimes:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: has
+        run: test -f test/runtime-smoke.mjs && echo "smoke=1" >> "$GITHUB_OUTPUT" || true
+      - if: steps.has.outputs.smoke
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.has.outputs.smoke
+        uses: oven-sh/setup-bun@v2
+      - if: steps.has.outputs.smoke
+        uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - if: steps.has.outputs.smoke
+        run: npm install --no-audit --no-fund && npm run build
+      - if: steps.has.outputs.smoke
+        run: npm install --no-save --no-audit --no-fund miniflare@3 @edge-runtime/vm@5
+      - name: node 20.3 (engines floor)
+        if: steps.has.outputs.smoke
+        run: npx -y node@20.3 test/runtime-smoke.mjs
+      - { if: steps.has.outputs.smoke, name: bun, run: bun test/runtime-smoke.mjs }
+      - { if: steps.has.outputs.smoke, name: deno, run: deno run test/runtime-smoke.mjs }
+      - { if: steps.has.outputs.smoke, name: workerd, run: node test/isolate-smoke.mjs workerd }
+      - { if: steps.has.outputs.smoke, name: edge, run: node test/isolate-smoke.mjs edge }
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, runtimes]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - name: tag matches package.json version
+        run: test "$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME#v}"
+      - name: CHANGELOG has an entry for the tag, with its migration and deprecation notes
+        run: |
+          node .github/promote.mjs guard "${GITHUB_REF_NAME#v}"
+          node .github/promote.mjs notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+        env: { BREAKING_ACK: "${{ vars.BREAKING_ACK }}" }
+      - run: npm install --no-audit --no-fund && npm run build --if-present && npm pack
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-path: "*.tgz" }
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" *.tgz $(ls dist/manifest.json 2>/dev/null)
+          --notes-file "$RUNNER_TEMP/notes.md"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      # Stable releases are published under `next` and prereleases under `rc`: `latest` and
+      # `latest-stable` (WEB-18, the dashboard's release channel) move only in the promote job.
+      - if: vars.PUBLISH_NPM == 'true'
+        run: npm publish --tag "$TAG" --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}"
+          TAG: "${{ contains(github.ref_name, '-') && 'rc' || 'next' }}"
+  # Moves `latest` and `latest-stable` to the release on `next` once it has soaked: 72 hours for a
+  # patch, 7 days for a new minor (the rule is promote() in .github/promote.mjs).
+  promote:
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && vars.PUBLISH_NPM == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, registry-url: "https://registry.npmjs.org" }
+      - run: node .github/promote.mjs promote ${{ inputs.force && '--force' || '' }}
+        env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
+  package-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node .github/check-links.mjs --package .
