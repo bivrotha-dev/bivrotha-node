@@ -63,7 +63,14 @@ The rule set is fetched once (`GET /v1/flags`), cached, and refreshed by a serve
 const variant = await visitor.flag("new_checkout", "u_1", { fallback: "control" });
 const decision = await visitor.flagDecision("pricing", "u_1"); // { variant, value, exposure, reason }
 const all = await visitor.flags("u_1");
+
+// hot path: no await, no request. The fallback until the rule set is in memory.
+await bivrotha.flagsReady();
+const v = visitor.flagSync("new_checkout", "u_1", { fallback: "control" });
+const doc = await bivrotha.flagsDocument(); // the GET /v1/flags body, to pass to a browser as `bootstrap.flags`
 ```
+
+`LocalFlags` (`bv.flags()` in older docs) is deprecated: the client methods above are the flags API and are what the 1.0 freeze covers.
 
 Without the `personalization` purpose every flag returns its fallback and no `$exposure` is sent. With it, the first time a subject is bucketed into a variant a `$exposure` event is queued (with `analytics` consent).
 Rule format, operators and experiments: https://bivrotha.com/docs/flags.

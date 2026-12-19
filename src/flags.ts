@@ -380,6 +380,7 @@ export interface FlagUser {
   consent?: string[] | undefined;
 }
 
+/** @deprecated BV-DEP-0010: use the Bivrotha client methods flag, flagValue, flagDecision and flags. Removed in 0.7.0. */
 export interface LocalFlagsOptions {
   /** stream (default): SSE updates within seconds; poll: GET every `pollMs`; manual: refresh(). */
   mode?: "stream" | "poll" | "manual";
@@ -402,7 +403,10 @@ export interface LocalFlagsOptions {
   onError?(e: unknown): void;
 }
 
-/** What LocalFlags needs from the client; kept narrow so it can be tested alone. */
+/**
+ * What LocalFlags needs from the client; kept narrow so it can be tested alone.
+ * @deprecated BV-DEP-0011: use the Bivrotha client methods flag, flagValue, flagDecision and flags. Removed in 0.7.0.
+ */
 export interface FlagsTransport {
   baseUrl: string;
   headers: Record<string, string>;
@@ -436,6 +440,7 @@ interface SubjectDoc {
   groups?: Record<string, string>;
 }
 
+/** @deprecated BV-DEP-0009: use the Bivrotha client methods flag, flagValue, flagDecision and flags. Removed in 0.7.0. */
 export class LocalFlags {
   readonly #t: FlagsTransport;
   readonly #o: LocalFlagsOptions;
@@ -723,6 +728,13 @@ interface Doc {
   flags?: Flag[];
 }
 
+/** The `GET /v1/flags` body: what a server hands a browser or app as `bootstrap.flags`. */
+export interface FlagsDocument {
+  flags: Flag[];
+  environment?: string;
+  traits?: Record<string, unknown>;
+}
+
 export interface FlagStoreOptions {
   /** Fetches the flags document; resolves `{flags}`. */
   load(signal?: AbortSignal): Promise<{ flags?: Flag[] }>;
@@ -762,6 +774,11 @@ export class FlagStore {
   async variantForItem(key: string, itemId: string, fallback = "control"): Promise<string> {
     const flag = (await this.get())[key];
     return flag ? variantForItem(flag, itemId) : fallback;
+  }
+
+  /** The ruleset if it is already loaded, else undefined (no request). */
+  peek(): Record<string, Flag> | undefined {
+    return this.#flags;
   }
 
   /** Replace the ruleset (tests, bootstrapping from a file). */

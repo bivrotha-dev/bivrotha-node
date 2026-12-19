@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import conformance from "../../conformance.json" with { type: "json" };
 import vectors from "../../flags-v2-vectors.json" with { type: "json" };
 import {
   bucket,
@@ -415,6 +416,79 @@ describe("client flags", () => {
     expect(await t.tracked("$exposure")).toHaveLength(1);
     expect(await t.client.withConsent(["analytics"]).flag("checkout", "u1")).toBe("control");
     expect(await t.client.flag("missing", "u1", { fallback: "off" })).toBe("off");
+    await t.client.shutdown();
+  });
+});
+
+describe("client flagSync / flagsReady / flagsDocument (DX-Q3)", () => {
+  it("returns the fallback before ready, then equals await flag() for 1000 subjects with no request", async () => {
+    const t = createTestClient({ flags: { pollMs: 0 } });
+    t.edge.flags = [flag];
+    expect(t.client.flagSync("checkout", "u_1")).toBe("control");
+    expect(t.client.flagSync("checkout", "u_1", { fallback: "off" })).toBe("off");
+    await t.client.flagsReady();
+    const before = t.edge.requests.filter((r) => r.path === "/v1/flags").length;
+    for (let i = 0; i < 1000; i++) {
+      const sub = `u_${i}`;
+      expect(t.client.flagSync("checkout", sub)).toBe(await t.client.flag("checkout", sub));
+    }
+    expect(t.edge.requests.filter((r) => r.path === "/v1/flags")).toHaveLength(before);
+    expect(t.client.flagSync("missing", "u_1", { fallback: "off" })).toBe("off");
+    await t.client.shutdown();
+  });
+
+  it("fails closed without the personalization purpose and queues one exposure", async () => {
+    const t = createTestClient({ flags: { pollMs: 0 } });
+    t.edge.flags = [{ ...flag, variants: [{ key: "new", weight: 1 }] }];
+    await t.client.flagsReady();
+    expect(t.client.withConsent(["analytics"]).flagSync("checkout", "u1")).toBe("control");
+    expect(t.client.flagSync("checkout", "u1")).toBe("new");
+    expect(t.client.flagSync("checkout", "u1")).toBe("new");
+    expect(await t.tracked("$exposure")).toHaveLength(1);
+    await t.client.shutdown();
+  });
+
+  it("a per-call consent applies to flag, flagSync and flags", async () => {
+    const t = createTestClient({ flags: { pollMs: 0 }, consent: [] });
+    t.edge.flags = [{ ...flag, variants: [{ key: "new", weight: 1 }] }];
+    expect(await t.client.flag("checkout", "u1")).toBe("control");
+    const c = { consent: ["analytics", "personalization"] } as const;
+    expect(await t.client.flag("checkout", "u1", c)).toBe("new");
+    expect(t.client.flagSync("checkout", "u1", c)).toBe("new");
+    expect(await t.client.flags("u1", c)).toEqual({ checkout: "new" });
+    await t.client.shutdown();
+  });
+
+  it("flagsDocument returns the held rule set", async () => {
+    const t = createTestClient({ flags: { pollMs: 0 } });
+    t.edge.flags = [flag];
+    expect((await t.client.flagsDocument()).flags.map((f) => f.key)).toEqual(["checkout"]);
+    await t.client.shutdown();
+  });
+});
+
+describe("shared conformance: flagSync", () => {
+  type Case = {
+    name: string;
+    flags: Flag[];
+    consent: ("analytics" | "personalization")[];
+    subject: string;
+    flag: string;
+    fallback?: string;
+    ready: boolean;
+    reads?: number;
+    expect: { variant: string; exposures: number };
+  };
+  const cases = (conformance as unknown as { flagSync: { cases: Case[] } }).flagSync.cases;
+  it.each(cases)("$name", async (c) => {
+    const t = createTestClient({ flags: { pollMs: 0 }, consent: c.consent });
+    t.edge.flags = c.flags;
+    if (c.ready) await t.client.flagsReady();
+    let got = "";
+    for (let i = 0; i < (c.reads ?? 1); i++)
+      got = t.client.flagSync(c.flag, c.subject, c.fallback ? { fallback: c.fallback } : {});
+    expect(got).toBe(c.expect.variant);
+    expect(await t.tracked("$exposure")).toHaveLength(c.expect.exposures);
     await t.client.shutdown();
   });
 });

@@ -17,13 +17,16 @@ import {
   WrongRegionError,
 } from "./errors.js";
 import { importEventId } from "./event-id.js";
-import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
 import {
-  applied,
-  type ConsentScope,
-  type ConsentWait,
-  waitQuery,
-} from "./consent-wait.js";
+  type Decision,
+  evaluateWith,
+  type Flag,
+  type FlagsDocument,
+  FlagStore,
+  SSEParser,
+} from "./flags.js";
+import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
+import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import {
   type GroupListFilter,
   groupListQuery,
@@ -3087,6 +3090,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     subject: string | undefined,
     opts: FlagOpts & { fallback?: string } = {},
   ): Promise<Decision> {
+    if (opts.consent) {
+      const { consent, ...rest } = opts;
+      return this.withConsent(consent).flagDecision(key, subject, rest);
+    }
     const fallback = opts.fallback ?? "control";
     const miss = (reason: NonNullable<Decision["reason"]>): Decision => ({
       key,
@@ -3105,6 +3112,63 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       this.#c.report(e, { op: "flags" });
       return miss("unknown_flag");
     }
+    return this.#decide(flags, granted, key, subject, opts, miss);
+  }
+
+  /**
+   * Same decision as `flagDecision`, read from the ruleset already in memory: no await, no request.
+   * `fallback` (default `"control"`) until the first load has finished (`await flagsReady()`), and
+   * without the personalization purpose. Queues `$exposure` exactly as `flagDecision` does.
+   */
+  flagSync<K extends FlagKey>(
+    key: K,
+    subject: string | undefined,
+    opts: FlagOpts & { fallback?: FlagVariant<K> } = {},
+  ): FlagVariant<K> {
+    if (opts.consent) {
+      const { consent, ...rest } = opts;
+      return this.withConsent(consent).flagSync(key, subject, rest);
+    }
+    const fallback = opts.fallback ?? "control";
+    const miss = (reason: NonNullable<Decision["reason"]>): Decision => ({
+      key,
+      variant: fallback,
+      exposure: false,
+      reason,
+    });
+    if (this.#c.o.disabled) return fallback as FlagVariant<K>;
+    const granted = this.allowed("personalization");
+    const flags = this.#c.flags.peek();
+    if (!flags) return fallback as FlagVariant<K>;
+    return this.#decide(flags, granted, key, subject, opts, miss).variant as FlagVariant<K>;
+  }
+
+  /** Resolves when the ruleset is in memory, so `flagSync` can answer. Never rejects. */
+  async flagsReady(): Promise<void> {
+    try {
+      await this.#c.flags.get();
+    } catch (e) {
+      this.#c.report(e, { op: "flags" });
+    }
+  }
+
+  /**
+   * The ruleset as the `GET /v1/flags` body, to hand to a browser or app as `bootstrap.flags`
+   * (`@bivrotha/next/server` `serverBootstrap()` builds on it).
+   */
+  async flagsDocument(): Promise<FlagsDocument> {
+    const flags = await this.#c.flags.get();
+    return { flags: Object.values(flags) };
+  }
+
+  #decide(
+    flags: Record<string, Flag>,
+    granted: boolean,
+    key: string,
+    subject: string | undefined,
+    opts: FlagOpts,
+    miss: (reason: NonNullable<Decision["reason"]>) => Decision,
+  ): Decision {
     const f = flags[key];
     // A `necessary` flag is operational: served without the personalization purpose (AJ-67).
     if (!granted && f?.purpose !== "necessary") return miss("no_consent");
@@ -3178,6 +3242,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * queue them all now (the behaviour before).
    */
   async flags(subject: string | undefined, opts: FlagOpts = {}): Promise<Record<string, string>> {
+    if (opts.consent) {
+      const { consent, ...rest } = opts;
+      return this.withConsent(consent).flags(subject, rest);
+    }
     if (this.#c.o.disabled) return {};
     const granted = this.allowed("personalization");
     let all: Record<string, Flag>;
@@ -3230,6 +3298,12 @@ export interface FlagOpts {
    * the variant is shown.
    */
   exposure?: boolean;
+  /**
+   * This visitor's granted purposes, for this call: the same as `withConsent(consent)` first.
+   * Flags need `personalization`; without it (and without `consent` on the client) the fallback is
+   * returned.
+   */
+  consent?: readonly Purpose[];
   segments?: string[];
   /** Profile traits for `trait.<name>` conditions. */
   traits?: Record<string, unknown>;

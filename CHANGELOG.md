@@ -13,6 +13,17 @@
   `replaced`; sending the same correction again changes nothing. A browser or mobile SDK holds only a
   public key, so it has no replace call.
 - `scores(name, subjects)` (up to 1,000 subjects, answered in request order: `status`, `reason`, `band`, `percentile`) and `Admin.predictions.scores.get(name, subject, {history, limit})` / `.lookup(name, subjects)`; types `ScoreLookup`, `ScoreEntry`, `ScoreReason`.
+- Flags: `bv.flagSync(key, subject, opts)` reads a flag from the rule set in memory (no await, no
+  request; the fallback until `await bv.flagsReady()`, and without the personalization purpose),
+  `bv.flagsReady()` and `bv.flagsDocument()` (the `GET /v1/flags` body, for `bootstrap`). New type
+  `FlagsDocument`, `FlagStore.peek()`. `flags-stream` is a Node feature of the support matrix.
+
+### Deprecated
+
+- `LocalFlags`, `LocalFlagsOptions` and `FlagsTransport` are `@deprecated`: use the client methods
+  `flag`, `flagValue`, `flagDecision` and `flags` (`new Bivrotha({ flags: { stream: true } })`). They
+  are removed in 0.7.0, not before 2027-03-31 (BV-DEP-0009 to BV-DEP-0011, docs/deprecation-policy.md).
+
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
