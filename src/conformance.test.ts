@@ -247,6 +247,11 @@ describe("shared conformance suite: management", () => {
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
+          case "integration.verify":
+            return admin.verifyIntegration(String(a.id), {
+              orgId: String(a.orgId),
+              ...(a.sourceKey ? { sourceKey: String(a.sourceKey) } : {}),
+            });
           default:
             throw new Error(`unknown op ${op}`);
         }

@@ -163,6 +163,23 @@ export interface Job {
   finishedAt: string | null;
 }
 
+/** How far a catalog driver has been proven against the live vendor (`maturity` of the destination and connector catalogs). */
+export type Maturity = "fixture" | "verified" | "ga";
+/** Answer of POST /integrations/{id}/verify. */
+export interface IntegrationVerification {
+  integration: string;
+  sourceKey: string;
+  ingestUrl: string;
+  signatureHeader: "X-Bivrotha-Signature";
+  method: "POST";
+  eventType: string;
+  signing: string;
+  envelope: Record<string, unknown>;
+  verified: boolean;
+  verifiedAt: string | null;
+  lastEventAt: string | null;
+}
+
 type Query = Record<string, string | number | undefined>;
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
@@ -525,6 +542,20 @@ export class Admin {
     return this.request<Tombstone>("DELETE", "/consent/tombstones", {
       query: { subject },
       body: { reason: o.reason },
+    });
+  }
+
+  /**
+   * The conformance ping for an integration that posts signed envelopes (POST /integrations/{id}/verify):
+   * the envelope to sign with the source's signing secret and post to `ingestUrl`, and whether a ping
+   * has already passed (`verified`, `verifiedAt`). `sourceKey` picks one source when several are connected.
+   */
+  verifyIntegration(
+    id: string,
+    o: { orgId?: string; sourceKey?: string } = {},
+  ): Promise<IntegrationVerification> {
+    return this.request<IntegrationVerification>("POST", `/integrations/${enc(id)}/verify`, {
+      body: { orgId: this.#org(o.orgId), ...(o.sourceKey ? { sourceKey: o.sourceKey } : {}) },
     });
   }
 
