@@ -833,8 +833,7 @@ export class Admin {
         contacts?: Partial<OrgContacts>;
       },
       orgId?: string,
-    ) =>
-      this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
+    ) => this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
     /** Confirm the notice contacts as they are (owners; asked once a year). */
     confirmContacts: (orgId?: string) =>
       this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/contacts/confirm`),
@@ -1049,7 +1048,11 @@ export class Admin {
       /** Rectify only: traits to set (null removes the key) and identifiers to remove. */
       rectify?: {
         traits?: Record<string, unknown>;
-        identifiers?: { type: "email" | "phone" | "account" | "ext"; value: string; op: "remove" }[];
+        identifiers?: {
+          type: "email" | "phone" | "account" | "ext";
+          value: string;
+          op: "remove";
+        }[];
       };
       /** Object only: the purposes withdrawn. */
       purposes?: string[];
