@@ -361,6 +361,36 @@ const revertHeaders = (o: RevertOptions): Record<string, string> => ({
   ...(o.confirmEnvironment ? { "x-confirm-environment": o.confirmEnvironment } : {}),
 });
 
+/** One line of the complete subject export (`bivrotha.subject-export.v2`): `type` says which. */
+export type SubjectExportLine = { type: string; [k: string]: unknown };
+export type BulkStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "completed_with_errors"
+  | "failed"
+  | "cancelled";
+/** A bulk request job (POST /dsr/bulk, GET /dsr/bulk/{jobId}). */
+export interface BulkDsr {
+  jobId: string;
+  kind: string;
+  status: BulkStatus;
+  total: number;
+  filed: number;
+  failed: number;
+  completedCases: number;
+  createdAt: string | null;
+  finishedAt: string | null;
+  results: {
+    index: number;
+    subjectHash: string;
+    caseId: string | null;
+    status: "queued" | "filed" | "completed" | "rejected" | "failed";
+    error: string | null;
+  }[];
+  nextCursor: string | null;
+}
+
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
@@ -652,6 +682,89 @@ export class Admin {
     list: (q: { days?: number } = {}) =>
       this.request<DeprecationReport>("GET", "/deprecations", { query: q }),
   };
+
+  /** Data-subject requests: the complete export of a person and bulk requests. */
+  readonly dsr = {
+    /**
+     * A signed link to the complete export of an access (or portability) request or case. The
+     * link needs no API key; `expiresAt` ends it (`ttlSeconds` 60 to 86400, default 900).
+     */
+    exportLink: (
+      id: string,
+      o: { format?: "ndjson" | "html"; ttlSeconds?: number; orgId?: string } = {},
+    ) =>
+      this.request<{ url: string; summaryUrl: string; expiresAt: string; format: string }>(
+        "POST",
+        `/dsr/${enc(id)}/export`,
+        { body: { ...o, orgId: this.#org(o.orgId) } },
+      ),
+    /**
+     * The export file line by line, as it streams: `manifest` first, `summary` last (a stream
+     * that ends without a summary was cut short; an `error` line means it failed).
+     */
+    exportStream: (
+      id: string,
+      o: { ttlSeconds?: number } = {},
+    ): AsyncGenerator<SubjectExportLine> => this.#exportLines(id, o),
+    /** One job for many people (up to 10,000): 202 with the job id; see `bulkStatus`. */
+    bulk: (b: {
+      kind: "delete" | "opt_out";
+      subjects: string[];
+      jurisdiction?: string;
+      verified?: { method: string; at: string; by: string };
+      propertyId?: string;
+      orgId?: string;
+    }) =>
+      this.request<{ jobId: string; total: number; status: "queued" }>("POST", "/dsr/bulk", {
+        body: { ...b, orgId: this.#org(b.orgId) },
+      }),
+    /** Progress of a bulk job and one page of results (`cursor` = the last index seen). */
+    bulkStatus: (jobId: string, q: { cursor?: string; limit?: number } = {}) =>
+      this.request<BulkDsr>("GET", `/dsr/bulk/${enc(jobId)}`, { query: q }),
+    /**
+     * Polls until every subject of the job was tried (status `completed` or
+     * `completed_with_errors`, or `failed` / `cancelled`) and resolves its first page of results.
+     * Rejects with code `job_wait_timeout` after timeoutMs (default 10 minutes).
+     */
+    waitBulk: async (
+      jobId: string,
+      o: { timeoutMs?: number; intervalMs?: number } = {},
+    ): Promise<BulkDsr> => {
+      const until = Date.now() + (o.timeoutMs ?? 600_000);
+      for (;;) {
+        const job = await this.dsr.bulkStatus(jobId);
+        if (job.status !== "queued" && job.status !== "running") return job;
+        const left = until - Date.now();
+        if (left <= 0)
+          throw new BivrothaError(
+            0,
+            `bulk job ${jobId} is still ${job.status}`,
+            "job_wait_timeout",
+          );
+        await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 2000, left)));
+      }
+    },
+  };
+
+  async *#exportLines(id: string, o: { ttlSeconds?: number }): AsyncGenerator<SubjectExportLine> {
+    const { url } = await this.dsr.exportLink(id, { format: "ndjson", ...o });
+    // the signature is the credential: no Authorization header goes to the link
+    const res = await (this.#o.fetch ?? fetch)(url, {
+      headers: { accept: "application/x-ndjson" },
+    });
+    if (!res.ok || !res.body) throw await BivrothaError.from(res);
+    const dec = new TextDecoder();
+    let buf = "";
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+      buf += dec.decode(chunk, { stream: true });
+      for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (line) yield JSON.parse(line) as SubjectExportLine;
+      }
+    }
+    if (buf.trim()) yield JSON.parse(buf) as SubjectExportLine;
+  }
 
   readonly vocabulary = {
     /** Installs the standard event schemas; merge also adds missing optional fields to registered events. */

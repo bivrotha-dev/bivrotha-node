@@ -254,6 +254,12 @@ describe("shared conformance suite: management", () => {
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
           case "preferences.setBatch":
             return admin.preferences.setBatch(a.rows as never);
+          case "dsr.exportLink":
+            return admin.dsr.exportLink(String(a.id), a as never);
+          case "dsr.bulk":
+            return admin.dsr.bulk(a as never);
+          case "dsr.bulkStatus":
+            return admin.dsr.bulkStatus(String(a.jobId), q);
           default:
             throw new Error(`unknown op ${op}`);
         }
