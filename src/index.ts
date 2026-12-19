@@ -631,7 +631,7 @@ export interface EventFate {
   detail?: string[];
   propertyId?: string;
   eventName?: string;
-  /** Name of the source that sent the event: a named source, `default` or `property-key`. */
+  /** Name of the source that sent the event (provenance.source): a named source, `default` or `property-key`. Absent only on events received before sources were stamped. */
   source?: string;
   subject?: { anonymousId?: string; accountId?: string };
   /** Only GET /v1/events/{id} resolves it. */
