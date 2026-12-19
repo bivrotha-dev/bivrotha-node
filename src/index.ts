@@ -1136,7 +1136,7 @@ export interface DryRunConsent {
 
 /** An identity key as the profile API shows it. */
 export interface DryRunKey {
-  kind: "anonymous_id" | "account_id" | "contact_token" | "network_id";
+  kind: "anonymous_id" | "account_id" | "contact_token" | "tenant_contact" | "network_id";
   value: string;
 }
 
@@ -1155,7 +1155,13 @@ export interface DryRunIdentity {
     into: string;
     eventsMoved: number;
     fromWasGuest: boolean;
-    method: "property_id" | "account_id" | "contact_token" | "network_handoff";
+    method:
+      | "property_id"
+      | "account_id"
+      | "contact_token"
+      | "tenant_contact"
+      | "external_id"
+      | "network_handoff";
   }[];
   conflict?: { reason: string; key?: DryRunKey; profiles: string[] } | null;
   frozen?: boolean;
