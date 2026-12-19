@@ -1344,10 +1344,7 @@ export class Admin {
     allTraitHistory: (subject: string, q: { key?: string; limit?: number } = {}) =>
       this.#history(subject, q),
     /** The support panel; `include`, `traits` and `top` win over the saved layout. */
-    panel: (
-      subject: string,
-      q: { include?: PanelSection[]; traits?: string[]; top?: number } = {},
-    ) =>
+    panel: (subject: string, q: { include?: PanelSection[]; traits?: string[]; top?: number } = {}) =>
       this.request<Json>("GET", "/profiles/panel", {
         query: {
           subject,
