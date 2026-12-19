@@ -9,6 +9,7 @@
 import type {
   DryRun,
   GetAspectsByKeyResponse,
+  GetAspectsChangesResponse,
   GetAspectsDomainsResponse,
   GetAspectsResponse,
   GetBillingInvoicesResponse,
@@ -180,6 +181,17 @@ export interface Tombstone {
 }
 
 export type Aspect = GetAspectsResponse["items"][number];
+/** One difference a release of the standard aspect map made (GET /aspects/changes). */
+export type AspectChange = GetAspectsChangesResponse["items"][number];
+export type AspectChangesQuery = {
+  /** Release number, exclusive: only the changes of later releases. Default 0 (all). */
+  since?: number;
+  /** Comma-separated kinds to keep, e.g. "reclassified,merged". */
+  change?: string;
+  /** Keep only what affects this org (an override on the key, or the key was stored). */
+  affected?: boolean;
+  limit?: number;
+};
 export type AspectQuery = {
   search?: string;
   domain?: string;
@@ -235,6 +247,11 @@ type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
+/** A change-feed query as URL parameters (`affected` is sent as the text true or false). */
+const changesQuery = (q: AspectChangesQuery & { cursor?: string }): Query => ({
+  ...q,
+  affected: q.affected === undefined ? undefined : String(q.affected),
+});
 
 export class Admin {
   readonly #o: AdminOptions & { baseUrl: string; token: string };
@@ -413,6 +430,16 @@ export class Admin {
     get: (key: string, depth?: 1 | 2) =>
       this.request<GetAspectsByKeyResponse>("GET", `/aspects/${enc(key)}`, { query: { depth } }),
     domains: () => this.request<GetAspectsDomainsResponse>("GET", "/aspects/domains"),
+    /** The latest release number of the standard map (the `version` of every read of /aspects). */
+    version: async () => (await this.aspects.list({ limit: 1 })).version,
+    /** One page of what releases changed; pass `nextCursor` back as `cursor`, or use `allChanges`. */
+    changes: (q: AspectChangesQuery & { cursor?: string } = {}) =>
+      this.request<GetAspectsChangesResponse>("GET", "/aspects/changes", {
+        query: changesQuery(q),
+      }),
+    /** Every change matching `q`, page by page. */
+    allChanges: (q: AspectChangesQuery = {}) =>
+      this.paginate<AspectChange>("/aspects/changes", changesQuery(q)),
     setOverride: (key: string, override: PutAspectsByKeyOverrideRequest) =>
       this.request<PutAspectsByKeyOverrideResponse>("PUT", `/aspects/${enc(key)}/override`, {
         body: override,

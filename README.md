@@ -283,6 +283,8 @@ Aspects, paging and the event vocabulary:
 const page = await admin.aspects.list({ domain: "demographics", limit: 50 }); // { items, total, nextCursor }
 for await (const a of admin.aspects.all({ search: "age" })) console.log(a.key);
 await admin.aspects.get("demographics.age_band", 2); // + relations, graph
+await admin.aspects.version(); // release number of the standard map
+for await (const c of admin.aspects.allChanges({ since: 3, affected: true })) console.log(c.key, c.change);
 await admin.aspects.domains();
 await admin.aspects.setOverride("demographics.age_band", { label: "Age group" });
 await admin.aspects.clearOverride("demographics.age_band");

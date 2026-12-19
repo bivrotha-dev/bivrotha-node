@@ -195,3 +195,25 @@ it("deprecations.list asks GET /deprecations for the window (DX-54)", async () =
   expect(await a.deprecations.list({ days: 7 })).toEqual(body);
   expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/deprecations?orgId=o1&days=7");
 });
+
+it("aspect map version and change feed", async () => {
+  const f = vi.fn<typeof fetch>(async (u) =>
+    String(u).includes("/aspects/changes")
+      ? ok({ version: 4, since: 2, items: [{ key: "a.x" }], nextCursor: null })
+      : ok({ version: 4, items: [], total: 0, nextCursor: null }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  expect(await a.aspects.version()).toBe(4);
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/aspects?orgId=o1&limit=1");
+  await a.aspects.changes({ since: 2, change: "merged", affected: true, limit: 5 });
+  const q = new URL(String(f.mock.calls[1]?.[0])).searchParams;
+  expect([q.get("since"), q.get("change"), q.get("affected"), q.get("limit")]).toEqual([
+    "2",
+    "merged",
+    "true",
+    "5",
+  ]);
+  const seen: unknown[] = [];
+  for await (const c of a.aspects.allChanges({ since: 2 })) seen.push(c);
+  expect(seen).toEqual([{ key: "a.x" }]);
+});
