@@ -263,6 +263,34 @@ describe("client", () => {
     expect(body(f.mock.calls[1])).toEqual({ subject: "u", purposes: ["PURPOSE_ANALYTICS"] });
   });
 
+  it("consent get returns the person-level state", async () => {
+    const state = {
+      subject: "account:a",
+      ids: ["account:a", "anon:b"],
+      found: true,
+      purposes: ["analytics"],
+      denied: ["advertising"],
+      answers: [
+        {
+          scope: "analytics",
+          purposes: ["analytics"],
+          value: "granted",
+          subjectRef: "anon:b",
+          changeId: "c1",
+          source: "banner",
+          appliesTo: "org",
+        },
+      ],
+      receipts: [],
+    };
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(state));
+    const got = await mk(f).consent.get("account:a");
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/consent/account%3Aa");
+    expect(got.ids).toEqual(["account:a", "anon:b"]);
+    expect(got.denied).toEqual(["advertising"]);
+    expect(got.answers[0]?.subjectRef).toBe("anon:b");
+  });
+
   it("is fail-closed: sends nothing without consent, only granted purposes after", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = mk(f, { consent: undefined });
