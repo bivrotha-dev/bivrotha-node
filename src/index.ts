@@ -1846,6 +1846,8 @@ export interface RecommendRequest {
     category?: string;
     price?: number | { amount: number; currency?: string };
     currency?: string;
+    /** Your own score for the candidate (any scale, higher is better): the caller side of `personalWeight`. */
+    score?: number;
     [attr: string]: unknown;
   }>;
   seenIds?: string[];
@@ -1862,6 +1864,8 @@ export interface RecommendRequest {
     excludeSeen?: boolean;
     excludePurchased?: boolean;
     excludeIds?: string[];
+    /** Re-rank mode: drop candidate ids the catalog does not hold (removed reason `unknown`). */
+    knownOnly?: boolean;
   };
   rules?: {
     pin?: string[];
@@ -1869,6 +1873,14 @@ export interface RecommendRequest {
     bury?: RecommendRule[];
     diversity?: { field: string; max: number };
   };
+  /**
+   * Re-rank mode (needs `candidateIds` or `candidates`): blend your order with the personal ranking,
+   * `(1 - w) * caller + w * personal`. 0 keeps your order (by `candidates[].score`, else by position),
+   * 1 is the personal order with candidates that have no signal after it. The answer's strategy is
+   * `blend` and each item carries `scores`.
+   */
+  personalWeight?: number;
+  /** 1 to 100; up to 1000 in re-rank mode (`candidateIds` or `candidates`). */
   limit?: number;
   purpose?: Purpose;
   fields?: string[];
@@ -1878,7 +1890,12 @@ export interface RecommendedItem {
   id: string;
   /** Same as id (for clients of the pre-1.0 response). */
   itemId: string;
+  /** Orders items within one answer; use `relevance` for thresholds. */
   score: number;
+  /** The strategy's own score on 0..1 before any rule; comparable across requests for one strategy. */
+  relevance: number;
+  /** Re-rank with `personalWeight` or `candidates[].score`: the two sides of the blend, each 0..1. */
+  scores?: { caller: number; personal: number };
   reason: { code: string; text: string; itemId?: string };
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
   source?: "first_party" | "profile_interests" | "catalog";
@@ -1904,7 +1921,8 @@ export interface RecommendResponse {
   recId: string;
   slot?: string;
   catalog: string;
-  strategy: RecommendStrategy | "keep_order";
+  /** `keep_order`: a re-rank found no signal. `blend`: a re-rank with `personalWeight`. */
+  strategy: RecommendStrategy | "keep_order" | "blend";
   requestedStrategy?: RecommendStrategy;
   fallback?:
     | "no_subject"
@@ -1917,7 +1935,16 @@ export interface RecommendResponse {
   /** Re-rank mode: candidates you sent that were left out, and why. */
   removed?: Array<{
     id: string;
-    reason: "seen" | "viewed" | "purchased" | "hidden" | "excluded" | "filtered";
+    reason:
+      | "seen"
+      | "viewed"
+      | "purchased"
+      | "hidden"
+      | "excluded"
+      | "unavailable"
+      | "unknown"
+      | "diversity"
+      | "filtered";
   }>;
   flagKey?: string;
   variant?: string;
