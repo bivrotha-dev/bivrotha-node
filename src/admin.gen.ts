@@ -16993,8 +16993,31 @@ type Args<K extends AdminOperationId> = (AdminOperations[K]["path"] extends Reco
   body?: AdminOperations[K]["body"];
 };
 
+/** What a write would do (`dryRun: true`): its response, field diff, requirements, audit events. */
+export interface DryRun<T> {
+  dryRun: true;
+  /** The status the real call would answer. */
+  status: number;
+  resource: T | null;
+  diff: Array<{ path: string; before: unknown; after: unknown }> | null;
+  requires: {
+    permission: string | null;
+    feature: string | null;
+    requiredPlan: string | null;
+    planOk: boolean;
+    approval: { kind: string; name: string; satisfied: boolean } | null;
+    confirmEnvironment: "prod" | null;
+  };
+  events: string[];
+}
+
 /** Anything with Admin.request (the hand-written client in admin.ts). */
 export interface AdminTransport {
+  request<T>(
+    method: string,
+    path: string,
+    o: { query?: Record<string, string | number | undefined>; body?: unknown; dryRun: true },
+  ): Promise<DryRun<T>>;
   request<T>(
     method: string,
     path: string,
@@ -17006,16 +17029,29 @@ export interface AdminTransport {
 export function callAdmin<K extends AdminOperationId>(
   admin: AdminTransport,
   id: K,
+  args: Args<K> & { dryRun: true },
+): Promise<DryRun<AdminOperations[K]["response"]>>;
+export function callAdmin<K extends AdminOperationId>(
+  admin: AdminTransport,
+  id: K,
   args: Args<K>,
-): Promise<AdminOperations[K]["response"]> {
+): Promise<AdminOperations[K]["response"]>;
+export function callAdmin<K extends AdminOperationId>(
+  admin: AdminTransport,
+  id: K,
+  args: Args<K> & { dryRun?: boolean },
+): Promise<unknown> {
   const [method, template] = ADMIN_OPERATIONS[id];
   const params = (args.path ?? {}) as Record<string, string | number>;
   const path = template.replace(/\{(\w+)\}/g, (_, k: string) => {
     if (params[k] === undefined) throw new Error(`${id}: path parameter ${k} required`);
     return encodeURIComponent(String(params[k]));
   });
-  return admin.request(method, path, {
+  const o = {
     ...(args.query ? { query: args.query as Record<string, string | number | undefined> } : {}),
     ...(args.body !== undefined ? { body: args.body } : {}),
-  });
+  };
+  return args.dryRun
+    ? admin.request(method, path, { ...o, dryRun: true })
+    : admin.request(method, path, o);
 }

@@ -426,3 +426,52 @@ describe("shared conformance suite: receipts", () => {
     });
   }
 });
+
+describe("shared conformance suite: dry-run", () => {
+  const section = (
+    whole as unknown as {
+      "dry-run": { cases: (MgmtCase & { call: { method: string; path: string } })[] };
+    }
+  )["dry-run"];
+  for (const c of section.cases) {
+    it(c.name, async () => {
+      const queue = [...c.exchanges];
+      const seen: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        const ex = queue.shift();
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        return new Response(ex?.response == null ? null : JSON.stringify(ex.response), {
+          status: ex?.status ?? 500,
+        });
+      };
+      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      const a = c.call as unknown as {
+        method: string;
+        path: string;
+        query?: Record<string, string>;
+        body?: unknown;
+      };
+      const out = await admin
+        .request(a.method, a.path, {
+          ...(a.query ? { query: a.query } : {}),
+          ...(a.body !== undefined ? { body: a.body } : {}),
+          dryRun: true,
+        })
+        .then(
+          (r) => ({ r }),
+          (e: unknown) => ({ e }),
+        );
+      expect(seen).toEqual(c.exchanges.map((x) => ({ query: {}, ...x.request })));
+      if (c.error) {
+        expect((out as { e: unknown }).e).toBeInstanceOf(BivrothaError);
+        expect((out as { e: unknown }).e).toMatchObject(c.error);
+      } else expect((out as { r: unknown }).r).toEqual(c.result);
+    });
+  }
+});

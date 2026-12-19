@@ -7,6 +7,7 @@
  */
 
 import type {
+  DryRun,
   GetAspectsByKeyResponse,
   GetAspectsDomainsResponse,
   GetAspectsResponse,
@@ -21,6 +22,8 @@ import type {
 import { envDefault } from "./env.js";
 import { BivrothaError } from "./errors.js";
 import type { Flag } from "./flags.js";
+
+export type { DryRun };
 
 export interface AdminOptions {
   /** Default BIVROTHA_API_URL, else https://app.bivrotha.com. */
@@ -164,6 +167,7 @@ export interface Job {
 }
 
 type Query = Record<string, string | number | undefined>;
+type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
 
@@ -178,14 +182,25 @@ export class Admin {
     this.#o = { ...o, token, ...(orgId ? { orgId } : {}), baseUrl: baseUrl.replace(/\/+$/, "") };
   }
 
-  /** Any management route; the typed helpers below use it. Path is relative to /api/v1. */
-  async request<T>(
+  /**
+   * Any management route; the typed helpers below use it. Path is relative to /api/v1.
+   * With `dryRun: true` a write is run and rolled back: the answer is what it would do (the
+   * response, a field diff, what it requires, the audit events) and nothing is stored.
+   */
+  request<T>(
     method: string,
     path: string,
-    o: { query?: Query; body?: unknown; headers?: Record<string, string> } = {},
-  ): Promise<T> {
+    o: RequestOptions & { dryRun: true },
+  ): Promise<DryRun<T>>;
+  request<T>(method: string, path: string, o?: RequestOptions): Promise<T>;
+  async request(
+    method: string,
+    path: string,
+    o: RequestOptions & { dryRun?: boolean } = {},
+  ): Promise<unknown> {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ orgId: this.#o.orgId, ...o.query })) {
+    const dry = o.dryRun ? { dryRun: "1" } : {};
+    for (const [k, v] of Object.entries({ orgId: this.#o.orgId, ...o.query, ...dry })) {
       if (v !== undefined && v !== "") q.set(k, String(v));
     }
     const qs = q.toString();
@@ -205,7 +220,7 @@ export class Admin {
     );
     if (!res.ok) throw await BivrothaError.from(res);
     const text = res.status === 204 ? "" : await res.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+    return text ? JSON.parse(text) : undefined;
   }
 
   /**
