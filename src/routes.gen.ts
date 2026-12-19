@@ -32,6 +32,8 @@ export const ROUTES = {
   eventFates: "/v1/events/fates",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
+  handoffIssue: "/v1/handoff/issue",
+  handoffRedeem: "/v1/handoff/redeem",
 } as const;
 
 /** Regional edge base URLs, by `region` option value. */
