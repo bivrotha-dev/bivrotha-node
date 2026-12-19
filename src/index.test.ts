@@ -32,6 +32,14 @@ const mk = (f: typeof fetch, o: Overrides = {}) =>
   } as ClientOptions);
 
 describe("client", () => {
+  it("sends apiVersion as the API-Version header (DX-85), and nothing without it", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    await mk(f, { apiVersion: "2026-12-19" }).segments.isMember("s", "u");
+    await mk(f).segments.isMember("s", "u");
+    expect(hdr(f.mock.calls[0], "api-version")).toBe("2026-12-19");
+    expect(hdr(f.mock.calls[1], "api-version")).toBeUndefined();
+  });
+
   it("defaults the base URL from the region", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async (u) =>
       String(u).endsWith("/v1/status")
