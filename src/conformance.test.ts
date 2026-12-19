@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Admin } from "./admin.js";
 import {
+  type Actor,
   Bivrotha,
   BivrothaError,
   InvalidCursorError,
@@ -286,9 +287,16 @@ interface IngestCase {
         props: Record<string, unknown>;
         subject: Record<string, string>;
         purpose: string;
+        actor?: Actor;
       }
     | { op: "batch" | "import"; events: IngestEvent[]; atomic?: boolean };
-  request: { path: string; query: string; subject: Record<string, string>; absent?: string[] };
+  request: {
+    path: string;
+    query: string;
+    subject: Record<string, string>;
+    actor?: Actor;
+    absent?: string[];
+  };
   response?: unknown;
   result?: Record<string, unknown>;
 }
@@ -318,7 +326,10 @@ describe("shared conformance suite: ingest", () => {
       const opts = call.op === "track" ? {} : { atomic: call.atomic === true };
       let result: unknown;
       if (call.op === "track") {
-        result = await bv.track(call.event, call.props, call.subject, call.purpose as Purpose);
+        result = await bv.track(call.event, call.props, call.subject, {
+          purpose: call.purpose as Purpose,
+          ...(call.actor ? { actor: call.actor } : {}),
+        });
       } else if (call.op === "batch") {
         result = await bv.batch(call.events, opts);
       } else {
@@ -333,6 +344,7 @@ describe("shared conformance suite: ingest", () => {
       const body = seen[0]?.body ?? {};
       const sent = (body.events as Record<string, unknown>[] | undefined)?.[0] ?? body;
       expect(sent.subject).toEqual(c.request.subject);
+      if (c.request.actor) expect(sent.actor).toEqual(c.request.actor);
       for (const k of c.request.absent ?? []) expect(k in sent).toBe(false);
       if (c.result) expect(result).toMatchObject(c.result);
     });
