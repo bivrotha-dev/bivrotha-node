@@ -17,6 +17,14 @@ export type ExplainEvent = {
   at: string;
 };
 
+/** status deadline: the call carried timeoutMs and the engine did not answer in time. No numbers; the header X-Bivrotha-Fallback says the same. */
+export type LookalikeDeadline = {
+  status: "deadline";
+  scope?: "site" | "network" | "auto";
+  fallback: "deadline";
+  personalized: false;
+};
+
 /** The org's lookalike index is still being built: no numbers are returned; retry later. */
 export type LookalikeIndexBuilding = {
   status: "index_building";
@@ -95,7 +103,7 @@ export type LookalikeOk = {
 };
 
 /** The answer of POST /v1/lookalike: one schema per status. Any status but ok carries no numbers. */
-export type LookalikeResponse = LookalikeOk | LookalikeInsufficientSupport | LookalikeNoConsent | LookalikeIndexBuilding;
+export type LookalikeResponse = LookalikeOk | LookalikeInsufficientSupport | LookalikeNoConsent | LookalikeIndexBuilding | LookalikeDeadline;
 
 /** The org's lookalike index is still being built: no score; retry later. */
 export type LookalikeScoreIndexBuilding = {
@@ -314,6 +322,10 @@ export type Profile = {
     events30d?: number;
     /** Events in the last 30 days by an actor that is not a person (staff, system, automation, agent). */
     eventsAutomated30d?: number;
+    /** All events by an actor that is not a person (staff, system, automation, agent); part of eventsTotal. */
+    automatedEvents?: number;
+    /** The last event by an actor that is not a person. */
+    lastAutomatedAt?: string | null;
     [key: string]: unknown;
   };
   /** Server credentials only. */
@@ -334,6 +346,42 @@ export type Profile = {
   };
   /** Section `subscriptions`: the per-channel messaging state (IN-21). Only with `?subscriptions=1` and server credentials. */
   subscriptions?: ProfileSubscriptions;
+  /** Section `milestones` (MK-18, off unless `include=milestones`): the first-time events the org defines. `stage` is the furthest milestone reached, `reached` lists them in stage order and `daysBetween` the whole days from each milestone to the next one reached. Also in `traits` as `milestones.<key>.reachedAt`, `milestones.stage` and `milestones.days.<a>_to_<b>`. */
+  milestones?: {
+    /** Key of the furthest milestone reached; null when none. */
+    stage?: string | null;
+    reached?: {
+      key: string;
+      reachedAt: string;
+    }[];
+    /** `<from>_to_<to>` -> whole days between the two reached times. */
+    daysBetween?: Record<string, number>;
+  };
+  /** Section `automation` (asked for with include=automation; server credentials only, never to a browser key): who acted for the person in the last 30 days. Empty when the purpose was denied. */
+  automation?: {
+    /** Events not caused by a person divided by all events, last 30 days. 0 with no events. */
+    share30d?: number;
+    /** Events in the last 30 days by actor kind. */
+    events30d?: {
+      person?: number;
+      staff?: number;
+      system?: number;
+      automation?: number;
+      agent?: number;
+    };
+    /** The most active agents (actor.kind agent with an actor.id), most events first. */
+    agents?: ({
+      id?: string;
+      events30d?: number;
+      lastAt?: string | null;
+    })[];
+    /** share30d is at least 0.5 and there were at least 20 events. */
+    mostlyAutomated?: boolean;
+  };
+  /** Present, with `personalized` false, when the call carried timeoutMs and the engine did not answer in time. The answer is the empty shape of the route, not a result; header X-Bivrotha-Fallback: deadline says the same. */
+  fallback?: "deadline";
+  /** False on a deadline answer. */
+  personalized?: boolean;
   /** Section `groups` (server credentials only, at most 100): the groups the person belongs to under any of its ids. */
   groups?: ({
     groupId: string;

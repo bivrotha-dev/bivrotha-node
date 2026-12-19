@@ -8154,6 +8154,17 @@ export type GetChangelogResponse = {
   }>;
 };
 
+export type GetLegalTransferImpactResponse = {
+  /** The summary's version, a date (YYYY-MM-DD) */
+  version: string;
+  /** The day this version applies from (YYYY-MM-DD) */
+  effective: string;
+  /** The full text of the summary */
+  markdown: string;
+  /** The same text as a public documentation page */
+  url: string;
+};
+
 export type GetLegalSubprocessorsResponse = {
   version: string;
   effective: string;
@@ -14727,6 +14738,7 @@ export const ADMIN_OPERATIONS = {
   getLegalAssurance: ["GET", "/legal/assurance"],
   getLegalDpa: ["GET", "/legal/dpa"],
   getLegalSubprocessors: ["GET", "/legal/subprocessors"],
+  getLegalTransferImpact: ["GET", "/legal/transfer-impact"],
   getLicenses: ["GET", "/licenses"],
   getLicensesById: ["GET", "/licenses/{id}"],
   getLimits: ["GET", "/limits"],
@@ -18467,6 +18479,13 @@ export interface AdminOperations {
     query: Record<string, never>;
     body?: undefined;
     response: GetLegalSubprocessorsResponse;
+  };
+  /** GET /legal/transfer-impact: Transfer-impact summary (version, effective date, markdown, page url) */
+  getLegalTransferImpact: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body?: undefined;
+    response: GetLegalTransferImpactResponse;
   };
   /** GET /licenses: Licenses the org holds */
   getLicenses: {

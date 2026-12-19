@@ -594,6 +594,9 @@ exported symbol has no release.
 | `MiddlewareOptions` | `trustProxy` | 0.2.0 |
 | `MiddlewareOptions` | `consent` | 0.2.0 |
 | `MiddlewareOptions` | `accountId` | 0.2.0 |
+| `ProfileChangeSettings` | `interestThreshold` | ? |
+| `ProfileChangeSettings` | `scoreDelta` | ? |
+| `ProfileChangeSettings` | `updatedAt` | ? |
 | `RemoteConfig` | `enabled` | 0.3.0 |
 | `RemoteConfig` | `disabledEvents` | 0.3.0 |
 | `RemoteConfig` | `allowEvents` | 0.3.0 |
@@ -612,6 +615,7 @@ exported symbol has no release.
 | `SectionOptions` | `interests` | 0.4.0 |
 | `SectionOptions` | `lastEvents` | 0.4.0 |
 | `SendOptions` | `actor` | 0.4.0 |
+| `SendOptions` | `interactive` | ? |
 | `SendOptions` | `purpose` | 0.2.0 |
 | `SendOptions` | `context` | 0.2.0 |
 | `SendOptions` | `consentRef` | 0.2.0 |
