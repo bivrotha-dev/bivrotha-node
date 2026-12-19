@@ -21,6 +21,7 @@ import {
   type SectionOptions,
 } from "./profile-sections.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
+import { maxAgeOf, RecommendCache, recommendQuery } from "./recommend-get.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
 
@@ -528,6 +529,12 @@ export interface ClientOptions {
   remoteConfig?: boolean | { refreshMs?: number };
   /** Local flag evaluation: stream (SSE) updates, else poll every pollMs. */
   flags?: { stream?: boolean; pollMs?: number; bootstrap?: Flag[] };
+  /**
+   * `recommend()` without a subject is sent as GET /v1/recommend (the answer is the same for
+   * everyone) and the client keeps up to 100 answers for the `max-age` the edge sent, revalidating
+   * with `If-None-Match`. `false` turns the cache off: every call asks the edge. Default true.
+   */
+  recommendCache?: boolean;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -724,6 +731,7 @@ class Core {
     idempotencyKey?: string,
     signal?: AbortSignal,
     stream = false,
+    conditional?: { ifNoneMatch?: string | undefined },
   ): Promise<Response> {
     const o = this.o;
     const f = o.fetch ?? fetch;
@@ -743,6 +751,7 @@ class Core {
         // edge calls only: an absolute URL is the management API
         if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
         if (stream) headers.accept = "text/event-stream";
+        if (conditional?.ifNoneMatch) headers["if-none-match"] = conditional.ifNoneMatch;
         const timeout = stream ? undefined : AbortSignal.timeout(o.timeoutMs ?? 10_000);
         const sig = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
         const init: RequestInit & { dispatcher?: unknown } = {
@@ -755,7 +764,7 @@ class Core {
         const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
         const res = await f(url, init);
         this.lastRateLimit = parseRateLimit(res.headers) ?? this.lastRateLimit;
-        if (res.ok) return res;
+        if (res.ok || (conditional && res.status === 304)) return res;
         err = await BivrothaError.from(res);
       } catch (e) {
         if (e instanceof BivrothaError) err = e;
@@ -778,6 +787,31 @@ class Core {
     const res = await this.raw(method, path, body, idempotencyKey);
     const text = res.status === 204 ? "" : await res.text();
     return (text ? JSON.parse(text) : undefined) as T;
+  }
+
+  #recs = new RecommendCache<RecommendResponse>();
+
+  /**
+   * GET /v1/recommend?<query> (RC-78). With the cache on, an answer is reused for the `max-age` the edge
+   * sent and then revalidated with its ETag: a 304 keeps the stored answer.
+   */
+  async recommendGet(query: string): Promise<RecommendResponse> {
+    const cache = this.o.recommendCache !== false;
+    const key = query ? `${ROUTES.recommend}?${query}` : ROUTES.recommend;
+    const have = cache ? this.#recs.get(key) : undefined;
+    if (have && Date.now() < have.freshUntil) return have.body;
+    const res = await this.raw("GET", key, undefined, undefined, undefined, false, {
+      ifNoneMatch: have?.etag,
+    });
+    const maxAge = maxAgeOf(res.headers.get("cache-control"));
+    if (res.status === 304 && have) {
+      have.freshUntil = Date.now() + maxAge * 1000;
+      return have.body;
+    }
+    const body = JSON.parse(await res.text()) as RecommendResponse;
+    const etag = res.headers.get("etag") ?? undefined;
+    if (cache && etag) this.#recs.set(key, { etag, freshUntil: Date.now() + maxAge * 1000, body });
+    return body;
   }
 
   /** Remote config, refreshed in the background; a missing document means no rules. */
@@ -1894,9 +1928,18 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * unconsented subject gets trending, then popular, then newest, and `fallback` says why.
    * Report `recommendation_shown` / `recommendation_clicked` / `recommendation_converted` with
    * the returned `recId` to get the per-strategy report.
+   *
+   * Without a `subject` (and with options a query can carry) the call is `GET /v1/recommend`: the
+   * answer is the same for everyone, so the client keeps up to 100 of them for the `max-age` the
+   * edge sent and revalidates with `If-None-Match` (`recommendCache: false` turns that off). A
+   * cached answer carries the same `recId` as when it was fetched. Answers that read nothing
+   * personal are not billed as lookups.
    */
   recommend(req: RecommendRequest): Promise<RecommendResponse> {
     if (this.#c.o.disabled) return Promise.resolve({ items: [] } as unknown as RecommendResponse);
+    // no subject: the answer is the same for everyone, so GET it and let the client cache keep it
+    const query = recommendQuery(req);
+    if (query !== undefined) return this.#c.recommendGet(query);
     return this.#c.send("POST", ROUTES.recommend, req);
   }
 

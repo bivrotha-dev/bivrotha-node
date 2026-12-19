@@ -4,6 +4,7 @@
 
 ### Added
 
+- `recommend()` without a `subject` (and with options a query can carry) is `GET /v1/recommend`: the answer is the same for everyone. The client keeps up to 100 answers for the `max-age` the edge sends and revalidates with `If-None-Match`, so a cached answer carries the same `recId`. Option `recommendCache: false` asks the edge every time. Requests with a subject, context, candidates, seenIds, rules, weights, a purpose or `personalWeight` stay `POST`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

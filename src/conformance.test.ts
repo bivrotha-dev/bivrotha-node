@@ -162,6 +162,38 @@ describe("shared conformance suite: recommend", () => {
   }
 });
 
+interface RecommendGetCase {
+  name: string;
+  call: { op: "recommend"; body: Record<string, unknown> };
+  request: unknown;
+  response: unknown;
+  result: unknown;
+}
+
+// RC-78: no subject and options a query can carry is GET /v1/recommend; anything else stays a POST.
+describe("shared conformance suite: recommendGet", () => {
+  const { cases } = (whole as unknown as { recommendGet: { cases: RecommendGetCase[] } })
+    .recommendGet;
+  for (const c of cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          ...(init?.body === undefined ? {} : { body: JSON.parse(String(init.body)) }),
+          ...(url.search ? { query: Object.fromEntries(url.searchParams) } : {}),
+        });
+        return new Response(JSON.stringify(c.response));
+      };
+      const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false });
+      expect(await bv.recommend(c.call.body as never)).toEqual(c.result);
+      expect(seen).toEqual([c.request]);
+    });
+  }
+});
+
 interface MgmtCase {
   name: string;
   call: { op: string } & Record<string, unknown>;
