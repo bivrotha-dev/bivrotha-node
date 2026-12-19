@@ -133,6 +133,8 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 | `flushAt`                                               | 20                                            | events per batch; `1` sends each on its own                                                                               |
 | `flushIntervalMs`                                       | 5000                                          |                                                                                                                           |
 | `maxQueueSize`                                          | 1000                                          | beyond it events are dropped and reported to `onError`                                                                    |
+| `queueStore`                                            | none (memory only)                            | where a batch goes when the edge is unreachable, replayed later: [Durable queue](#durable-queue)                         |
+| `onDrop(events, reason, err?)`                          | none                                          | events the client gives up on: `queue_full`, `send_failed`, `shutdown`                                                    |
 | `timeoutMs`                                             | 10000                                         | per attempt                                                                                                               |
 | `retry`                                                 | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries    |
 | `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                 |
@@ -287,6 +289,38 @@ Each call is one client span `bivrotha.<op>` with `http.request.method`, `url.pa
 on every attempt. Without a tracer, `traceparent: () => string | undefined` supplies one. The
 `Admin` client takes the same options (`attempt` is always 0: it does not retry).
 
+## Durable queue
+
+Events wait in memory until a batch is sent, so a process that exits while the edge is unreachable loses them. Give the client a `queueStore` and a batch that failed for a transient reason (a network error, 408, 429 or 5xx after the retries) is kept and replayed:
+
+```ts
+import { Bivrotha } from "@bivrotha/node";
+import { fileQueueStore } from "@bivrotha/node/queue-file";
+
+const bv = new Bivrotha({
+  apiKey: process.env.BV_SECRET!,
+  propertyId: process.env.BV_PROPERTY!,
+  queueStore: fileQueueStore({ dir: "/var/lib/myapp" }), // <dir>/bivrotha-outbox.jsonl, 50 MB by default
+  onDrop: (events, reason, err) => log.warn({ reason, count: events.length, err }),
+});
+```
+
+- The store is replayed when the client is built and after every successful flush, `flushAt` events at a time, one drain at a time. `shutdown()` flushes, then pushes anything still unsent to the store (or hands it to `onDrop(..., "shutdown")` when there is none).
+- Events keep their `eventId`, so the edge de-duplicates a replay exactly like a retry. A 4xx the edge will never accept (400, 401, 422 ...) is never stored, since it would fail on every replay: it goes to `onDrop` with `send_failed`.
+- `fileQueueStore({ dir, maxBytes = 50 MB })` is in its own subpath, so Workers and Deno bundles never import `node:fs`. It appends one envelope per line to `bivrotha-outbox.jsonl` (the same name and format as the Go SDK); `take()` renames the file to `.draining` first, and a leftover `.draining` file is replayed first after a crash. A push past `maxBytes` is refused and the batch goes to `onDrop`. One process per directory.
+- `redisQueueStore(client, { key = "bivrotha:outbox", maxLen = 100000 })` from `@bivrotha/node/queue-redis` takes any client shaped `{ rpush(key, ...values), lpop(key, count), llen(key) }`, the methods of the common Node Redis clients; no client library is a dependency. For a client with other method casing, adapt it in three lines:
+
+```ts
+const store = redisQueueStore({
+  rpush: (k, ...v) => client.rPush(k, v),
+  lpop: (k, n) => client.lPopCount(k, n),
+  llen: (k) => client.lLen(k),
+});
+```
+
+- Your own store implements `QueueStore`: `push(batch)`, `take(max)` (removes what it returns) and optionally `size()`.
+- `maxQueueSize` (default 1000) still bounds the in-memory queue; an event past it goes to `onDrop(events, "queue_full")`.
+
 ## Remote config
 
 The SDK reads the same per-property document as the browser SDK (`GET /v1/sdk-config`, sent with the property secret): `enabled: false` (kill switch), `disabledEvents`, `allowEvents`, `denyEvents` (globs, `*` matches any run), `sampling.default` and `sampling.events.<name>` (keep-rate 0..1), and `redact` (attribute keys). It applies at send time, so a change takes effect within `refreshMs` without a deploy. A property without a document sends everything.
@@ -297,7 +331,7 @@ The SDK reads the same per-property document as the browser SDK (`GET /v1/sdk-co
 import { express, fastify, nextRequest } from "@bivrotha/node/middleware";
 
 app.use(express(bv)); // req.bivrotha
-app.register(fastify(bv)); // request.bivrotha; flushes on close
+app.register(fastify(bv)); // request.bivrotha (untyped); flushes on close
 
 // Next.js route handler / middleware, or any Fetch runtime
 export async function POST(req: Request) {
@@ -306,6 +340,19 @@ export async function POST(req: Request) {
   after(() => bv.flush()); // next/server
 }
 ```
+
+### Fastify, typed
+
+```ts
+import Fastify from "fastify";
+import bivrothaFastify from "@bivrotha/node/fastify";
+
+const app = Fastify();
+await app.register(bivrothaFastify(bv)); // flushes when the app closes
+app.get("/", async (request) => request.bivrotha.track("page_viewed", {})); // request.bivrotha: RequestClient
+```
+
+`@bivrotha/node/fastify` adds `bivrotha: RequestClient` to `FastifyRequest`, so `request.bivrotha` is typed, not `any`. It is a subpath of its own so projects that import only `@bivrotha/node/middleware` and have no Fastify installed still type-check. Tested with Fastify 4 and 5 (`fastify` is an optional peer dependency, `>=4.0.0 <6`). See the [Fastify quickstart](https://bivrotha.com/docs/quickstarts/fastify).
 
 Each helper reads the `bvr_consent` cookie (`analytics,personalization` or a JSON array; unknown names ignored), the `bvr_aid` anonymous id cookie, the client IP (first `X-Forwarded-For`, then `X-Real-IP`, then the socket; `trustProxy: false` to use only the socket), `User-Agent`, `Accept-Language` and the URL. Override with `consent(h)` and `accountId(h)`. When `consentCookie` / `anonymousIdCookie` are not set, the old names `bv_consent` and `bv_aid` are still read if the new ones are absent; the new names win when both are present. Setting an option names the cookie exactly, with no fallback.
 
@@ -388,18 +435,58 @@ the committed file is stale.
 
 ## Testing
 
+The test kit is `@bivrotha/node/testing`, a subpath of this package and not a separate package.
+
 ```ts
 import { createTestClient } from "@bivrotha/node/testing";
 
-const { client, edge, expectTracked, expectNotTracked } = createTestClient<Events>();
-await signupHandler(client);
-await expectTracked("signup", { plan: "pro" });
-edge.flags = [...];              // serve flags
-edge.profiles.u_1 = { traits: { plan: "pro" } };
-edge.failNext(503);              // inject a failure
+const t = createTestClient<Events>();
+await signupHandler(t.client);
+await t.expectTracked("signup", { plan: "pro" });
+t.edge.flags = [...];                                  // serve flags
+t.edge.profiles.u_1 = { traits: { plan: "pro" } };
+t.edge.failNext(503);                                  // inject a failure
 ```
 
-In CI without a test edge, `new Bivrotha({ disabled: true })` accepts every call and sends nothing.
+Every edge route has a fixture, a plain field or a function of the parsed request:
+
+```ts
+t.edge.recommendations = { items: [{ id: "sku_1", score: 0.9 }] };       // or (req) => ({ items: [...] })
+t.edge.lookalike = { status: "no_consent" };
+t.edge.features.u1 = { ltv: 120 };
+t.edge.preferences.u1 = { color: "red" };                                 // a PUT updates it, history keeps the change
+t.edge.consent.u1 = { purposes: ["analytics"] };                          // consent.set / revoke change it
+t.edge.eventFates["evt_1"] = { id: "evt_1", status: "quarantined" };      // default: stored
+t.edge.changes = [change];  t.edge.emitChange(change2);                   // feed paging and the live stream
+```
+
+The management API has a double. An operation with no answer gets `404 no_fixture`:
+
+```ts
+import { memoryAdmin, matchers, webhookDelivery } from "@bivrotha/node/testing";
+
+const m = memoryAdmin();
+m.on("GET /flags/{key}", { key: "nav", enabled: true });   // by operationId, template or exact path
+await myService(m.admin);
+```
+
+Matchers work with vitest and jest (`/// <reference types="@bivrotha/node/testing/vitest" />` or `.../jest` for the types):
+
+```ts
+expect.extend(matchers);
+await expect(t).toHaveTracked("purchase", { order_id: "o1" });
+expect(t.edge).toHaveCalled("POST /v1/recommend", { subject: "u1" });
+expect(t).toHaveRecommended("home");
+```
+
+A signed webhook delivery, with a generated sample as its data:
+
+```ts
+const d = await webhookDelivery("audience_entered", undefined, { secret });
+(await constructEvent(secret, d.body, d.headers)).type; // "audience_entered"
+```
+
+In CI without a test edge, `new Bivrotha({ disabled: true })` accepts every call and sends nothing. The full guide is [Testing server code](https://bivrotha.com/docs/guides/testing).
 
 ## Webhooks
 

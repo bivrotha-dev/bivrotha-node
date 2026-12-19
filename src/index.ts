@@ -649,6 +649,21 @@ export interface ClientOptions extends InstrumentOptions {
   flushIntervalMs?: number;
   /** Queue cap; beyond it new events are dropped and reported to onError. Default 1000. */
   maxQueueSize?: number;
+  /**
+   * Where batches go when the edge cannot be reached (network error, 408, 429, 5xx after the
+   * retries). They are replayed at construction and after each good flush; events keep their
+   * `eventId`, so the edge de-duplicates a replay like a retry. Default: none (memory only).
+   * `fileQueueStore` (`@bivrotha/node/queue-file`) and `redisQueueStore` (`@bivrotha/node/queue-redis`) are ready-made.
+   * @since unreleased
+   */
+  queueStore?: QueueStore;
+  /**
+   * Called with the events the client gives up on: `queue_full` (past `maxQueueSize`),
+   * `send_failed` (a 4xx the edge will never accept, or a transient failure with no `queueStore`
+   * or one that refused the batch) and `shutdown` (still unsent at `shutdown()` with no store).
+   * @since unreleased
+   */
+  onDrop?: (events: Envelope[], reason: DropReason, err?: unknown) => void;
   /** Retries for 408/429/5xx/network errors with full jitter, honouring Retry-After. */
   retry?: { maxRetries?: number; baseMs?: number; maxMs?: number };
   /** @deprecated BV-DEP-0006: use retry.maxRetries */
@@ -736,6 +751,27 @@ export function checkEvent(plan: TrackingPlan, event: string, props: Props): str
   return out;
 }
 
+/**
+ * Durable home for batches the edge did not take. `take` removes what it returns.
+ * @since unreleased
+ */
+export interface QueueStore {
+  push(batch: Envelope[]): Promise<void>;
+  take(max: number): Promise<Envelope[]>;
+  size?(): Promise<number>;
+}
+
+/** @since unreleased */
+export type DropReason = "queue_full" | "send_failed" | "shutdown";
+
+/**
+ * What `Bivrotha.forRequest` returns: the client bound to one request. `request.bivrotha` in Fastify.
+ * @since unreleased
+ */
+export type RequestClient<E extends EventMap = RegisteredEvents> = ReturnType<
+  Bivrotha<E>["forRequest"]
+>;
+
 /** Shared by a client and every withConsent/forRequest child: one queue, one token, one cache. */
 class Core {
   #base: string;
@@ -751,6 +787,8 @@ class Core {
   #configAt = 0;
   #configLoading: Promise<void> | undefined;
   #closed = false;
+  #draining: Promise<void> | undefined;
+  #sentOk = false;
   /** Set by the first 421 wrong_region: the client has stopped and fails edge calls with it. */
   #halted: WrongRegionError | undefined;
   readonly #ins: Instrument;
@@ -785,6 +823,35 @@ class Core {
       onError: (e) => this.report(e, { op: "flags" }),
     });
     if (o.flags?.bootstrap) this.flags.set(o.flags.bootstrap);
+    if (o.queueStore) void this.#drain();
+  }
+
+  #drop(events: Envelope[], reason: DropReason, err?: unknown): void {
+    if (!events.length || !this.o.onDrop) return;
+    try {
+      this.o.onDrop(events, reason, err);
+    } catch (e) {
+      this.report(e, { op: "onDrop", events: events.length });
+    }
+  }
+
+  /** Replays the store, one drain at a time; stops at the first batch the edge still refuses. */
+  #drain(): Promise<void> {
+    const store = this.o.queueStore;
+    if (!store || this.#halted) return Promise.resolve();
+    this.#draining ??= (async () => {
+      try {
+        for (;;) {
+          const chunk = await store.take(this.flushAt);
+          if (!chunk.length || !(await this.#sendChunk(chunk))) break;
+        }
+      } catch (e) {
+        this.report(e, { op: "queue" });
+      } finally {
+        this.#draining = undefined;
+      }
+    })();
+    return this.#draining;
   }
 
   #exposed = new Set<string>();
@@ -1128,6 +1195,7 @@ class Core {
     if (this.#halted) return; // wrong_region: stopped, nothing is held
     const max = this.o.maxQueueSize ?? 1000;
     if (this.#queue.length >= max) {
+      this.#drop([e], "queue_full");
       this.report(new BivrothaError(0, `queue full (${max}); event dropped`, "queue_full"), {
         op: "track",
         events: 1,
@@ -1150,7 +1218,11 @@ class Core {
   async flush(): Promise<void> {
     while (this.#queue.length) {
       const chunk = this.#queue.splice(0, this.flushAt);
-      const p = this.#sendChunk(chunk).finally(() => this.#inflight.delete(p));
+      const p = this.#sendChunk(chunk)
+        .then((ok) => {
+          if (ok) this.#sentOk = true;
+        })
+        .finally(() => this.#inflight.delete(p));
       this.#inflight.add(p);
     }
     if (this.#timer && !this.#queue.length) {
@@ -1158,23 +1230,45 @@ class Core {
       this.#timer = undefined;
     }
     await Promise.all([...this.#inflight]);
+    // the edge answered: replay what an earlier outage left in the store
+    if (this.o.queueStore && this.#sentOk) {
+      this.#sentOk = false;
+      await this.#drain();
+    }
   }
 
-  async #sendChunk(chunk: Envelope[]): Promise<void> {
+  /** Sends one batch; false when it did not arrive (stored or dropped, never thrown). */
+  async #sendChunk(chunk: Envelope[]): Promise<boolean> {
     try {
       await this.configReady();
       const cfg = this.#config;
       const items = chunk
         .filter((e) => admits(cfg, e.eventName))
         .map((e) => (cfg?.redact?.length ? { ...e, attributes: redact(cfg, e.attributes) } : e));
-      if (!items.length) return;
+      if (!items.length) return true;
       if (items.length === 1 && this.flushAt === 1) {
         await this.send("POST", ROUTES.events, items[0], items[0]?.eventId);
       } else {
         await this.send("POST", ROUTES.batch, { events: items }, uuid());
       }
+      return true;
     } catch (e) {
       this.report(e, { op: "flush", events: chunk.length });
+      // a 4xx would fail again on every replay: only an outage is worth keeping
+      const transient = e instanceof BivrothaError && e.retryable && !this.#halted;
+      const store = this.o.queueStore;
+      if (transient && store) {
+        try {
+          await store.push(chunk);
+          return false;
+        } catch (pe) {
+          this.report(pe, { op: "queue", events: chunk.length });
+          this.#drop(chunk, "send_failed", pe);
+          return false;
+        }
+      }
+      this.#drop(chunk, "send_failed", e);
+      return false;
     }
   }
 
@@ -1182,6 +1276,17 @@ class Core {
     this.#closed = true;
     this.flags.close();
     await this.flush();
+    await this.#draining;
+    const rest = this.#queue.splice(0);
+    const store = this.o.queueStore;
+    if (!rest.length) return;
+    if (!store) return this.#drop(rest, "shutdown");
+    try {
+      await store.push(rest);
+    } catch (e) {
+      this.report(e, { op: "queue", events: rest.length });
+      this.#drop(rest, "shutdown", e);
+    }
   }
 }
 
@@ -2909,6 +3014,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
          * of advertising, research or clean_room in the same call.
          */
         saleShareOptIn?: boolean;
+        /**
          * Where the answer holds (CS-13): `property` (the property of this key) or `org` (every
          * property of the org). Without it the org's default scope applies.
          */

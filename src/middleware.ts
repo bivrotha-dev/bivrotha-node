@@ -130,6 +130,8 @@ export function express<E extends EventMap>(client: Bivrotha<E>, o: MiddlewareOp
 
 /**
  * Fastify: `app.register(fastify(client))`; then `request.bivrotha`. Also flushes on close.
+ * Untyped: `request.bivrotha` is not known to TypeScript. Import `bivrothaFastify` from
+ * `@bivrotha/node/fastify` for the typed plugin (same behaviour).
  * Wrapped with Symbol.for("skip-override") so the decoration is visible app-wide, as fastify-plugin does.
  */
 export function fastify<E extends EventMap>(client: Bivrotha<E>, o: MiddlewareOptions = {}) {
