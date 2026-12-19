@@ -4,7 +4,7 @@
 
 /** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
 export type ProfileSection =
-  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior";
+  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "aspects" | "affinities";
 
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
@@ -19,6 +19,8 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "computed",
   "groups",
   "behavior",
+  "aspects",
+  "affinities",
 ];
 
 /** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
@@ -75,6 +77,44 @@ export interface ProfileGroup {
   kind: string | null;
   role: string | null;
   since: string | null;
+}
+
+/** How an aspect value is known. */
+export type AspectSource =
+  | "declared"
+  | "observed"
+  | "derived"
+  | "implied"
+  | "inferred"
+  | "third_party"
+  | "system";
+
+/** One value of the `aspects` section (`include: ["aspects"]` or `keys: ["aspect.apparel.*"]`). */
+export interface ProfileAspect {
+  value: unknown;
+  source: AspectSource;
+  method: "declared" | "observed" | "inferred";
+  basis: "stated" | "observed" | "derived" | "implied" | null;
+  /** 0..1 now: an observed value halves every `halfLifeDays`; a stated one never decays. */
+  confidence: number;
+  observedAt: string | null;
+  halfLifeDays: number | null;
+  /** When an observed value falls under 0.05 and is removed; null when it does not expire. */
+  expiresAt: string | null;
+  /** The aspects a derived or implied value was computed from. */
+  from?: string[];
+  /** Only with `explain`: why the value is there. */
+  explain?: Record<string, unknown>;
+}
+
+/** One entry of the `affinities` section: an aspect the person probably has, and why. */
+export interface ProfileAffinity {
+  /** 0..1. */
+  score: number;
+  /** The aspects the person holds that lead to it. */
+  via: string[];
+  /** The relation type that carries most of the score; null when `via` is empty. */
+  relation: string | null;
 }
 
 /** Group list filters (GET /v1/profiles/groups/list). */
