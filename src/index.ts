@@ -627,7 +627,7 @@ export interface EventFate {
   id: string;
   status: string;
   /** bot:/policy:/schema: when quarantined; consent:<code>, duplicate or not_stored when processed; engine_failed when failed. */
-  reason?: string;
+  reason?: FateReason;
   detail?: string[];
   propertyId?: string;
   eventName?: string;
@@ -637,7 +637,7 @@ export interface EventFate {
   /** Only GET /v1/events/{id} resolves it. */
   profileId?: string;
   purposes?: { claimed?: string[]; kept?: string[]; dropped?: string[]; reason?: string };
-  warnings?: { path: string; rule: string; message?: string }[];
+  warnings?: ReceiptField[];
   lane?: "live" | "backfill" | "test";
   late?: boolean;
   receivedAt?: string;
@@ -722,10 +722,156 @@ function eventListQuery(o: EventListOptions): URLSearchParams {
   return q;
 }
 
+/** A `rule` of a receipt's fields[] or warnings[]; every code is listed by GET /v1/rules (EV-35). */
+export type FieldRule =
+  | "required"
+  | "uuid"
+  | "uuid_v7"
+  | "object"
+  | "array"
+  | "string"
+  | "boolean"
+  | "number"
+  | "integer"
+  | "json"
+  | "rfc3339"
+  | "enum"
+  | "one_of"
+  | "min_items_1"
+  | "max_items"
+  | "max_length"
+  | "max_properties"
+  | "max_depth"
+  | "max_age"
+  | "backfill_window"
+  | "unknown_field"
+  | "envelope_schema"
+  | "partner_id_format"
+  | "server_only"
+  | "ip"
+  | "gzip"
+  | "readable"
+  | "base64url_json"
+  | "ndjson_or_events"
+  | "identifier"
+  | "shared_anonymous_id"
+  | "no_stored_consent"
+  | "sensitive_dropped"
+  | "field_dropped_purpose"
+  | "unregistered_field"
+  | "unknown_event"
+  | `unknown_event:use_${string}`
+  | "pii:email"
+  | "pii:phone"
+  | "pii:card"
+  | "type:string"
+  | "type:int"
+  | "type:float"
+  | "type:bool"
+  | "type:decimal"
+  | "type:timestamp"
+  | "type:taxonomy_ref"
+  | "type:money"
+  | "type:enum"
+  | "type:array"
+  | "type:object"
+  | `items_1_to_${string}`
+  | "range_1_500"
+  | "range_1_100"
+  | "range_60_2592000"
+  | "before_to"
+  | "invalid_cursor"
+  | "change_id"
+  | "non_empty"
+  | "type"
+  | "json_object"
+  | "anonymous_id"
+  | "configured"
+  | "visitor_match"
+  | "invalid"
+  | "known_key"
+  | "known_property"
+  | "known_connector"
+  | "known_adapter"
+  | "known_purpose"
+  | "max_bytes"
+  | "signature"
+  | "adapter_payload"
+  | "subject_form"
+  | `required:${string}`
+  | `${string}_payload`
+  | "json_object_4k"
+  | "allowed_origin"
+  | "single_use"
+  | "not_expired"
+  | "valid_signature_and_audience"
+  | "tcf_consent"
+  | "known_key_and_origin";
+
+/** The `reason` of a rejected or quarantined receipt (EV-35). */
+export type ReceiptReason =
+  | "no_subject"
+  | "declined"
+  | "opt_in_no_consent"
+  | "consent_ref_unverified"
+  | "bot:empty_user_agent"
+  | "bot:short_user_agent"
+  | "bot:browser_ua_without_browser_headers"
+  | `bot:ua:${string}`
+  | `bot:origin_score:${string}`
+  | "policy:schema"
+  | "invalid_envelope"
+  | "identifiers_server_only"
+  | "schema_rejected"
+  | "pii_blocked";
+
+/** The `reason` of an event's fate (EV-35). */
+export type FateReason =
+  | "no_subject"
+  | "declined"
+  | "opt_in_no_consent"
+  | "consent_ref_unverified"
+  | "bot:empty_user_agent"
+  | "bot:short_user_agent"
+  | "bot:browser_ua_without_browser_headers"
+  | `bot:ua:${string}`
+  | `bot:origin_score:${string}`
+  | "policy:schema"
+  | "schema:invalid_envelope"
+  | "schema:unknown_schema"
+  | "schema:schema_violation"
+  | "schema:unknown_fields"
+  | "schema:sensitive"
+  | "schema:bad_timestamp"
+  | "schema:bad_identifier"
+  | "schema:identity_frozen"
+  | "schema:transform_failed"
+  | "consent:no_consent_signal"
+  | "consent:withdrawn"
+  | "consent:receipt_failed"
+  | "consent:notice_version_changed"
+  | "consent:not_granted"
+  | "consent:denied"
+  | "consent:member_policy"
+  | "consent:gpc"
+  | "consent:tombstoned"
+  | "no_consent_signal"
+  | "withdrawn"
+  | "receipt_failed"
+  | "notice_version_changed"
+  | "not_granted"
+  | "denied"
+  | "member_policy"
+  | "gpc"
+  | "tombstoned"
+  | "duplicate"
+  | "not_stored"
+  | "engine_failed";
+
 /** One rejected field or one warning of a receipt. */
 export interface ReceiptField {
   path: string;
-  rule: string;
+  rule: FieldRule;
   message?: string;
 }
 
@@ -745,7 +891,7 @@ export interface Receipt {
     | "sampled"
     | "overBudget";
   /** rejected: invalid_envelope, identifiers_server_only, schema_rejected or pii_blocked. */
-  reason?: string;
+  reason?: ReceiptReason;
   canonicalName?: string;
   fields?: ReceiptField[];
   warnings?: ReceiptField[];
