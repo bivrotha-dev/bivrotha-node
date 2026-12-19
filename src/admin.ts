@@ -470,6 +470,14 @@ export class Admin {
   constructor(o: AdminOptions = {}) {
     const token = o.token ?? envDefault("TOKEN");
     if (!token) throw new Error("token required (or set BIVROTHA_TOKEN)");
+    // Credential kind by prefix (DX-11): the management API takes a bvpat_ token or an OAuth access
+    // token, never a property key. Never prints the token.
+    if (token.startsWith("bvk_") || token.startsWith("bvp_"))
+      throw new BivrothaError(
+        0,
+        "not a management token: a bvk_ secret key or bvp_ public key cannot call the management API; use a bvpat_ token",
+        "not_a_management_token",
+      );
     const orgId = o.orgId ?? envDefault("ORG");
     const baseUrl = o.baseUrl ?? envDefault("API_URL") ?? "https://app.bivrotha.com";
     this.#o = { ...o, token, ...(orgId ? { orgId } : {}), baseUrl: baseUrl.replace(/\/+$/, "") };

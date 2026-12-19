@@ -8,9 +8,16 @@ import { type Purpose, purposeName } from "./purposes.js";
 import { validTraceparent } from "./trace.js";
 
 export interface MiddlewareOptions {
-  /** Cookie with the visitor's granted purposes: `analytics,personalization` or a JSON array. Default `bv_consent`. */
+  /**
+   * Cookie with the visitor's granted purposes: `analytics,personalization` or a JSON array.
+   * Default `bvr_consent`, which the browser SDK writes with `init({ consentCookie: true })`. When
+   * unset, the old name `bv_consent` is still read if `bvr_consent` is absent.
+   */
   consentCookie?: string;
-  /** Cookie with the anonymous id. Default `bv_aid`. */
+  /**
+   * Cookie with the anonymous id. Default `bvr_aid`, which the browser SDK writes with
+   * `init({ storage: "cookie" })`. When unset, the old name `bv_aid` is still read if `bvr_aid` is absent.
+   */
   anonymousIdCookie?: string;
   /** Use the first X-Forwarded-For address (behind your own proxy or load balancer). Default true. */
   trustProxy?: boolean;
@@ -63,10 +70,14 @@ export function requestState(
   url?: string,
 ): { consent: readonly Purpose[]; subject: Subject; context: Context; traceparent?: string } {
   const cookies = parseCookies(h("cookie"));
-  const consent = o.consent?.(h) ?? parseConsent(cookies[o.consentCookie ?? "bv_consent"]);
+  // The defaults are the browser SDK's names; the pre-0.5 names are a fallback only when the option is unset.
+  const pick = (name: string | undefined, current: string, legacy: string) =>
+    name !== undefined ? cookies[name] : (cookies[current] ?? cookies[legacy]);
+  const consent =
+    o.consent?.(h) ?? parseConsent(pick(o.consentCookie, "bvr_consent", "bv_consent"));
   const fwd = o.trustProxy === false ? undefined : h("x-forwarded-for")?.split(",")[0]?.trim();
   const ip = fwd || h("x-real-ip") || socketIp;
-  const anonymousId = cookies[o.anonymousIdCookie ?? "bv_aid"];
+  const anonymousId = pick(o.anonymousIdCookie, "bvr_aid", "bv_aid");
   const accountId = o.accountId?.(h);
   const ua = h("user-agent");
   const locale = h("accept-language")?.split(",")[0]?.split(";")[0]?.trim();

@@ -171,7 +171,8 @@ const profile = await bv.profile("u_1", {
   include: ["interests", "segments"],
 });
 // unknown subject -> { known: false }
-const feats = await bv.features("u_1", ["interest.*"], { purpose: "personalization" });
+const feats = await bv.features("u_1", ["affinity:*", "intent"], { purpose: "personalization" });
+// { "affinity:commerce.fashion": 0.7, intent: 2 }; {} without personalization consent. See docs/guides/profiles.md#feature-keys-and-globs
 const { member, since } = await bv.segments.isMember("vip", "u_1");
 const { items } = await bv.recommend({ subject: "u_1", candidateIds: ["i1", "i2"], limit: 10 });
 const { event } = await bv.events.get(eventId); // event.status: queued / stored / quarantined …
@@ -254,7 +255,19 @@ export async function POST(req: Request) {
 }
 ```
 
-Each helper reads the `bv_consent` cookie (`analytics,personalization` or a JSON array; unknown names ignored), the `bv_aid` anonymous id cookie, the client IP (first `X-Forwarded-For`, then `X-Real-IP`, then the socket; `trustProxy: false` to use only the socket), `User-Agent`, `Accept-Language` and the URL. Override with `consent(h)` and `accountId(h)`.
+Each helper reads the `bvr_consent` cookie (`analytics,personalization` or a JSON array; unknown names ignored), the `bvr_aid` anonymous id cookie, the client IP (first `X-Forwarded-For`, then `X-Real-IP`, then the socket; `trustProxy: false` to use only the socket), `User-Agent`, `Accept-Language` and the URL. Override with `consent(h)` and `accountId(h)`. When `consentCookie` / `anonymousIdCookie` are not set, the old names `bv_consent` and `bv_aid` are still read if the new ones are absent; the new names win when both are present. Setting an option names the cookie exactly, with no fallback.
+
+### Where the consent and id cookies come from
+
+The browser SDK writes both cookies; the middleware reads them. In the browser:
+
+```ts
+init({ propertyKey: "bvp_...", storage: "cookie", consentCookie: true });
+```
+
+and on the server `app.use(express(bv))`. With `storage: "cookie"` the anonymous id is in `bvr_aid` once analytics consent is granted; with `consentCookie: true` the granted purposes are in `bvr_consent` as a comma list of short names (`analytics,personalization`), and the cookie is deleted when nothing is granted. The consent cookie holds no identifier and does not depend on `storage`. So a request from that browser reaches the middleware with the visitor's consent and id, and a visitor who revokes consent sends nothing from the server on the next request. A named browser instance (`name: "shop"`) uses `bvr_shop_aid` and `bvr_shop_consent`: pass those names in `anonymousIdCookie` and `consentCookie`.
+
+Before 0.5 nothing wrote the `bv_consent` cookie: the application had to set it, and the middleware's `bv_aid` default did not match the browser SDK's `bvr_aid`. If you still set your own cookie, keep doing so under the old names (they are read as a fallback) or pass `consent: (h) => ...` to read your own consent record.
 
 ## Management client
 

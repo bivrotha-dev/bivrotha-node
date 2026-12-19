@@ -1119,6 +1119,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       if (o.apiKey?.startsWith("bvk_") && !o.propertyId) {
         throw new Error("propertyId is required with a bvk_ apiKey");
       }
+      // Credential kind by prefix (DX-11): a server SDK takes a bvk_ secret key. Never prints the key.
+      if (o.apiKey && !o.apiKey.startsWith("bvk_")) {
+        const msg = "bivrotha: apiKey: expected a bvk_ secret key";
+        if (o.logger?.warn) o.logger.warn(msg);
+        else console.warn(msg);
+      }
       for (const p of o.consent ?? []) purposeWire(p);
     }
     if (!core && o.test && !o.disabled) {

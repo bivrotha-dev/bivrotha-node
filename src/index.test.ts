@@ -257,9 +257,9 @@ describe("client", () => {
   it("features and profile build the query with the short purpose", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ intent: 1 }));
     const c = mk(f);
-    await c.features("s/1", ["interest.*"], { purpose: "PURPOSE_PERSONALIZATION" });
+    await c.features("s/1", ["affinity:*"], { purpose: "PURPOSE_PERSONALIZATION" });
     expect(String(f.mock.calls[0]?.[0])).toContain(
-      "/v1/profiles/s%2F1/features?keys=interest.*&purpose=personalization",
+      "/v1/profiles/s%2F1/features?keys=affinity%3A*&purpose=personalization",
     );
     await c.profile("u", {
       purpose: "personalisation",
