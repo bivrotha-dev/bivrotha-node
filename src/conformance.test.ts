@@ -1080,3 +1080,45 @@ describe("shared conformance suite: traits", () => {
     });
   }
 });
+
+interface TraitOpsCase {
+  name: string;
+  call: {
+    op: "traits" | "identify";
+    subject: Record<string, string>;
+    props: Record<string, unknown>;
+    options: Record<string, unknown>;
+  };
+  path: string;
+  body?: Record<string, unknown>;
+  absent?: string[];
+}
+
+const traitOpsCases = (whole as unknown as { traitOperators: { cases: TraitOpsCase[] } })
+  .traitOperators.cases;
+
+describe("shared conformance suite: traitOperators", () => {
+  for (const c of traitOpsCases) {
+    it(c.name, async () => {
+      const seen: { path: string; body: Record<string, unknown> }[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({ path: new URL(String(u)).pathname, body: JSON.parse(String(init?.body)) });
+        return new Response(JSON.stringify({ accepted: 1 }), { status: 202 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        consent: ["analytics"],
+        fetch: f,
+        remoteConfig: false,
+      });
+      const { op, subject, props, options } = c.call;
+      if (op === "traits") await bv.traits(subject, props, options);
+      else await bv.identify({ ...subject, traits: props }, options);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.path).toBe(c.path);
+      if (c.body) expect(seen[0]?.body).toMatchObject(c.body);
+      for (const k of c.absent ?? []) expect(seen[0]?.body).not.toHaveProperty(k);
+    });
+  }
+});
