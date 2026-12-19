@@ -35,6 +35,11 @@ export interface AdminOptions {
   orgId?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /**
+   * The contract date (YYYY-MM-DD) this client was built against, sent as `API-Version` on every
+   * call. It asserts a minimum and never selects behaviour (see ClientOptions.apiVersion).
+   */
+  apiVersion?: string;
 }
 
 /** One row of a bulk preference write (PF-77). */
@@ -726,6 +731,7 @@ export class Admin {
         headers: {
           authorization: `Bearer ${this.#o.token}`,
           accept: "application/json",
+          ...(this.#o.apiVersion ? { "api-version": this.#o.apiVersion } : {}),
           ...(o.body !== undefined ? { "content-type": "application/json" } : {}),
           ...o.headers,
         },
@@ -1228,7 +1234,10 @@ export class Admin {
       };
       for (const [k, v] of Object.entries(all)) if (v) p.set(k, v);
       const res = await (this.#o.fetch ?? fetch)(`${this.#o.baseUrl}/api/v1/account/export?${p}`, {
-        headers: { authorization: `Bearer ${this.#o.token}` },
+        headers: {
+          authorization: `Bearer ${this.#o.token}`,
+          ...(this.#o.apiVersion ? { "api-version": this.#o.apiVersion } : {}),
+        },
       });
       if (!res.ok) throw new BivrothaError(res.status, `account export: HTTP ${res.status}`);
       return res;

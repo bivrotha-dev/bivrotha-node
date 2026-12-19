@@ -491,6 +491,13 @@ export interface ClientOptions {
   actor?: Actor;
   /** Per-attempt request timeout. Default 10s. */
   timeoutMs?: number;
+  /**
+   * The contract date (YYYY-MM-DD) this client was built against, sent as `API-Version` on every
+   * edge and management call. It asserts a minimum and never selects behaviour: a date later than
+   * the server's is refused (400 invalid_request, rule unknown_version), one older than the oldest
+   * kept contract is too (version_retired). The server's answer names its own date in `API-Version`.
+   */
+  apiVersion?: string;
   /** Events per batch; reaching it flushes at once. Default 20. 1 sends each event on its own. */
   flushAt?: number;
   /** Flush the queue at least this often. Default 5s. */
@@ -738,6 +745,7 @@ class Core {
             ? { "x-bivrotha-property": o.propertyId, "x-bivrotha-secret": o.apiKey as string }
             : { authorization: `Bearer ${await this.token()}` };
         headers["user-agent"] = `bivrotha-node/${SDK_VERSION}`;
+        if (o.apiVersion) headers["api-version"] = o.apiVersion;
         if (body !== undefined) headers["content-type"] = "application/json";
         if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
         // edge calls only: an absolute URL is the management API

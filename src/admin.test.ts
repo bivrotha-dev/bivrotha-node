@@ -21,6 +21,15 @@ it("sends the bearer token and org, and maps routes", async () => {
   expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/keys/k%2F1/rotate?orgId=o1");
 });
 
+it("sends apiVersion as the API-Version header (DX-85), and nothing without it", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok([]));
+  await new Admin({ token: "t", orgId: "o1", fetch: f, apiVersion: "2026-12-19" }).orgs.list();
+  await new Admin({ token: "t", orgId: "o1", fetch: f }).orgs.list();
+  const h = (i: number) => f.mock.calls[i]?.[1]?.headers as Record<string, string>;
+  expect(h(0)["api-version"]).toBe("2026-12-19");
+  expect(h(1)["api-version"]).toBeUndefined();
+});
+
 it("catalog upsert chunks at 1000", async () => {
   const f = vi.fn<typeof fetch>(async (_u, init) =>
     ok({ upserted: JSON.parse(String(init?.body)).items.length }),

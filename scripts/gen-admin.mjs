@@ -88,7 +88,9 @@ export function operationsOf(spec) {
   for (const [path, item] of Object.entries(spec.paths ?? {})) {
     for (const method of METHODS) {
       const op = item?.[method];
-      if (!op?.operationId) continue;
+      // The Admin client is the management API only: an operation that names its own server is an
+      // edge operation of the merged document (?include=edge) and has its own client (DX-83).
+      if (!op?.operationId || op.servers) continue;
       const params = [...(item.parameters ?? []), ...(op.parameters ?? [])].map((p) =>
         resolveParam(spec, p),
       );
