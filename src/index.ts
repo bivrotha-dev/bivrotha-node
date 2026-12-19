@@ -325,7 +325,51 @@ export interface Context {
   screen?: { name?: string };
   campaign?: { source?: string; medium?: string; name?: string; term?: string; content?: string };
   network?: { type?: NetworkType };
+  /** The capacity the person acted in (PF-18): seller, buyer, staff. A lower-case slug, at most 32 characters. */
+  role?: string;
+  /**
+   * false: the event is about someone else (a gift, a child's shoes). It never writes the person's
+   * own size or body values and counts at half weight for taste (PF-19).
+   */
+  forSelf?: boolean;
+  /** Whom the event was for when not the person themselves (PF-19). */
+  recipient?: Recipient;
+  /** The id of one of the person's wearers (PF-20): the event builds that wearer's sizes. */
+  wearer?: string;
 }
+
+/** Whom an event was for (`context.recipient`). */
+export type Recipient =
+  | "partner"
+  | "children"
+  | "parents"
+  | "friends"
+  | "colleagues"
+  | "pets"
+  | "clients";
+
+/** How a wearer relates to the person; `self` is the person, every other value is someone else. */
+export type WearerRelation = "self" | "child" | "partner" | "parent" | "friend" | "pet" | "other";
+
+/** A named sub-profile of a person with its own sizes (PF-20). */
+export interface Wearer {
+  id: string;
+  label: string;
+  relation: WearerRelation;
+  /** Aspect key -> sizes, e.g. `{ "footwear.size_kids": ["3Y"] }`. */
+  sizes?: Record<string, string[]>;
+  /** 7 to 730; default 120 for a child, 365 otherwise. */
+  halfLifeDays?: number;
+  /** Set by the server when the sizes last changed. */
+  updatedAt?: string;
+  /** 0.5^(age/halfLifeDays) since `updatedAt`. */
+  confidence?: number;
+  /** True when `confidence` is below 0.25. */
+  stale?: boolean;
+}
+
+/** What `wearers.set` takes. */
+export type WearerInput = Pick<Wearer, "label" | "relation" | "sizes" | "halfLifeDays">;
 
 /** Where an event came from (context.surface). */
 export type Surface =
@@ -588,6 +632,10 @@ export interface Envelope {
     screen?: Context["screen"];
     campaign?: Context["campaign"];
     network?: Context["network"];
+    role?: string;
+    forSelf?: boolean;
+    recipient?: Recipient;
+    wearer?: string;
   };
   /** Absent means all. */
   effects?: Effects;
@@ -606,6 +654,10 @@ function typedContext(c: Context): Partial<NonNullable<Envelope["context"]>> {
   const out: Partial<NonNullable<Envelope["context"]>> = {};
   if (c.surface) out.surface = c.surface;
   if (c.sessionId) out.sessionId = c.sessionId;
+  if (c.role) out.role = c.role;
+  if (c.forSelf !== undefined) out.forSelf = c.forSelf;
+  if (c.recipient) out.recipient = c.recipient;
+  if (c.wearer) out.wearer = c.wearer;
   for (const k of ["app", "os", "device", "screen", "campaign", "network"] as const) {
     const v = c[k];
     if (v && Object.keys(v).length) Object.assign(out, { [k]: v });
@@ -2972,6 +3024,48 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   };
 
   /**
+   * A person's wearers (PF-20): named sub-profiles with their own sizes, each with a `confidence`
+   * that decays with `halfLifeDays`. `set` changes one wearer without rewriting the others. Events
+   * carrying `context.wearer` with the id build that wearer's sizes, never the person's own.
+   */
+  readonly wearers = {
+    list: (subject: string): Promise<{ subject: string; wearers: Wearer[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ subject, wearers: [] })
+        : this.#c.send(
+            "GET",
+            ROUTES.profileWearers.replace("{subject}", encodeURIComponent(subject)),
+          ),
+    set: (
+      subject: string,
+      id: string,
+      wearer: WearerInput,
+    ): Promise<{ subject: string; wearer: Wearer; changed: boolean; wearers: Wearer[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ subject, wearer: { id, ...wearer }, changed: false, wearers: [] })
+        : this.#c.send(
+            "PUT",
+            ROUTES.profileWearer
+              .replace("{subject}", encodeURIComponent(subject))
+              .replace("{wearer}", encodeURIComponent(id)),
+            wearer,
+            uuid(),
+          ),
+    remove: (
+      subject: string,
+      id: string,
+    ): Promise<{ subject: string; wearer: string; removed: boolean; wearers: Wearer[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ subject, wearer: id, removed: false, wearers: [] })
+        : this.#c.send(
+            "DELETE",
+            ROUTES.profileWearer
+              .replace("{subject}", encodeURIComponent(subject))
+              .replace("{wearer}", encodeURIComponent(id)),
+          ),
+  };
+
+  /**
    * Any number of subjects, sent in batches of 1,000 when `include` names only segments, predictions,
    * computed, preferences and consent and `explain` is off, otherwise 100 (25 with `explain`, PF-113).
    * A failing subject carries its own `error`; the answer keeps the order of `subjects`.
@@ -4389,6 +4483,8 @@ export interface RecommendRequest {
    * removes them first.
    */
   context?: LookalikeContext & { country?: string; subdivision?: string };
+  /** Rank for one of the person's wearers (PF-20): its sizes stand in for the person's own. 422 `wearer` when the person has none with this id. */
+  wearer?: string;
   /**
    * Lookalike strategy only: the banner state for this visitor. `personalization_site` lets the
    * lookalike use the visitor's personal dimensions. It never grants network use and never grants
@@ -4596,6 +4692,9 @@ export interface RecommendResponse {
   sessionApplied?: boolean;
   /** `session.persist`: the preference keys written, or why none were. */
   persisted?: { keys?: string[]; error?: string };
+  /** The wearer the ranking used (PF-20) and how fresh its sizes are, 0..1. */
+  wearer?: string;
+  wearerConfidence?: number;
   /** Re-rank mode: candidates you sent that were left out, and why. */
   removed?: Array<{
     id: string;
