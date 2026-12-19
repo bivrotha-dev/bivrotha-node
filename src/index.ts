@@ -141,6 +141,13 @@ export interface SendOptions {
   occurredAt?: Date | string;
   /** Your own UUIDv7 event id, for dedupe across your retries. */
   eventId?: string;
+  /**
+   * Your sequence number for this event within one subject (EV-26): a non-negative whole number
+   * that grows with each event you send for that subject. When two writes of one trait carry one,
+   * the higher wins whatever their `occurredAt`; without one, the later `occurredAt` wins. Never
+   * set by default. A decimal string is accepted for values beyond 2^53.
+   */
+  seq?: number | string;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -160,6 +167,17 @@ export interface Logger {
   error?(msg: string, meta?: unknown): void;
 }
 
+/** A seq is a non-negative whole number (or its decimal string); anything else is refused before sending. */
+function checkSeq(seq: number | string | undefined): void {
+  if (seq === undefined) return;
+  const ok =
+    typeof seq === "number" ? Number.isSafeInteger(seq) && seq >= 0 : /^\d{1,19}$/.test(seq);
+  if (!ok)
+    throw new BivrothaError(0, "seq must be a non-negative whole number", "invalid_event", [
+      { path: "seq", rule: "min" },
+    ]);
+}
+
 /** The proto-JSON `event.v1.Envelope` the edge accepts. */
 export interface Envelope {
   eventId: string;
@@ -175,6 +193,8 @@ export interface Envelope {
   /** Absent with the send option purpose: "inherit". */
   purposes?: string[];
   consentRef?: string;
+  /** The sender's sequence number for this event within one subject (EV-26). */
+  seq?: number | string;
   context?: {
     pageUrl?: string;
     referrer?: string;
@@ -890,6 +910,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(c.ip ? { ip: c.ip } : {}),
     };
     const at = o.occurredAt ?? new Date();
+    checkSeq(o.seq);
     return {
       eventId: id,
       eventName: event,
@@ -904,6 +925,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       },
       ...(o.purpose === "inherit" ? {} : { purposes: [purposeWire(o.purpose ?? "analytics")] }),
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
+      ...(o.seq !== undefined ? { seq: o.seq } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },

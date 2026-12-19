@@ -426,3 +426,58 @@ describe("shared conformance suite: receipts", () => {
     });
   }
 });
+
+interface SeqCase {
+  name: string;
+  call: {
+    op: "track" | "traits" | "identify";
+    event?: string;
+    subject: Record<string, string>;
+    props: Record<string, unknown>;
+    options: Record<string, unknown>;
+  };
+  path?: string;
+  body?: Record<string, unknown>;
+  absent?: string[];
+  error?: { path: string; rule: string };
+}
+
+describe("shared conformance suite: eventSeq", () => {
+  for (const c of (whole as unknown as { eventSeq: { cases: SeqCase[] } }).eventSeq.cases) {
+    it(c.name, async () => {
+      const seen: { path: string; body: Record<string, unknown> }[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({ path: new URL(String(u)).pathname, body: JSON.parse(String(init?.body)) });
+        return new Response(JSON.stringify({ accepted: 1 }), { status: 202 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        consent: ["analytics"],
+        fetch: f,
+        remoteConfig: false,
+      });
+      const { op, event, subject, props, options } = c.call;
+      const run = async () => {
+        if (op === "traits") await bv.traits(subject, props, options);
+        else if (op === "identify") await bv.identify({ ...subject, traits: props }, options);
+        else {
+          await bv.track(event ?? "x", props, subject, options);
+          await bv.flush();
+        }
+      };
+      if (c.error) {
+        await expect(run()).rejects.toMatchObject({ fields: [c.error] });
+        expect(seen).toEqual([]);
+        return;
+      }
+      await run();
+      expect(seen).toHaveLength(1);
+      expect(seen[0]?.path).toBe(c.path);
+      // a batch body holds the envelope under `events`
+      const sent = (seen[0]?.body.events as Record<string, unknown>[] | undefined)?.[0] ?? seen[0]?.body;
+      if (c.body) expect(sent).toMatchObject(c.body);
+      for (const k of c.absent ?? []) expect(sent).not.toHaveProperty(k);
+    });
+  }
+});
