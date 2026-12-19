@@ -21,6 +21,7 @@ export type PreferenceSource = {
 };
 
 export type { RemoteConfig } from "./config.js";
+export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
