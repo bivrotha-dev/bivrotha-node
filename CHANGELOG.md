@@ -4,6 +4,7 @@
 
 ### Added
 
+- `preferences.add(subject, key, entries, {ttlDays})`, `preferences.remove` and `preferences.hiddenItems(subject, {cursor, limit})` (PF-73, PF-75); `Profile.preferences[key].entries` carries each list entry's weight, expiry and note. Types `PreferenceEntry`, `TruncatedWarning`, `HiddenItemsPage`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
