@@ -49,13 +49,13 @@ describe("shared conformance suite: predictionScores", () => {
     });
   }
 
-  it("refuses 1001 subjects before any request", async () => {
+  it("refuses 101 subjects before any request", async () => {
     const f = vi.fn<typeof fetch>(async () => new Response("{}"));
     const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false });
     await expect(
       bv.scores(
         "m",
-        Array.from({ length: 1001 }, (_, i) => String(i)),
+        Array.from({ length: 101 }, (_, i) => String(i)),
       ),
     ).rejects.toThrow(RangeError);
     expect(f).not.toHaveBeenCalled();

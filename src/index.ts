@@ -1914,15 +1914,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
-   * One prediction model's score for up to 1,000 subjects in one call, in the order given
+   * One prediction model's score for up to 100 subjects in one call, in the order given
    * (docs/audiences-journeys-predictions.md, "Reading scores"). Each entry is `scored`, or
    * `not_scored` with a `reason`; an id nobody knows is `unknown_subject`, not an error. An unknown
    * model rejects with 404 `model_not_found`.
    */
   scores(name: string, subjects: string[]): Promise<ScoreLookup> {
     if (!name) return Promise.reject(new TypeError("scores: name is required"));
-    if (subjects.length < 1 || subjects.length > 1000)
-      return Promise.reject(new RangeError("scores: 1 to 1000 subjects per call"));
+    if (subjects.length < 1 || subjects.length > 100)
+      return Promise.reject(new RangeError("scores: 1 to 100 subjects per call"));
     if (this.#c.o.disabled) return Promise.resolve({ name, scores: [] });
     return this.#c.send("POST", ROUTES.predictionScoresLookup, { name, subjects });
   }
