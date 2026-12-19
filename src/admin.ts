@@ -115,6 +115,25 @@ export interface CatalogItem {
   taxonomy: Record<string, number>;
 }
 
+/** A subject's deletion marker (GET /consent/tombstones). */
+export interface Tombstone {
+  subject: string;
+  /** False when the subject was never erased; every other field is then null or false. */
+  tombstoned: boolean;
+  /** True while it blocks the subject: its events are dropped and it has no profile. */
+  active: boolean;
+  since: string | null;
+  source: "api_revoke" | "webhook" | "dsr" | "unknown" | null;
+  propertyId: string | null;
+  changeId: string | null;
+  requestId: string | null;
+  liftedAt: string | null;
+  liftedBy: string | null;
+  liftReason: string | null;
+  /** Nobody lifted it, but a verified consent receipt newer than the erasure did. */
+  liftedByReceipt: boolean;
+}
+
 export type Aspect = GetAspectsResponse["items"][number];
 export type AspectQuery = {
   search?: string;
@@ -439,6 +458,26 @@ export class Admin {
     get: () => this.request<Json>("GET", "/consent/settings"),
     put: (body: Json) => this.request<Json>("PUT", "/consent/settings", { body }),
   };
+
+  /**
+   * A subject's tombstone: whether it was erased, by what, and whether that still applies. The
+   * subject is the id as it was erased (the property-scoped id or the account id). Tombstones
+   * cannot be listed: only a keyed hash of each subject is stored.
+   */
+  getTombstone(subject: string): Promise<Tombstone> {
+    return this.request<Tombstone>("GET", "/consent/tombstones", { query: { subject } });
+  }
+
+  /**
+   * Lifts a subject's tombstone. `reason` (3 to 500 characters) is kept on the tombstone and in the
+   * audit log. Throws `not_tombstoned` (404) when the subject has none.
+   */
+  liftTombstone(subject: string, o: { reason: string }): Promise<Tombstone> {
+    return this.request<Tombstone>("DELETE", "/consent/tombstones", {
+      query: { subject },
+      body: { reason: o.reason },
+    });
+  }
 
   /** Member policy (K1): purposes the org may process at all, and licensing. */
   readonly memberPolicy = {
