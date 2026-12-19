@@ -8,6 +8,7 @@ export const PURPOSES = [
   "research",
   "security",
   "clean_room",
+  "messaging",
 ] as const;
 
 export type PurposeName = (typeof PURPOSES)[number];
