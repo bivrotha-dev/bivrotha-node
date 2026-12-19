@@ -267,6 +267,11 @@ describe("shared conformance suite: management", () => {
             return admin.checkSensitivity(a as never);
           case "schemaSettings.put":
             return admin.schemaSettings.put(a as never);
+          case "integration.verify":
+            return admin.verifyIntegration(String(a.id), {
+              orgId: String(a.orgId),
+              ...(a.sourceKey ? { sourceKey: String(a.sourceKey) } : {}),
+            });
           default:
             throw new Error(`unknown op ${op}`);
         }

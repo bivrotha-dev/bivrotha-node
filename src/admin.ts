@@ -648,6 +648,22 @@ export interface AccountExportSchema {
   networkDerived: "labelled";
   consistency: "snapshot" | "per-table";
 }
+/** How far a catalog driver has been proven against the live vendor (`maturity` of the destination and connector catalogs). */
+export type Maturity = "fixture" | "verified" | "ga";
+/** Answer of POST /integrations/{id}/verify. */
+export interface IntegrationVerification {
+  integration: string;
+  sourceKey: string;
+  ingestUrl: string;
+  signatureHeader: "X-Bivrotha-Signature";
+  method: "POST";
+  eventType: string;
+  signing: string;
+  envelope: Record<string, unknown>;
+  verified: boolean;
+  verifiedAt: string | null;
+  lastEventAt: string | null;
+}
 
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
@@ -1476,6 +1492,20 @@ export class Admin {
       subjectMatter?: SchemaSettings["subjectMatter"];
     }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
   };
+
+  /**
+   * The conformance ping for an integration that posts signed envelopes (POST /integrations/{id}/verify):
+   * the envelope to sign with the source's signing secret and post to `ingestUrl`, and whether a ping
+   * has already passed (`verified`, `verifiedAt`). `sourceKey` picks one source when several are connected.
+   */
+  verifyIntegration(
+    id: string,
+    o: { orgId?: string; sourceKey?: string } = {},
+  ): Promise<IntegrationVerification> {
+    return this.request<IntegrationVerification>("POST", `/integrations/${enc(id)}/verify`, {
+      body: { orgId: this.#org(o.orgId), ...(o.sourceKey ? { sourceKey: o.sourceKey } : {}) },
+    });
+  }
 
   /** Member policy (K1): purposes the org may process at all, and licensing. */
   readonly memberPolicy = {
