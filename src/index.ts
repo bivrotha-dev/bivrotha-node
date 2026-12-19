@@ -802,7 +802,7 @@ export interface EventFate {
   detail?: string[];
   propertyId?: string;
   eventName?: string;
-  /** Name of the source write key that sent the event. */
+  /** Name of the source that sent the event (provenance.source): a named source, `default` or `property-key`. Absent only on events received before sources were stamped. */
   source?: string;
   subject?: { anonymousId?: string; accountId?: string };
   /** Only GET /v1/events/{id} resolves it. */
@@ -836,7 +836,7 @@ export interface EventListOptions {
   eventName?: string;
   /** Prefix of the fate's reason, for example `schema:` or `policy:unknown_event`. */
   reason?: string;
-  /** A source write key name; `-` means events sent without one. */
+  /** A source name (`default`, `property-key` or a named source); `-` matches events from before sources were stamped. */
   source?: string;
   /** receivedAt range: from inclusive, to exclusive; a Date or an RFC 3339 string. */
   from?: Date | string;
