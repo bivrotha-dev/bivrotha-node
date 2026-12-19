@@ -122,3 +122,56 @@ describe("section options and group lists through the client", () => {
     expect(profileQuery({ interests: { limit: 3 } }).get("interests.limit")).toBe("3");
   });
 });
+
+describe("read cost and consistency (PF-9, PF-7, PF-113)", () => {
+  const doc = { known: true, etag: 'W/"t1"', subject: "a" };
+  const resp = (status: number, body?: unknown) =>
+    new Response(body === undefined ? null : JSON.stringify(body), {
+      status,
+      headers: status === 304 ? {} : { etag: 'W/"t1"' },
+    });
+
+  it("sends If-None-Match on a repeat read and returns the kept document on 304", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(resp(200, doc))
+      .mockResolvedValueOnce(resp(304));
+    const c = client(f);
+    expect(await c.profile("a")).toEqual(doc);
+    expect(await c.profile("a")).toEqual(doc);
+    const h = (i: number) => new Headers(f.mock.calls[i]?.[1]?.headers as HeadersInit);
+    expect(h(0).get("if-none-match")).toBeNull();
+    expect(h(1).get("if-none-match")).toBe('W/"t1"');
+  });
+
+  it("fresh: true and afterEvent are never conditional, and afterEvent adds waitMs", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => resp(200, doc));
+    const c = client(f);
+    await c.profile("a");
+    await c.profile("a", { fresh: true });
+    await c.profile("a", { afterEvent: "e1", waitMs: 800 });
+    const h = (i: number) => new Headers(f.mock.calls[i]?.[1]?.headers as HeadersInit);
+    expect(h(1).get("if-none-match")).toBeNull();
+    expect(h(2).get("if-none-match")).toBeNull();
+    const q = new URL(String(f.mock.calls[2]?.[0])).searchParams;
+    expect([q.get("afterEvent"), q.get("waitMs")]).toEqual(["e1", "800"]);
+  });
+
+  it("profiles() chunks 1,000 for the cheap sections, 100 otherwise, 25 with explain", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async (_u, init) => {
+      const n = (JSON.parse(String(init?.body)) as { subjects: string[] }).subjects.length;
+      return json({ profiles: Array.from({ length: n }, () => ({ known: false })) });
+    });
+    const c = client(f);
+    const ids = Array.from({ length: 2300 }, (_, i) => `s${i}`);
+    const sizes = () => f.mock.calls.map((x) => JSON.parse(String(x[1]?.body)).subjects.length);
+    expect((await c.profiles(ids, { include: ["segments", "consent"] })).length).toBe(2300);
+    expect(sizes()).toEqual([1000, 1000, 300]);
+    f.mockClear();
+    await c.profiles(ids.slice(0, 250), { include: ["interests"] });
+    expect(sizes()).toEqual([100, 100, 50]);
+    f.mockClear();
+    await c.profiles(ids.slice(0, 60), { include: ["segments"], explain: true });
+    expect(sizes()).toEqual([25, 25, 10]);
+  });
+});
