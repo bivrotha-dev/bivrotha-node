@@ -39,11 +39,94 @@ describe("group and import (EV-9, EV-11)", () => {
     }));
     events.push({ event: "x", occurredAt: new Date(), props: {}, purpose: "advertising" } as never);
     const r = await c.importEvents(events);
-    expect(r).toEqual({ accepted: 1500, quarantined: 0, skipped: 1 });
+    expect(r).toEqual({
+      accepted: 1500,
+      quarantined: 0,
+      duplicate: 0,
+      test: 0,
+      rejected: 0,
+      valid: 0,
+      anonymous: 0,
+      sampled: 0,
+      overBudget: 0,
+      skipped: 1,
+    });
     expect(f).toHaveBeenCalledTimes(2);
     expect(f.mock.calls[0]?.[0]).toBe("https://e/v1/import");
     const first = body(f).events[0];
     expect(first.eventId).toBe("0190f3f0-0000-7000-8000-000000000001");
     expect(first.occurredAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("importEvents adds up every counter of every chunk (EV-10)", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () =>
+      json({
+        accepted: 1,
+        quarantined: 0,
+        duplicate: 2,
+        test: 0,
+        rejected: 1,
+        valid: 0,
+        anonymous: 3,
+        sampled: 0,
+        overBudget: 0,
+        dryRun: false,
+        warnings: [],
+        events: [],
+        requestId: "r",
+      }),
+    );
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+    const r = await c.importEvents([
+      { event: "x", occurredAt: new Date(), subject: { accountId: "u" } },
+    ]);
+    expect(r).toMatchObject({ accepted: 1, duplicate: 2, rejected: 1, anonymous: 3, skipped: 0 });
+  });
+});
+
+describe("subject, purposes and atomic (EV-1, EV-5, EV-6)", () => {
+  const mk = (f: typeof fetch, o: Record<string, unknown> = {}) =>
+    new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f, ...o });
+
+  it("sends accountId alone when only the account is known", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const c = mk(f, { flushAt: 1 });
+    await c.track("order_completed", {}, { accountId: "u_1" });
+    await c.flush();
+    expect(body(f).subject).toEqual({ accountId: "u_1" });
+  });
+
+  it("never puts the event id in the subject, and warns once when there is no id", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const warn = vi.fn();
+    const c = mk(f, { flushAt: 1, logger: { warn } });
+    await c.track("a", {});
+    await c.track("b", {});
+    await c.flush();
+    expect(body(f).subject).toEqual({});
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("no anonymousId and no accountId");
+  });
+
+  it('purpose "inherit" leaves purposes out and passes the consent gate', async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, flushAt: 1 });
+    expect(await c.track("x", {}, { accountId: "u" }, { purpose: "inherit" })).toBe(true);
+    await c.flush();
+    expect("purposes" in body(f)).toBe(false);
+  });
+
+  it("atomic is a query parameter of the explicit batch and import calls only", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
+    const c = mk(f);
+    const one = { event: "x", subject: { accountId: "u" } };
+    await c.batch([one], { atomic: true });
+    await c.batch([one]);
+    await c.importEvents([{ ...one, occurredAt: new Date() }], { atomic: true });
+    expect(f.mock.calls.map((x) => String(x[0]))).toEqual([
+      "https://e/v1/batch?atomic=1",
+      "https://e/v1/batch",
+      "https://e/v1/import?atomic=1",
+    ]);
   });
 });
