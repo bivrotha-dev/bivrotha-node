@@ -1,0 +1,92 @@
+import { createPublicKey, verify } from "node:crypto";
+
+/** The format string of a signed DSR evidence envelope. */
+export const DSR_EVIDENCE_FORMAT = "bivrotha.dsr-evidence.v2";
+
+/** What `GET /dsr/{id}` returns as `evidence` once the request is completed. */
+export interface DsrEvidence {
+  format: typeof DSR_EVIDENCE_FORMAT;
+  kid: string;
+  alg: "ed25519";
+  /** base64url of the exact bytes that were signed (the JSON of `body`). */
+  signed: string;
+  /** base64url Ed25519 signature over `signed`. */
+  signature: string;
+  body: {
+    evidence: {
+      request_id: string;
+      kind: string;
+      completed_ms: number;
+      subject_hash: string;
+      [k: string]: unknown;
+    };
+    audit_head: { seq: number; hash: string } | null;
+  };
+}
+
+/** `/.well-known/bivrotha-evidence-keys.json`. */
+export interface EvidenceJwks {
+  keys: { kty: "OKP"; crv: "Ed25519"; kid: string; x: string; [k: string]: unknown }[];
+}
+
+export type EvidenceCheck =
+  | { ok: true; kid: string; requestId: string; completedMs: number; auditHead: unknown }
+  | { ok: false; kid: string | null; reason: string };
+
+const same = (a: unknown, b: unknown): boolean => {
+  if (a === null || typeof a !== "object" || b === null || typeof b !== "object") return a === b;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return (
+    ka.length === kb.length &&
+    ka.every((k) => k in b && same((a as never)[k], (b as never)[k]))
+  );
+};
+
+/**
+ * Checks DSR evidence offline: the Ed25519 signature over the exact `signed` bytes with the key
+ * `kid` of the published key set, and that `body` is the parsed copy of those bytes. Never
+ * throws for a bad envelope; `reason` says what failed (`signature mismatch`, `unknown key`, ...).
+ * Pass `jwks` fetched from https://bivrotha.com/.well-known/bivrotha-evidence-keys.json (keep a
+ * copy: retired keys stay listed, so old evidence keeps verifying).
+ */
+export function verifyDsrEvidence(envelope: unknown, jwks: EvidenceJwks): EvidenceCheck {
+  const e = envelope as Partial<DsrEvidence> | null;
+  const kid = typeof e?.kid === "string" ? e.kid : null;
+  const bad = (reason: string): EvidenceCheck => ({ ok: false, kid, reason });
+  if (!e || typeof e !== "object") return bad("not an evidence envelope");
+  if (e.format !== DSR_EVIDENCE_FORMAT) return bad("unsupported format");
+  if (e.alg !== "ed25519") return bad("unsupported algorithm");
+  if (typeof e.signed !== "string" || typeof e.signature !== "string" || !e.body)
+    return bad("not an evidence envelope");
+  const jwk = jwks.keys?.find((k) => k.kid === kid);
+  if (!jwk) return bad("unknown key");
+  let ok = false;
+  try {
+    ok = verify(
+      null,
+      Buffer.from(e.signed, "base64url"),
+      createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: jwk.x }, format: "jwk" }),
+      Buffer.from(e.signature, "base64url"),
+    );
+  } catch {
+    return bad("signature mismatch");
+  }
+  if (!ok) return bad("signature mismatch");
+  let signed: unknown;
+  try {
+    signed = JSON.parse(Buffer.from(e.signed, "base64url").toString("utf8"));
+  } catch {
+    return bad("signed bytes are not JSON");
+  }
+  if (!same(signed, e.body)) return bad("body differs from the signed bytes");
+  const body = signed as DsrEvidence["body"];
+  return {
+    ok: true,
+    kid: kid as string,
+    requestId: body.evidence.request_id,
+    completedMs: body.evidence.completed_ms,
+    auditHead: body.audit_head,
+  };
+}

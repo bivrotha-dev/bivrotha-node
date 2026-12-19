@@ -247,6 +247,12 @@ describe("shared conformance suite: management", () => {
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
+          case "dsr.exportLink":
+            return admin.dsr.exportLink(String(a.id), a as never);
+          case "dsr.bulk":
+            return admin.dsr.bulk(a as never);
+          case "dsr.bulkStatus":
+            return admin.dsr.bulkStatus(String(a.jobId), q);
           default:
             throw new Error(`unknown op ${op}`);
         }

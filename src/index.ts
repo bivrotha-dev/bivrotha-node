@@ -22,6 +22,13 @@ export type PreferenceSource = {
 
 export type { RemoteConfig } from "./config.js";
 export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
+export {
+  DSR_EVIDENCE_FORMAT,
+  type DsrEvidence,
+  type EvidenceCheck,
+  type EvidenceJwks,
+  verifyDsrEvidence,
+} from "./evidence.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
 export { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
