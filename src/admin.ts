@@ -290,6 +290,56 @@ export interface SubjectContactList {
   contacts: SubjectContact[];
 }
 
+/** One entry of the sensitive-term list (GET /consent/sensitive-terms). */
+export interface SensitiveTermEntry {
+  term: string;
+  /** `["*"]` or language codes. */
+  locales: string[];
+  /** `strong` holds an event back; `ambiguous` stores it and blocks inference from the field. */
+  strength: "strong" | "ambiguous";
+}
+export interface SensitiveTerms {
+  version: number;
+  /** YYYY-MM-DD */
+  updatedAt: string;
+  /** The matching rule in one sentence. */
+  matching: string;
+  categories: Record<string, SensitiveTermEntry[]>;
+  docs: string;
+}
+/** One finding of POST /events/sensitivity-check. */
+export interface SensitivityFinding {
+  path: string;
+  kind: "email" | "phone" | "card" | "ip" | "sensitive_term";
+  category: string;
+  term: string | null;
+  /** The field is declared to describe an item (`subjectMatter`), not the person. */
+  itemField: boolean;
+  where: "key" | "value";
+  strength: "strong" | "ambiguous" | null;
+  action: "quarantine" | "no_inference" | "redact";
+}
+export interface SensitivityCheck {
+  eventName: string;
+  outcome: "accept" | "quarantine";
+  itemFields: string[];
+  sensitivity: {
+    verdict: "clean" | "redact" | "quarantine";
+    findings: SensitivityFinding[];
+    termsVersion: number;
+    note: string;
+  };
+}
+/** An event's schema settings row (GET/PUT /schemas/settings). */
+export interface SchemaSettings {
+  eventName: string;
+  compatibility: "none" | "minor" | "major";
+  /** Attribute -> purposes allowed to keep it. */
+  sensitive: Record<string, string[]>;
+  /** Attribute path -> `item`: the field describes a thing, not the person. */
+  subjectMatter: Record<string, "item">;
+}
+
 export type Aspect = GetAspectsResponse["items"][number];
 /** One difference a release of the standard aspect map made (GET /aspects/changes). */
 export type AspectChange = GetAspectsChangesResponse["items"][number];
@@ -1125,6 +1175,46 @@ export class Admin {
       body: { reason: o.reason },
     });
   }
+
+  /**
+   * The sensitive-term list the event scanner uses: terms with the languages they apply to and
+   * their strength, and the matching rule. Public. `version` fails with `unknown_version` (404)
+   * when it is not the current one.
+   */
+  sensitiveTerms(o: { version?: number } = {}): Promise<SensitiveTerms> {
+    return this.request<SensitiveTerms>("GET", "/consent/sensitive-terms", {
+      query: { version: o.version },
+    });
+  }
+
+  /**
+   * Which fields of a payload the sensitive-term scan would hold back (`quarantine`) or leave out
+   * of inference (`no_inference`), with the matched term. The event's item fields apply; `locale`
+   * (for example `de-AT`) selects the terms by language. Nothing is stored.
+   */
+  checkSensitivity(b: {
+    attributes: Record<string, unknown>;
+    eventName?: string;
+    locale?: string;
+  }): Promise<SensitivityCheck> {
+    return this.request<SensitivityCheck>("POST", "/events/sensitivity-check", { body: b });
+  }
+
+  /**
+   * Per-event schema settings: allowed schema changes, sensitive attributes and the fields that
+   * describe an item (`subjectMatter`, so a sensitive word in a product title keeps the event).
+   * `put` replaces the whole row; the event name `*` is the default row for every event.
+   */
+  readonly schemaSettings = {
+    list: (event?: string) =>
+      this.request<SchemaSettings[]>("GET", "/schemas/settings", { query: { event } }),
+    put: (b: {
+      eventName: string;
+      compatibility?: SchemaSettings["compatibility"];
+      sensitive?: SchemaSettings["sensitive"];
+      subjectMatter?: SchemaSettings["subjectMatter"];
+    }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
+  };
 
   /** Member policy (K1): purposes the org may process at all, and licensing. */
   readonly memberPolicy = {
