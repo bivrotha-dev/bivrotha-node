@@ -1591,35 +1591,43 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     });
     if (this.#c.o.disabled) return miss("disabled");
     const granted = this.allowed("personalization");
-    if (!granted) return miss("no_consent");
     let flags: Record<string, Flag>;
     try {
       flags = await this.#c.flags.get();
     } catch (e) {
+      // the document is configuration: without the purpose a failed read is just "no consent"
+      if (!granted) return miss("no_consent");
       this.#c.report(e, { op: "flags" });
       return miss("unknown_flag");
     }
     const f = flags[key];
+    // A `necessary` flag is operational: served without the personalization purpose (AJ-67).
+    if (!granted && f?.purpose !== "necessary") return miss("no_consent");
     if (!f) return miss("unknown_flag");
+    // `bucketId` overrides the id the flag is hashed on; a necessary flag may have none, and then
+    // only its fixed-variant rules and the kill switch decide.
+    const who = opts.bucketId ?? subject;
     const out = evaluateWith(f, {
-      subject,
+      subject: who,
       personalization: granted,
       segments: opts.segments,
       traits: opts.traits,
+      preferences: opts.preferences,
+      bucket_id: opts.bucketId ?? opts.firstSeenId,
       now: Date.now(),
     });
     const d: Decision = { ...out, key, reason: out.exposure ? "evaluated" : "default" };
     if (
       d.exposure &&
-      subject &&
+      who &&
       this.allowed("analytics") &&
-      this.#c.firstExposure(key, subject, d.variant)
+      this.#c.firstExposure(key, who, d.variant)
     ) {
       const e = this.#prepare(
         this.#envelope(
           "$exposure",
           { flag: key, variant: d.variant },
-          { anonymousId: subject },
+          { anonymousId: who },
           {},
         ),
       );
@@ -1630,10 +1638,21 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /** Every flag's variant for a subject. */
   async flags(subject: string | undefined, opts: FlagOpts = {}): Promise<Record<string, string>> {
-    if (this.#c.o.disabled || !this.allowed("personalization")) return {};
-    const all = await this.#c.flags.get();
+    if (this.#c.o.disabled) return {};
+    const granted = this.allowed("personalization");
+    let all: Record<string, Flag>;
+    try {
+      all = await this.#c.flags.get();
+    } catch (e) {
+      if (granted) this.#c.report(e, { op: "flags" });
+      return {};
+    }
     const out: Record<string, string> = {};
-    for (const k of Object.keys(all)) out[k] = (await this.flagDecision(k, subject, opts)).variant;
+    for (const [k, f] of Object.entries(all)) {
+      // without the purpose only the operational flags are served
+      if (granted || f.purpose === "necessary")
+        out[k] = (await this.flagDecision(k, subject, opts)).variant;
+    }
     return out;
   }
 
@@ -1658,6 +1677,16 @@ export interface FlagOpts {
   segments?: string[];
   /** Profile traits for `trait.<name>` conditions. */
   traits?: Record<string, unknown>;
+  /** Stated preferences for `preference.<key>` conditions (AJ-69). */
+  preferences?: Record<string, unknown>;
+  /**
+   * The id to bucket on, instead of `subject` (AJ-67). A flag marked `necessary` is served without
+   * the personalization purpose; with no id at all only its fixed-variant rules and the kill
+   * switch decide.
+   */
+  bucketId?: string;
+  /** The person's first seen id (AJ-68): what `bucket_by: first_seen_id` flags hash on. */
+  firstSeenId?: string;
 }
 
 export interface ProfileOptions {

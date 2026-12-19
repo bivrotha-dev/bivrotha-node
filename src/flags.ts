@@ -13,7 +13,7 @@ export interface Variant {
   value?: unknown;
 }
 export interface Condition {
-  /** `audience`, `environment`, `subject` or `trait.<name>` */
+  /** `audience`, `environment`, `subject`, `trait.<name>` or `preference.<key>` */
   attr: string;
   op: string;
   value?: unknown;
@@ -37,6 +37,13 @@ export interface Flag {
   environments?: string[] | null;
   start_at?: string | null;
   end_at?: string | null;
+  /**
+   * `personalization` (default) or `necessary` (AJ-67): an operational flag, evaluated without the
+   * personalization purpose; it cannot target by audience or prediction score.
+   */
+  purpose?: "personalization" | "necessary";
+  /** What the bucket is hashed on (AJ-68): `subject` (default), `first_seen_id` or `group:<kind>`. */
+  bucket_by?: string;
 }
 export interface Decision {
   variant: string;
@@ -65,6 +72,10 @@ export interface EvalContext {
   environment?: string | undefined;
   /** Unix ms for the schedule check; omitted = skip it. */
   now?: number | undefined;
+  /** Stated preferences for `preference.<key>` conditions (AJ-69). */
+  preferences?: Record<string, unknown> | undefined;
+  /** The id a flag with `bucket_by` other than `subject` is hashed on (AJ-68); empty = `subject`. */
+  bucket_id?: string | undefined;
 }
 
 const MASK = (1n << 64n) - 1n;
@@ -89,6 +100,7 @@ export function matches(c: Condition, ctx: EvalContext): boolean {
   else if (c.attr === "environment") actual = ctx.environment;
   else if (c.attr === "subject") actual = ctx.subject ?? "";
   else if (c.attr.startsWith("trait.")) actual = ctx.traits?.[c.attr.slice(6)];
+  else if (c.attr.startsWith("preference.")) actual = ctx.preferences?.[c.attr.slice(11)];
   const missing = actual === undefined || actual === null;
   const list = Array.isArray(c.value) ? c.value : [c.value];
   const anyIn = (a: unknown) =>
@@ -139,8 +151,12 @@ export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
   });
   const def = decide(flag.default_variant, false);
   const total = flag.variants.reduce((s, v) => s + v.weight, 0);
-  const subject = ctx.subject;
-  if (!ctx.personalization || !flag.enabled || total === 0 || !subject) return def;
+  const necessary = flag.purpose === "necessary";
+  if (!flag.enabled || total === 0) return def;
+  if (!necessary && (!ctx.personalization || !ctx.subject)) return def;
+  // The hash input: the subject, or the stable id of the flag's bucket_by.
+  const hashId =
+    (flag.bucket_by ?? "subject") === "subject" ? ctx.subject : ctx.bucket_id || ctx.subject;
   const envs = flag.environments ?? [];
   if (envs.length && !(ctx.environment && envs.includes(ctx.environment))) return def;
   if (ctx.now !== undefined) {
@@ -149,8 +165,9 @@ export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
     if (ctx.now < start || ctx.now >= end) return def; // NaN compares false: no bound
   }
   const split = (pct: number): Decision => {
-    if (bucket("rollout", flag.key, subject) * 100 >= Math.min(100, Math.max(0, pct))) return def;
-    let at = bucket("variant", flag.key, subject) * total;
+    if (!hashId || bucket("rollout", flag.key, hashId) * 100 >= Math.min(100, Math.max(0, pct)))
+      return def;
+    let at = bucket("variant", flag.key, hashId) * total;
     for (const v of flag.variants) {
       if (at < v.weight) return decide(v.key, true);
       at -= v.weight;
@@ -212,7 +229,21 @@ export interface FlagUser {
   accountId?: string | undefined;
   anonymousId?: string | undefined;
   traits?: Record<string, unknown> | undefined;
+  /** Audience ids the person is in (`audience` conditions). `flags.resolve(user)` fills them. */
   segments?: string[] | undefined;
+  /** Stated preferences for `preference.<key>` conditions. `flags.resolve(user)` fills them. */
+  preferences?: Record<string, unknown> | undefined;
+  /**
+   * The id to bucket on, for any flag (AJ-67): without it the account id, else the anonymous id.
+   * A flag with `bucket_by: first_seen_id` hashes on this id when it is set.
+   */
+  bucketId?: string | undefined;
+  /**
+   * The person's first seen id (AJ-68), from the server: what `bucket_by: first_seen_id` flags hash
+   * on when `bucketId` is not set, so the variant does not change at signup. `flags.resolve(user)`
+   * fills it.
+   */
+  firstSeenId?: string | undefined;
   /** This visitor's granted purposes; default: the client's. Flags need `personalization`. */
   consent?: string[] | undefined;
 }
@@ -225,6 +256,11 @@ export interface LocalFlagsOptions {
   environment?: string;
   /** Send one `$exposure` event per subject and flag on random assignment (default true). */
   exposures?: boolean;
+  /**
+   * The subject lookup behind `resolve(user)` (AJ-69): answers are cached `ttlMs` (default 60 000)
+   * and at most `maxEntries` people are kept (default 10 000, the oldest dropped first).
+   */
+  lookup?: { ttlMs?: number; maxEntries?: number };
   onChange?(flags: Flag[]): void;
   onError?(e: unknown): void;
 }
@@ -240,6 +276,16 @@ export interface FlagsTransport {
 }
 
 const EXPOSURE_MEMORY = 50_000;
+const LOOKUP_TTL_MS = 60_000;
+const LOOKUP_ENTRIES = 10_000;
+
+/** What `GET /v1/flags?subject=` knows about one person (AJ-69). */
+interface SubjectDoc {
+  segments?: string[];
+  traits?: Record<string, unknown>;
+  preferences?: Record<string, unknown>;
+  bucketId?: string;
+}
 
 export class LocalFlags {
   readonly #t: FlagsTransport;
@@ -251,6 +297,8 @@ export class LocalFlags {
   #abort = new AbortController();
   #timer: ReturnType<typeof setInterval> | undefined;
   #seen = new Map<string, true>();
+  #lookups = new Map<string, { at: number; doc: SubjectDoc }>();
+  #inflight = new Map<string, Promise<SubjectDoc | undefined>>();
   readonly #ready: Promise<void>;
 
   constructor(t: FlagsTransport, o: LocalFlagsOptions = {}) {
@@ -328,19 +376,86 @@ export class LocalFlags {
   /** Evaluates `key` locally. Unknown flag: `fallback`; no consent: the flag's default variant. */
   evaluate(key: string, user: FlagUser, fallback = "control"): Decision {
     const flag = this.#flags.get(key);
-    const subject = user.accountId ?? user.anonymousId;
+    const subject = user.bucketId ?? user.accountId ?? user.anonymousId;
     if (!flag) return { variant: fallback, value: fallback, exposure: false };
     const d = evaluateWith(flag, {
       subject,
+      // a `necessary` flag is served without it (AJ-67)
       personalization: this.#t.consented("personalization", user),
       segments: user.segments,
       traits: user.traits,
+      preferences: user.preferences,
+      bucket_id: user.bucketId ?? user.firstSeenId,
       environment: this.#o.environment ?? this.#env,
       now: Date.now(),
     });
-    if (d.exposure && subject && this.#o.exposures !== false)
+    // the exposure is analytics data: it needs that purpose, whatever the flag's own
+    if (
+      d.exposure &&
+      subject &&
+      this.#o.exposures !== false &&
+      this.#t.consented("analytics", user)
+    )
       this.#expose(key, d.variant, subject, user);
     return d;
+  }
+
+  /**
+   * Learns who a person is to the server (AJ-69): the audiences they are in, the stored traits and
+   * prediction scores and the preferences that some rule reads, and their first seen id (AJ-68).
+   * One `GET /v1/flags?subject=<accountId ?? anonymousId>` per person per `lookup.ttlMs`, then the
+   * cache answers; the result is `user` with those filled in (what the caller passed wins).
+   * `variant`, `value` and `all` stay synchronous: call this first and evaluate with its result.
+   * Without the personalization purpose, without an id, or when the lookup fails (reported to
+   * `onError`) the user comes back unchanged and the flags evaluate with what the caller knows.
+   */
+  async resolve(user: FlagUser): Promise<FlagUser> {
+    const id = user.accountId ?? user.anonymousId;
+    if (!id || !this.#t.consented("personalization", user)) return user;
+    const doc = await this.#lookup(id);
+    if (!doc) return user;
+    const merged: FlagUser = { ...user };
+    merged.segments ??= doc.segments ?? [];
+    merged.traits = { ...doc.traits, ...user.traits };
+    merged.preferences = { ...doc.preferences, ...user.preferences };
+    merged.firstSeenId ??= doc.bucketId;
+    return merged;
+  }
+
+  #lookup(id: string): Promise<SubjectDoc | undefined> {
+    const ttl = this.#o.lookup?.ttlMs ?? LOOKUP_TTL_MS;
+    const hit = this.#lookups.get(id);
+    if (hit && Date.now() - hit.at < ttl) return Promise.resolve(hit.doc);
+    // one request per person at a time: concurrent callers share it
+    let p = this.#inflight.get(id);
+    if (!p) {
+      p = this.#fetchSubject(id).finally(() => this.#inflight.delete(id));
+      this.#inflight.set(id, p);
+    }
+    return p;
+  }
+
+  async #fetchSubject(id: string): Promise<SubjectDoc | undefined> {
+    try {
+      const res = await this.#t.fetch(
+        `${this.#t.baseUrl}${ROUTES.flags}?subject=${encodeURIComponent(id)}`,
+        { headers: this.#t.headers },
+      );
+      if (!res.ok) throw new Error(`flags lookup: status ${res.status}`);
+      const doc = (await res.json()) as SubjectDoc;
+      this.#lookups.delete(id); // re-insert at the end: eviction drops the least recently filled
+      this.#lookups.set(id, { at: Date.now(), doc });
+      const max = this.#o.lookup?.maxEntries ?? LOOKUP_ENTRIES;
+      while (this.#lookups.size > max) {
+        const oldest = this.#lookups.keys().next().value;
+        if (oldest === undefined) break;
+        this.#lookups.delete(oldest);
+      }
+      return doc;
+    } catch (e) {
+      this.#o.onError?.(e);
+      return undefined;
+    }
   }
 
   #expose(key: string, variant: string, subject: string, user: FlagUser) {
