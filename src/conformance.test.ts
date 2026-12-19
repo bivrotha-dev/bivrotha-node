@@ -267,3 +267,48 @@ describe("shared conformance suite: management", () => {
     });
   }
 });
+
+interface ReceiptCase {
+  name: string;
+  call: {
+    op: "events.list" | "events.iterate" | "events.fates";
+    opts?: Record<string, string | number>;
+    ids?: string[];
+  };
+  exchanges: {
+    request: { method: string; path: string; query: Record<string, string>; body?: unknown };
+    status: number;
+    response: unknown;
+  }[];
+  result: unknown;
+}
+
+describe("shared conformance suite: receipts", () => {
+  for (const c of (whole as unknown as { receipts: { cases: ReceiptCase[] } }).receipts.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const queue = [...c.exchanges];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        const ex = queue.shift();
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        return new Response(JSON.stringify(ex?.response ?? null), { status: ex?.status ?? 500 });
+      };
+      const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false });
+      const opts = (c.call.opts ?? {}) as never;
+      const out =
+        c.call.op === "events.list"
+          ? await bv.events.list(opts)
+          : c.call.op === "events.iterate"
+            ? await collect(bv.events.iterate(opts))
+            : await bv.events.fates(c.call.ids ?? []);
+      expect(seen).toEqual(c.exchanges.map((x) => x.request));
+      expect(out).toEqual(c.result);
+    });
+  }
+});
