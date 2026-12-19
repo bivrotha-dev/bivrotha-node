@@ -55,8 +55,42 @@ export {
 export const SDK_VERSION = "0.4.0";
 
 export type Props = Record<string, unknown>;
-/** Event name to its properties. Generate it from the tracking plan (`net schemas types`) or write it. */
+/**
+ * Event name to its properties. Declare it once through `Register` (generated from the tracking
+ * plan by `bivrotha generate --live --format ts-augment`), pass it as `new Bivrotha<MyEvents>()`,
+ * or write it.
+ */
 export type EventMap = Record<string, Props>;
+
+/**
+ * The one place an app declares its tracking plan and flags. Empty here; a generated file merges
+ * into it (`bivrotha generate --live --format ts-augment --register=@bivrotha/node`,
+ * `bivrotha generate flags --register=@bivrotha/node`), after which `track`, `flag` and `flagValue`
+ * are typed with no type parameter.
+ */
+// biome-ignore lint/suspicious/noEmptyInterface: filled by declaration merging in the app
+export interface Register {}
+/** The event map of `Register`, or any name with any properties when the app declares none. */
+export type RegisteredEvents = Register extends { events: infer E extends EventMap } ? E : EventMap;
+/** What a flag resolves to: its variant keys and the type of its value. */
+export interface FlagShape {
+  variant: string;
+  value: unknown;
+}
+/** The flags of `Register`, or any key when the app declares none. */
+export type RegisteredFlags = Register extends { flags: infer F } ? F : Record<string, FlagShape>;
+/** A flag key: the keys of `Register["flags"]`, or any string. */
+export type FlagKey = keyof RegisteredFlags & string;
+/** Flag keys the app declared; `never` without `Register["flags"]`. */
+export type DeclaredFlagKey = Register extends { flags: infer F } ? keyof F & string : never;
+/** Any key while the app declares no flags; `never` once it does, so every key is checked. */
+export type UndeclaredFlagKey = Register extends { flags: unknown } ? never : string;
+type VariantOf<F> = F extends { variant: infer V extends string } ? V : string;
+type ValueOf<F> = F extends { value: infer V } ? V : unknown;
+/** The variant keys of flag `K`. */
+export type FlagVariant<K extends FlagKey> = VariantOf<RegisteredFlags[K]>;
+/** The value type of flag `K`. */
+export type FlagValue<K extends FlagKey> = ValueOf<RegisteredFlags[K]>;
 
 export type Region = "us" | "eu" | "uk" | "apac";
 export const REGION_ENDPOINTS: Record<Region, string> = {
@@ -709,7 +743,7 @@ export function withEnvDefaults(o: ClientOptions): ClientOptions {
   return out;
 }
 
-export class Bivrotha<E extends EventMap = EventMap> {
+export class Bivrotha<E extends EventMap = RegisteredEvents> {
   readonly #c: Core;
   readonly #s: ChildState;
 
@@ -1430,15 +1464,30 @@ export class Bivrotha<E extends EventMap = EventMap> {
    * A flag's variant for a subject, evaluated locally from the cached ruleset (no request per call).
    * Fails closed to `fallback` without the personalization purpose. Logs `$exposure` once per subject.
    */
-  async flag(
-    key: string,
+  async flag<K extends FlagKey>(
+    key: K,
     subject: string | undefined,
-    opts: FlagOpts & { fallback?: string } = {},
-  ): Promise<string> {
-    return (await this.flagDecision(key, subject, opts)).variant;
+    opts: FlagOpts & { fallback?: FlagVariant<K> } = {},
+  ): Promise<FlagVariant<K>> {
+    return (await this.flagDecision(key, subject, opts)).variant as FlagVariant<K>;
   }
 
-  /** Typed flag value (FLG-5): `fallback` without consent, for an unknown flag, or on a type mismatch. */
+  /**
+   * Typed flag value (FLG-5): `fallback` without consent, for an unknown flag, or on a type
+   * mismatch. With `Register["flags"]` the key is checked and the value type comes from the flag.
+   */
+  flagValue<K extends DeclaredFlagKey>(
+    key: K,
+    subject: string | undefined,
+    fallback: FlagValue<K>,
+    opts?: FlagOpts,
+  ): Promise<FlagValue<K>>;
+  flagValue<T>(
+    key: UndeclaredFlagKey,
+    subject: string | undefined,
+    fallback: T,
+    opts?: FlagOpts,
+  ): Promise<T>;
   async flagValue<T>(
     key: string,
     subject: string | undefined,

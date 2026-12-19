@@ -208,6 +208,19 @@ bv.track("signup", { plan: "team" }); // compile error
 
 With `validate: "warn"` (the default outside `NODE_ENV=production`) violations are logged; `"throw"` rejects with a `BivrothaError` whose `code` is `invalid_event` and `fields` lists each problem.
 
+To type every client without the type parameter, generate the plan once and let it merge into
+`Register` of this package:
+
+```sh
+npm i -D @bivrotha/cli && npx bivrotha login   # once
+npx bivrotha generate --live --format ts-augment --register=@bivrotha/node --out src
+```
+
+`new Bivrotha()` is then typed by the plan (`track("sigup", {})` is a compile error), and
+`bivrotha generate flags --register=@bivrotha/node` types `flag` and `flagValue` keys, variants
+and values. In a monorepo name every package the file should type:
+`--register=@bivrotha/sdk,@bivrotha/node,@bivrotha/react-native`.
+
 ## Errors
 
 Every failure is a `BivrothaError`: `status` (0 for network), `code` (`invalid_envelope`, `rate_limited`, …), `message`, `fields: [{ path, rule }]`, `requestId`, `retryAfter` (seconds), `docs`, and `retryable`.

@@ -1,5 +1,15 @@
 # @bivrotha/node changelog
 
+## [Unreleased]
+
+### Added
+
+- `Register`: a generated file (`bivrotha generate --live --format ts-augment
+  --register=@bivrotha/node`, `bivrotha generate flags`) types `new Bivrotha()` with no type
+  parameter: `track` event names and properties, `flag` keys and variants, `flagValue` keys and
+  value types. New types `Register`, `RegisteredEvents`, `RegisteredFlags`, `FlagKey`,
+  `FlagVariant`, `FlagValue`. Without the file nothing changes.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added
