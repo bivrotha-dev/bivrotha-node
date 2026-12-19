@@ -7007,6 +7007,11 @@ export type GetBillingResponse = {
     used: number;
     limit: number;
   };
+  /** This month's calls to the routes that become lookups on effectiveFrom (GET /v1/profiles/{subject}, POST /v1/profiles/lookup, POST /v1/lookalike, POST /v1/lookalike/score), counted under activation_calls_preview; not billed and not blocked until then */
+  previewLookups: {
+    used: number;
+    effectiveFrom: string;
+  };
   quotas: Array<{
     meter: "accepted_events" | "monthly_active_profiles" | "resolution_ops" | "activation_calls" | "segment_evals" | "cleanroom_runs";
     used: number;
@@ -7015,6 +7020,8 @@ export type GetBillingResponse = {
     ratio: number | null;
     level: "ok" | "warning" | "critical" | "exceeded" | "unlimited";
     overage: boolean;
+    /** True when passing the limit rejects the call (429 quota_exceeded); false when nothing is rejected: the meter is billed as overage, not enforced, or not counted */
+    enforced: boolean;
   }>;
   /** Raised at 80% (warning) and 95% (critical) of a quota */
   warnings: Array<{
@@ -7114,6 +7121,32 @@ export type GetLimitsResponse = {
     meter: "accepted_events" | "monthly_active_profiles" | "resolution_ops" | "activation_calls" | "segment_evals" | "cleanroom_runs";
     label: string;
     counts: string;
+    /** The meter has an overage price on a paid plan */
+    billed: boolean;
+    /** No longer counted; kept in the response for the deprecation window */
+    deprecated?: true;
+    /** The routes that count on this meter */
+    routes: Array<{
+      /** Lower-case HTTP method */
+      method: string;
+      path: string;
+      /** edge: the public edge host; api: the management API */
+      host: "edge" | "api";
+      /** Units one call counts: a number, per_subject (one per subject in the request) or per_event (one per stored event) */
+      units: number | "per_subject" | "per_event";
+      /** The route answers 429 quota_exceeded while the org is past a hard cap on the meter */
+      blockedAtCap: boolean;
+    }>;
+  }>;
+  /** Routes that count on no meter, each with the reason */
+  freeRoutes: Array<{
+    /** Lower-case HTTP method, or * for every method */
+    method: string;
+    path: string;
+    host: "edge" | "api";
+    why: string;
+    /** Never refused for quota, whatever the plan or usage (edge x-quota-exempt) */
+    exempt?: true;
   }>;
   free: Array<{
     kind: string;
