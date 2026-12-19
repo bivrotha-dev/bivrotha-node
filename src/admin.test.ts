@@ -271,3 +271,26 @@ it("reads the sensitive-term list, checks a payload and saves item fields", asyn
   });
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).subjectMatter).toEqual({ title: "item" });
 });
+
+it("reads a destination's data-flow record and opens a connect session", async () => {
+  const f = vi.fn<typeof fetch>(async (u) =>
+    String(u).includes("format=")
+      ? new Response("field,events\n", { status: 200 })
+      : ok({ events: { sent: 3 } }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.destinations.dataFlow("d/1", { from: "2026-12-01", to: "2026-12-19" });
+  await a.destinations.dataFlowReport({ groupId: "store_1" });
+  expect(await a.destinations.dataFlowText("d1", "csv")).toBe("field,events\n");
+  await a.destinations.connectSession({ groupId: "store_1", returnUrl: "https://shop.test/done" });
+  const urls = f.mock.calls.map((c) => String(c[0]));
+  expect(urls[0]).toBe(
+    "https://app/api/v1/destinations/d%2F1/data-flow?orgId=o1&from=2026-12-01&to=2026-12-19",
+  );
+  expect(urls[1]).toBe(
+    "https://app/api/v1/destinations/data-flow?orgId=o1&filter%5BgroupId%5D=store_1",
+  );
+  expect(urls[2]).toBe("https://app/api/v1/destinations/d1/data-flow?orgId=o1&format=csv");
+  expect(f.mock.calls[3]?.[1]?.method).toBe("POST");
+  expect(urls[3]).toBe("https://app/api/v1/destinations/connect-sessions?orgId=o1");
+});

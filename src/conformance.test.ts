@@ -162,6 +162,66 @@ describe("shared conformance suite: recommend", () => {
   }
 });
 
+interface FlowCase {
+  name: string;
+  call: { op: string; id?: string | null; groupId?: string; format?: "csv" | "md" } & Record<
+    string,
+    unknown
+  >;
+  request: { method: string; path: string; query: Record<string, string>; body?: unknown };
+  status: number;
+  response: unknown;
+  result: unknown;
+}
+
+describe("shared conformance suite: destinationDataFlow", () => {
+  const flow = (whole as unknown as { destinationDataFlow: { cases: FlowCase[] } })
+    .destinationDataFlow;
+  for (const c of flow.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        const body = typeof c.response === "string" ? c.response : JSON.stringify(c.response);
+        return new Response(body, { status: c.status });
+      };
+      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      const { op, ...a } = c.call;
+      const win = {
+        ...(a.from ? { from: String(a.from) } : {}),
+        ...(a.to ? { to: String(a.to) } : {}),
+      };
+      const run = (): Promise<unknown> => {
+        switch (op) {
+          case "destinations.dataFlow":
+            return admin.destinations.dataFlow(String(a.id), win);
+          case "destinations.dataFlowReport":
+            return admin.destinations.dataFlowReport({
+              ...win,
+              ...(a.groupId ? { groupId: a.groupId } : {}),
+            });
+          case "destinations.dataFlowText":
+            return admin.destinations.dataFlowText(a.id ?? null, a.format ?? "csv", win);
+          case "destinations.connectSession":
+            return admin.destinations.connectSession(
+              a as { groupId: string; returnUrl: string; catalogIds?: string[] },
+            );
+          default:
+            throw new Error(`unknown op ${op}`);
+        }
+      };
+      expect(await run()).toEqual(c.result);
+      expect(seen).toEqual([c.request]);
+    });
+  }
+});
+
 interface MgmtCase {
   name: string;
   call: { op: string } & Record<string, unknown>;

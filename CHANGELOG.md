@@ -4,6 +4,11 @@
 
 ### Added
 
+- `Admin.destinations.dataFlow`, `dataFlowReport` and `dataFlowText` (the per-destination data-flow
+  record: events per purpose with receipts, per country and per field name, with the vendor and
+  its role; `csv` or `md` as text) and `Admin.destinations.connectSession` (a hosted, single-use
+  link where a group's tenant creates its own destination). `create` takes `groupId` and
+  `groupMatch`; `list` takes `filter[groupId]`. New type `FlowQuery`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
