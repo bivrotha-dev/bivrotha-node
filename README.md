@@ -112,6 +112,8 @@ The third argument of `track` (and the argument of `identify`, `traits`, `group`
 
 From a server that only knows the account, pass `{ accountId }` and nothing else. Never pass one constant `anonymousId` for many accounts: that would link them into one person. The edge ignores an anonymous id it sees with more than 3 account ids in 24 hours and the receipt warns `shared_anonymous_id`.
 
+Event names are sent as you give them: the edge stores "Order Completed" as `order_completed`, keeps the original in `attributes.$original_name` and the receipt warns `name_normalised`. Policy, schema, audience and analytics inputs normalise the same way.
+
 Before this release the client copied the account id into `propertyIdScoped`, and used the event id when no id was given.
 
 ## Options
