@@ -1133,6 +1133,8 @@ type RequestOptions = {
   /** The operationId reported to the hooks; `callAdmin` passes it, else it is looked up from the path. */
   op?: string;
 };
+/** The window of a data-flow record: dates (`to` is exclusive) or RFC 3339 times. */
+export type FlowQuery = { from?: string; to?: string };
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
 /** A change-feed query as URL parameters (`affected` is sent as the text true or false). */
@@ -1234,6 +1236,21 @@ export class Admin {
     call.end(res.status);
     const text = res.status === 204 ? "" : await res.text();
     return text ? JSON.parse(text) : undefined;
+  }
+
+  /** A route that answers text (a CSV, a markdown file) rather than JSON. */
+  async #text(path: string, query: Query): Promise<string> {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ orgId: this.#o.orgId, ...query })) {
+      if (v !== undefined && v !== "") q.set(k, String(v));
+    }
+    const res = await (this.#o.fetch ?? fetch)(`${this.#o.baseUrl}/api/v1${path}?${q}`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${this.#o.token}` },
+      signal: AbortSignal.timeout(this.#o.timeoutMs ?? 30_000),
+    });
+    if (!res.ok) throw await BivrothaError.from(res);
+    return res.text();
   }
 
   /**
@@ -2159,6 +2176,38 @@ export class Admin {
     preview: (id: string, event?: Json) =>
       this.request<Json>("POST", `/destinations/${enc(id)}/preview`, {
         body: event === undefined ? {} : { event },
+      }),
+    /**
+     * What one destination received (IN-95): events sent per consent purpose (with receipts), per
+     * country and per field name, with the vendor and its role. Names only, never a value.
+     * `from` and `to` (exclusive) are dates; default the last 30 days.
+     */
+    dataFlow: (id: string, query: FlowQuery = {}) =>
+      this.request<Json>("GET", `/destinations/${enc(id)}/data-flow`, { query }),
+    /** The same record for every destination of the org; `groupId` limits it to one group's. */
+    dataFlowReport: (query: FlowQuery & { groupId?: string } = {}) => {
+      const { groupId, ...rest } = query;
+      return this.request<Json>("GET", "/destinations/data-flow", {
+        query: { ...rest, ...(groupId ? { "filter[groupId]": groupId } : {}) },
+      });
+    },
+    /** The record as text: `csv` (one row per field) or `md` (an appendix for a record of processing). */
+    dataFlowText: (id: string | null, format: "csv" | "md", query: FlowQuery = {}) =>
+      this.#text(id ? `/destinations/${enc(id)}/data-flow` : "/destinations/data-flow", {
+        ...query,
+        format,
+      }),
+    /**
+     * A hosted link, valid 15 minutes and usable once, where a group's tenant enters their own keys
+     * and creates the destination under `groupId` (IN-94). The keys never pass through the caller.
+     */
+    connectSession: (body: {
+      groupId: string;
+      returnUrl: string;
+      catalogIds?: string[];
+    }): Promise<{ url: string; expiresAt: string }> =>
+      this.request<{ url: string; expiresAt: string }>("POST", "/destinations/connect-sessions", {
+        body,
       }),
   };
 

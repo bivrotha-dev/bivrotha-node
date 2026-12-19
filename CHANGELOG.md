@@ -37,6 +37,11 @@
 - Server batches: `flushAt` up to 1000 (kept to `serverBatch.maxEvents` of the edge, 100 when it says none), batch bodies over 1 KiB gzipped (`compress: false` turns it off) and a flush split by bytes so no request passes `serverBatch.maxBodyBytes`. New export `splitByBytes`.
 - `recommend()` without a `subject` (and with options a query can carry) is `GET /v1/recommend`: the answer is the same for everyone. The client keeps up to 100 answers for the `max-age` the edge sends and revalidates with `If-None-Match`, so a cached answer carries the same `recId`. Option `recommendCache: false` asks the edge every time. Requests with a subject, context, candidates, seenIds, rules, weights, a purpose or `personalWeight` stay `POST`.
 - Admin: `sensitiveTerms` (`GET /consent/sensitive-terms`), `checkSensitivity` (`POST /events/sensitivity-check`, nothing stored) and `schemaSettings.put` with `subjectMatter` (fields that describe an item, not the person).
+- `Admin.destinations.dataFlow`, `dataFlowReport` and `dataFlowText` (the per-destination data-flow
+  record: events per purpose with receipts, per country and per field name, with the vendor and
+  its role; `csv` or `md` as text) and `Admin.destinations.connectSession` (a hosted, single-use
+  link where a group's tenant creates its own destination). `create` takes `groupId` and
+  `groupMatch`; `list` takes `filter[groupId]`. New type `FlowQuery`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
