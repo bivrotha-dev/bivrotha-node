@@ -761,3 +761,26 @@ describe("cookie names (DX-4)", () => {
       expect(s.subject.anonymousId ?? null).toBe(c.anonymousId);
     });
 });
+
+interface ErrorModelCase {
+  name: string;
+  status: number;
+  headers: Record<string, string>;
+  body: unknown;
+  expect: { code?: string; retryable?: boolean; retryAfter?: number | null };
+}
+
+describe("shared conformance suite: error model (DX-81)", () => {
+  for (const c of (whole as unknown as { errorModel: { cases: ErrorModelCase[] } }).errorModel
+    .cases) {
+    it(c.name, async () => {
+      const text = typeof c.body === "string" ? c.body : JSON.stringify(c.body);
+      const e = await BivrothaError.from(
+        new Response(text, { status: c.status, headers: c.headers }),
+      );
+      if (c.expect.code !== undefined) expect(e.code).toBe(c.expect.code);
+      if (c.expect.retryable !== undefined) expect(e.retryable).toBe(c.expect.retryable);
+      if (c.expect.retryAfter !== undefined) expect(e.retryAfter ?? null).toBe(c.expect.retryAfter);
+    });
+  }
+});
