@@ -2085,12 +2085,14 @@ export type PostPropertiesByIdVerifyResponse = {
   trustedProxies?: Array<string>;
 };
 
+export type KeyScope = "full" | "ingest" | "read" | "read:features" | "read:recommend" | "read:segments" | string;
+
 export type GetKeysResponse = Array<{
   id: string;
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<string>;
+  scopes: Array<KeyScope>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -2108,7 +2110,7 @@ export type GetKeysResponse = Array<{
 export type PostKeysRequest = {
   orgId?: string;
   propertyId?: string;
-  scopes: Array<string>;
+  scopes: Array<KeyScope>;
   allowedIps: Array<string | string | string | string>;
   expiresInDays?: number;
   name?: string;
@@ -2125,7 +2127,7 @@ export type PostKeysResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<string>;
+  scopes: Array<KeyScope>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -2146,7 +2148,7 @@ export type PostKeysByIdRotateResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<string>;
+  scopes: Array<KeyScope>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -5517,7 +5519,7 @@ export type GetKeysByIdResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<string>;
+  scopes: Array<KeyScope>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -5540,7 +5542,7 @@ export type PatchKeysByIdRequest = {
   labels?: {
     [key: string]: string;
   };
-  scopes?: Array<string>;
+  scopes?: Array<KeyScope>;
   allowedIps?: Array<string | string | string | string>;
   testMode?: boolean;
 };
@@ -5550,7 +5552,7 @@ export type PatchKeysByIdResponse = {
   orgId: string;
   propertyId: string | null;
   prefix: string;
-  scopes: Array<string>;
+  scopes: Array<KeyScope>;
   allowedIps: Array<string>;
   createdAt: string;
   expiresAt: string | null;
@@ -5565,10 +5567,15 @@ export type PatchKeysByIdResponse = {
   testMode?: boolean;
 };
 
+export type TokenScope = "*:read" | "*:write" | "account:read" | "account:write" | "agents:read" | "agents:write" | "analytics:read" | "analytics:write" | "aspects:read" | "aspects:write" | "assistant:read" | "assistant:write" | "audiences:read" | "audiences:write" | "audit:read" | "audit:write" | "audit-export:read" | "audit-export:write" | "auth:read" | "auth:write" | "batch:read" | "batch:write" | "billing:read" | "billing:write" | "catalogs:read" | "catalogs:write" | "changelog:read" | "changelog:write" | "collaborations:read" | "collaborations:write" | "computed-traits:read" | "computed-traits:write" | "config:read" | "config:write" | "connectors:read" | "connectors:write" | "consent:read" | "consent:write" | "data-health:read" | "data-health:write" | "debug:read" | "debug:write" | "destinations:read" | "destinations:write" | "dsr:read" | "dsr:write" | "events:read" | "events:write" | "experiments:read" | "experiments:write" | "flags:read" | "flags:write" | "handoff:read" | "handoff:write" | "hostnames:read" | "hostnames:write" | "identity:read" | "identity:write" | "integrations:read" | "integrations:write" | "invitations:read" | "invitations:write" | "journeys:read" | "journeys:write" | "keys:read" | "keys:write" | "labels:read" | "labels:write" | "learn:read" | "learn:write" | "legal:read" | "legal:write" | "licenses:read" | "licenses:write" | "limits:read" | "limits:write" | "listings:read" | "listings:write" | "lookalike:read" | "lookalike:write" | "mappings:read" | "mappings:write" | "network:read" | "network:write" | "network-insights:read" | "network-insights:write" | "oauth:read" | "oauth:write" | "observability:read" | "observability:write" | "orgs:read" | "orgs:write" | "predictions:read" | "predictions:write" | "preferences:read" | "preferences:write" | "profiles:read" | "profiles:write" | "properties:read" | "properties:write" | "recommend:read" | "recommend:write" | "requests:read" | "requests:write" | "retention:read" | "retention:write" | "rights:read" | "rights:write" | "roles:read" | "roles:write" | "schemas:read" | "schemas:write" | "scim:read" | "scim:write" | "sdk-config:read" | "sdk-config:write" | "segments:read" | "segments:write" | "service-accounts:read" | "service-accounts:write" | "sources:read" | "sources:write" | "sso:read" | "sso:write" | "status:read" | "status:write" | "suite:read" | "suite:write" | "taxonomy:read" | "taxonomy:write" | "tokens:read" | "tokens:write" | "transformations:read" | "transformations:write" | "usage:read" | "usage:write" | "users:read" | "users:write" | "warehouse:read" | "warehouse:write" | "webhooks:read" | "webhooks:write";
+
 export type GetTokensByIdResponse = {
-  /** opaque token id */
+  /** Opaque id; never derived from the token */
   id: string;
-  name: string | null;
+  name: string;
+  readOnly: boolean;
+  /** Resource scopes (<resource>:read|write, *:read, *:write); every token has one */
+  scopes: Array<TokenScope>;
   expiresAt: string;
   createdAt: string;
 };
@@ -5578,9 +5585,12 @@ export type PatchTokensByIdRequest = {
 };
 
 export type PatchTokensByIdResponse = {
-  /** opaque token id */
+  /** Opaque id; never derived from the token */
   id: string;
-  name: string | null;
+  name: string;
+  readOnly: boolean;
+  /** Resource scopes (<resource>:read|write, *:read, *:write); every token has one */
+  scopes: Array<TokenScope>;
   expiresAt: string;
   createdAt: string;
 };
@@ -8572,7 +8582,7 @@ export type GetTokensResponse = Array<{
   name: string;
   readOnly: boolean;
   /** Resource scopes (<resource>:read|write, *:read, *:write); every token has one */
-  scopes: Array<string>;
+  scopes: Array<TokenScope>;
   expiresAt: string;
   createdAt: string;
 }>;
@@ -8582,7 +8592,7 @@ export type PostTokensRequest = {
   expiresInDays: number;
   readOnly: boolean;
   /** Required, e.g. ["keys:write", "*:read"]; a write scope implies read on it and "*:write" is every call the user may make. A token cannot mint a wider one. */
-  scopes: Array<string>;
+  scopes: Array<TokenScope>;
 };
 
 export type PostTokensResponse = {
@@ -8591,7 +8601,7 @@ export type PostTokensResponse = {
   name: string;
   readOnly: boolean;
   /** Resource scopes (<resource>:read|write, *:read, *:write); every token has one */
-  scopes: Array<string>;
+  scopes: Array<TokenScope>;
   expiresAt: string;
   createdAt: string;
   token: string;
