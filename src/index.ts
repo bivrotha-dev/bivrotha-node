@@ -3136,8 +3136,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /**
    * Ranks catalog items for a subject (docs/recommendations.md). The body is the same on the edge,
-   * the management API and every SDK. Never empty for a non-empty catalog: an unknown or
-   * unconsented subject gets trending, then popular, then newest, and `fallback` says why.
+   * the management API and every SDK. Not empty for a non-empty catalog unless you ask for it: an
+   * unknown or unconsented subject gets trending, then popular, then newest (or your `fallbacks`),
+   * and `fallback` says why. `fallbacks: []` and `minItems` can make the answer empty.
    * Report `recommendation_shown` / `recommendation_clicked` / `recommendation_converted` with
    * the returned `recId` to get the per-strategy report.
    *
@@ -3153,6 +3154,23 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const query = recommendQuery(req);
     if (query !== undefined) return this.#c.recommendGet(query);
     return this.#c.send("POST", ROUTES.recommend, req);
+  }
+
+  /**
+   * Several rails in one call (RC-48, POST /v1/recommend/batch): the person is stated once, each
+   * of one to ten `requests` is a recommend body. `results` has one entry per rail, in order: the
+   * rail's answer, or `{ error, message, fields }` when that rail alone was refused (an unknown
+   * slot, a bad `limit`), so one bad rail does not fail the page. The call is one lookup however
+   * many rails it holds. `dedupe: true` runs the rails in order and keeps an item in the first
+   * rail that picks it.
+   */
+  recommendBatch(req: RecommendBatchRequest): Promise<RecommendBatchResponse> {
+    if (this.#c.o.disabled)
+      return Promise.resolve({
+        personalized: false,
+        results: req.requests.map(() => ({ items: [] })),
+      } as unknown as RecommendBatchResponse);
+    return this.#c.send("POST", ROUTES.recommendBatch, req);
   }
 
   /**
@@ -4385,6 +4403,17 @@ export interface RecommendRequest {
   session?: RecommendSession;
   /** 1 to 100; up to 1000 in re-rank mode (`candidateIds` or `candidates`). */
   limit?: number;
+  /**
+   * The non-personal strategies tried, in order, when the requested one finds nothing (RC-51):
+   * `trending`, `popular`, `newest`, `popular_in_segment` (needs `segmentId`), `back_in_stock`,
+   * `price_dropped`; at most 5. Absent: the slot's `fallbacks`, else trending, popular, newest.
+   * `[]`: none; the answer is then empty and `fallback` says why.
+   */
+  fallbacks?: RecommendFallback[];
+  /** Fewer items than this (0 to `limit`) answers an empty list with `fallback: "below_min"` and `available`. A slot can store a default. */
+  minItems?: number;
+  /** `true` fills a list shorter than `limit` from `fallbacks`; each added item has `fallback: true`. The answer's `toppedUp` counts them. */
+  topUp?: boolean;
   purpose?: Purpose;
   /**
    * Catalog fields to return per item (at most 32; an unknown name answers 400 naming `fields[n]`).
@@ -4392,6 +4421,50 @@ export interface RecommendRequest {
    * `currency`; `available` comes with `price`, `stock` or when named; `updatedAt` only when named.
    */
   fields?: Array<RecommendField | RecommendAlwaysField>;
+}
+
+/** A strategy `fallbacks` may name: none reads the person's own data. */
+export type RecommendFallback =
+  | "trending"
+  | "popular"
+  | "newest"
+  | "popular_in_segment"
+  | "back_in_stock"
+  | "price_dropped";
+
+/**
+ * The body of `recommendBatch` (RC-48): the person stated once, one to ten rails. A rail is a
+ * recommend body without `subject`, `purpose`, `seenIds`, `context` and `consent`, which the
+ * batch states once; a rail that sends one is refused by name.
+ */
+export interface RecommendBatchRequest {
+  subject?: string;
+  purpose?: Purpose;
+  /** Item ids left out of every rail. */
+  seenIds?: string[];
+  context?: RecommendRequest["context"];
+  consent?: RecommendRequest["consent"];
+  /** `true`: the rails run in order and an item appears only in the first rail that picks it. */
+  dedupe?: boolean;
+  requests: Array<
+    Omit<RecommendRequest, "subject" | "purpose" | "seenIds" | "context" | "consent">
+  >;
+}
+
+/** A rail that failed on its own; the other rails answered. */
+export interface RecommendBatchError {
+  error: string;
+  message: string;
+  fields: Array<{ path: string; rule: string }>;
+  docs?: string;
+  retryable?: boolean;
+}
+
+/** The answer of `recommendBatch`: one entry per rail, in order. */
+export interface RecommendBatchResponse {
+  /** `true` when any rail read the person's own data. */
+  personalized: boolean;
+  results: Array<RecommendResponse | RecommendBatchError>;
 }
 
 export interface RecommendedItem {
@@ -4414,6 +4487,8 @@ export interface RecommendedItem {
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
+  /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
+  fallback?: boolean;
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
   source?: "first_party" | "profile_interests" | "catalog";
   /** When the ranking was computed. */
@@ -4494,7 +4569,13 @@ export interface RecommendResponse {
     /** lookalike: the index is still building. popular was served. */
     | "index_building"
     /** lookalike: the property has no lookalike index. popular was served. */
-    | "not_configured";
+    | "not_configured"
+    /** `minItems` was not met: `items` is empty and `available` is how many were found. */
+    | "below_min";
+  /** `topUp`: how many items were added from the fallbacks. */
+  toppedUp?: number;
+  /** `fallback: "below_min"`: how many items were found. */
+  available?: number;
   personalized: boolean;
   /** The request's scope, echoed. */
   scope?: { owner: string };
