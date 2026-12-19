@@ -4,6 +4,7 @@
 
 ### Added
 
+- `WrongRegionError` (CS-56): a `421 wrong_region` answer (code `wrong_region`, `region`, `edgeRegion`, `endpoint`; never retried). The client that met it stops: the flusher and queue are dropped, flag polling stops, `onError` is called once, and every later edge call throws the same error without a request until you build a new client. `client.halted` is that error. The SDK never follows `endpoint`; set `region`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
