@@ -8,8 +8,25 @@ import {
   ServerOnlyError,
 } from "./errors.js";
 import { type Decision, evaluateWith, type Flag, FlagStore, SSEParser } from "./flags.js";
+import {
+  type GroupListFilter,
+  groupListQuery,
+  sectionOptionParams,
+  sectionSelection,
+  type SectionOptions,
+} from "./profile-sections.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { ROUTES } from "./routes.gen.js";
+
+export type {
+  GroupListFilter,
+  InterestOptions,
+  LastEventsOptions,
+  ProfileGroup,
+  ProfileSection,
+  ProfileTruncated,
+  SectionOptions,
+} from "./profile-sections.js";
 
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 export type PreferenceSource = {
@@ -556,6 +573,12 @@ type ChildState = {
   context: Context | undefined;
 };
 
+/** One page of GET /v1/groups. */
+export interface GroupListResult {
+  groups: { groupId: string; kind?: string | null; members?: number; updatedAt?: string; role?: string; since?: string }[];
+  nextCursor?: string | null;
+}
+
 export interface Profile {
   known?: boolean;
   asOf?: string;
@@ -1058,14 +1081,21 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /** The profile document (PRO-1). An unknown subject is `{known:false}`, not an error. */
   async profile(
     subject: string,
-    opts: { purpose?: Purpose; include?: string[]; keys?: string[]; explain?: boolean } = {},
+    opts: {
+      purpose?: Purpose;
+      include?: string[];
+      keys?: string[];
+      explain?: boolean;
+    } & SectionOptions = {},
   ): Promise<Profile> {
     if (this.#c.o.disabled) return { known: false };
     const purpose = opts.purpose ?? "personalization";
     const q = new URLSearchParams({ purpose: purposeName(purpose) ?? purpose });
-    if (opts.include?.length) q.set("include", opts.include.join(","));
-    if (opts.keys?.length) q.set("keys", opts.keys.join(","));
+    const sel = sectionSelection(opts.include, opts.keys);
+    if (sel.include) q.set("include", sel.include);
+    if (sel.keys) q.set("keys", sel.keys);
     if (opts.explain) q.set("explain", "1");
+    for (const [k, v] of sectionOptionParams(opts)) q.set(k, v);
     try {
       return await this.#c.send(
         "GET",
@@ -1076,6 +1106,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       throw e;
     }
   }
+
+  /** Groups (GET /v1/groups), filtered by kind, trait or member; page with `cursor`. */
+  readonly groups = {
+    list: async (filter: GroupListFilter & { limit?: number; cursor?: string } = {}) => {
+      const q = groupListQuery(filter);
+      if (this.#c.o.disabled) return { groups: [] } as GroupListResult;
+      return this.#c.send<GroupListResult>("GET", `/v1/groups?${q}`);
+    },
+  };
 
   features(
     subject: string,
@@ -1143,6 +1182,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
   }> {
     const { include, keys, ...rest } = opts;
+    sectionOptionParams(opts); // the same range checks, before the call
     return this.#c.send("POST", ROUTES.profileLookup, {
       subjects,
       ...rest,
@@ -1660,7 +1700,7 @@ export interface FlagOpts {
   traits?: Record<string, unknown>;
 }
 
-export interface ProfileOptions {
+export interface ProfileOptions extends SectionOptions {
   /** `personalization` (default), `analytics`, ... or the `PURPOSE_*` form. */
   purpose?: Purpose;
   /** Sections to return, e.g. `["interests", "segments"]`. */
@@ -1738,6 +1778,7 @@ export function profileQuery(o: ProfileOptions): URLSearchParams {
   if (o.include?.length) q.set("include", o.include.join(","));
   if (o.keys?.length) q.set("keys", o.keys.join(","));
   if (o.explain) q.set("explain", "1");
+  for (const [k, v] of sectionOptionParams(o)) q.set(k, v);
   return q;
 }
 

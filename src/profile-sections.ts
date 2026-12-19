@@ -57,9 +57,10 @@ export interface SectionOptions {
 
 /** Which lists of a profile document were cut to their cap. Present only when one was. */
 export interface ProfileTruncated {
-  interests?: boolean;
-  identities?: boolean;
-  groups?: boolean;
+  /** The total that matched before the cut. */
+  interests?: number;
+  identities?: number;
+  groups?: number;
 }
 
 /** One entry of the `groups` section: the groups the person is in, found under any of their ids. */
