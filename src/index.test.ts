@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AliasConflictError,
   Bivrotha,
   BivrothaError,
   type ClientOptions,
@@ -205,15 +206,91 @@ describe("client", () => {
   it("alias posts to /v1/alias and returns the merge result (ID-2)", async () => {
     const r = { profileId: "p1", merged: true, accountWasKnown: true, eventsMoved: 18 };
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json(r));
-    expect(await mk(f).alias("anon-1", "acct-1")).toEqual(r);
+    expect(await mk(f, { consent: ["personalization"] }).alias("anon-1", "acct-1")).toEqual(r);
     expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/alias");
     expect(body(f.mock.calls[0])).toEqual({ anonymousId: "anon-1", accountId: "acct-1" });
+  });
+
+  it("alias needs personalization consent by default, not analytics (EV-89)", async () => {
+    const f = vi.fn<typeof fetch>();
+    expect(await mk(f, { consent: ["analytics"] }).alias("anon-1", "acct-1")).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+    // an explicit purpose still sets the local gate
+    f.mockImplementation(async () => json({ profileId: "p1" }));
+    await mk(f, { consent: ["analytics"] }).alias("anon-1", "acct-1", "analytics");
+    expect(f).toHaveBeenCalledTimes(1);
   });
 
   it("alias resolves null without consent and sends nothing", async () => {
     const f = vi.fn<typeof fetch>();
     const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
     expect(await c.alias("anon-1", "acct-1")).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("a 409 from alias is an AliasConflictError with the ids and the reason", async () => {
+    const details = {
+      conflictId: "c_4",
+      reason: "shared_device",
+      accounts: ["u-1", "u-3"],
+      profiles: ["p1"],
+    };
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () =>
+        json({ error: "identity_conflict", message: "shared device", details }, 409),
+      );
+    const err = await mk(f, { consent: ["personalization"] })
+      .alias("s-1", "u-3")
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AliasConflictError);
+    expect(err).toMatchObject({ status: 409, code: "identity_conflict", details });
+  });
+
+  it("aliasBatch sends the pairs with ISO times and returns the rows", async () => {
+    const res = {
+      results: [{ index: 0, status: "linked", profileId: "p1" }],
+      counts: { merged: 0, linked: 1, noop: 0, denied: 0, conflict: 0, frozen: 0, invalid: 0 },
+      dryRun: true,
+    };
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(res));
+    const c = mk(f, { consent: ["personalization"] });
+    const out = await c.aliasBatch(
+      [{ anonymousId: "s-1", accountId: "u-1", observedAt: new Date("2025-03-01T10:00:00Z") }],
+      { dryRun: true },
+    );
+    expect(out).toEqual(res);
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/alias/batch");
+    expect(body(f.mock.calls[0])).toEqual({
+      pairs: [{ anonymousId: "s-1", accountId: "u-1", observedAt: "2025-03-01T10:00:00.000Z" }],
+      dryRun: true,
+    });
+  });
+
+  it("aliasBatch sends 1000 pairs per request and numbers the rows over the whole list", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async (_u, init) => {
+      const n = (JSON.parse(String(init?.body)) as { pairs: unknown[] }).pairs.length;
+      return json({
+        results: Array.from({ length: n }, (_, index) => ({ index, status: "linked" })),
+        counts: { merged: 0, linked: n, noop: 0, denied: 0, conflict: 0, frozen: 0, invalid: 0 },
+        dryRun: false,
+      });
+    });
+    const pairs = Array.from({ length: 2500 }, (_, i) => ({
+      anonymousId: `s-${i}`,
+      accountId: `u-${i}`,
+    }));
+    const out = await mk(f, { consent: ["personalization"] }).aliasBatch(pairs);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(out?.results.map((r) => r.index)).toEqual(pairs.map((_, i) => i));
+    expect(out?.counts.linked).toBe(2500);
+  });
+
+  it("aliasBatch needs personalization consent and an empty list sends nothing", async () => {
+    const f = vi.fn<typeof fetch>();
+    expect(await mk(f).aliasBatch([{ anonymousId: "a", accountId: "b" }])).toBeNull();
+    const out = await mk(f, { consent: ["personalization"] }).aliasBatch([]);
+    expect(out?.results).toEqual([]);
     expect(f).not.toHaveBeenCalled();
   });
 

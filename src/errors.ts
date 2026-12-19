@@ -45,6 +45,7 @@ export class BivrothaError extends Error {
       docs?: unknown;
       requiredPlan?: unknown;
       feature?: unknown;
+      details?: unknown;
     } = {};
     try {
       const parsed: unknown = JSON.parse(text);
@@ -72,6 +73,8 @@ export class BivrothaError extends Error {
       return new InvalidCursorError(s, m, "invalid_cursor", ...rest);
     }
     if (code === "server_only") return new ServerOnlyError(...args);
+    if (code === "identity_conflict" || code === "identity_frozen")
+      return new AliasConflictError(...args, j.details);
     return new BivrothaError(...args);
   }
 }
@@ -102,6 +105,40 @@ export class InvalidCursorError extends BivrothaError {
 /** 403 server_only: a public key asked about a known user; call from the server with a secret key. */
 export class ServerOnlyError extends BivrothaError {
   override readonly name: string = "ServerOnlyError";
+}
+
+/** The `details` of a 409 from alias: which ids clashed and why (`AliasConflictDetails`). */
+export interface AliasConflictInfo {
+  /** identity_conflict: the stored conflict record (c_<n>), the same id the identity debugger lists. */
+  conflictId?: string | null;
+  /** second_account, different_accounts, limit_reached or shared_device. */
+  reason?: "second_account" | "different_accounts" | "limit_reached" | "shared_device";
+  /** The account already linked to the anonymous id, then the account in the request. */
+  accounts?: string[];
+  profiles?: string[];
+  /** identity_frozen: the frozen profile, its identifier count and the cap. */
+  profileId?: string | null;
+  keys?: number;
+  cap?: number;
+}
+
+/** 409 identity_conflict or identity_frozen from alias; `details` says which ids and why. */
+export class AliasConflictError extends BivrothaError {
+  override readonly name: string = "AliasConflictError";
+  readonly details: AliasConflictInfo;
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    details?: unknown,
+  ) {
+    super(status, message, code, fields, requestId, retryAfter, docs);
+    this.details = details && typeof details === "object" ? (details as AliasConflictInfo) : {};
+  }
 }
 
 /** Retry-After as seconds: delta-seconds or an HTTP date. */

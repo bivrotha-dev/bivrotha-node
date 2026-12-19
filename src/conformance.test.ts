@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Admin } from "./admin.js";
 import {
+  type AliasPair,
   Bivrotha,
   BivrothaError,
   InvalidCursorError,
@@ -423,6 +424,59 @@ describe("shared conformance suite: receipts", () => {
             : await bv.events.fates(c.call.ids ?? []);
       expect(seen).toEqual(c.exchanges.map((x) => x.request));
       expect(out).toEqual(c.result);
+    });
+  }
+});
+
+interface AliasCase {
+  name: string;
+  consent: string[];
+  call:
+    | { op: "alias"; anonymousId: string; accountId: string }
+    | { op: "aliasBatch"; pairs: AliasPair[]; dryRun?: boolean };
+  exchanges: {
+    request: { method: string; path: string; query: Record<string, string>; body?: unknown };
+    status: number;
+    response: unknown;
+  }[];
+  result?: unknown;
+  error?: { status: number; code: string; details?: unknown };
+}
+
+describe("shared conformance suite: alias", () => {
+  for (const c of (whole as unknown as { alias: { cases: AliasCase[] } }).alias.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const queue = [...c.exchanges];
+      const f: typeof fetch = async (u, init) => {
+        const url = new URL(String(u));
+        const ex = queue.shift();
+        seen.push({
+          method: init?.method,
+          path: url.pathname,
+          query: Object.fromEntries(url.searchParams),
+          ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+        });
+        return new Response(JSON.stringify(ex?.response ?? null), { status: ex?.status ?? 500 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        consent: c.consent as Purpose[],
+        fetch: f,
+        sleep: async () => {},
+        remoteConfig: false,
+      });
+      const run = () =>
+        c.call.op === "alias"
+          ? bv.alias(c.call.anonymousId, c.call.accountId)
+          : bv.aliasBatch(c.call.pairs, c.call.dryRun ? { dryRun: true } : {});
+      if (c.error) {
+        await expect(run()).rejects.toMatchObject(c.error);
+      } else {
+        expect(await run()).toEqual(c.result);
+      }
+      expect(seen).toEqual(c.exchanges.map((x) => x.request));
     });
   }
 });

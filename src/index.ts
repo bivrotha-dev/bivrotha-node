@@ -1,6 +1,8 @@
 import { admits, type RemoteConfig, redact } from "./config.js";
 import { envDefault } from "./env.js";
 import {
+  AliasConflictError,
+  type AliasConflictInfo,
   BivrothaError,
   type FieldError,
   InvalidCursorError,
@@ -45,6 +47,8 @@ export {
   type WebhookType,
 } from "./webhooks.gen.js";
 export {
+  AliasConflictError,
+  type AliasConflictInfo,
   BivrothaError,
   type FieldError,
   InvalidCursorError,
@@ -622,6 +626,38 @@ export interface AliasResult {
   eventsMoved: number;
 }
 
+/** One pair of aliasBatch: the anonymous id and the account it belongs to. */
+export interface AliasPair {
+  anonymousId: string;
+  accountId: string;
+  /** When the link was seen (not in the future); default now. History is back-filled with it. */
+  observedAt?: Date | string;
+}
+
+/** The outcome of one pair of aliasBatch. */
+export interface AliasBatchRow {
+  /** Position of the pair in the list you sent. */
+  index: number;
+  /**
+   * merged (two profiles became one), linked, noop (already one profile), denied (no
+   * personalization consent for either id), conflict, frozen or invalid.
+   */
+  status: "merged" | "linked" | "noop" | "denied" | "conflict" | "frozen" | "invalid";
+  profileId?: string;
+  merged?: boolean;
+  accountWasKnown?: boolean;
+  eventsMoved?: number;
+  error?: { code: string; message: string; details?: AliasConflictInfo };
+}
+
+/** What aliasBatch returns: one row per pair, in order, and the count of each status. */
+export interface AliasBatchResult {
+  results: AliasBatchRow[];
+  counts: Record<AliasBatchRow["status"], number>;
+  /** true when the call was a dry run: nothing was changed. */
+  dryRun: boolean;
+}
+
 /** One event's fate, as GET /v1/events/{id}, GET /v1/events and POST /v1/events/fates return it. */
 export interface EventFate {
   id: string;
@@ -1022,16 +1058,60 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /**
    * Joins an anonymous id to an account at login (ID-2) via POST /v1/alias and says what happened.
-   * Resolves null when the purpose is not consented or the client is disabled. The edge answers
-   * 409 identity_conflict on a shared-device clash (thrown as an error).
+   * Alias needs personalization consent: the local consent state is checked for it first (nothing
+   * is sent and null comes back without it, or when the client is disabled), and the engine checks
+   * the stored receipt (403 policy_denied). A 409 identity_conflict or identity_frozen is thrown
+   * as an AliasConflictError whose `details` name the accounts, the profiles and the reason.
+   * A purpose argument other than personalization still sets the local check; no need to pass one.
    */
   async alias(
     anonymousId: string,
     accountId: string,
     opts?: Purpose | SendOptions,
   ): Promise<AliasResult | null> {
-    if (!this.allowed(this.#opts(opts).purpose) || this.#c.o.disabled) return null;
+    if (!this.allowed(this.#opts(opts).purpose ?? "personalization") || this.#c.o.disabled) {
+      return null;
+    }
     return this.#c.send<AliasResult>("POST", ROUTES.alias, { anonymousId, accountId });
+  }
+
+  /**
+   * Joins many anonymous ids to accounts (POST /v1/alias/batch), 1000 pairs per request: longer
+   * lists are sent in chunks and the answers joined, `index` counting over the whole list. Each
+   * pair is answered on its own, so a conflict in one never fails the others. Load the aliases
+   * first, then import the history, so imported events land on the account profiles. With
+   * `dryRun` nothing is changed and each row says what would happen. Needs personalization
+   * consent like alias (null without it, nothing sent).
+   */
+  async aliasBatch(
+    pairs: AliasPair[],
+    opts: { dryRun?: boolean; purpose?: Purpose } = {},
+  ): Promise<AliasBatchResult | null> {
+    if (!this.allowed(opts.purpose ?? "personalization") || this.#c.o.disabled) return null;
+    const out: AliasBatchResult = {
+      results: [],
+      counts: { merged: 0, linked: 0, noop: 0, denied: 0, conflict: 0, frozen: 0, invalid: 0 },
+      dryRun: opts.dryRun ?? false,
+    };
+    for (let i = 0; i < pairs.length; i += 1000) {
+      const r = await this.#c.send<AliasBatchResult>("POST", ROUTES.aliasBatch, {
+        pairs: pairs.slice(i, i + 1000).map((p) => ({
+          anonymousId: p.anonymousId,
+          accountId: p.accountId,
+          ...(p.observedAt === undefined
+            ? {}
+            : {
+                observedAt:
+                  p.observedAt instanceof Date ? p.observedAt.toISOString() : p.observedAt,
+              }),
+        })),
+        ...(opts.dryRun ? { dryRun: true } : {}),
+      });
+      out.results.push(...r.results.map((x) => ({ ...x, index: x.index + i })));
+      for (const k of Object.keys(out.counts) as AliasBatchRow["status"][])
+        out.counts[k] += r.counts[k] ?? 0;
+    }
+    return out;
   }
 
   /** Sets traits on a subject's profile. */
