@@ -118,6 +118,16 @@ export interface Context {
   userAgent?: string;
   locale?: string;
   timezone?: string;
+  /**
+   * Where the end user is, for the region's consent default (CS-3): ISO 3166-1 alpha-2 country
+   * ("US") and the ISO 3166-2 part after the dash ("QC"). Without them the edge uses `ip`, then
+   * the forwarded client address, then the region the person was last seen in. Your server's own
+   * address is never used.
+   */
+  country?: string;
+  subdivision?: string;
+  /** The end user's Global Privacy Control signal (Sec-GPC: 1). The edge stores it for the person (CS-4). */
+  gpc?: boolean;
   page?: { url?: string; referrer?: string; path?: string; title?: string };
 }
 
@@ -888,6 +898,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(c.locale ? { locale: c.locale } : {}),
       ...(c.timezone ? { timezone: c.timezone } : {}),
       ...(c.ip ? { ip: c.ip } : {}),
+      ...(c.country ? { country: c.country } : {}),
+      ...(c.country && c.subdivision ? { subdivision: c.subdivision } : {}),
+      ...(c.gpc ? { gpc: true } : {}),
     };
     const at = o.occurredAt ?? new Date();
     return {
@@ -1080,13 +1093,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   features(
     subject: string,
     patterns: string[],
-    opts: { purpose: Purpose },
+    opts: { purpose: Purpose; country?: string; subdivision?: string },
   ): Promise<Record<string, unknown>> {
     if (this.#c.o.disabled) return Promise.resolve({});
     const q = new URLSearchParams({
       keys: patterns.join(","),
       purpose: purposeName(opts.purpose) ?? opts.purpose,
     });
+    // where the person is, for the region's consent default (CS-3)
+    if (opts.country) q.set("country", opts.country);
+    if (opts.country && opts.subdivision) q.set("subdivision", opts.subdivision);
     return this.#c.send(
       "GET",
       ROUTES.profileFeatures.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
@@ -1349,13 +1365,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     isMember: async (
       segmentId: string,
       subject: string,
+      where: { country?: string; subdivision?: string } = {},
     ): Promise<{ member: boolean; since?: string }> => {
       if (this.#c.o.disabled) return { member: false };
+      const q = new URLSearchParams();
+      if (where.country) q.set("country", where.country);
+      if (where.country && where.subdivision) q.set("subdivision", where.subdivision);
       const r = await this.#c.send<{ member?: boolean; since?: string }>(
         "GET",
         ROUTES.segmentMembership
           .replace("{segment}", encodeURIComponent(segmentId))
-          .replace("{subject}", encodeURIComponent(subject)),
+          .replace("{subject}", encodeURIComponent(subject)) + (q.toString() ? `?${q}` : ""),
       );
       return { member: !!r?.member, ...(r?.since ? { since: r.since } : {}) };
     },
@@ -1375,17 +1395,24 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       o: {
         deny?: readonly Purpose[];
         noticeVersion?: string;
+        /** Where the person answered: a country ("US") or country-subdivision ("CA-QC"). Stored with the answer (CS-10). */
         region?: string;
         bannerVariant?: string;
+        /**
+         * The person's Global Privacy Control signal (CS-4): true stores it, so every later event
+         * and read is judged with it; false clears it. With no purposes and no deny, only the
+         * signal is stored.
+         */
+        gpc?: boolean;
       } = {},
-    ): Promise<{ status: "accepted"; changeId: string } | undefined> => {
+    ): Promise<{ status: "accepted"; changeId?: string; gpc?: boolean } | undefined> => {
       if (this.#c.o.disabled) return undefined;
       const { deny, ...rest } = o;
       return this.#c.send(
         "PUT",
         ROUTES.consent.replace("{subject}", encodeURIComponent(subject)),
         {
-          grant: purposes.map(purposeWire),
+          ...(purposes.length || !("gpc" in o) ? { grant: purposes.map(purposeWire) } : {}),
           ...(deny ? { deny: deny.map(purposeWire) } : {}),
           ...rest,
         },
@@ -1829,6 +1856,8 @@ export function lookalikeBody(fields: Record<string, unknown>): Record<string, u
 export interface RecommendRequest {
   /** The id you send as the event subject; omit for anonymous (non-personal) recommendations. */
   subject?: string;
+  /** Where the person is, for the region's consent default (CS-3): country "US", subdivision "QC". */
+  context?: { country?: string; subdivision?: string };
   /** A slot defined in config: supplies catalog, strategy, filters, rules and an experiment. */
   slot?: string;
   catalog?: string;
