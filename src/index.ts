@@ -683,6 +683,50 @@ export interface EventFates {
   requestId?: string;
 }
 
+/** Window of GET /v1/events/counts: from, to, or the ids of two events, and the bucket size. */
+export interface EventCountsOptions {
+  /** Inclusive start (a Date or an RFC 3339 string); default 24 hours before `to`. */
+  from?: Date | string;
+  /** Exclusive end; default now. The window is at most 31 days. */
+  to?: Date | string;
+  /** The id (a UUIDv7) of an event whose time starts the window, instead of `from`. */
+  fromId?: string;
+  /** The id of an event whose time ends the window, that millisecond included, instead of `to`. */
+  toId?: string;
+  /** UTC hours (default) or days. */
+  bucket?: "hour" | "day";
+}
+
+/** Events per fate status, as GET /v1/events/counts reports them. */
+export type EventStatusCounts = Record<
+  "queued" | "processed" | "stored" | "quarantined" | "failed" | "test" | "anonymous" | "dropped",
+  number
+>;
+
+/** What GET /v1/events/counts answers: every bucket of the window, empty ones with zeros. */
+export interface EventCounts {
+  from: string;
+  to: string;
+  bucket: "hour" | "day";
+  total: number;
+  byStatus: EventStatusCounts;
+  buckets: { start: string; total: number; byStatus: EventStatusCounts }[];
+  /** Smallest and largest event id counted from live rows; null when there are none. */
+  firstEventId: string | null;
+  lastEventId: string | null;
+  requestId?: string;
+}
+
+/** The query string of GET /v1/events/counts. */
+function eventCountsQuery(o: EventCountsOptions): URLSearchParams {
+  const q = new URLSearchParams();
+  const time = (v: Date | string) => (v instanceof Date ? v.toISOString() : v);
+  if (o.from) q.set("from", time(o.from));
+  if (o.to) q.set("to", time(o.to));
+  for (const k of ["fromId", "toId", "bucket"] as const) if (o[k]) q.set(k, o[k]);
+  return q;
+}
+
 /** The query string of GET /v1/events. */
 function eventListQuery(o: EventListOptions): URLSearchParams {
   const q = new URLSearchParams();
@@ -1489,6 +1533,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       opts: EventListOptions = {},
     ): Promise<{ events: EventFate[]; nextCursor: string | null; requestId?: string }> =>
       this.#c.send("GET", `${ROUTES.events}?${eventListQuery(opts)}`),
+    /**
+     * How many events the edge accepted in a window, by status and by hour or day (OP-66): compare
+     * with what you sent to find a gap after an incident. The window is at most 31 days.
+     */
+    counts: (opts: EventCountsOptions = {}): Promise<EventCounts> => {
+      const q = eventCountsQuery(opts).toString();
+      return this.#c.send("GET", `${ROUTES.events}/counts${q ? `?${q}` : ""}`);
+    },
     /** Every event the filters match, newest first, following `nextCursor` page by page. */
     iterate: (opts: Omit<EventListOptions, "cursor"> = {}): AsyncGenerator<EventFate> =>
       this.#iterateEvents(opts),
