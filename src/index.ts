@@ -101,8 +101,13 @@ export const REGION_ENDPOINTS: Record<Region, string> = {
 };
 
 export interface Identifier {
-  kind: "email" | "phone" | "device" | "network_id" | (string & {});
+  /** A built-in kind, or one the org declared (PUT /identity/kinds, MK-56): `member_id`, `chat_id`... */
+  kind: "email" | "phone" | "device" | "network_id" | "ext" | (string & {});
   value: string;
+  /** The value was proven (login, signed link). An org-defined kind merges profiles only when it is verified and the kind allows it. */
+  verified?: boolean;
+  /** With kind `ext`: the declared kind the value belongs to (same as sending that kind). */
+  namespace?: string;
 }
 
 export interface Subject {
