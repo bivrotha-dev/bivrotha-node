@@ -573,6 +573,53 @@ const revertHeaders = (o: RevertOptions): Record<string, string> => ({
   ...(o.confirmEnvironment ? { "x-confirm-environment": o.confirmEnvironment } : {}),
 });
 
+/** One public link of a report or dashboard (GET /analytics/shares). The token itself is never listed. */
+export interface PublicLink {
+  kind: "report" | "dashboard";
+  id: string;
+  name: string;
+  /** Null for a link made before links were recorded. */
+  sharedBy: string | null;
+  sharedAt: string | null;
+  /** Null = never expires (a link made before links expired). */
+  expiresAt: string | null;
+  passcodeProtected: boolean;
+  expired: boolean;
+}
+/** A newly made public link; the token is shown once. */
+export interface CreatedPublicLink {
+  token: string;
+  url: string;
+  pageUrl: string;
+  expiresAt: string;
+  passcodeProtected: boolean;
+}
+export interface ShareOptions {
+  /** 1..365 days, and at most the org's `publicLinkMaxDays`; default 90. */
+  expiresInDays?: number;
+  /** 8..128 characters; the reader needs it (header `x-share-passcode`) to see the report. */
+  passcode?: string;
+  /** Id of an approved config approval when the org gates `reports.share` (x-config-approval). */
+  approval?: string;
+}
+/** Selector of `events.delete`: an event id, a subject, or a from/to range of at most 31 days. */
+export interface DeleteEventsQuery {
+  eventId?: string;
+  subject?: string;
+  from?: string;
+  to?: string;
+  propertyId?: string;
+  eventName?: string;
+  source?: string;
+  /** Count only; nothing is deleted. */
+  dryRun?: boolean;
+  /**
+   * A range delete names the number of events it will delete (the `matched` of a dry run over the
+   * same selector); 409 `confirm_mismatch` when the count changed.
+   */
+  confirm?: number;
+}
+
 /** One line of the complete subject export (`bivrotha.subject-export.v2`): `type` says which. */
 export type SubjectExportLine = { type: string; [k: string]: unknown };
 export type BulkStatus =
@@ -1247,6 +1294,52 @@ export class Admin {
     /** Undoes one audit entry of a versioned resource: puts back what the change replaced (409 not_revertible when it has no earlier version). */
     revert: (seq: number, o: RevertOptions = {}) =>
       this.request<Reverted>("POST", `/audit/${seq}/revert`, { headers: revertHeaders(o) }),
+  };
+
+  /** Public links of reports and dashboards (CS-74). */
+  readonly shares = {
+    /** Every public link of the org with who made it, when, its expiry and passcode flag (data.export). */
+    list: () => this.request<PublicLink[]>("GET", "/analytics/shares"),
+    /** Revokes every public link of the org; answers how many reports and dashboards. */
+    revokeAll: () =>
+      this.request<{ reports: number; dashboards: number }>("DELETE", "/analytics/shares"),
+    /**
+     * Makes a link for a report or dashboard (data.export); an earlier link stops working. 403
+     * `public_links_disabled` when the org switched links off, 400 `link_lifetime_exceeds_policy`
+     * past the org's maximum, 409 `approval_required` when the org gates `reports.share`.
+     */
+    create: (kind: "report" | "dashboard", id: string, o: ShareOptions = {}) =>
+      this.request<CreatedPublicLink>(
+        "POST",
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share`,
+        {
+          body: {
+            ...(o.expiresInDays !== undefined ? { expiresInDays: o.expiresInDays } : {}),
+            ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
+          },
+          headers: o.approval ? { "x-config-approval": o.approval } : {},
+        },
+      ),
+    /** Revokes one link. */
+    revoke: (kind: "report" | "dashboard", id: string) =>
+      this.request<void>(
+        "DELETE",
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share`,
+      ),
+  };
+
+  /** Stored events (CS-73). */
+  readonly events = {
+    /**
+     * Deletes stored events by id, subject or a from/to range (at most 31 days; 400 `range_too_wide`).
+     * A range delete needs `confirm` (the count of a dry run) and, when the org gates `events.delete`,
+     * an approved request: 409 `approval_required` names it, then pass its id as `approval`.
+     */
+    delete: (q: DeleteEventsQuery, o: { approval?: string } = {}) =>
+      this.request<{ deleted?: number; matched?: number }>("DELETE", "/events", {
+        query: { ...q, dryRun: q.dryRun ? "1" : undefined },
+        headers: o.approval ? { "x-config-approval": o.approval } : {},
+      }),
   };
 
   /** Webhook endpoints: replay what one missed. */
