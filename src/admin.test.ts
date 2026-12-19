@@ -379,3 +379,33 @@ it("batch_not_atomic is a BatchNotAtomicError that names the requests", async ()
   expect(e.routes).toEqual(routes);
   expect(e.code).toBe("batch_not_atomic");
 });
+
+it("asks for the list envelope on lists and callAdmin GETs, not on other calls (DX-87)", async () => {
+  const page = { items: [{ id: "k" }], total: 1, nextCursor: null };
+  const f = vi.fn<typeof fetch>(async () => ok(page));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f });
+  const accept = (i: number) => (f.mock.calls[i]?.[1]?.headers as Record<string, string>).accept;
+  expect(await a.keys.list()).toEqual([{ id: "k" }]);
+  await a.request("GET", "/audit/actions");
+  await a.request("GET", "/keys", { op: "getKeys" });
+  expect(accept(0)).toBe("application/vnd.bivrotha.list+json, application/json;q=0.9");
+  expect(accept(1)).toBe("application/json");
+  expect(accept(2)).toBe("application/vnd.bivrotha.list+json, application/json;q=0.9");
+});
+
+it("a list call with a limit is one page; without, it follows nextCursor (DX-87)", async () => {
+  const pages = [
+    { items: [1], total: 2, nextCursor: "c" },
+    { items: [2], total: 2, nextCursor: null },
+  ];
+  const f = vi.fn<typeof fetch>(async () => ok(pages.shift()));
+  const a = new Admin({ token: "t", fetch: f });
+  expect(await a.notices.list({ limit: 1 })).toEqual([1]);
+  expect(f).toHaveBeenCalledTimes(1);
+  pages.unshift(
+    { items: [1], total: 2, nextCursor: "c" },
+    { items: [2], total: 2, nextCursor: null },
+  );
+  expect(await a.keys.list()).toEqual([1, 2]);
+  expect(String(f.mock.calls.at(-1)?.[0])).toContain("cursor=c");
+});

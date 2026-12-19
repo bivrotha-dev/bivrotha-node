@@ -997,7 +997,15 @@ type RequestOptions = {
   headers?: Record<string, string>;
   /** The operationId reported to the hooks; `callAdmin` passes it, else it is looked up from the path. */
   op?: string;
+  /** A GET of a list: ask for the `{items, total, nextCursor}` envelope (`callAdmin` calls always do). */
+  list?: boolean;
 };
+
+/** DX-87: what a list call accepts: the envelope first, plain JSON for a server that predates it. */
+const LIST_ACCEPT = "application/vnd.bivrotha.list+json, application/json;q=0.9";
+
+/** One page of a list as the envelope answers it. */
+type ListPage<T> = { items?: T[]; total?: number | null; nextCursor?: string | null };
 type Json = Record<string, unknown>;
 const enc = encodeURIComponent;
 /** A change-feed query as URL parameters (`affected` is sent as the text true or false). */
@@ -1055,7 +1063,7 @@ export class Admin {
     const url = `${this.#o.baseUrl}/api/v1${path}${qs ? `?${qs}` : ""}`;
     const headers: Record<string, string> = {
       authorization: `Bearer ${this.#o.token}`,
-      accept: "application/json",
+      accept: method === "GET" && (o.list || o.op) ? LIST_ACCEPT : "application/json",
       ...(this.#o.apiVersion ? { "api-version": this.#o.apiVersion } : {}),
       ...(o.body !== undefined ? { "content-type": "application/json" } : {}),
       ...o.headers,
@@ -1115,6 +1123,27 @@ export class Admin {
   }
 
   /**
+   * Every item of a list, as an array: asks for the envelope and follows `nextCursor` until it is
+   * null, so a list longer than one page (100) is returned whole. With a `limit` or a `cursor` in
+   * `query` it is that one page.
+   */
+  async #items<T>(path: string, query: Query = {}): Promise<T[]> {
+    const one = query.limit !== undefined || query.cursor !== undefined;
+    const out: T[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.request<ListPage<T> | T[]>("GET", path, {
+        query: cursor ? { ...query, cursor } : query,
+        list: true,
+      });
+      if (Array.isArray(page)) return page; // a server that answers the array
+      out.push(...(page?.items ?? []));
+      cursor = !one && page?.nextCursor ? page.nextCursor : undefined;
+    } while (cursor);
+    return out;
+  }
+
+  /**
    * Every item of any keyset-paged management list (`{items|rows|members|nodes, nextCursor}`),
    * fetching the next page lazily until nextCursor is null. Keeps `query` (sort, filters) as given.
    */
@@ -1123,6 +1152,7 @@ export class Admin {
     do {
       const page = await this.request<Json>("GET", path, {
         query: cursor ? { ...query, cursor } : query,
+        list: true,
       });
       const items = page.items ?? page.rows ?? page.members ?? page.nodes;
       if (Array.isArray(items)) yield* items as T[];
@@ -1137,7 +1167,7 @@ export class Admin {
   }
 
   readonly orgs = {
-    list: () => this.request<{ id: string; name: string }[]>("GET", "/orgs"),
+    list: () => this.#items<{ id: string; name: string }>("/orgs"),
     get: (orgId?: string) =>
       this.request<Org>("GET", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
     /** Change names, jurisdictions or notice contacts; a contacts key sent replaces that category. */
@@ -1158,12 +1188,11 @@ export class Admin {
   /** The deprecation, security and legal notices Bivrotha sent the org, newest first. */
   readonly notices = {
     list: (q: { limit?: number; kind?: OrgNotice["kind"]; category?: keyof OrgContacts } = {}) =>
-      this.request<OrgNotice[]>("GET", "/notices", { query: q }),
+      this.#items<OrgNotice>("/notices", q),
   };
 
   readonly properties = {
-    list: (q: { orgId?: string } = {}) =>
-      this.request<Property[]>("GET", "/properties", { query: q }),
+    list: (q: { orgId?: string } = {}) => this.#items<Property>("/properties", q),
     get: (id: string) => this.request<Property>("GET", `/properties/${encodeURIComponent(id)}`),
     update: (
       id: string,
@@ -1194,7 +1223,7 @@ export class Admin {
   };
 
   readonly keys = {
-    list: (q: { propertyId?: string } = {}) => this.request<ApiKey[]>("GET", "/keys", { query: q }),
+    list: (q: { propertyId?: string } = {}) => this.#items<ApiKey>("/keys", q),
     issue: (b: {
       orgId?: string;
       propertyId?: string;
@@ -1399,7 +1428,7 @@ export class Admin {
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
   readonly taxonomy = {
-    list: () => this.request<TaxonomyNode[]>("GET", "/taxonomy"),
+    list: () => this.#items<TaxonomyNode>("/taxonomy"),
     /**
      * Proposes up to 500 nodes at once. Each answers `pending`, `duplicate` or `rejected` with an
      * `error`; the platform owner decides within `reviewTargetDays` (5) business days.
@@ -1425,7 +1454,7 @@ export class Admin {
 
   /** Event-field to taxonomy-node mappings (PF-29: match values, value maps, coverage). */
   readonly mappings = {
-    list: (event?: string) => this.request<Mapping[]>("GET", "/mappings", { query: { event } }),
+    list: (event?: string) => this.#items<Mapping>("/mappings", { event }),
     /**
      * Maps `sourcePath` (a JSON pointer) of `eventName` to a node. `match` limits it to some values;
      * `valueMap` maps single values (replacing the field's whole map). A rule with the same match
@@ -1824,8 +1853,7 @@ export class Admin {
   /** Recommendations: model cards and offline evaluation of a slot configuration (RC-86, RC-87). */
   readonly recommend = {
     /** Model cards; `catalog` picks the catalog of the offline numbers (default the org's only one). */
-    strategies: (q: { catalog?: string } = {}) =>
-      this.request<Json[]>("GET", "/recommend/strategies", { query: q }),
+    strategies: (q: { catalog?: string } = {}) => this.#items<Json>("/recommend/strategies", q),
     /**
      * Queues an offline evaluation of a configuration against the current one (the stored slot,
      * else `popular`). 409 `evaluation_running` while the org has one queued or running. Read it
@@ -1834,7 +1862,7 @@ export class Admin {
     evaluate: (body: EvaluationRequest) =>
       this.request<{ id: string; status: "queued" }>("POST", "/recommend/evaluations", { body }),
     /** The latest 50 evaluations, newest first. */
-    evaluations: () => this.request<Evaluation[]>("GET", "/recommend/evaluations"),
+    evaluations: () => this.#items<Evaluation>("/recommend/evaluations"),
     evaluation: (id: string) =>
       this.request<Evaluation>("GET", `/recommend/evaluations/${enc(id)}`),
     /**
@@ -1870,7 +1898,7 @@ export class Admin {
   };
 
   readonly schemas = {
-    list: () => this.request<EventSchema[]>("GET", "/schemas"),
+    list: () => this.#items<EventSchema>("/schemas"),
     get: (event: string, version?: number) =>
       this.request<EventSchema>("GET", `/schemas/${encodeURIComponent(event)}`, {
         query: { version },
@@ -1881,7 +1909,7 @@ export class Admin {
   };
 
   readonly audiences = {
-    list: () => this.request<Audience[]>("GET", "/audiences", { query: { org: this.#o.orgId } }),
+    list: () => this.#items<Audience>("/audiences", { org: this.#o.orgId }),
     get: (id: string) =>
       this.request<Audience>("GET", `/audiences/${encodeURIComponent(id)}`, {
         query: { org: this.#o.orgId },
@@ -1903,7 +1931,7 @@ export class Admin {
   };
 
   readonly flags = {
-    list: (propertyId: string) => this.request<Flag[]>("GET", "/flags", { query: { propertyId } }),
+    list: (propertyId: string) => this.#items<Flag>("/flags", { propertyId }),
     put: (propertyId: string, flag: Flag) =>
       this.request<{ key: string }>("PUT", "/flags", { query: { propertyId }, body: flag }),
     delete: (propertyId: string, key: string) =>
@@ -1923,9 +1951,7 @@ export class Admin {
   /** Recommendation catalog (REC-1 shape today: id, slot, taxonomy weights). */
   readonly catalog = {
     list: (slot?: string) =>
-      this.request<CatalogItem[]>("GET", "/audiences/catalog", {
-        query: { org: this.#o.orgId, slot },
-      }),
+      this.#items<CatalogItem>("/audiences/catalog", { org: this.#o.orgId, slot }),
     /** Upserts in chunks of 1000 (the route's limit); resolves the total upserted. */
     upsert: async (items: CatalogItem[]) => {
       let upserted = 0;
@@ -1943,7 +1969,7 @@ export class Admin {
   /** list/get/create/update(PUT)/patch/delete over a collection route such as /sources. */
   #crud<T = Json>(base: string) {
     return {
-      list: (query: Query = {}) => this.request<T[]>("GET", base, { query }),
+      list: (query: Query = {}) => this.#items<T>(base, query),
       get: (id: string) => this.request<T>("GET", `${base}/${enc(id)}`),
       create: (body: Json) => this.request<T>("POST", base, { body }),
       update: (id: string, body: Json) => this.request<T>("PUT", `${base}/${enc(id)}`, { body }),
@@ -1962,7 +1988,7 @@ export class Admin {
   /** Outbound destinations; catalog() lists every integration the org can add. */
   readonly destinations = {
     ...this.#crud("/destinations"),
-    catalog: () => this.request<Json[]>("GET", "/destinations/catalog"),
+    catalog: () => this.#items<Json>("/destinations/catalog"),
     test: (id: string, body: Json = {}) =>
       this.request<Json>("POST", `/destinations/${enc(id)}/test`, { body }),
     deliveries: (id: string, query: Query = {}) =>
@@ -1981,7 +2007,7 @@ export class Admin {
 
   /** Lifecycle journeys. */
   readonly journeys = {
-    list: (query: Query = {}) => this.request<Json[]>("GET", "/journeys", { query }),
+    list: (query: Query = {}) => this.#items<Json>("/journeys", query),
     get: (id: string) => this.request<Json>("GET", `/journeys/${enc(id)}`),
     create: (body: Json) => this.request<Json>("POST", "/journeys", { body }),
     update: (id: string, body: Json) =>
@@ -1997,7 +2023,7 @@ export class Admin {
 
   /** Predictive models, addressed by name. */
   readonly predictions = {
-    list: () => this.request<Json[]>("GET", "/predictions"),
+    list: () => this.#items<Json>("/predictions"),
     get: (name: string) => this.request<Json>("GET", `/predictions/${enc(name)}`),
     create: (body: Json) => this.request<Json>("POST", "/predictions", { body }),
     update: (name: string, body: Json) =>
@@ -2034,8 +2060,8 @@ export class Admin {
 
   /** Pull connectors (third-party systems Bivrotha imports from). */
   readonly connectors = {
-    list: () => this.request<Json[]>("GET", "/connectors"),
-    catalog: () => this.request<Json[]>("GET", "/connectors/catalog"),
+    list: () => this.#items<Json>("/connectors"),
+    catalog: () => this.#items<Json>("/connectors/catalog"),
     create: (body: Json) => this.request<Json>("POST", "/connectors", { body }),
     delete: (connector: string, sourceKey: string) =>
       this.request<void>("DELETE", `/connectors/${enc(connector)}/${enc(sourceKey)}`),
@@ -2044,7 +2070,7 @@ export class Admin {
   /** Event transformations with versioning. */
   readonly transformations = {
     ...this.#crud("/transformations"),
-    versions: (id: string) => this.request<Json[]>("GET", `/transformations/${enc(id)}/versions`),
+    versions: (id: string) => this.#items<Json>(`/transformations/${enc(id)}/versions`),
     activate: (id: string, version: number) =>
       this.request<Json>("POST", `/transformations/${enc(id)}/versions/${version}/activate`),
     test: (id: string, body: Json) =>
@@ -2135,8 +2161,7 @@ export class Admin {
    * `put` replaces the whole row; the event name `*` is the default row for every event.
    */
   readonly schemaSettings = {
-    list: (event?: string) =>
-      this.request<SchemaSettings[]>("GET", "/schemas/settings", { query: { event } }),
+    list: (event?: string) => this.#items<SchemaSettings>("/schemas/settings", { event }),
     put: (b: {
       eventName: string;
       compatibility?: SchemaSettings["compatibility"];
@@ -2228,9 +2253,7 @@ export class Admin {
       }),
     /** The org's requests, newest first. */
     increaseRequests: (orgId?: string) =>
-      this.request<LimitIncreaseRequest[]>("GET", "/limits/increase-requests", {
-        query: { orgId: this.#org(orgId) },
-      }),
+      this.#items<LimitIncreaseRequest>("/limits/increase-requests", { orgId: this.#org(orgId) }),
   };
 
   /** Public status (OPS-1, OP-67): the external prober's windows and each SLO's monthly attainment. */
