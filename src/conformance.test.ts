@@ -237,6 +237,18 @@ describe("shared conformance suite: management", () => {
             return admin.billing.claimSla(String(a.period));
           case "status.probes":
             return admin.status.probes(a as { component?: string; bucket?: "5m" | "1h" | "1d" });
+          case "interests.aliases.list":
+            return admin.interests.aliases.list(q);
+          case "interests.aliases.set":
+            return admin.interests.aliases.set(a as never);
+          case "interests.aliases.remove":
+            return admin.interests.aliases.remove(String(a.kind), String(a.from));
+          case "interests.aliases.apply":
+            return admin.interests.aliases.apply();
+          case "interests.aliases.applyState":
+            return admin.interests.aliases.applyState(String(a.jobId));
+          case "interests.normalize":
+            return admin.interests.normalize(String(a.kind), a.values as string[]);
           case "tombstone.get":
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":
@@ -830,6 +842,42 @@ describe("shared conformance suite: destinationLog", () => {
           : await admin.destinations.delivery(c.call.id, String(c.call.deliveryId));
       expect(out).toEqual(c.result);
       expect(seen).toEqual([c.exchange.request]);
+    });
+  }
+});
+
+interface PreferenceWarningCase {
+  name: string;
+  consent: string[];
+  call: { op: "preferences.put"; subject: string; values: Record<string, unknown> };
+  request: { method: string; path: string; body: unknown };
+  response: unknown;
+  result: unknown;
+}
+
+describe("shared conformance suite: preference warnings", () => {
+  for (const c of (
+    whole as unknown as { preferenceWarnings: { cases: PreferenceWarningCase[] } }
+  ).preferenceWarnings.cases) {
+    it(c.name, async () => {
+      const seen: unknown[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({
+          method: init?.method,
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body)),
+        });
+        return new Response(JSON.stringify(c.response));
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        consent: c.consent as Purpose[],
+        fetch: f,
+        remoteConfig: false,
+      });
+      expect(await bv.preferences.put(c.call.subject, c.call.values)).toEqual(c.result);
+      expect(seen).toEqual([c.request]);
     });
   }
 });

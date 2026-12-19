@@ -561,6 +561,26 @@ export interface SloMonth {
   windowsMeasured: number;
   met: boolean | null;
 }
+/** Interest aliases: spellings of one value (`Nike SB`, `NIKE inc.`) folded onto a canonical value. */
+export interface InterestAlias {
+  kind: string;
+  /** The canonical value (normalised). */
+  to: string;
+  /** The spellings that fold onto it (normalised). */
+  from: string[];
+}
+/** What a value becomes: see `interests.normalize`. */
+export interface InterestPreview {
+  input: string;
+  /** The value as written, normalised; null when nothing is left or it is over 64 bytes. */
+  normalized: string | null;
+  /** The value under the org's aliases. */
+  canonical: string | null;
+  /** The interest nodes an event carrying the value builds (`private/<kind>/<value>`). */
+  nodes: string[];
+}
+/** The re-key job `interests.aliases.apply` starts: a `Job` of kind `interests.alias_apply`. */
+export type InterestApplyJob = Job & { jobId: string };
 
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
@@ -1026,6 +1046,43 @@ export class Admin {
       );
     return cur;
   }
+
+  /**
+   * Interest values (PF-31): one normaliser everywhere, aliases per org and kind, category paths.
+   * `normalize` previews what a spelling becomes before you send it.
+   */
+  readonly interests = {
+    aliases: {
+      /** One page of aliases grouped under their canonical value; pass `nextCursor` as `cursor`. */
+      list: (q: { kind?: string; search?: string; limit?: number; cursor?: string } = {}) =>
+        this.request<{ items: InterestAlias[]; total: number; nextCursor: string | null }>(
+          "GET",
+          "/interests/aliases",
+          { query: q },
+        ),
+      /**
+       * Folds every `from` onto `to`. Rejects with 422 `alias_cycle` when that would point a value
+       * at itself and `limit_exceeded` past 20,000 aliases. New events use it at once; call
+       * `apply` for profiles stored earlier.
+       */
+      set: (b: { kind: string; from: string[]; to: string }) =>
+        this.request<InterestAlias>("PUT", "/interests/aliases", { body: b }),
+      /** Stops folding one spelling; what was folded stays on the canonical value. */
+      remove: (kind: string, from: string) =>
+        this.request<{ kind: string; from: string; to: string }>("DELETE", "/interests/aliases", {
+          query: { kind, from },
+        }),
+      /** Re-keys stored interests onto the aliases (a job; `jobs.wait(jobId)` follows it). */
+      apply: () => this.request<InterestApplyJob>("POST", "/interests/aliases/apply"),
+      applyState: (jobId: string) =>
+        this.request<InterestApplyJob>("GET", `/interests/aliases/apply/${enc(jobId)}`),
+    },
+    /** What each value normalises to, its canonical value and the nodes it would build. */
+    normalize: (kind: string, values: string[]) =>
+      this.request<{ items: InterestPreview[] }>("POST", "/interests/normalize", {
+        body: { kind, values },
+      }),
+  };
 
   readonly vocabulary = {
     /** Installs the standard event schemas; merge also adds missing optional fields to registered events. */
