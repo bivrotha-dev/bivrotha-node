@@ -290,6 +290,8 @@ interface IngestCase {
         props: Record<string, unknown>;
         subject: Record<string, string>;
         purpose: string;
+        /** Further send options (e.g. groupId), merged with the purpose. */
+        options?: Record<string, unknown>;
       }
     | {
         op: "batch" | "import";
@@ -297,7 +299,14 @@ interface IngestCase {
         atomic?: boolean;
         effects?: "all" | "profile_only" | "none";
       };
-  request: { path: string; query: string; subject: Record<string, string>; absent?: string[] };
+  request: {
+    path: string;
+    query: string;
+    subject: Record<string, string>;
+    absent?: string[];
+    /** The top-level groupId of the event sent. */
+    groupId?: string;
+  };
   response?: unknown;
   result?: Record<string, unknown>;
 }
@@ -330,7 +339,12 @@ describe("shared conformance suite: ingest", () => {
           : { atomic: call.atomic === true, ...(call.effects ? { effects: call.effects } : {}) };
       let result: unknown;
       if (call.op === "track") {
-        result = await bv.track(call.event, call.props, call.subject, call.purpose as Purpose);
+        result = await bv.track(
+          call.event,
+          call.props,
+          call.subject,
+          call.options ? { purpose: call.purpose as Purpose, ...call.options } : (call.purpose as Purpose),
+        );
       } else if (call.op === "batch") {
         result = await bv.batch(call.events, opts);
       } else {
@@ -345,6 +359,7 @@ describe("shared conformance suite: ingest", () => {
       const body = seen[0]?.body ?? {};
       const sent = (body.events as Record<string, unknown>[] | undefined)?.[0] ?? body;
       expect(sent.subject).toEqual(c.request.subject);
+      if (c.request.groupId !== undefined) expect(sent.groupId).toBe(c.request.groupId);
       for (const k of c.request.absent ?? []) expect(k in sent).toBe(false);
       if (c.result) expect(result).toMatchObject(c.result);
     });

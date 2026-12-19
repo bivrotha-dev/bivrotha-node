@@ -201,6 +201,12 @@ export interface SendOptions {
   effects?: Effects;
   /** How the event reached us, sent as attributes.detection. */
   detection?: Detection;
+  /**
+   * The group (store, team, account) the event is about, 1-256 characters: stored with the event,
+   * a `group` dimension in analytics, and the group's network opt-out applies to it. It does not
+   * add the person to the group; membership comes from group() and PUT /v1/groups.
+   */
+  groupId?: string;
 }
 
 /** A rule set for runtime validation in development (NODE-7). */
@@ -253,6 +259,8 @@ export interface Envelope {
   };
   /** Absent means all. */
   effects?: Effects;
+  /** The group the event is about (SendOptions.groupId). */
+  groupId?: string;
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
   /** W3C trace context of the request the event happened in; kept beside the receipt, not in the event. */
@@ -1026,6 +1034,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.purpose === "inherit" ? {} : { purposes: [purposeWire(o.purpose ?? "analytics")] }),
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
       ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
+      ...(o.groupId ? { groupId: o.groupId } : {}),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: o.detection ? { ...props, detection: o.detection } : props,
       provenance: { sdk: "bivrotha-node", sdkVersion: SDK_VERSION },
