@@ -18,7 +18,20 @@ export type PreferenceSource = {
   confidence?: number;
   /** Who or what set the values (a person, a model id). */
   actor?: string;
+  /**
+   * The values' original time, for an import (PF-77): not in the future, not before 2000. A key
+   * whose stored value is newer is left alone. The history shows the write as backdated.
+   */
+  setAt?: string | Date;
 };
+
+/** What a clear removes (PF-80): `stated` (default), `inferred`, `network`, `all` or a list. */
+export type PreferenceClearSource =
+  | "stated"
+  | "inferred"
+  | "network"
+  | "all"
+  | `${"stated" | "inferred" | "network"},${string}`;
 
 export type { RemoteConfig } from "./config.js";
 export { ENV_NAMES, type EnvName, envDefault } from "./env.js";
@@ -1117,15 +1130,33 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       await this.#c.send(
         "PUT",
         ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) + q,
-        { values, source: opts.source, confidence: opts.confidence },
+        {
+          values,
+          source: opts.source,
+          confidence: opts.confidence,
+          setAt: opts.setAt instanceof Date ? opts.setAt.toISOString() : opts.setAt,
+        },
         uuid(),
       );
       return true;
     },
-    clear: (subject: string): Promise<{ subject: string; cleared: number }> =>
+    /**
+     * Clears the subject's stored preferences: stated values by default, or `source` (`inferred`,
+     * `network`, `all`, a list such as `"inferred,network"`). The default leaves inferred and
+     * network values in place. Interests and the read-time inferred category are never touched.
+     */
+    clear: (
+      subject: string,
+      opts: { source?: PreferenceClearSource } = {},
+    ): Promise<{
+      subject: string;
+      cleared: number;
+      bySource: { stated: number; inferred: number; network: number };
+    }> =>
       this.#c.send(
         "DELETE",
-        ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)),
+        ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+          (opts.source ? `?source=${encodeURIComponent(opts.source)}` : ""),
       ),
     history: (subject: string, limit = 100): Promise<{ subject: string; history: unknown[] }> =>
       this.#c.send(
@@ -1684,23 +1715,73 @@ export interface GroupMember {
   role?: string;
 }
 
-export interface ProfileChange {
+interface ChangeBase {
+  /** The change id; ids only grow. */
   id: number;
   subject: string;
-  kind:
-    | "audience_entered"
-    | "audience_exited"
-    /** Deprecated names, returned only with `names: "legacy"`. */
-    | "segment_entered"
-    | "segment_exited"
-    | "interest_crossed"
-    | "score_moved"
-    | "preference_changed";
-  /** Deprecated name of an audience kind. */
-  legacyKind?: "segment_entered" | "segment_exited";
-  detail: Record<string, unknown>;
   at: string;
 }
+
+/** What a preference change carries (PF-81): the same object in the feed, the stream and webhooks. */
+export interface PreferenceChange {
+  key: string;
+  /** The value before; null when there was none. */
+  before: unknown;
+  /** The value after; null when the key was cleared. */
+  after: unknown;
+  source: "stated" | "inferred" | "network";
+  /**
+   * Who or what made the change: `member:<user id>` (management API, dashboard), `visitor` (a
+   * browser with a public key), `server` (a secret with no actor), the actor a server passed,
+   * `subject:portal` (the hosted preference centre), or the actor of an imported row.
+   */
+  actor: string;
+  /** Only for a backdated write: the original time of the value. */
+  setAt?: string;
+  /** @deprecated Copy of `after`; removed under the deprecation policy. */
+  value?: unknown;
+}
+
+/** One change of the profile feed, stream or a webhook, discriminated on `kind`. */
+export type ProfileChange = ChangeBase &
+  (
+    | {
+        kind: "audience_entered" | "audience_exited";
+        detail: {
+          audienceId: string;
+          /** @deprecated Copy of `audienceId`. */
+          segmentId?: string;
+        };
+        /** Deprecated name of an audience kind. */
+        legacyKind?: "segment_entered" | "segment_exited";
+      }
+    | {
+        /** Deprecated names, returned only with `names: "legacy"`. */
+        kind: "segment_entered" | "segment_exited";
+        detail: { audienceId: string; segmentId?: string };
+        legacyKind?: "segment_entered" | "segment_exited";
+      }
+    | {
+        kind: "interest_crossed";
+        detail: { node: string; score: number; threshold: number };
+      }
+    | {
+        kind: "score_moved";
+        detail: { model: string; score: number; previous: number | null };
+      }
+    | { kind: "preference_changed"; detail: PreferenceChange }
+  );
+
+/**
+ * A change as a webhook delivers it: the feed object plus `change_id` and `subject_ref`, the
+ * deprecated names of `id` and `subject`.
+ */
+export type WebhookChange = ProfileChange & {
+  /** @deprecated Same as `id`. */
+  change_id: number;
+  /** @deprecated Same as `subject`. */
+  subject_ref: string;
+};
 
 export interface ProfileDocument {
   subject: string;
