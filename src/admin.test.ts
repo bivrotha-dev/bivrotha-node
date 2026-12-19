@@ -56,9 +56,7 @@ it("reads and sets the org's notice contacts and lists its notices", async () =>
   expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
     contacts: { security: ["sec@example.com"] },
   });
-  expect(String(f.mock.calls[1]?.[0])).toBe(
-    "https://app/api/v1/orgs/o1/contacts/confirm?orgId=o1",
-  );
+  expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/orgs/o1/contacts/confirm?orgId=o1");
   expect(String(f.mock.calls[2]?.[0])).toBe(
     "https://app/api/v1/notices?orgId=o1&kind=security&limit=5",
   );
@@ -161,7 +159,9 @@ it("reads the SLA month, claims its credit and reads the prober's windows", asyn
 });
 
 it("reads and lifts a tombstone by subject, sending the reason as the body", async () => {
-  const f = vi.fn<typeof fetch>(async () => ok({ subject: "u 1", tombstoned: true, active: false }));
+  const f = vi.fn<typeof fetch>(async () =>
+    ok({ subject: "u 1", tombstoned: true, active: false }),
+  );
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await a.getTombstone("u 1");
   const lifted = await a.liftTombstone("u 1", { reason: "signed up again" });
@@ -273,7 +273,9 @@ it("reads the sensitive-term list, checks a payload and saves item fields", asyn
 });
 
 it("proposes taxonomy nodes and maps values (PF-29)", async () => {
-  const f = vi.fn<typeof fetch>(async () => ok({ items: [], reviewTargetDays: 5, nextCursor: null }));
+  const f = vi.fn<typeof fetch>(async () =>
+    ok({ items: [], reviewTargetDays: 5, nextCursor: null }),
+  );
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await a.taxonomy.propose([{ parent: "commerce", label: "Vinyl" }]);
   await a.taxonomy.proposals({ state: "pending", limit: 20 });
@@ -296,7 +298,9 @@ it("proposes taxonomy nodes and maps values (PF-29)", async () => {
   });
   expect(call(1)[0]).toBe("https://app/api/v1/taxonomy/proposals?orgId=o1&state=pending&limit=20");
   expect(call(2)).toEqual(["https://app/api/v1/mappings?orgId=o1", "PUT"]);
-  expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).match).toEqual({ oneOf: ["boots", "clogs"] });
+  expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).match).toEqual({
+    oneOf: ["boots", "clogs"],
+  });
   expect(call(3)).toEqual(["https://app/api/v1/mappings/bulk?orgId=o1", "PUT"]);
   expect(call(4)[0]).toBe(
     "https://app/api/v1/mappings/coverage?orgId=o1&event=listing_viewed&limit=50&values=true",

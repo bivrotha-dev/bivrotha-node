@@ -840,8 +840,7 @@ export class Admin {
         contacts?: Partial<OrgContacts>;
       },
       orgId?: string,
-    ) =>
-      this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
+    ) => this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
     /** Confirm the notice contacts as they are (owners; asked once a year). */
     confirmContacts: (orgId?: string) =>
       this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/contacts/confirm`),
@@ -1047,9 +1046,7 @@ export class Admin {
     bulk: (b: { eventName: string; sourcePath: string; rules: MappingRule[] }) =>
       this.request<{ items: Mapping[] }>("PUT", "/mappings/bulk", { body: b }),
     /** Per field: how much is mapped and which values nothing matched, most frequent first. */
-    coverage: (
-      q: { event?: string; sourcePath?: string; limit?: number; values?: boolean } = {},
-    ) =>
+    coverage: (q: { event?: string; sourcePath?: string; limit?: number; values?: boolean } = {}) =>
       this.request<{ items: MappingCoverage[] }>("GET", "/mappings/coverage", {
         query: { ...q, values: q.values === undefined ? undefined : String(q.values) },
       }),
