@@ -1539,7 +1539,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /**
    * Joins an anonymous id to an account at login (ID-2) via POST /v1/alias and says what happened.
    * Resolves null when the purpose is not consented or the client is disabled. The edge answers
-   * 409 identity_conflict on a shared-device clash (thrown as an error).
+   * 409 identity_conflict on a shared-device clash (thrown as an error). Audiences follow the
+   * merge within seconds: the folded profile gets an audience_exited with reason "merged", the
+   * survivor an audience_entered with merged_from.
    */
   async alias(
     anonymousId: string,
