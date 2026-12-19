@@ -271,3 +271,34 @@ it("reads the sensitive-term list, checks a payload and saves item fields", asyn
   });
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).subjectMatter).toEqual({ title: "item" });
 });
+
+it("proposes taxonomy nodes and maps values (PF-29)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ items: [], reviewTargetDays: 5, nextCursor: null }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.taxonomy.propose([{ parent: "commerce", label: "Vinyl" }]);
+  await a.taxonomy.proposals({ state: "pending", limit: 20 });
+  await a.mappings.put({
+    eventName: "listing_viewed",
+    sourcePath: "/category",
+    taxonomyNodeId: "commerce.fashion.footwear",
+    match: { oneOf: ["boots", "clogs"] },
+  });
+  await a.mappings.bulk({
+    eventName: "listing_viewed",
+    sourcePath: "/category",
+    rules: [{ match: { prefix: "sneak" }, taxonomyNodeId: "commerce.fashion.footwear" }],
+  });
+  await a.mappings.coverage({ event: "listing_viewed", limit: 50, values: true });
+  const call = (i: number) => [String(f.mock.calls[i]?.[0]), f.mock.calls[i]?.[1]?.method] as const;
+  expect(call(0)).toEqual(["https://app/api/v1/taxonomy/proposals?orgId=o1", "POST"]);
+  expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
+    nodes: [{ parent: "commerce", label: "Vinyl" }],
+  });
+  expect(call(1)[0]).toBe("https://app/api/v1/taxonomy/proposals?orgId=o1&state=pending&limit=20");
+  expect(call(2)).toEqual(["https://app/api/v1/mappings?orgId=o1", "PUT"]);
+  expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).match).toEqual({ oneOf: ["boots", "clogs"] });
+  expect(call(3)).toEqual(["https://app/api/v1/mappings/bulk?orgId=o1", "PUT"]);
+  expect(call(4)[0]).toBe(
+    "https://app/api/v1/mappings/coverage?orgId=o1&event=listing_viewed&limit=50&values=true",
+  );
+});
