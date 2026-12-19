@@ -325,16 +325,11 @@ export interface Context {
   network?: { type?: NetworkType };
 }
 
-/** Where an event came from (context.surface). */
-export type Surface =
-  | "web"
-  | "ios"
-  | "android"
-  | "extension"
-  | "desktop"
-  | "server"
-  | "tv"
-  | "other";
+/**
+ * Where an event came from (context.surface): 1 to 32 characters of a-z, 0-9, _ and -. Usual
+ * values: web, app, ios, android, embed, extension, desktop, world, email, server, tv.
+ */
+export type Surface = string;
 export type DeviceType = "mobile" | "tablet" | "desktop" | "tv" | "wearable" | "console" | "other";
 export type NetworkType = "wifi" | "cellular" | "ethernet" | "offline" | "other";
 
@@ -4336,6 +4331,8 @@ export interface RecommendRequest {
   /** Anchor item for similar, viewed_together and bought_together. */
   itemId?: string;
   segmentId?: string;
+  /** Where the answer is shown (MK-86): the word of `context.surface`, for example `email`. */
+  surface?: string;
   /** Re-rank mode: rank only these ids (search results, an email's candidates). */
   candidateIds?: string[];
   /** Re-rank with attributes: brand, size, category, price (number or {amount, currency}) and any other attribute. */
