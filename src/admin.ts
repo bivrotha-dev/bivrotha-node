@@ -648,6 +648,36 @@ export interface AccountExportSchema {
   networkDerived: "labelled";
   consistency: "snapshot" | "per-table";
 }
+/** A background account import: GET /account/imports/{id}. */
+export interface AccountImport {
+  id: string;
+  status: "queued" | "running" | "done" | "failed" | "cancelled";
+  scope: "config" | "all";
+  source: { connectionId: string; prefix: string } | { url: string };
+  manifest: Record<string, unknown>;
+  /** Rows loaded per table. */
+  counts: Record<string, number>;
+  /** Credentials an export never holds, to create again in the organisation. */
+  needsCredentials: { table: string; columns: string[]; rows: number }[];
+  skipped: { table: string; reason: string }[];
+  progress: Record<string, unknown>;
+  error: string | null;
+  createdBy: string;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+export interface AccountImportRequest {
+  /** An s3, gcs or azure warehouse connection the export is read from, with `prefix` (<prefix>/<exportId>). */
+  connectionId?: string;
+  prefix?: string;
+  /** Instead of a connection: an https URL of the export's manifest.json. */
+  manifestUrl?: string;
+  /** With `manifestUrl`: an https URL per part file name when the parts are not next to the manifest. */
+  partUrls?: Record<string, string>;
+  /** `config` loads only what you set up; `all` (default) loads everything. */
+  mode?: { scope?: "config" | "all" };
+}
 /** How far a catalog driver has been proven against the live vendor (`maturity` of the destination and connector catalogs). */
 export type Maturity = "fixture" | "verified" | "ga";
 /** Answer of POST /integrations/{id}/verify. */
@@ -1232,6 +1262,37 @@ export class Admin {
       });
       if (!res.ok) throw new BivrothaError(res.status, `account export: HTTP ${res.status}`);
       return res;
+    },
+  };
+
+  /** Account import: loads an account export into an empty organisation. */
+  readonly accountImport = {
+    /** Queues an import; 202 with the run. 409 `org_not_empty` unless the org has no properties. */
+    create: (body: AccountImportRequest) =>
+      this.request<AccountImport>("POST", "/account/imports", { body }),
+    list: (q: { limit?: number } = {}) =>
+      this.request<{ items: AccountImport[] }>("GET", "/account/imports", { query: q }),
+    /** One import; once it has ended `counts`, `skipped` and `needsCredentials` say what happened. */
+    get: (id: string) => this.request<AccountImport>("GET", `/account/imports/${enc(id)}`),
+    /** Cancels a queued or running import; nothing it loaded stays. 409 conflict once it has ended. */
+    cancel: (id: string) => this.request<AccountImport>("DELETE", `/account/imports/${enc(id)}`),
+    /**
+     * Polls until the import has ended and resolves it (done, failed or cancelled: check `status`).
+     * Rejects with code `job_wait_timeout` after timeoutMs (default 1 hour); the import keeps running.
+     */
+    wait: async (
+      id: string,
+      o: { timeoutMs?: number; intervalMs?: number } = {},
+    ): Promise<AccountImport> => {
+      const until = Date.now() + (o.timeoutMs ?? 3_600_000);
+      for (;;) {
+        const x = await this.accountImport.get(id);
+        if (x.status !== "queued" && x.status !== "running") return x;
+        const left = until - Date.now();
+        if (left <= 0)
+          throw new BivrothaError(0, `import ${id} is still ${x.status}`, "job_wait_timeout");
+        await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 5000, left)));
+      }
     },
   };
 
