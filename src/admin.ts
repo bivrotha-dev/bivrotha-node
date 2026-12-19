@@ -547,6 +547,8 @@ export type AspectQuery = {
   /** Comma-separated value types to keep, e.g. "map,object" (see `aspects.types()`). */
   type?: string;
   sensitivity?: string;
+  /** `standard` or `org`: only the standard aspects, or only the org's own (`x.<name>`). */
+  origin?: "standard" | "org";
   limit?: number;
 };
 /** What `aspects.get` walks: the relation graph around the aspect. */
@@ -566,6 +568,35 @@ export type AspectTypeInfo = {
   /** JSON Schema 2020-12 of the type in general; `Aspect.schema` narrows it for one aspect. */
   jsonSchema: Record<string, unknown>;
   example: unknown;
+};
+
+/** An aspect the org defines for itself, `x.<name>` (PUT /aspects/custom/{key}). */
+export type CustomAspectInput = {
+  label: string;
+  type: string;
+  description?: string;
+  /** Members of an enum or multi_enum aspect. */
+  values?: string[] | null;
+  unit?: string | null;
+  cardinality?: "one" | "many";
+  pii?: "none" | "indirect" | "direct";
+  sensitivity?: "standard" | "personal" | "sensitive" | "special";
+  /** Required with sensitivity `special`. */
+  category?: string | null;
+  explicitConsent?: boolean;
+  sources?: string[];
+  /** 1 to 3650; null or absent: no decay. */
+  halfLifeDays?: number | null;
+  /** Never personalization_network, network_contribution, network_linking or data_licensing. */
+  purposes?: string[];
+  relations?: { type: string; to: string; weight?: number }[];
+  inferable?: boolean;
+};
+export type CustomAspect = CustomAspectInput & {
+  key: string;
+  origin: "org";
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
@@ -1564,6 +1595,22 @@ export class Admin {
         body: override,
       }),
     clearOverride: (key: string) => this.request<void>("DELETE", `/aspects/${enc(key)}/override`),
+    /** The org's own aspects, `x.<name>`: define, read, change and delete (PF-47). */
+    custom: {
+      /** Every aspect the org defined, page by page. */
+      all: (q: { search?: string; sensitivity?: string; limit?: number } = {}) =>
+        this.paginate<CustomAspect>("/aspects/custom", q),
+      get: (key: string) => this.request<CustomAspect>("GET", `/aspects/custom/${enc(key)}`),
+      /** Creates it (409 `conflict` when the key exists). */
+      create: (key: string, aspect: CustomAspectInput) =>
+        this.request<CustomAspect>("POST", "/aspects/custom", { body: { key, ...aspect } }),
+      /** Creates or replaces it: a field left out goes back to its default. The type cannot change. */
+      put: (key: string, aspect: CustomAspectInput) =>
+        this.request<CustomAspect>("PUT", `/aspects/custom/${enc(key)}`, { body: aspect }),
+      update: (key: string, aspect: Partial<CustomAspectInput>) =>
+        this.request<CustomAspect>("PATCH", `/aspects/custom/${enc(key)}`, { body: aspect }),
+      delete: (key: string) => this.request<void>("DELETE", `/aspects/custom/${enc(key)}`),
+    },
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
