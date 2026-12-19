@@ -21,10 +21,11 @@ import type {
   PutAspectsByKeyOverrideResponse,
 } from "./admin.gen.js";
 import { envDefault } from "./env.js";
-import { BivrothaError } from "./errors.js";
+import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js";
 import type { Flag } from "./flags.js";
 
 export type { DryRun };
+export { BatchNotAtomicError, type BatchRoute };
 
 export interface AdminOptions {
   /** Default BIVROTHA_API_URL, else https://app.bivrotha.com. */
@@ -40,6 +41,49 @@ export interface AdminOptions {
    * call. It asserts a minimum and never selects behaviour (see ClientOptions.apiVersion).
    */
   apiVersion?: string;
+}
+
+/** One request of `admin.batch`; `path` is below /api/v1 (`/flags/new-nav?propertyId=...`). */
+export interface BatchItem {
+  /** Echoed back on the result to match it. */
+  id?: string;
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  path: string;
+  body?: unknown;
+  /** Not with `atomic`: send `idempotencyKey` in the batch options instead. */
+  idempotencyKey?: string;
+}
+
+export interface BatchOptions {
+  /** Skip the rest after the first non-2xx. */
+  stopOnError?: boolean;
+  /**
+   * All or nothing (DX-88): one transaction for every request. A failure rolls everything back
+   * (`committed: false`, the requests that succeeded carry `rolledBack`); a request that writes
+   * outside the database throws `BatchNotAtomicError` naming it.
+   */
+  atomic?: boolean;
+  /** Run every request as a dry run in one transaction that is rolled back (`committed: false`). */
+  dryRun?: boolean;
+  /** Idempotency-Key of the whole batch call. */
+  idempotencyKey?: string;
+}
+
+export interface BatchResult {
+  results: {
+    id?: string;
+    /** HTTP status; 0 when the request was skipped. */
+    status: number;
+    body: unknown;
+    /** Atomic batch that failed: this request succeeded and was rolled back. */
+    rolledBack?: boolean;
+  }[];
+  /** True when every request answered 2xx. */
+  ok: boolean;
+  atomic?: boolean;
+  dryRun?: boolean;
+  /** Atomic or dry-run batch: true only when the changes were committed. */
+  committed?: boolean;
 }
 
 /** One row of a bulk preference write (PF-77). */
@@ -1016,6 +1060,19 @@ export class Admin {
     if (!res.ok) throw await BivrothaError.from(res);
     const text = res.status === 204 ? "" : await res.text();
     return text ? JSON.parse(text) : undefined;
+  }
+
+  /**
+   * POST /batch: up to 50 requests in order with your credentials. `{ atomic: true }` runs them in
+   * one transaction, all or nothing; `{ dryRun: true }` runs them all and rolls everything back,
+   * each result being that request's dry-run result.
+   */
+  batch(requests: BatchItem[], o: BatchOptions = {}): Promise<BatchResult> {
+    const { idempotencyKey, ...flags } = o;
+    return this.request<BatchResult>("POST", "/batch", {
+      body: { requests, ...flags },
+      ...(idempotencyKey ? { headers: { "idempotency-key": idempotencyKey } } : {}),
+    });
   }
 
   /**

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { Admin } from "./admin.js";
+import { Admin, BatchNotAtomicError } from "./admin.js";
 
 const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
 
@@ -329,4 +329,53 @@ it("proposes taxonomy nodes and maps values (PF-29)", async () => {
   expect(call(4)[0]).toBe(
     "https://app/api/v1/mappings/coverage?orgId=o1&event=listing_viewed&limit=50&values=true",
   );
+});
+
+it("batch sends atomic and dryRun in the body and the batch's own Idempotency-Key as a header (DX-88)", async () => {
+  const answer = {
+    results: [{ id: "a", status: 200, body: {}, rolledBack: true }],
+    ok: false,
+    atomic: true,
+    committed: false,
+  };
+  const f = vi.fn<typeof fetch>(async () => ok(answer));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  const r = await a.batch([{ id: "a", method: "PUT", path: "/flags/a", body: { key: "a" } }], {
+    atomic: true,
+    dryRun: true,
+    idempotencyKey: "k1",
+  });
+  expect(r.committed).toBe(false);
+  expect(r.results[0]?.rolledBack).toBe(true);
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/batch?orgId=o1");
+  const init = f.mock.calls[0]?.[1];
+  expect(init?.method).toBe("POST");
+  expect(new Headers(init?.headers).get("idempotency-key")).toBe("k1");
+  expect(JSON.parse(String(init?.body))).toEqual({
+    requests: [{ id: "a", method: "PUT", path: "/flags/a", body: { key: "a" } }],
+    atomic: true,
+    dryRun: true,
+  });
+  await a.batch([{ method: "GET", path: "/limits" }]);
+  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({
+    requests: [{ method: "GET", path: "/limits" }],
+  });
+});
+
+it("batch_not_atomic is a BatchNotAtomicError that names the requests", async () => {
+  const routes = [{ id: "s", method: "PUT", path: "/schemas" }];
+  const f = vi.fn<typeof fetch>(
+    async () =>
+      new Response(JSON.stringify({ error: "batch_not_atomic", message: "no", routes }), {
+        status: 409,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  const e = await a
+    .batch([{ id: "s", method: "PUT", path: "/schemas" }], { atomic: true })
+    .catch((x) => x);
+  expect(e).toBeInstanceOf(BatchNotAtomicError);
+  expect(e.routes).toEqual(routes);
+  expect(e.code).toBe("batch_not_atomic");
 });
