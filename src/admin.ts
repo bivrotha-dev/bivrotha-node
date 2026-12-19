@@ -665,6 +665,65 @@ export interface IntegrationVerification {
   lastEventAt: string | null;
 }
 
+/** A slot configuration an evaluation replays (RC-87): what a slot holds apart from its name. */
+export interface SlotConfig {
+  catalog: string;
+  strategy: string;
+  filters: Record<string, unknown>;
+  rules: Record<string, unknown>;
+  limit: number;
+}
+/** The body of POST /recommend/evaluations: a stored slot, a configuration, or both. */
+export interface EvaluationRequest {
+  /** A stored slot: the candidate, or the base `config` is laid over. */
+  slot?: string;
+  /** Fields that replace the slot's; without a slot, `catalog` is required. */
+  config?: Partial<SlotConfig>;
+  /** What to compare with; default the stored slot (when `config` is given), else popular. */
+  baseline?: Partial<SlotConfig>;
+  /** 7 to 90, default 90. */
+  days?: number;
+  /** 1 to 100, default 10. */
+  k?: number;
+}
+/** One side of an evaluation: the offline metrics of the model cards. */
+export interface EvaluationMetrics {
+  strategy: string;
+  k: number;
+  users: number;
+  hits: number;
+  hitRate: number | null;
+  mrr: number | null;
+  /** brand, category, size, priceBand, owner, productKey: null when no held-out item has it. */
+  attributeHitRate: Record<string, number | null>;
+  attributeUsers: Record<string, number>;
+  coverage: number | null;
+  ownerTop10Share: number | null;
+  ownerGini: number | null;
+  novelty: number | null;
+}
+export type EvaluationStatus = "queued" | "running" | "done" | "failed";
+/** An offline evaluation: GET /recommend/evaluations/{id}. */
+export interface Evaluation {
+  id: string;
+  status: EvaluationStatus;
+  params: Record<string, unknown>;
+  result: {
+    candidate: EvaluationMetrics;
+    baseline: EvaluationMetrics;
+    /** candidate minus baseline; null where either side has no number. */
+    delta: Record<string, unknown>;
+    users: number;
+    interactions: number;
+    computedAt: string;
+  } | null;
+  /** Why it failed; `timed_out` = over 30 minutes. */
+  error: string | null;
+  createdAt: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
 type Query = Record<string, string | number | undefined>;
 type RequestOptions = { query?: Query; body?: unknown; headers?: Record<string, string> };
 type Json = Record<string, unknown>;
@@ -1232,6 +1291,46 @@ export class Admin {
       });
       if (!res.ok) throw new BivrothaError(res.status, `account export: HTTP ${res.status}`);
       return res;
+    },
+  };
+
+  /** Recommendations: model cards and offline evaluation of a slot configuration (RC-86, RC-87). */
+  readonly recommend = {
+    /** Model cards; `catalog` picks the catalog of the offline numbers (default the org's only one). */
+    strategies: (q: { catalog?: string } = {}) =>
+      this.request<Json[]>("GET", "/recommend/strategies", { query: q }),
+    /**
+     * Queues an offline evaluation of a configuration against the current one (the stored slot,
+     * else `popular`). 409 `evaluation_running` while the org has one queued or running. Read it
+     * with `evaluation` or wait for it with `waitEvaluation`.
+     */
+    evaluate: (body: EvaluationRequest) =>
+      this.request<{ id: string; status: "queued" }>("POST", "/recommend/evaluations", { body }),
+    /** The latest 50 evaluations, newest first. */
+    evaluations: () => this.request<Evaluation[]>("GET", "/recommend/evaluations"),
+    evaluation: (id: string) =>
+      this.request<Evaluation>("GET", `/recommend/evaluations/${enc(id)}`),
+    /**
+     * Polls until the evaluation is done or failed and resolves it (check `status`). Rejects with
+     * code `evaluation_wait_timeout` after timeoutMs (default 30 minutes); it keeps running.
+     */
+    waitEvaluation: async (
+      id: string,
+      o: { timeoutMs?: number; intervalMs?: number } = {},
+    ): Promise<Evaluation> => {
+      const until = Date.now() + (o.timeoutMs ?? 1_800_000);
+      for (;;) {
+        const e = await this.recommend.evaluation(id);
+        if (e.status === "done" || e.status === "failed") return e;
+        const left = until - Date.now();
+        if (left <= 0)
+          throw new BivrothaError(
+            0,
+            `evaluation ${id} is still ${e.status}`,
+            "evaluation_wait_timeout",
+          );
+        await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 3000, left)));
+      }
     },
   };
 
