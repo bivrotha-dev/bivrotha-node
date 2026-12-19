@@ -267,3 +267,46 @@ describe("shared conformance suite: management", () => {
     });
   }
 });
+
+interface ConsentErrorCase {
+  name: string;
+  call: { op: "revoke"; subject: string; erase: boolean };
+  request: { method: string; path: string; body: unknown };
+  responses: { status: number; headers?: Record<string, string>; body: unknown }[];
+  requests: number;
+  error: { status: number; code: string; message?: string; retryAfter?: number };
+}
+
+describe("shared conformance suite: consent errors", () => {
+  for (const c of (whole as unknown as { consentErrors: { cases: ConsentErrorCase[] } })
+    .consentErrors.cases) {
+    it(c.name, async () => {
+      const seen: { method: string; path: string; body: unknown }[] = [];
+      const queue = [...c.responses];
+      const f: typeof fetch = async (u, init) => {
+        seen.push({
+          method: String(init?.method),
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body ?? "null")),
+        });
+        const r = queue.shift() ?? { status: 200, body: {} };
+        return new Response(JSON.stringify(r.body), { status: r.status, headers: r.headers ?? {} });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        fetch: f,
+        sleep: async () => {},
+        remoteConfig: false,
+      });
+      const e = await bv.consent.revoke(c.call.subject, undefined, { erase: c.call.erase }).then(
+        () => null,
+        (x: unknown) => x,
+      );
+      expect(e).toBeInstanceOf(BivrothaError);
+      expect(e).toMatchObject(c.error);
+      expect(seen).toHaveLength(c.requests);
+      expect(seen[0]).toEqual(c.request);
+    });
+  }
+});
