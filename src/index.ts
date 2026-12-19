@@ -904,8 +904,44 @@ export interface Profile {
   [k: string]: unknown;
 }
 
+/** Which case the ids of one person are in (EV-86). */
+export type ConsentCase =
+  | "none"
+  | "anonymous_only"
+  | "account_only"
+  | "both_agree"
+  | "both_disagree";
+
+/** The receipt (or revocation) whose answer decides when a person's ids disagree: the newest. */
+export interface GoverningReceipt {
+  /** null for a denial that is not a revocation. */
+  id: string | null;
+  /** The id the receipt was recorded on. */
+  subject: string;
+  createdAt: string | null;
+  revoked: boolean;
+  changeId: string;
+  source: string;
+}
+
+/** Consent across linked ids explained: one rule, per purpose the newest answer wins (EV-86, EV-Q10). */
+export interface EffectiveConsent {
+  case: ConsentCase;
+  purposes: PurposeName[];
+  denied: PurposeName[];
+  governingReceipt: GoverningReceipt | null;
+  governedBy: { receiptId: string | null; subject: string } | null;
+  answers: {
+    scope: string;
+    value: "granted" | "denied";
+    governedBy: { receiptId: string | null; subject: string; changeId: string };
+  }[];
+}
+
 export interface ConsentState {
   subject: string;
+  /** The person-level consent and the receipt each answer rests on (EV-86). */
+  effective?: EffectiveConsent;
   /** The subject and every id linked to it: consent is read for the person. */
   ids: string[];
   found: boolean;
@@ -952,6 +988,8 @@ export interface AliasResult {
   merged: boolean;
   accountWasKnown: boolean;
   eventsMoved: number;
+  /** consent_conflict: the two ids had answered differently; the newest answer decides per purpose. */
+  warnings?: { code: string; governingReceipt?: GoverningReceipt | null }[];
 }
 
 /** One event's fate, as GET /v1/events/{id}, GET /v1/events and POST /v1/events/fates return it. */
@@ -1102,6 +1140,17 @@ export interface Receipt {
   engine?: DryRunEngine;
   /** Dry run: what the consent step would decide (EV-24). */
   engineConsent?: DryRunConsent;
+  /**
+   * How the consent step judged the event; on a dry run it also carries the person-level case, the
+   * receipt that governs (server keys only) and the purposes the ledger allows (EV-86).
+   */
+  consent?: {
+    basis?: string;
+    case?: ConsentCase;
+    governingReceipt?: GoverningReceipt | null;
+    purposesAllowed?: PurposeName[];
+    [k: string]: unknown;
+  };
   /** Dry run with a server key: what identity would do (EV-24). Never sent to a public key. */
   identity?: DryRunIdentity;
   [k: string]: unknown;
