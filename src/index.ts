@@ -724,6 +724,7 @@ class Core {
     idempotencyKey?: string,
     signal?: AbortSignal,
     stream = false,
+    extraHeaders?: Record<string, string>,
   ): Promise<Response> {
     const o = this.o;
     const f = o.fetch ?? fetch;
@@ -743,6 +744,7 @@ class Core {
         // edge calls only: an absolute URL is the management API
         if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
         if (stream) headers.accept = "text/event-stream";
+        if (extraHeaders) Object.assign(headers, extraHeaders);
         const timeout = stream ? undefined : AbortSignal.timeout(o.timeoutMs ?? 10_000);
         const sig = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
         const init: RequestInit & { dispatcher?: unknown } = {
@@ -755,7 +757,8 @@ class Core {
         const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
         const res = await f(url, init);
         this.lastRateLimit = parseRateLimit(res.headers) ?? this.lastRateLimit;
-        if (res.ok) return res;
+        // 304 is an answer only to a conditional read (If-None-Match, PF-9)
+        if (res.ok || (res.status === 304 && extraHeaders?.["if-none-match"])) return res;
         err = await BivrothaError.from(res);
       } catch (e) {
         if (e instanceof BivrothaError) err = e;
@@ -1536,7 +1539,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     );
   }
 
-  /** The profile document (PRO-1). An unknown subject is `{known:false}`, not an error. */
+  /** The last documents read, by request, with their etag: a repeat read is conditional and a 304 costs no lookup (PF-9). */
+  readonly #docs = new Map<string, { etag: string; doc: Profile }>();
+
+  /**
+   * The profile document (PRO-1). An unknown subject is `{known:false}`, not an error. A repeat read of
+   * the same request sends `If-None-Match` and returns the stored document on a 304 (the last 50 are kept;
+   * `fresh: true` skips this). `afterEvent` (an event id) makes the read wait up to `waitMs` (default 500,
+   * at most 2000) until that event is processed: read your own write (PF-7).
+   */
   async profile(
     subject: string,
     opts: {
@@ -1544,6 +1555,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       include?: string[];
       keys?: string[];
       explain?: boolean;
+      afterEvent?: string;
+      waitMs?: number;
+      fresh?: boolean;
     } & SectionOptions = {},
   ): Promise<Profile> {
     if (this.#c.o.disabled) return { known: false };
@@ -1554,11 +1568,34 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (sel.keys) q.set("keys", sel.keys);
     if (opts.explain) q.set("explain", "1");
     for (const [k, v] of sectionOptionParams(opts)) q.set(k, v);
+    const path = ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`;
+    // a wait for an event is never conditional: the point is to see what changed
+    const key = opts.fresh || opts.afterEvent ? undefined : path;
+    const kept = key ? this.#docs.get(key) : undefined;
+    if (opts.afterEvent) q.set("afterEvent", opts.afterEvent);
+    if (opts.afterEvent && opts.waitMs !== undefined) q.set("waitMs", String(opts.waitMs));
+    const url = opts.afterEvent
+      ? `${ROUTES.profile.replace("{subject}", encodeURIComponent(subject))}?${q}`
+      : path;
     try {
-      return await this.#c.send(
+      const res = await this.#c.raw(
         "GET",
-        ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
+        url,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        kept ? { "if-none-match": kept.etag } : undefined,
       );
+      if (res.status === 304 && kept) return kept.doc;
+      const doc = (await res.json()) as Profile;
+      const etag = res.headers.get("etag") ?? (doc as { etag?: string }).etag;
+      if (key && etag) {
+        this.#docs.delete(key);
+        this.#docs.set(key, { etag, doc });
+        if (this.#docs.size > 50) this.#docs.delete(this.#docs.keys().next().value as string);
+      }
+      return doc;
     } catch (e) {
       if (e instanceof BivrothaError && e.status === 404) return { known: false };
       throw e;
@@ -1701,13 +1738,26 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           ),
   };
 
-  /** Up to 100 subjects in one call; a failing subject carries its own `error`. */
+  /**
+   * Any number of subjects, sent in batches of 1,000 when `include` names only segments, predictions,
+   * computed, preferences and consent and `explain` is off, otherwise 100 (25 with `explain`, PF-113).
+   * A failing subject carries its own `error`; the answer keeps the order of `subjects`.
+   */
+  async profiles(subjects: string[], opts: ProfileOptions = {}): Promise<LookupResult["profiles"]> {
+    const narrow =
+      !opts.explain && !!opts.include?.length && opts.include.every((n) => NARROW_SECTIONS.has(n));
+    const size = opts.explain ? 25 : narrow ? 1000 : 100;
+    const out: LookupResult["profiles"] = [];
+    for (let i = 0; i < subjects.length; i += size)
+      out.push(...(await this.lookup(subjects.slice(i, i + size), opts)).profiles);
+    return out;
+  }
+
+  /** Up to 100 subjects in one call (1,000 for the cheap sections, see `profiles`); a failing subject carries its own `error`. */
   lookup(
     subjects: string[],
     opts: ProfileOptions = {},
-  ): Promise<{
-    profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
-  }> {
+  ): Promise<LookupResult> {
     const { include, keys, ...rest } = opts;
     sectionOptionParams(opts); // the same range checks, before the call
     return this.#c.send("POST", ROUTES.profileLookup, {
@@ -2337,6 +2387,26 @@ export interface FlagOpts {
   firstSeenId?: string;
 }
 
+export interface LookupResult {
+  profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
+  consistent?: boolean;
+  consistency?: { afterEvent: string; status: string; waitedMs: number };
+}
+
+/** The sections a batch of 1,000 may select (data/profile-batch.json narrowSections, with the singular spellings). */
+const NARROW_SECTIONS = new Set([
+  "segments",
+  "segment",
+  "audiences",
+  "audience",
+  "predictions",
+  "prediction",
+  "computed",
+  "preferences",
+  "preference",
+  "consent",
+]);
+
 export interface ProfileOptions extends SectionOptions {
   /** `personalization` (default), `analytics`, ... or the `PURPOSE_*` form. */
   purpose?: Purpose;
@@ -2346,6 +2416,10 @@ export interface ProfileOptions extends SectionOptions {
   keys?: string[];
   /** Attach the events behind each interest and the definition behind each segment. */
   explain?: boolean;
+  /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
+  afterEvent?: string;
+  /** With `afterEvent`: the longest wait in ms (default 500, at most 2000). */
+  waitMs?: number;
 }
 
 export interface Preference {
@@ -2436,6 +2510,11 @@ export interface ProfileDocument {
   purpose: string;
   access: { allowed: boolean; reason: string; network: boolean };
   asOf: string;
+  /** Validator of the document (also the ETag header); the same while nothing about the subject changed (PF-9). */
+  etag?: string;
+  /** With `afterEvent`: true when that event was processed before the document was built (PF-7). */
+  consistent?: boolean;
+  consistency?: { afterEvent: string; status: string; waitedMs: number };
   traits?: Record<string, { value: unknown; source: "first_party"; observedAt: string | null }>;
   preferences?: Record<string, Preference>;
   interests?: {
@@ -2465,6 +2544,8 @@ export function profileQuery(o: ProfileOptions): URLSearchParams {
   if (o.include?.length) q.set("include", o.include.join(","));
   if (o.keys?.length) q.set("keys", o.keys.join(","));
   if (o.explain) q.set("explain", "1");
+  if (o.afterEvent) q.set("afterEvent", o.afterEvent);
+  if (o.afterEvent && o.waitMs !== undefined) q.set("waitMs", String(o.waitMs));
   for (const [k, v] of sectionOptionParams(o)) q.set(k, v);
   return q;
 }
