@@ -317,7 +317,14 @@ export interface Context {
   os?: { name?: string; version?: string };
   device?: { model?: string; type?: DeviceType };
   screen?: { name?: string };
-  campaign?: { source?: string; medium?: string; name?: string; term?: string; content?: string };
+  campaign?: {
+    source?: string;
+    medium?: string;
+    name?: string;
+    term?: string;
+    content?: string;
+    community?: string;
+  };
   network?: { type?: NetworkType };
 }
 

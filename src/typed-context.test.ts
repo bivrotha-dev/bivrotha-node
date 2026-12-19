@@ -18,7 +18,7 @@ describe("typed context and session id (EV-21, EV-22)", () => {
       os: { name: "iOS", version: "19.1" },
       device: { model: "iPhone17,2", type: "mobile" as const },
       screen: { name: "Checkout" },
-      campaign: { source: "newsletter" },
+      campaign: { source: "newsletter", community: "discord:5550001" },
       network: { type: "wifi" as const },
     };
     await c.track("purchase", { order_id: "o1" }, { accountId: "u1" }, { context });
