@@ -2557,8 +2557,12 @@ export function lookalikeBody(fields: Record<string, unknown>): Record<string, u
 export interface RecommendRequest {
   /** The id you send as the event subject; omit for anonymous (non-personal) recommendations. */
   subject?: string;
-  /** Where the person is, for the region's consent default (CS-3): country "US", subdivision "QC". */
-  context?: { country?: string; subdivision?: string };
+  /**
+   * Where the person is, for the region's consent default (CS-3): country "US", subdivision "QC".
+   * `device` names the device class the answer log keeps (RC-84), for example "desktop", "mobile",
+   * "tablet" or "tv"; a server key that sends none is logged as "server".
+   */
+  context?: { country?: string; subdivision?: string; device?: string };
   /** A slot defined in config: supplies catalog, strategy, filters, rules and an experiment. */
   slot?: string;
   catalog?: string;
