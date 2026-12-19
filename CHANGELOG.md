@@ -4,6 +4,7 @@
 
 ### Added
 
+- Flag usage (AJ-75): the client counts the variants it serves (`flag`, `flagSync`, `flags`) and sends the counts, with no subject and no attribute, to `POST /v1/flags/usage` at most once a minute and on `shutdown()`; `flags: { usage: false }` turns it off (`LocalFlags`: `usage: false`). Exports `FlagUsage`, `FLAGS_USAGE_FLUSH_MS`, `FLAGS_USAGE_MAX_ROWS`. `createTestClient` leaves it off unless `flags: { usage: true }`.
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
   events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.

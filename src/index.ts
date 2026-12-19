@@ -41,6 +41,7 @@ import {
   type Flag,
   type FlagsDocument,
   FlagStore,
+  FlagUsage,
   SSEParser,
 } from "./flags.js";
 import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
@@ -679,7 +680,13 @@ export interface ClientOptions extends InstrumentOptions {
   /** Read the property's remote config (sampling, deny lists, kill switch). Default true. */
   remoteConfig?: boolean | { refreshMs?: number };
   /** Local flag evaluation: stream (SSE) updates, else poll every pollMs. */
-  flags?: { stream?: boolean; pollMs?: number; bootstrap?: Flag[] };
+  flags?: {
+    stream?: boolean;
+    pollMs?: number;
+    bootstrap?: Flag[];
+    /** Report how often each variant was served (default true): counts only, sent at most once a minute (AJ-75). */
+    usage?: boolean;
+  };
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -736,6 +743,9 @@ export function checkEvent(plan: TrackingPlan, event: string, props: Props): str
   return out;
 }
 
+/** Marks a flag read that must not count as an evaluation (`flagExposed` re-reads what was counted). */
+const UNCOUNTED = Symbol("uncounted");
+
 /** Shared by a client and every withConsent/forRequest child: one queue, one token, one cache. */
 class Core {
   #base: string;
@@ -743,6 +753,8 @@ class Core {
   readonly flushAt: number;
   readonly validate: "throw" | "warn" | false;
   readonly flags: FlagStore;
+  /** Counts of served variants, reported to the edge; undefined when `flags.usage` is false. */
+  readonly usage: FlagUsage | undefined;
   #queue: Envelope[] = [];
   #inflight = new Set<Promise<void>>();
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -784,6 +796,13 @@ class Core {
       ...(o.flags?.pollMs !== undefined ? { pollMs: o.flags.pollMs } : {}),
       onError: (e) => this.report(e, { op: "flags" }),
     });
+    this.usage =
+      o.flags?.usage === false || o.disabled
+        ? undefined
+        : new FlagUsage(
+            (counts) => this.send("POST", ROUTES.flagsUsage, { counts }),
+            (e) => this.report(e, { op: "flags_usage" }),
+          );
     if (o.flags?.bootstrap) this.flags.set(o.flags.bootstrap);
   }
 
@@ -1047,6 +1066,7 @@ class Core {
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
     this.flags.close();
+    this.usage?.close();
     this.report(err, { op: "wrong_region", events: dropped });
   }
 
@@ -1182,6 +1202,7 @@ class Core {
     this.#closed = true;
     this.flags.close();
     await this.flush();
+    await this.usage?.flush();
   }
 }
 
@@ -3395,6 +3416,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       now: Date.now(),
     });
     const d: Decision = { ...out, key, reason: out.exposure ? "evaluated" : "default" };
+    if (!(opts as { [UNCOUNTED]?: boolean })[UNCOUNTED]) this.#c.usage?.count(key, out.variant);
     if (opts.exposure !== false) this.#sendExposure(f, d, who, opts);
     return d;
   }
@@ -3411,7 +3433,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     subject: string | undefined,
     opts: FlagOpts = {},
   ): Promise<boolean> {
-    const d = await this.flagDecision(key, subject, { ...opts, exposure: false });
+    // the decision was counted when the variant was read: showing it is not a second evaluation
+    const d = await this.flagDecision(key, subject, {
+      ...opts,
+      exposure: false,
+      [UNCOUNTED]: true,
+    } as FlagOpts);
     let f: Flag | undefined;
     try {
       f = (await this.#c.flags.get())[key];

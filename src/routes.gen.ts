@@ -28,6 +28,7 @@ export const ROUTES = {
   bulkImport: "/v1/import",
   segmentMembership: "/v1/segments/{segment}/membership/{subject}",
   consent: "/v1/consent/{subject}",
+  flagsUsage: "/v1/flags/usage",
   visitorTokensRevoke: "/v1/visitor-tokens/revoke",
   status: "/v1/status",
   eventFates: "/v1/events/fates",

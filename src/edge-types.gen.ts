@@ -202,6 +202,8 @@ export type Profile = {
     }[];
     /** network: a dotted node of the network taxonomy. private: private/<kind>/<value>, built from this org's events (item brand, category, size; a category path yields one node per prefix). */
     nodeKind?: "network" | "private";
+    /** The properties whose own events fed this interest, sorted. Absent for a network interest and for signals stored before property scope. */
+    properties?: string[];
     [key: string]: unknown;
   })[];
   /** key -> the preference in force. */
@@ -269,6 +271,16 @@ export type Profile = {
   identities?: Record<string, unknown>[];
   computed?: Record<string, unknown>;
   computedExplain?: Record<string, unknown>;
+  /** How much first-party evidence is behind the document. Always present, in every view. A denied purpose returns {level: cold, events: 0, days: 0, basis: []}. */
+  maturity?: {
+    level: "cold" | "warming" | "established";
+    /** This tenant's own events for the person in the last 366 days; other sites' events never count. */
+    events: number;
+    /** Distinct UTC days with at least one of those events. */
+    days: number;
+    /** first_party: own events, an own interest signal, a stated preference or a non-intrinsic trait. context: only intrinsic traits (country, region, device_class, browser_family, os_family). network: a returned interest comes from the network. */
+    basis: ("network" | "context" | "first_party")[];
+  };
   /** Section `groups` (server credentials only, at most 100): the groups the person belongs to under any of its ids. */
   groups?: ({
     groupId: string;
@@ -288,5 +300,29 @@ export type Profile = {
     /** Groups are capped at 100. */
     groups?: number;
   };
+  /** Which view this document is: merged, or the credential's property only (scope=property). */
+  scope?: "merged" | "property";
+  /** With scope=property, the property the document is cut to. */
+  property?: string;
+  behavior?: ProfileBehavior;
+  /** Present only when the read has something to say. `property_not_given`: include=flags was asked for without a property, and flags are always empty without one (a call on the edge always has one: the credential's). */
+  warnings?: {
+    code: "property_not_given";
+    message: string;
+  }[];
   [key: string]: unknown;
+};
+
+/** Section `behavior` (ask for it with include=behavior): the stage of the person's intent and lifecycle, for the whole profile or, with scope=property, for the credential's property, and for each property. */
+export type ProfileBehavior = {
+  intent?: "browse" | "research" | "compare" | "purchase_ready";
+  lifecycle?: "new" | "returning" | "engaged" | "lapsing";
+  /** Each property that has contributed events, by property id (only the scoped property with scope=property). */
+  byProperty?: Record<string, {
+    intent?: "browse" | "research" | "compare" | "purchase_ready";
+    lifecycle?: "new" | "returning" | "engaged" | "lapsing";
+    sessions?: number;
+    events?: number;
+    lastSeen?: string | null;
+  }>;
 };
