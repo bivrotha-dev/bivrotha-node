@@ -1,0 +1,45 @@
+// PF-17: the profile scope (sdk/conformance.d/f-p56.json).
+import { describe, expect, it } from "vitest";
+import whole from "../../conformance.json";
+import { Bivrotha, type Purpose } from "./index.js";
+
+interface Case {
+  name: string;
+  call: { subject: string; opts: Record<string, any> };
+  expect?: { method: string; path: string; query?: Record<string, string>; queryAbsent?: string[] };
+  error?: string;
+}
+
+describe("shared conformance suite: profile scope", () => {
+  for (const c of (whole as unknown as { profileScope: { cases: Case[] } }).profileScope.cases) {
+    it(c.name, async () => {
+      const seen: URL[] = [];
+      const methods: string[] = [];
+      const f: typeof fetch = async (u, init) => {
+        seen.push(new URL(String(u)));
+        methods.push(String(init?.method));
+        return new Response("{}", { status: 200 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        consent: ["personalization"] as Purpose[],
+        fetch: f,
+        sleep: async () => {},
+        remoteConfig: false,
+      });
+      if (c.error) {
+        await expect(bv.profile(c.call.subject, c.call.opts)).rejects.toThrow(c.error);
+        expect(seen).toHaveLength(0);
+        return;
+      }
+      await bv.profile(c.call.subject, c.call.opts);
+      expect(seen).toHaveLength(1);
+      const e = c.expect!;
+      expect(methods[0]).toBe(e.method);
+      expect(seen[0]!.pathname).toBe(e.path);
+      for (const [q, v] of Object.entries(e.query ?? {})) expect(seen[0]!.searchParams.get(q)).toBe(v);
+      for (const q of e.queryAbsent ?? []) expect(seen[0]!.searchParams.has(q)).toBe(false);
+    });
+  }
+});

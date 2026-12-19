@@ -4,7 +4,7 @@
 
 /** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
 export type ProfileSection =
-  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups";
+  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior";
 
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
@@ -18,6 +18,7 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "identities",
   "computed",
   "groups",
+  "behavior",
 ];
 
 /** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
@@ -51,6 +52,11 @@ export interface LastEventsOptions {
 
 /** The section options of a profile read. */
 export interface SectionOptions {
+  /**
+   * `"merged"` (default) reads the person as one profile; `"property"` reads only what the
+   * credential's own property's events built. Audiences, consent and flags do not change.
+   */
+  scope?: "merged" | "property";
   interests?: InterestOptions;
   lastEvents?: LastEventsOptions;
 }
@@ -95,6 +101,10 @@ function intIn(name: string, v: number, lo: number, hi: number): string {
 /** The section options as the `interests.limit`, `interests.minScore`, ... query parameters. */
 export function sectionOptionParams(o: SectionOptions = {}): [string, string][] {
   const out: [string, string][] = [];
+  if (o.scope !== undefined) {
+    if (o.scope !== "merged" && o.scope !== "property") fail('scope is "merged" or "property"');
+    out.push(["scope", o.scope]);
+  }
   const i = o.interests;
   if (i?.limit !== undefined) {
     const l = PROFILE_LIMITS.interestsLimit;
