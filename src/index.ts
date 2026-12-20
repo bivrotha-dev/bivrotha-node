@@ -7472,6 +7472,21 @@ export type PriceBand = { min: number; max: number; currency: string };
 /** A price range for one category (an entry of `price_bands`): a taxonomy node such as `fashion/watches`, or the site's own category label. */
 export type CategoryPriceBand = PriceBand & { category: string };
 
+/** One entry of the `sizes` preference (PF-72): a size in one garment domain. At most 100 entries, none twice. */
+export interface SizeEntry {
+  /** shoes (or footwear), tops, bottoms, dresses or outerwear. */
+  domain: "shoes" | "footwear" | "tops" | "bottoms" | "dresses" | "outerwear";
+  /** The size as written in its system: `10.5`, `44.5`, `M`. 1 to 32 characters. */
+  value: string;
+  /** us, uk, eu, fr, it, jp, au, intl, alpha, cm, in or mondopoint; without one the catalog's or org's system is assumed. */
+  system?: string;
+  /** Which table of the domain the value is read in; the men's table (dresses: the women's) when left out. */
+  scale?: "mens" | "womens" | "kids" | "unisex";
+  /** Kept with the entry, not compared. */
+  width?: string;
+  length?: string;
+}
+
 /** The intent of one conversation (MK-94), for one call: it overrides the stored preferences, applies without consent and is stored only when `persist` is true. */
 export interface RecommendSession {
   /** Replaces the stored brand preference for this call. At most 20. */
