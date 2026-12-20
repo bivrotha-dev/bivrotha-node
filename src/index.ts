@@ -5128,8 +5128,8 @@ export interface MembershipEvent {
   name: string;
   occurred_at: string;
   property_id: string | null;
-  /** The event's attributes; at most 8 KB, else `attributes_truncated` is true and they are cut. */
-  attributes: Record<string, unknown>;
+  /** The event's attributes. Left out when over 8 KB; `attributes_truncated` is then true. */
+  attributes?: Record<string, unknown>;
   attributes_truncated?: boolean;
 }
 
