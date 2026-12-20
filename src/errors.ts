@@ -123,10 +123,11 @@ export class BivrothaError extends Error {
    * server sent it, else (an older server, a proxy's page, a network error) true for 408, 429, 5xx
    * and status 0. `erase_rate_limited` is never retried by the SDK even on an older server: that
    * 429 is the key's hourly cap on erasures, its Retry-After can be most of an hour, so it is
-   * thrown at once with `retryAfter` set.
+   * thrown at once with `retryAfter` set. `quota_exceeded` is never retried either (OP-45): the
+   * quota is used up until `resetsAt`, however old the server that answers.
    */
   get retryable(): boolean {
-    if (this.code === "erase_rate_limited") return false;
+    if (this.code === "erase_rate_limited" || this.code === "quota_exceeded") return false;
     if (this.bodyRetryable !== undefined) return this.bodyRetryable;
     return this.status === 0 || this.status === 408 || this.status === 429 || this.status >= 500;
   }
@@ -158,6 +159,8 @@ export class BivrothaError extends Error {
       edgeRegion?: unknown;
       endpoint?: unknown;
       routes?: unknown;
+      meter?: unknown;
+      resetsAt?: unknown;
     } = {};
     try {
       const parsed: unknown = JSON.parse(text);
@@ -220,6 +223,19 @@ export class BivrothaError extends Error {
           burst: n(j.burst),
           retryAfterMs: n(j.retryAfterMs),
           rateLimit: parseRateLimit(res.headers),
+        }),
+      );
+    }
+    if (res.status === 429 && code === "quota_exceeded") {
+      const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+      return withFix(
+        new QuotaExceededError(...args, {
+          meter: str(j.meter),
+          scope: str(j.scope),
+          limit: n(j.limit),
+          used: n(j.used),
+          resetsAt: str(j.resetsAt),
+          upgradeUrl: str(j.upgradeUrl),
         }),
       );
     }
@@ -327,6 +343,48 @@ export class RateLimitError extends BivrothaError {
     if (detail.burst !== undefined) this.burst = detail.burst;
     if (detail.retryAfterMs !== undefined) this.retryAfterMs = detail.retryAfterMs;
     if (detail.rateLimit !== undefined) this.rateLimit = detail.rateLimit;
+  }
+}
+
+/**
+ * 429 quota_exceeded (OP-45): the plan's monthly quota on `meter` is used up. `scope` is `plan` or
+ * `dev_allowance`, `limit` the quota, `used` what was used, `resetsAt` when the meter starts again (the
+ * first instant of the next UTC month) and `upgradeUrl` the billing page. Never retried (`retryable` is
+ * false): `retryAfter` is the seconds until `resetsAt`, for the caller to decide, not for a retry loop.
+ */
+export class QuotaExceededError extends BivrothaError {
+  override readonly name: string = "QuotaExceededError";
+  readonly meter?: string;
+  readonly scope?: string;
+  readonly limit?: number;
+  readonly used?: number;
+  readonly resetsAt?: string;
+  readonly upgradeUrl?: string;
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    retryable: boolean | undefined,
+    detail: {
+      meter?: string | undefined;
+      scope?: string | undefined;
+      limit?: number | undefined;
+      used?: number | undefined;
+      resetsAt?: string | undefined;
+      upgradeUrl?: string | undefined;
+    } = {},
+  ) {
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable);
+    if (detail.meter !== undefined) this.meter = detail.meter;
+    if (detail.scope !== undefined) this.scope = detail.scope;
+    if (detail.limit !== undefined) this.limit = detail.limit;
+    if (detail.used !== undefined) this.used = detail.used;
+    if (detail.resetsAt !== undefined) this.resetsAt = detail.resetsAt;
+    if (detail.upgradeUrl !== undefined) this.upgradeUrl = detail.upgradeUrl;
   }
 }
 
