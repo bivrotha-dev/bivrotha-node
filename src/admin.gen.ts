@@ -8447,7 +8447,7 @@ export type PutSchemasSettingsRequest = {
   };
   /** Register for this property only. Absent or null = org-wide, the schema every property without its own of that name uses. */
   propertyId?: string;
-  /** Natural-key dedupe (EV-18): the top-level attributes whose values make one fact, for example ["order_id"]. The edge joins their values into a dedupe key for every event of this name that carries none, and a second event with the same key is a duplicate of the first (reason dedupe_key). Each name must be a required scalar field of the event's schema (the registered one, else the standard vocabulary's), else 422 with fields[].path uniqueBy[i]. Omitted keeps the saved list; [] clears it. Applied by the edge within about 30 seconds. */
+  /** Natural-key dedupe: the top-level attributes whose values make one fact, for example ["order_id"]. The edge joins their values into a dedupe key for every event of this name that carries none, and a second event with the same key is a duplicate of the first (reason dedupe_key). Each name must be a required scalar field of the event's schema (the registered one, else the standard vocabulary's), else 422 with fields[].path uniqueBy[i]. Omitted keeps the saved list; [] clears it. Applied by the edge within about 30 seconds. */
   uniqueBy?: Array<string>;
   /** How much events of this name build interest in the profile. `none`: the event is kept, counted and delivered, and builds no interest, session or action (a listing created by a seller, a crosspost sent). `weak` is a quarter of the weight, `strong` double. */
   interestSignal?: "none" | "weak" | "normal" | "strong";
@@ -13525,7 +13525,7 @@ export type GetSourcesByIdStatsResponse = {
     errorRate: number;
     /** Events the edge had already stored under that id. */
     duplicate?: number;
-    /** Of duplicate: repeats of an event id whose body differed from the first one (EV-17). */
+    /** Of duplicate: repeats of an event id whose body differed from the first one. */
     duplicateMismatch?: number;
     /** Events the consent lane counted without storing them (the subject has not consented); `consentDropped.byReason` says why. */
     anonymous?: number;
@@ -13548,7 +13548,7 @@ export type GetSourcesByIdStatsResponse = {
     rejected: number;
     /** Events the edge had already stored under that id. */
     duplicate?: number;
-    /** Of duplicate: repeats of an event id whose body differed from the first one (EV-17). */
+    /** Of duplicate: repeats of an event id whose body differed from the first one. */
     duplicateMismatch?: number;
     /** Events the consent lane counted without storing them (the subject has not consented); `consentDropped.byReason` says why. */
     anonymous?: number;
@@ -13576,7 +13576,7 @@ export type GetSourcesByIdStatsResponse = {
     rejected?: number;
     /** Events the edge had already stored under that id. */
     duplicate?: number;
-    /** Of duplicate: repeats of an event id whose body differed from the first one (EV-17). */
+    /** Of duplicate: repeats of an event id whose body differed from the first one. */
     duplicateMismatch?: number;
     /** Events the consent lane counted without storing them (the subject has not consented); `consentDropped.byReason` says why. */
     anonymous?: number;
@@ -13615,7 +13615,7 @@ export type GetSourcesByIdStatsResponse = {
     rejected?: number;
     /** Events the edge had already stored under that id. */
     duplicate?: number;
-    /** Of duplicate: repeats of an event id whose body differed from the first one (EV-17). */
+    /** Of duplicate: repeats of an event id whose body differed from the first one. */
     duplicateMismatch?: number;
     /** Events the consent lane counted without storing them (the subject has not consented); `consentDropped.byReason` says why. */
     anonymous?: number;
@@ -19172,9 +19172,9 @@ export type GetLimitsResponse = {
   };
   /** How long the debugger's trace rows are kept. */
   traceRetentionSeconds?: number;
-  /** How long an event id is remembered by the edge (EV-16). The full block, with the scope and the lanes, is `dedupe` in the edge's GET /v1/limits. */
+  /** How long an event id is remembered by the edge. The full block, with the scope and the lanes, is `dedupe` in the edge's GET /v1/limits. */
   dedupe?: {
-    /** A live or imported event id stays a duplicate for this long after its first accepted send: 395 days unless the operator set BV_DEDUPE_DAYS. */
+    /** A live or imported event id stays a duplicate for this long after its first accepted send: 395 days unless the operator set another value. */
     windowSeconds?: number;
   };
   /** What each environment counts toward. `prod` and `staging` are metered alike; `dev` differs only in lookups; `test` is traffic marked as test (a test key, a test-mode property, the `sandbox.` host, `?test=1`). */
