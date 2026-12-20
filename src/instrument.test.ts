@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { Admin } from "./admin.js";
 import { adminOpOf } from "./admin.gen.js";
+import { Admin } from "./admin.js";
 import { Bivrotha } from "./index.js";
 import {
   type CallInfo,

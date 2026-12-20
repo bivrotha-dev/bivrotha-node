@@ -7,15 +7,7 @@ import {
   sdkVersionNotice,
 } from "./config.js";
 import { type ConsentSigner, signConsent } from "./consent-sign.js";
-import type {
-  LookalikeResponse,
-  LookalikeScoreOk,
-  LookalikeScoreResponse,
-  Preferences,
-  PreferencesCleared,
-  Profile as EdgeProfile,
-} from "./edge-types.gen.js";
-import { warnDeprecated } from "./deprecation.js";
+import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
 import {
   ABORT_MARGIN_MS,
   checkTimeoutMs,
@@ -24,6 +16,15 @@ import {
   withReadMeta,
   withTimeoutMs,
 } from "./deadline.js";
+import { warnDeprecated } from "./deprecation.js";
+import type {
+  Profile as EdgeProfile,
+  LookalikeResponse,
+  LookalikeScoreOk,
+  LookalikeScoreResponse,
+  Preferences,
+  PreferencesCleared,
+} from "./edge-types.gen.js";
 import { envDefault, envTest } from "./env.js";
 import {
   AliasConflictError,
@@ -47,20 +48,19 @@ import {
   type Decision,
   evaluateWith,
   type Flag,
-  type FlagsDocument,
   FlagStore,
+  type FlagsDocument,
   SSEParser,
 } from "./flags.js";
-import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
+import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import {
   type GroupListFilter,
   groupListQuery,
-  type SectionOptions,
   type ProfileFreshness,
+  type SectionOptions,
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
-import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { maxAgeOf, RecommendCache, recommendQuery } from "./recommend-get.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
@@ -155,9 +155,12 @@ export type PreferenceWarning = {
 };
 
 export type { RemoteConfig, SdkStatus } from "./config.js";
-export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
+export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
+export type { ReadMeta, ServerTiming } from "./deadline.js";
+export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
+export { eventIdFrom } from "./event-id.js";
 export {
   DSR_EVIDENCE_FORMAT,
   type DsrEvidence,
@@ -165,11 +168,8 @@ export {
   type EvidenceJwks,
   verifyDsrEvidence,
 } from "./evidence.js";
-export { eventIdFrom } from "./event-id.js";
-export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
-export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
 export {
   ambiguousPurpose,
   PURPOSES,
