@@ -294,10 +294,12 @@ describe("schemaVersion pinning (EV-56)", () => {
       apiKey: "bvk_k", propertyId: "p",
       consent: ["analytics"],
       remoteConfig: false,
+      flushAt: 1,
       fetch: f,
       ...opts,
     });
     await c.track("purchase", {}, { accountId: "u" }, send);
+    await c.flush();
     return body(f);
   };
   it("leaves the field off by default", async () => {

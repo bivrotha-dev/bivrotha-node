@@ -1273,10 +1273,10 @@ class Core {
       if (!willRetry) throw err;
       const backoff = Math.random() * Math.min(this.retry.maxMs, this.retry.baseMs * 2 ** attempt);
       // the edge names how long until one request passes: wait that, not a shorter guess
-      const waitMs =
-        err instanceof RateLimitError && err.retryAfterMs
-          ? err.retryAfterMs
-          : (err.retryAfter ?? 0) * 1000;
+      const waitMs = Math.max(
+        err instanceof RateLimitError ? (err.retryAfterMs ?? 0) : 0,
+        (err.retryAfter ?? 0) * 1000,
+      );
       await sleep(Math.max(backoff, waitMs));
     }
   }
@@ -1538,7 +1538,7 @@ class Core {
           await this.send("POST", ROUTES.batch, { events: part }, uuid());
       }
     } catch (e) {
-      this.report(e, { op: "flush", events: chunk.length });
+      if (e !== this.#halted) this.report(e, { op: "flush", events: chunk.length }); // halt() reported it
     }
   }
 

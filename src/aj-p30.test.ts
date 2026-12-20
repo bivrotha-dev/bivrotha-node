@@ -16,7 +16,8 @@ const v4 = (vectors as unknown as { v4: { flags: Flag[]; cases: Case[] } }).v4;
 describe("flags level 3 vectors (AJ-70, AJ-73)", () => {
   it.each(v4.cases)("$name", (c) => {
     const f = v4.flags.find((x) => x.key === c.flag) as Flag;
-    expect(evaluateWith(f, c.ctx)).toEqual(c.expect);
+    const { rule_id: _ruleId, ...got } = evaluateWith(f, c.ctx); // rule_id rides on the Decision (AJ-71); the vectors predate it
+    expect(got).toEqual(c.expect);
   });
 });
 
@@ -71,7 +72,7 @@ describe("bucket_by group (AJ-70)", () => {
     expect(a).toBe("b");
     expect(b).toBe("b");
     expect(exposure).toHaveBeenCalledTimes(1);
-    expect(exposure.mock.calls[0]?.[3]).toEqual({ group_kind: "store", group_id: "s_9" });
+    expect(exposure.mock.calls[0]?.[3]).toMatchObject({ group_kind: "store", group_id: "s_9" }); // plus rule_id (AJ-71)
   });
   it("serves the default and records nothing without a group of the kind", async () => {
     const { lf, exposure } = setup([inv]);

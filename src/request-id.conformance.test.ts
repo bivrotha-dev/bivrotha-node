@@ -56,7 +56,7 @@ for (const c of cases) {
     else expect(id).toBe(c.expect.sent);
     if (c.expect.error)
       expect((errors[0] as { requestId?: string }).requestId).toBe(c.expect.error.requestId);
-    else expect(errors).toHaveLength(0);
+    else if (c.answer.status < 400) expect(errors).toHaveLength(0); // a refused 4xx batch reaches onError (DX-81)
     if (c.expect.response) {
       expect(responses[0]).toMatchObject(c.expect.response);
       expect(responses[0]?.durationMs).toBeGreaterThanOrEqual(0);

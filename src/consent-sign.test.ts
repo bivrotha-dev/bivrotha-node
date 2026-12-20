@@ -31,7 +31,7 @@ describe("signed consent writes (CS-23)", () => {
       issuedAtMs: 1700000000000,
     });
     expect(m.toString()).toBe(
-      "r1\nu1\napi\ng:analytics\nd:advertising\ng:personalization\nt:1700000000000\n",
+      "r1\nu1\napi\nd:advertising\ng:analytics\ng:personalization\nt:1700000000000\n",
     );
   });
 

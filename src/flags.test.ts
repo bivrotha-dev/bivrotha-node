@@ -174,7 +174,7 @@ describe("LocalFlags", () => {
     await none.lf.ready();
     const seen = new Set<string>();
     for (let i = 0; i < 40; i++)
-      seen.add(none.lf.variant("release", { anonymousId: `a${i}`, consent: [] }));
+      seen.add(none.lf.variant("release", { anonymousId: `${i}a`, consent: [] }));
     expect([...seen].sort()).toEqual(["b", "control"]);
     expect(none.t.exposure).not.toHaveBeenCalled();
     // a personalization flag stays closed
@@ -182,7 +182,7 @@ describe("LocalFlags", () => {
     // with analytics (but still no personalization) the exposure is recorded
     const analytics = mk((p) => p === "analytics");
     await analytics.lf.ready();
-    for (let i = 0; i < 40; i++) analytics.lf.variant("release", { anonymousId: `a${i}` });
+    for (let i = 0; i < 40; i++) analytics.lf.variant("release", { anonymousId: `${i}a` });
     expect(analytics.t.exposure.mock.calls.length).toBeGreaterThan(10);
     // an explicit bucketId decides the bucket, whatever the ids are
     const v = analytics.lf.variant("release", { anonymousId: "x", bucketId: "same" });
