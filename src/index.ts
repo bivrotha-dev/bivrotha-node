@@ -4130,6 +4130,31 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
+   * Pages through one ranked list (RC-50): the first request goes out with `paging: true`, each
+   * following one with the previous answer's `nextCursor`, and every page is yielded until the last
+   * (which has no `nextCursor`). `limit` (1 to 100) is the page size, so a list reaches up to 1000
+   * items. A list that expired meanwhile (`410 cursor_expired`) throws; start again.
+   *
+   * ```ts
+   * for await (const page of bv.recommendPages({ slot: "grid", subject, limit: 24 })) render(page.items);
+   * ```
+   */
+  async *recommendPages(
+    req: Omit<RecommendRequest, "paging" | "cursor">,
+  ): AsyncGenerator<RecommendResponse, void, undefined> {
+    let page: RecommendResponse = await this.recommend({ ...req, paging: true });
+    yield page;
+    const next: Pick<RecommendRequest, "limit" | "fields" | "subject"> = {};
+    if (req.limit !== undefined) next.limit = req.limit;
+    if (req.fields !== undefined) next.fields = req.fields;
+    if (req.subject !== undefined) next.subject = req.subject;
+    while (page.nextCursor) {
+      page = await this.recommend({ ...next, cursor: page.nextCursor });
+      yield page;
+    }
+  }
+
+  /**
    * Several rails in one call (RC-48, POST /v1/recommend/batch): the person is stated once, each
    * of one to ten `requests` is a recommend body. `results` has one entry per rail, in order: the
    * rail's answer, or `{ error, message, fields }` when that rail alone was refused (an unknown
@@ -5491,6 +5516,26 @@ export interface RecommendRequest {
   minItems?: number;
   /** `true` fills a list shorter than `limit` from `fallbacks`; each added item has `fallback: true`. The answer's `toppedUp` counts them. */
   topUp?: boolean;
+  /**
+   * `true` stores the whole ranked list (up to 1000 items) under the answer's `recId` for 30 minutes
+   * after its last read (RC-50) and answers `nextCursor`; send it as `cursor` for the next page, or
+   * use `recommendPages`. Not with `candidateIds`, `candidates` or `query` (those page with `offset`).
+   * A slot can store a default.
+   */
+  paging?: boolean;
+  /**
+   * The `nextCursor` of an earlier paged answer: the next `limit` items of the same list, the same
+   * `recId`. Only `limit`, `fields` and `subject` may accompany it. An expired list answers
+   * `410 cursor_expired`: start again without a cursor.
+   */
+  cursor?: string;
+  /**
+   * Blend 2 to 5 strategies into one list (RC-58): each is ranked on its own and the lists are
+   * interleaved by `share`, an item once. The answer's strategy is `mix`, `mix` says how many items
+   * each component served and each item names its `strategy`. Not with `strategy`, `candidateIds`,
+   * `candidates`, `query`, `offset` or `personalWeight`. A slot can store a default.
+   */
+  mix?: RecommendMixEntry[];
   purpose?: Purpose;
   /**
    * Catalog fields to return per item (at most 32; an unknown name answers 400 naming `fields[n]`).
@@ -5503,6 +5548,30 @@ export interface RecommendRequest {
    * with `fallback: "deadline"` and `personalized: false`. The client gives up 50 ms after it.
    */
   timeoutMs?: number;
+}
+
+/** One component of a `mix` (RC-58); the shares are relative and normalised to sum to 1. */
+export interface RecommendMixEntry {
+  strategy: RecommendStrategy;
+  /** Greater than 0. */
+  share: number;
+  /** Anchor item of this component alone (similar, bought_together, viewed_together). */
+  itemId?: string;
+  /** Anchor items of this component alone (at most 50). */
+  itemIds?: string[];
+  /** Segment of this component alone (popular_in_segment). */
+  segmentId?: string;
+}
+
+/** What one component of a blended answer served. */
+export interface RecommendMixServed {
+  strategy: RecommendStrategy;
+  /** The normalised share. */
+  share: number;
+  /** How many of the returned items this component supplied. */
+  served: number;
+  /** Why it supplied nothing: `no_subject`, `no_consent`, `cold_start`, `unknown_item` ... */
+  fallback?: string;
 }
 
 /** A strategy `fallbacks` may name: none reads the person's own data. */
@@ -5571,6 +5640,8 @@ export interface RecommendedItem {
   preferences?: string[];
   /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
   fallback?: boolean;
+  /** Blended answers: the component (strategy) that supplied this item. */
+  strategy?: RecommendStrategy;
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
   source?: "first_party" | "profile_interests" | "catalog";
   /** When the ranking was computed. */
@@ -5630,8 +5701,12 @@ export interface RecommendResponse {
   recId: string;
   slot?: string;
   catalog: string;
-  /** `keep_order`: a re-rank found no signal. `blend`: a re-rank with `personalWeight`. */
-  strategy: RecommendStrategy | "keep_order" | "blend";
+  /** `keep_order`: a re-rank found no signal. `blend`: a re-rank with `personalWeight`. `mix`: a blend of strategies. */
+  strategy: RecommendStrategy | "keep_order" | "blend" | "mix";
+  /** Paged answers: send it as `cursor` for the next items of the same list; absent on the last page. */
+  nextCursor?: string;
+  /** Blended answers: one entry per component, in request order. */
+  mix?: RecommendMixServed[];
   /** The request's `searchId`. */
   searchId?: string;
   /** Query and re-rank modes: candidates kept after the filters, before `offset` and `limit`. */
