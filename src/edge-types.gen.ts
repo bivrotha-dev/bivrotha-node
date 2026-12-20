@@ -17,6 +17,13 @@ export type ExplainEvent = {
   at: string;
 };
 
+/** `hidden_items` in a preferences read: the count only. Page the ids with GET /v1/profiles/{subject}/preferences/hidden-items. */
+export type HiddenItemsSummary = {
+  count: number;
+  updatedAt?: string;
+  source?: "stated";
+};
+
 /** status deadline: the call carried timeoutMs and the engine did not answer in time. No numbers; the header X-Bivrotha-Fallback says the same. */
 export type LookalikeDeadline = {
   status: "deadline";
@@ -140,6 +147,8 @@ export type Preference = {
   updatedAt: string;
   /** Server credentials only: who or what set it. */
   setBy?: string;
+  /** List preferences: value -> its detail. Expired entries are not shown. */
+  entries?: Record<string, PreferenceEntry>;
 };
 
 export type PreferenceDefinition = {
@@ -170,12 +179,22 @@ export type PreferenceDefinition = {
   standard: boolean;
 };
 
+/** The detail kept for one value of a list preference. */
+export type PreferenceEntry = {
+  /** How strongly the person holds it. A recommendation boost scales with it; a value without a weight counts as 1. */
+  weight?: number;
+  /** When the value leaves the list; null when it does not expire. */
+  expiresAt?: string | null;
+  addedAt?: string;
+  note?: string;
+};
+
 export type Preferences = {
   subject: string;
   /** PUT only: how many values changed. */
   changed?: number;
   /** key -> the value in force. */
-  preferences: Record<string, Preference>;
+  preferences: Record<string, Preference | HiddenItemsSummary>;
   /** Set when the call named ?group=<id>: the values are that group's, not the person's own. GET/PUT/DELETE /v1/profiles/{subject}/preferences take ?group=<id> (up to 256 characters) for a per-store or per-brand value; only channel_email, channel_sms, channel_push, channel_in_app and custom keys declared group_scoped are stored per group. */
   group?: string;
   /** GET ?group=*: group id -> key -> the value in force, 200 groups per page. */
@@ -192,7 +211,7 @@ export type Preferences = {
     name?: string;
   }>;
   /** Non-fatal: entries of not_interested or category that look like a node (contain / or .) but are neither a listed network node (GET /v1/network/taxonomy) nor private/<kind>/<value>. Item ids stay legal: nothing is rejected. Present on a write. */
-  warnings?: {
+  warnings?: ({
     code: "unknown_interest_node";
     /** not_interested or category. */
     key: string;
@@ -201,7 +220,7 @@ export type Preferences = {
     message?: string;
     /** The dotted form, when replacing / with . names a listed network node. */
     suggestion?: string;
-  }[];
+  } | TruncatedWarning)[];
   /** Only with `include=definitions`, and not with `group`: the org's preference vocabulary, sorted by key. */
   definitions?: PreferenceDefinition[];
   /** PUT only: keys left alone, with the reason. */
@@ -236,7 +255,20 @@ export type Profile = {
     network?: boolean;
   };
   asOf?: string;
-  traits?: Record<string, unknown>;
+  /** Every own attribute of the person by key: `{value, source: first_party, observedAt}`. A trait that is a standard aspect also carries `method` (declared, observed, inferred), `basis` (stated, observed, derived, implied; absent on a value written before the basis was kept) and `confidence` (0..1 now, after decay); with explain=1 it carries `explain`: a derived value lists its inputs, the rule and the factor 0.95, an implied one the value that implies it and the factor 0.8, a stated or observed one the event (not in the browser form), the time and the half-life. An observed value that has decayed under 0.05 is left out. */
+  traits?: {
+    /** Deprecated: the inferred affinity scores `{aspect key: score}`, labelled first_party. Read the `affinities` section instead (include=affinities): it carries, for each score, the aspects it comes from and the relation. Present in traits until the sunset date. With explain=1 its `explain` is one entry per aspect key: {score, cap: 1, paths: [{from, relation, weight, fromConfidence, contribution}]}; the contributions add up (capped at 1) to the score. */
+    aspect_affinities?: {
+      value?: Record<string, number>;
+      source?: "first_party";
+      observedAt?: string | null;
+      method?: "inferred";
+      basis?: "derived";
+      confidence?: number;
+      explain?: Record<string, unknown>;
+    };
+    [key: string]: unknown;
+  };
   interests?: ({
     node?: string;
     score?: number;
@@ -247,6 +279,8 @@ export type Profile = {
       at?: string;
       weight?: number;
       source?: string;
+      /** true when the signal came from an anonymous event of a device that carried more than one account; `weight` is then scaled by `sharedDeviceWeight`. */
+      sharedDevice?: boolean;
     }[];
     /** network: a dotted node of the network taxonomy. private: private/<kind>/<value>, built from this org's events (item brand, category, size; a category path yields one node per prefix). */
     nodeKind?: "network" | "private";
@@ -326,10 +360,25 @@ export type Profile = {
     automatedEvents?: number;
     /** The last event by an actor that is not a person. */
     lastAutomatedAt?: string | null;
+    /** true when an anonymous id of this person has stored events older than the moment the profile first saw it: an earlier guest profile expired, so interests, computed traits and scores started again. Raw events, stated preferences and consent were kept. */
+    guestExpiredBefore?: boolean;
     [key: string]: unknown;
   };
   /** Server credentials only. */
-  identities?: Record<string, unknown>[];
+  identities?: ({
+    /** anonymous_id, account_id, person_id (a `person:<id>` account), external_id (an id in another tool, see `namespace`), device_id (a `device` identifier a server sent), contact_token, network_id, or the name of an identifier kind the organization declared. An email or hashed_email shows as contact_token; the profile's own id is `profileId`. */
+    kind?: string;
+    id?: string;
+    /** The namespace of an external_id. */
+    namespace?: string;
+    /** When this id was first seen on the profile; null for an id stored before key times were kept. */
+    firstSeen?: string | null;
+    /** When this id was last seen on the profile. */
+    lastSeen?: string | null;
+    /** anonymous_id and device_id only: how many distinct accounts were seen on this device or anonymous id (0 or 1 = not shared). Anonymous events of a device with more than one count for less (identity rule `sharedDeviceWeight`). */
+    sharedWith?: number;
+    [key: string]: unknown;
+  })[];
   computed?: Record<string, unknown>;
   computedExplain?: Record<string, unknown>;
   /** explain=1, server credentials only. Per trait key: the value, who set it, and its history (the last 20 changes, newest first). */
@@ -401,6 +450,86 @@ export type Profile = {
     /** Groups are capped at 100. */
     groups?: number;
   };
+  /** Section `aspects` (only with include=aspects or keys=aspect.*; same purpose rule as traits, and a browser reads its own): the standard aspect values with how each is known. An observed value that has decayed under 0.05 is left out. */
+  aspects?: Record<string, {
+    value: unknown;
+    /** declared: the person said so; observed: seen in behaviour; derived: computed from other aspects (`from`); implied: followed from a true boolean; inferred: stored before the basis was kept; third_party: carried by an event from an upstream system; system: not a standard aspect. */
+    source: "declared" | "observed" | "derived" | "implied" | "inferred" | "third_party" | "system";
+    method: "declared" | "observed" | "inferred";
+    basis: "stated" | "observed" | "derived" | "implied" | null;
+    /** Now, after decay: an observed value halves every halfLifeDays, a stated value never decays. A derived value is 0.95 x its weakest input, an implied one 0.8 x the value that implies it. */
+    confidence: number;
+    observedAt: string | null;
+    /** The aspect's half-life (the org's when it set one); null = none. */
+    halfLifeDays: number | null;
+    /** When an observed value falls under 0.05 and is removed: observedAt + halfLifeDays x log2(0.9 / 0.05) days. null for stated, derived and implied values and for aspects without a half-life. */
+    expiresAt: string | null;
+    /** A derived or implied value: the aspect keys it was computed from. */
+    from?: string[];
+    /** explain=1: as on a trait. */
+    explain?: Record<string, unknown>;
+  }>;
+  /** Section `affinities` (only with include=affinities or keys=affinity.*): aspects the person probably has but has not said, strongest first, at most 50. Filled for the purposes personalization and recommendations; {} for any other. Recomputed on every event of the person for the org. */
+  affinities?: Record<string, {
+    /** For each held aspect with a relation to this one: relation weight x the held value's confidence (refines 0.8, influences and predicts 0.6, correlates_with 0.5, enriches 0.4), summed and capped at 1. */
+    score: number;
+    /** The aspects the person holds that lead to it (only those the purpose lets the reader see). */
+    via: string[];
+    /** The relation type that carries most of the score; null when via is empty. */
+    relation: string | null;
+  }>;
+  /** Section `state`: the org's own intent and lifecycle for the person, computed at read time from its rules over its own events (docs/concepts/profile-state.md). Empty when the purpose is not allowed and for an unknown subject. keys=state.intent selects one. */
+  state?: {
+    intent?: ProfileIntent;
+    lifecycle?: ProfileLifecycle;
+  };
+  /** Section `freshness` (only when `include` names it; server credentials only): when each part of the document was last computed and when the engine's periodic jobs run next. A time is null when it is not known: the subject has no stored state, no job has run yet, or the read is denied (the schedule is shown, nothing about the person). See https://bivrotha.com/docs/freshness. */
+  freshness?: {
+    /** The profile state's last write: the person's last processed event. */
+    traits?: string | null;
+    /** The same time. The scores in `interests` are decayed to the moment of the read (`interestsDecayedAt`), not to this time. */
+    interests?: string | null;
+    /** The same time: computed traits are calculated at read from counters stored up to it. */
+    computed?: string | null;
+    /** The moment of this read: interest scores and aspect confidence are decayed to it. */
+    interestsDecayedAt?: string;
+    /** The newest stated, inferred or network preference write. */
+    preferences?: string | null;
+    segments?: {
+      /** When the audience sweep last stamped the org's audiences. */
+      computedAt?: string | null;
+      /** When the next sweep of idle profiles is due. */
+      nextRunAt?: string | null;
+    };
+    predictions?: {
+      /** When the org's prediction pass last finished. */
+      scoredAt?: string | null;
+      /** When the next pass is due. */
+      nextRunAt?: string | null;
+      /** Every active model. `scoredAt` null means it has not scored yet; a model with a `scoredAt` and no entry in `predictions` scored this person and gave no score. */
+      models?: Record<string, {
+        scoredAt?: string | null;
+        trainedAt?: string | null;
+      }>;
+    };
+    lookalikes?: {
+      /** When the lookalike seed percentiles were last built. */
+      scoredAt?: string | null;
+      /** When the index is next due for a rebuild. */
+      nextRunAt?: string | null;
+    };
+  };
+  /** The validator of this document, also the `ETag` header: send it as `If-None-Match` and an unchanged document answers 304 with no body (never a lookup). It covers every selected section, the purpose and the view, and is the same for a subject with no writes. */
+  etag?: string;
+  /** Only with `afterEvent`: true when that event was processed before this document was built. */
+  consistent?: boolean;
+  /** Only with `afterEvent`: where the event stands. */
+  consistency?: {
+    afterEvent: string;
+    /** processed: the document includes the event. queued: not yet processed when the wait lapsed. quarantined, failed, dropped (no consent), test: the event will not reach the profile. unknown: no such event for this property. */
+    status: "processed" | "queued" | "quarantined" | "failed" | "dropped" | "test" | "unknown";
+    waitedMs: number;
+  };
   /** Which view this document is: merged, or the credential's property only (scope=property). */
   scope?: "merged" | "property";
   /** With scope=property, the property the document is cut to. */
@@ -426,6 +555,36 @@ export type ProfileBehavior = {
     events?: number;
     lastSeen?: string | null;
   }>;
+};
+
+export type ProfileIntent = {
+  value: "browse" | "research" | "compare" | "purchase_ready";
+  /** The value of the `intent` feature: 0 browse, 1 research, 2 compare, 3 purchase_ready. */
+  code: number;
+  /** When the person reached this value (the time of the event that moved it). Null when it is not known: the value was computed before the time was recorded, or it was reached by the window passing and the engine has not yet noticed. */
+  since: string | null;
+  explain?: ProfileStateExplain;
+};
+
+export type ProfileLifecycle = {
+  value: "new" | "returning" | "engaged" | "lapsing";
+  /** The value of the `lifecycle` feature: 0 new, 1 returning, 2 engaged, 3 lapsing. */
+  code: number;
+  /** When the person reached this value; for `lapsing` the moment idleness crossed the limit. Null when it is not known. */
+  since: string | null;
+  explain?: ProfileStateExplain;
+};
+
+/** explain=1: the rule that decided the value and the events it counted. */
+export type ProfileStateExplain = {
+  /** The field of the org's rules that decided it, e.g. purchase_ready_events or lapsing_after_days; `browse` and `returning` name the fall-through. */
+  rule?: string;
+  events?: ({
+    name?: string;
+    /** Events of this name inside the rule's window. */
+    count?: number;
+    last?: string | null;
+  })[];
 };
 
 /** The person's messaging state per channel. Messaging destinations skip an event, with reason `channel_unsubscribed` or `channel_bounced`, for a channel that is not `subscribed`. */
@@ -461,4 +620,14 @@ export type TraitExplain = {
     setBy?: string;
     at?: string;
   })[];
+};
+
+/** A list was longer than its cap and was cut. Nothing is rejected for length. */
+export type TruncatedWarning = {
+  code: "truncated";
+  key: string;
+  /** 100, or 10000 for hidden_items. */
+  cap: number;
+  /** Entries removed: the oldest by addedAt for a PATCH, the tail of the list for a PUT. */
+  dropped: number;
 };

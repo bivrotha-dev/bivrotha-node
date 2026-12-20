@@ -1798,7 +1798,13 @@ export interface HiddenItemsPage {
   nextCursor: string | null;
 }
 
-export interface Profile {
+/** The fields every document read carries, typed from the edge schema (PF-6, PF-7, PF-8, PF-11). */
+type DocumentMeta = Pick<
+  ProfileDocument,
+  "etag" | "consistent" | "consistency" | "scope" | "property" | "aspects" | "affinities" | "maturity"
+>;
+
+export interface Profile extends DocumentMeta {
   known?: boolean;
   asOf?: string;
   /** An aspect value also has `confidence` (after decay) and `method`; see the traits guide. */
