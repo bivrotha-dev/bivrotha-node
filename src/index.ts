@@ -57,6 +57,7 @@ import {
   type GroupListFilter,
   groupListQuery,
   type SectionOptions,
+  type ProfileFreshness,
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
@@ -113,6 +114,7 @@ export type {
   GroupListFilter,
   InterestOptions,
   LastEventsOptions,
+  ProfileFreshness,
   ProfileGroup,
   ProfileSection,
   ProfileTruncated,
@@ -332,7 +334,51 @@ export interface Context {
   screen?: { name?: string };
   campaign?: { source?: string; medium?: string; name?: string; term?: string; content?: string };
   network?: { type?: NetworkType };
+  /** The capacity the person acted in (PF-18): seller, buyer, staff. A lower-case slug, at most 32 characters. */
+  role?: string;
+  /**
+   * false: the event is about someone else (a gift, a child's shoes). It never writes the person's
+   * own size or body values and counts at half weight for taste (PF-19).
+   */
+  forSelf?: boolean;
+  /** Whom the event was for when not the person themselves (PF-19). */
+  recipient?: Recipient;
+  /** The id of one of the person's wearers (PF-20): the event builds that wearer's sizes. */
+  wearer?: string;
 }
+
+/** Whom an event was for (`context.recipient`). */
+export type Recipient =
+  | "partner"
+  | "children"
+  | "parents"
+  | "friends"
+  | "colleagues"
+  | "pets"
+  | "clients";
+
+/** How a wearer relates to the person; `self` is the person, every other value is someone else. */
+export type WearerRelation = "self" | "child" | "partner" | "parent" | "friend" | "pet" | "other";
+
+/** A named sub-profile of a person with its own sizes (PF-20). */
+export interface Wearer {
+  id: string;
+  label: string;
+  relation: WearerRelation;
+  /** Aspect key -> sizes, e.g. `{ "footwear.size_kids": ["3Y"] }`. */
+  sizes?: Record<string, string[]>;
+  /** 7 to 730; default 120 for a child, 365 otherwise. */
+  halfLifeDays?: number;
+  /** Set by the server when the sizes last changed. */
+  updatedAt?: string;
+  /** 0.5^(age/halfLifeDays) since `updatedAt`. */
+  confidence?: number;
+  /** True when `confidence` is below 0.25. */
+  stale?: boolean;
+}
+
+/** What `wearers.set` takes. */
+export type WearerInput = Pick<Wearer, "label" | "relation" | "sizes" | "halfLifeDays">;
 
 /** Where an event came from (context.surface). */
 export type Surface =
@@ -601,6 +647,10 @@ export interface Envelope {
     screen?: Context["screen"];
     campaign?: Context["campaign"];
     network?: Context["network"];
+    role?: string;
+    forSelf?: boolean;
+    recipient?: Recipient;
+    wearer?: string;
   };
   /** Absent means all. */
   effects?: Effects;
@@ -621,6 +671,10 @@ function typedContext(c: Context): Partial<NonNullable<Envelope["context"]>> {
   const out: Partial<NonNullable<Envelope["context"]>> = {};
   if (c.surface) out.surface = c.surface;
   if (c.sessionId) out.sessionId = c.sessionId;
+  if (c.role) out.role = c.role;
+  if (c.forSelf !== undefined) out.forSelf = c.forSelf;
+  if (c.recipient) out.recipient = c.recipient;
+  if (c.wearer) out.wearer = c.wearer;
   for (const k of ["app", "os", "device", "screen", "campaign", "network"] as const) {
     const v = c[k];
     if (v && Object.keys(v).length) Object.assign(out, { [k]: v });
@@ -1102,6 +1156,7 @@ class Core {
     signal?: AbortSignal,
     stream = false,
     extraMs = 0,
+    conditional?: { ifNoneMatch?: string | undefined },
   ): Promise<Response> {
     // an absolute URL is a management API call: its path is the operation
     let urlPath = path.split("?")[0] ?? path;
@@ -1123,6 +1178,7 @@ class Core {
         signal,
         stream,
         extraMs,
+        conditional,
       );
       call.end(res.status);
       return res;
@@ -1305,7 +1361,7 @@ class Core {
     const key = query ? `${ROUTES.recommend}?${query}` : ROUTES.recommend;
     const have = cache ? this.#recs.get(key) : undefined;
     if (have && Date.now() < have.freshUntil) return have.body;
-    const res = await this.raw("GET", key, undefined, undefined, undefined, false, {
+    const res = await this.raw("GET", key, undefined, undefined, undefined, false, 0, {
       ifNoneMatch: have?.etag,
     });
     const maxAge = maxAgeOf(res.headers.get("cache-control"));
@@ -1331,17 +1387,33 @@ class Core {
     timeoutMs?: number,
     inBody = false,
   ): Promise<T & ReadMeta> {
+    const res = await this.readResponse(method, path, body, timeoutMs, inBody);
+    const text = res.status === 204 ? "" : await res.text();
+    return withReadMeta((text ? JSON.parse(text) : undefined) as T, res.headers);
+  }
+
+  /** `read` without the parsing: the Response, with the same `timeoutMs` handling; `conditional` sends If-None-Match. */
+  async readResponse(
+    method: string,
+    path: string,
+    body?: unknown,
+    timeoutMs?: number,
+    inBody = false,
+    conditional?: { ifNoneMatch?: string | undefined },
+  ): Promise<Response> {
     checkTimeoutMs(timeoutMs);
     const signal =
       timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs + ABORT_MARGIN_MS);
-    let res: Response;
     try {
-      res = await this.raw(
+      return await this.raw(
         method,
         inBody ? path : withTimeoutMs(path, timeoutMs),
         body,
         undefined,
         signal,
+        false,
+        0,
+        conditional,
       );
     } catch (e) {
       if (signal?.aborted && !(e instanceof BivrothaError))
@@ -1352,8 +1424,6 @@ class Core {
         );
       throw e;
     }
-    const text = res.status === 204 ? "" : await res.text();
-    return withReadMeta((text ? JSON.parse(text) : undefined) as T, res.headers);
   }
 
   /** Remote config, refreshed in the background; a missing document means no rules. */
@@ -1500,13 +1570,50 @@ export interface GroupListResult {
   nextCursor?: string | null;
 }
 
+/** A list was longer than its cap: `dropped` entries went (the oldest of a PATCH, the tail of a PUT). */
+export type TruncatedWarning = { code: "truncated"; key: string; cap: number; dropped: number };
+/**
+ * One element of a list preference (PF-75): a plain value, or the value with its own strength
+ * (`weight` 0..1, default 1), an `expiresAt` in the future, a `note` (200 characters) and the
+ * `addedAt` it was added.
+ */
+export type PreferenceEntry =
+  | string
+  | {
+      value: string;
+      weight?: number;
+      expiresAt?: string | Date;
+      addedAt?: string | Date;
+      note?: string;
+    };
+/** One page of a subject's hide list (`hidden_items`). */
+export interface HiddenItemsPage {
+  count: number;
+  items: Array<{ itemId: string; addedAt: string; expiresAt: string | null }>;
+  nextCursor: string | null;
+}
+
 export interface Profile {
   known?: boolean;
   asOf?: string;
+  /** An aspect value also has `confidence` (after decay) and `method`; see the traits guide. */
   traits?: Props;
   preferences?: Record<
     string,
-    { value: unknown; source?: string; confidence?: number; updatedAt?: string }
+    {
+      value: unknown;
+      source?: string;
+      confidence?: number;
+      updatedAt?: string;
+      /** PF-75: per-entry detail of a list (weight, expiry, note). */
+      entries?: Array<{
+        value: string;
+        weight?: number;
+        expiresAt?: string | null;
+        addedAt?: string;
+        note?: string;
+      }>;
+    }
   >;
   interests?: Record<
     string,
@@ -1516,6 +1623,10 @@ export interface Profile {
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
   consent?: { purposes?: string[]; receipt?: string; jurisdiction?: string };
+  /** The org's own intent and lifecycle (PF-3): `{intent: {value: "compare", code: 2, since}, ...}`. */
+  state?: ProfileDocument["state"];
+  /** Only when `include` names `freshness` (PF-8). */
+  freshness?: ProfileFreshness;
   [k: string]: unknown;
 }
 
@@ -1662,6 +1773,19 @@ export interface ConsentChange {
   effects: ConsentChangeEffect[];
 }
 
+/** One id of a profile document's `identities` section. */
+export interface ProfileIdentity {
+  /** anonymous_id, account_id, person_id, external_id, device_id, contact_token, network_id or an org-declared kind. */
+  kind: string;
+  id: string;
+  /** external_id only: the namespace the id lives in. */
+  namespace?: string;
+  firstSeen?: string | null;
+  lastSeen?: string | null;
+  /** anonymous_id and device_id only: accounts seen on it; above 1 the device is shared (PF-22). */
+  sharedWith?: number;
+}
+
 /** Result of alias (POST /v1/alias). */
 export interface AliasResult {
   profileId: string;
@@ -1670,6 +1794,8 @@ export interface AliasResult {
   eventsMoved: number;
   /** consent_conflict: the two ids had answered differently; the newest answer decides per purpose. */
   warnings?: { code: string; governingReceipt?: GoverningReceipt | null }[];
+  /** An earlier guest profile of this visitor expired: its history was not re-attached (PF-Q9). */
+  previousGuestExpired?: boolean;
 }
 
 /** One pair of aliasBatch: the anonymous id and the account it belongs to. */
@@ -2852,7 +2978,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     );
   }
 
-  /** The profile document (PRO-1). An unknown subject is `{known:false}`, not an error. */
+  /** The last documents read, by request, with their etag: a repeat read is conditional and a 304 costs no lookup (PF-9). */
+  readonly #docs = new Map<string, { etag: string; doc: Profile }>();
+
+  /**
+   * The profile document (PRO-1). An unknown subject is `{known:false}`, not an error. A repeat read of
+   * the same request sends `If-None-Match` and returns the stored document on a 304 (the last 50 are kept;
+   * `fresh: true` skips this). `afterEvent` (an event id) makes the read wait up to `waitMs` (default 500,
+   * at most 2000) until that event is processed: read your own write (PF-7).
+   */
   async profile(
     subject: string,
     opts: {
@@ -2862,6 +2996,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       explain?: boolean;
       /** Edge deadline in ms (20..3000): past it the answer is `{known: false, fallback: "deadline"}`. */
       timeoutMs?: number;
+      afterEvent?: string;
+      waitMs?: number;
+      fresh?: boolean;
     } & SectionOptions = {},
   ): Promise<Profile & ReadMeta> {
     if (this.#c.o.disabled) return { known: false };
@@ -2872,16 +3009,35 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (sel.keys) q.set("keys", sel.keys);
     if (opts.explain) q.set("explain", "1");
     for (const [k, v] of sectionOptionParams(opts)) q.set(k, v);
+    const path = ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`;
+    // a wait for an event is never conditional: the point is to see what changed
+    const key = opts.fresh || opts.afterEvent ? undefined : path;
+    const kept = key ? this.#docs.get(key) : undefined;
+    if (opts.afterEvent) q.set("afterEvent", opts.afterEvent);
+    if (opts.afterEvent && opts.waitMs !== undefined) q.set("waitMs", String(opts.waitMs));
+    const url = opts.afterEvent
+      ? `${ROUTES.profile.replace("{subject}", encodeURIComponent(subject))}?${q}`
+      : path;
     try {
-      const out = await this.#c.read<Profile & { profile?: null }>(
+      const res = await this.#c.readResponse(
         "GET",
-        ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
+        url,
         undefined,
         opts.timeoutMs,
+        false,
+        kept ? { ifNoneMatch: kept.etag } : undefined,
       );
+      if (res.status === 304 && kept) return kept.doc;
+      const out = withReadMeta((await res.json()) as Profile & { profile?: null }, res.headers);
       if (out.fallback === "deadline") {
         const { profile: _empty, ...meta } = out; // {profile: null} is the route's empty shape
         return { known: false, ...meta };
+      }
+      const etag = res.headers.get("etag") ?? (out as { etag?: string }).etag;
+      if (key && etag) {
+        this.#docs.delete(key);
+        this.#docs.set(key, { etag, doc: out });
+        if (this.#docs.size > 50) this.#docs.delete(this.#docs.keys().next().value as string);
       }
       return out;
     } catch (e) {
@@ -3001,6 +3157,82 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
           (opts.source ? `?source=${encodeURIComponent(opts.source)}` : ""),
       ),
+    /**
+     * Adds entries to a list preference without sending the whole list (PF-73). An entry is a
+     * value or `{value, weight?, expiresAt?, addedAt?, note?}`; `ttlDays` is how long a
+     * `hidden_items` entry without `expiresAt` lasts (default 90). A list past its cap loses its
+     * oldest entries, and `warnings` says so (`code: "truncated"`). Needs the personalization purpose
+     * (`ok: false` and nothing sent without it).
+     */
+    add: (
+      subject: string,
+      key: string,
+      entries: PreferenceEntry | PreferenceEntry[],
+      opts: { ttlDays?: number; actor?: string } = {},
+    ): Promise<
+      { warnings?: Array<PreferenceWarning | TruncatedWarning> } & Record<string, unknown>
+    > =>
+      !this.allowed("personalization")
+        ? Promise.resolve({ ok: false })
+        : this.#c.o.disabled
+        ? Promise.resolve({})
+        : this.#c.send(
+            "PATCH",
+            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+            {
+              add: {
+                [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
+                  typeof e === "string"
+                    ? e
+                    : {
+                        ...e,
+                        ...(e.expiresAt instanceof Date
+                          ? { expiresAt: e.expiresAt.toISOString() }
+                          : {}),
+                        ...(e.addedAt instanceof Date
+                          ? { addedAt: e.addedAt.toISOString() }
+                          : {}),
+                      },
+                ),
+              },
+              ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
+            },
+            uuid(),
+          ),
+    /** Removes values from a list preference. Needs the personalization purpose (`ok: false` without it). */
+    remove: (
+      subject: string,
+      key: string,
+      values: string | string[],
+      opts: { actor?: string } = {},
+    ): Promise<Record<string, unknown>> =>
+      !this.allowed("personalization")
+        ? Promise.resolve({ ok: false })
+        : this.#c.o.disabled
+        ? Promise.resolve({})
+        : this.#c.send(
+            "PATCH",
+            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+            { remove: { [key]: Array.isArray(values) ? values : [values] } },
+            uuid(),
+          ),
+    /** A page of the subject's hide list (`hidden_items`), newest first. */
+    hiddenItems: (
+      subject: string,
+      opts: { cursor?: string; limit?: number } = {},
+    ): Promise<HiddenItemsPage> => {
+      if (this.#c.o.disabled) return Promise.resolve({ count: 0, items: [], nextCursor: null });
+      const q = new URLSearchParams();
+      if (opts.cursor) q.set("cursor", opts.cursor);
+      if (opts.limit) q.set("limit", String(opts.limit));
+      const qs = q.size ? `?${q}` : "";
+      return this.#c.send(
+        "GET",
+        `${ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject))}/hidden-items${qs}`,
+      );
+    },
     history: (subject: string, limit = 100): Promise<{ subject: string; history: unknown[] }> =>
       this.#c.send(
         "GET",
@@ -3060,16 +3292,71 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   };
 
   /**
-   * Up to 100 subjects in one call; a failing subject carries its own `error`. `timeoutMs`
-   * (20..3000): past it `profiles` is empty and `fallback` is "deadline".
+   * A person's wearers (PF-20): named sub-profiles with their own sizes, each with a `confidence`
+   * that decays with `halfLifeDays`. `set` changes one wearer without rewriting the others. Events
+   * carrying `context.wearer` with the id build that wearer's sizes, never the person's own.
+   */
+  readonly wearers = {
+    list: (subject: string): Promise<{ subject: string; wearers: Wearer[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ subject, wearers: [] })
+        : this.#c.send(
+            "GET",
+            ROUTES.profileWearers.replace("{subject}", encodeURIComponent(subject)),
+          ),
+    set: (
+      subject: string,
+      id: string,
+      wearer: WearerInput,
+    ): Promise<{ subject: string; wearer: Wearer; changed: boolean; wearers: Wearer[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ subject, wearer: { id, ...wearer }, changed: false, wearers: [] })
+        : this.#c.send(
+            "PUT",
+            ROUTES.profileWearer
+              .replace("{subject}", encodeURIComponent(subject))
+              .replace("{wearer}", encodeURIComponent(id)),
+            wearer,
+            uuid(),
+          ),
+    remove: (
+      subject: string,
+      id: string,
+    ): Promise<{ subject: string; wearer: string; removed: boolean; wearers: Wearer[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ subject, wearer: id, removed: false, wearers: [] })
+        : this.#c.send(
+            "DELETE",
+            ROUTES.profileWearer
+              .replace("{subject}", encodeURIComponent(subject))
+              .replace("{wearer}", encodeURIComponent(id)),
+          ),
+  };
+
+  /**
+   * Any number of subjects, sent in batches of 1,000 when `include` names only segments, predictions,
+   * computed, preferences and consent and `explain` is off, otherwise 100 (25 with `explain`, PF-113).
+   * A failing subject carries its own `error`; the answer keeps the order of `subjects`.
+   */
+  async profiles(subjects: string[], opts: ProfileOptions = {}): Promise<LookupResult["profiles"]> {
+    const narrow =
+      !opts.explain && !!opts.include?.length && opts.include.every((n) => NARROW_SECTIONS.has(n));
+    const size = opts.explain ? 25 : narrow ? 1000 : 100;
+    const out: LookupResult["profiles"] = [];
+    for (let i = 0; i < subjects.length; i += size)
+      out.push(...(await this.lookup(subjects.slice(i, i + size), opts)).profiles);
+    return out;
+  }
+
+  /**
+   * Up to 100 subjects in one call (1,000 for the cheap sections, see `profiles`); a failing subject
+   * carries its own `error`. `timeoutMs` (20..3000): past it `profiles` is empty and `fallback` is "deadline".
    */
   lookup(
     subjects: string[],
     opts: ProfileOptions & { timeoutMs?: number } = {},
   ): Promise<
-    {
-      profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
-    } & ReadMeta
+    LookupResult & ReadMeta
   > {
     const { include, keys, timeoutMs, ...rest } = opts;
     sectionOptionParams(opts); // the same range checks, before the call
@@ -4117,6 +4404,27 @@ export interface FlagOpts {
   firstSeenId?: string;
 }
 
+export interface LookupResult {
+  profiles: (ProfileDocument | { subject: string; error: string; message: string })[];
+  consistent?: boolean;
+  consistency?: { afterEvent: string; status: string; waitedMs: number };
+}
+
+/** The sections a batch of 1,000 may select (data/profile-batch.json narrowSections, with the singular spellings). */
+const NARROW_SECTIONS = new Set([
+  "segments",
+  "segment",
+  "audiences",
+  "audience",
+  "predictions",
+  "prediction",
+  "computed",
+  "preferences",
+  "preference",
+  "consent",
+  "state",
+]);
+
 export interface ProfileOptions extends SectionOptions {
   /** `personalization` (default), `analytics`, ... or the `PURPOSE_*` form. */
   purpose?: Purpose;
@@ -4126,6 +4434,10 @@ export interface ProfileOptions extends SectionOptions {
   keys?: string[];
   /** Attach the events behind each interest and the definition behind each segment. */
   explain?: boolean;
+  /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
+  afterEvent?: string;
+  /** With `afterEvent`: the longest wait in ms (default 500, at most 2000). */
+  waitMs?: number;
 }
 
 /** One stated or inferred preference (generated from the edge OpenAPI). */
@@ -4252,6 +4564,16 @@ export interface Maturity {
   basis: ("network" | "context" | "first_party")[];
 }
 
+/** One state of a profile (`state` section, PF-3): its name, the number the `intent` / `lifecycle` feature carries, and since when. */
+export interface ProfileStateValue<V extends string> {
+  value: V;
+  code: number;
+  /** When the person reached it; null when that is not known. */
+  since: string | null;
+  /** explain: the rule that decided it and the events it counted. */
+  explain?: { rule: string; events: { name: string; count: number; last: string | null }[] };
+}
+
 /** A profile read (GET /v1/profiles/{subject}); generated from the edge OpenAPI schema `Profile`. */
 export type ProfileDocument = EdgeProfile;
 
@@ -4260,6 +4582,8 @@ export function profileQuery(o: ProfileOptions): URLSearchParams {
   if (o.include?.length) q.set("include", o.include.join(","));
   if (o.keys?.length) q.set("keys", o.keys.join(","));
   if (o.explain) q.set("explain", "1");
+  if (o.afterEvent) q.set("afterEvent", o.afterEvent);
+  if (o.afterEvent && o.waitMs !== undefined) q.set("waitMs", String(o.waitMs));
   for (const [k, v] of sectionOptionParams(o)) q.set(k, v);
   return q;
 }
@@ -4462,6 +4786,8 @@ export interface RecommendRequest {
    * "desktop", "mobile", "tablet" or "tv"; a server key that sends none is logged as "server".
    */
   context?: LookalikeContext & { country?: string; subdivision?: string; device?: string };
+  /** Rank for one of the person's wearers (PF-20): its sizes stand in for the person's own. 422 `wearer` when the person has none with this id. */
+  wearer?: string;
   /**
    * Lookalike strategy only: the banner state for this visitor. `personalization_site` lets the
    * lookalike use the visitor's personal dimensions. It never grants network use and never grants
@@ -4681,6 +5007,9 @@ export interface RecommendResponse {
   sessionApplied?: boolean;
   /** `session.persist`: the preference keys written, or why none were. */
   persisted?: { keys?: string[]; error?: string };
+  /** The wearer the ranking used (PF-20) and how fresh its sizes are, 0..1. */
+  wearer?: string;
+  wearerConfidence?: number;
   /** Re-rank mode: candidates you sent that were left out, and why. */
   removed?: Array<{
     id: string;

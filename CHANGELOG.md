@@ -44,6 +44,10 @@
   `groupMatch`; `list` takes `filter[groupId]`. New type `FlowQuery`.
 - Audience condition `{ type: "milestone", key, op, value? }` (MK-18): the person reached the milestone, or when. The `milestones` section of the profile document (`include=milestones`).
 - `interactive: false` send option (MK-22): the event is not the customer acting (a billing sync, a scheduled job). With no actor it is stored with actor.kind automation. `Receipt.class` (`agent`) and `Receipt.interactive`; `RecommendRequest.actor` (MK-85): an agent caller gets no recently viewed items.
+- Admin: `aspects.custom.all`, `get`, `create`, `put`, `update` and `delete` for the org's own aspects `x.<name>` (`/aspects/custom`); `aspects.list` takes `origin` (`standard` or `org`). New types `CustomAspect` and `CustomAspectInput`.
+- `Admin.aspects.search(q, { domain, sensitivity, limit })`: ranked search over the standard aspect map, each hit with `score` and `reason` (types `AspectSearchResult`, `AspectSearchHit`, `AspectSearchQuery`). `AspectQuery` gains `type`, `sources`, `purposes`, `pii`, `explicitConsent`, `overridden`, `enabled`, `fields`, `relations` and `sort`; `domain` and `sensitivity` take a list.
+- `preferences.add(subject, key, entries, {ttlDays})`, `preferences.remove` and `preferences.hiddenItems(subject, {cursor, limit})` (PF-73, PF-75); `Profile.preferences[key].entries` carries each list entry's weight, expiry and note. Types `PreferenceEntry`, `TruncatedWarning`, `HiddenItemsPage`.
+- `Admin.profiles.at(subject, at, options)` and `Admin.profiles.lookupAt(subjects, at, options)` (PF-14): a profile as it was at a past time (`GET /profiles?at=`, `POST /profiles/lookup` with `at`); `profileAtParam` and `ProfileAtOptions`. The document carries `at`, `asOf` and `historical`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,
@@ -80,6 +84,10 @@
 - Source maps (linked, with sources) for every `.js` file in the package.
 - Docs: the package is ESM only and needs Node 20.3 or later. CommonJS callers use
   `await import("@bivrotha/node")`, or `require()` on Node 22 and later.
+- `profile(subject, { include: ["freshness"] })` (PF-8): the `freshness` section says when each part of the
+  profile was last computed and when the next prediction and audience run is due. New type
+  `ProfileFreshness`, and `"freshness"` in `ProfileSection` and `PROFILE_SECTIONS`. Interest scores in a
+  profile are decayed to the moment of the read, and an aspect trait carries `confidence` and `method`.
 
 ### Changed
 

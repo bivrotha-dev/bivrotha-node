@@ -550,12 +550,53 @@ export type AspectChangesQuery = {
   affected?: boolean;
   limit?: number;
 };
+/** A list of values: one, or several sent as a comma list (any of them matches). */
+type OneOrMany = string | string[];
 export type AspectQuery = {
+  /** Substring over key, label, description, aliases, synonyms and enum values. */
   search?: string;
-  domain?: string;
-  /** Comma-separated value types to keep, e.g. "map,object" (see `aspects.types()`). */
-  type?: string;
-  sensitivity?: string;
+  domain?: OneOrMany;
+  sensitivity?: OneOrMany;
+  /** Value types to keep, e.g. `["enum", "multi_enum"]` or `"map,object"` (see `aspects.types()`). */
+  type?: OneOrMany;
+  /** Sources, e.g. `"declared"`. */
+  sources?: OneOrMany;
+  /** Purposes the org has after its overrides, e.g. `"advertising"`. */
+  purposes?: OneOrMany;
+  pii?: OneOrMany;
+  explicitConsent?: boolean;
+  /** Only the aspects this org has an override on (`true`) or none on (`false`). */
+  overridden?: boolean;
+  /** Only the aspects this org has not disabled (`true`) or has disabled (`false`). */
+  enabled?: boolean;
+  /** Keep only these fields of each item (an unknown name is a 400). */
+  fields?: string[];
+  /** Add each item's relations (`relations: { out, in }`). */
+  relations?: boolean;
+  /** `standard` or `org`: only the standard aspects, or only the org's own (`x.<name>`). */
+  origin?: "standard" | "org";
+  /** Comma-separated fields, `-` for descending: `-label`, `domain,key`. */
+  sort?: string;
+  limit?: number;
+};
+/** One hit of {@link Admin.aspects}.search: an aspect, its score (0 to 1) and why it matched. */
+export type AspectSearchHit = Aspect & {
+  score: number;
+  reason: {
+    fields: ("key" | "label" | "alias" | "synonym" | "value" | "description" | "substring")[];
+    terms: string[];
+    text: string;
+  };
+};
+export type AspectSearchResult = {
+  query: { text: string; terms: string[] };
+  items: AspectSearchHit[];
+};
+export type AspectSearchQuery = {
+  /** Domains to search in. */
+  domain?: OneOrMany;
+  sensitivity?: OneOrMany;
+  /** 1 to 50, default 10. */
   limit?: number;
 };
 /** What `aspects.get` walks: the relation graph around the aspect. */
@@ -575,6 +616,35 @@ export type AspectTypeInfo = {
   /** JSON Schema 2020-12 of the type in general; `Aspect.schema` narrows it for one aspect. */
   jsonSchema: Record<string, unknown>;
   example: unknown;
+};
+
+/** An aspect the org defines for itself, `x.<name>` (PUT /aspects/custom/{key}). */
+export type CustomAspectInput = {
+  label: string;
+  type: string;
+  description?: string;
+  /** Members of an enum or multi_enum aspect. */
+  values?: string[] | null;
+  unit?: string | null;
+  cardinality?: "one" | "many";
+  pii?: "none" | "indirect" | "direct";
+  sensitivity?: "standard" | "personal" | "sensitive" | "special";
+  /** Required with sensitivity `special`. */
+  category?: string | null;
+  explicitConsent?: boolean;
+  sources?: string[];
+  /** 1 to 3650; null or absent: no decay. */
+  halfLifeDays?: number | null;
+  /** Never personalization_network, network_contribution, network_linking or data_licensing. */
+  purposes?: string[];
+  relations?: { type: string; to: string; weight?: number }[];
+  inferable?: boolean;
+};
+export type CustomAspect = CustomAspectInput & {
+  key: string;
+  origin: "org";
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
@@ -885,6 +955,38 @@ export interface InterestPreview {
   /** The interest nodes an event carrying the value builds (`private/<kind>/<value>`). */
   nodes: string[];
 }
+/** Intent and lifecycle rules (PF-4), the fields a scope sets; one left out takes the default. */
+export interface ProfileStateRulesInput {
+  lifecycle?: {
+    lapsingAfterDays?: number;
+    newMaxSessions?: number;
+    engagedMinSessions?: number;
+    engagedWithinDays?: number;
+    /** null: the org's own session count. */
+    sessionEvents?: string[] | null;
+    /** null: any event by the person is activity. */
+    activityEvents?: string[] | null;
+  };
+  intent?: {
+    windowDays?: number;
+    purchaseReadyEvents?: string[];
+    compareEvents?: string[];
+    researchEvents?: string[];
+    viewEvents?: string[];
+    researchMinViews?: number;
+  };
+}
+/** The rules in force for a scope, every default filled in. */
+export interface ProfileStateRules {
+  /** Whose rules these are: the property's own, the org's, or the published defaults. */
+  source: "default" | "org" | "property";
+  property: string | null;
+  rules: Required<{ [K in keyof ProfileStateRulesInput]: Required<NonNullable<ProfileStateRulesInput[K]>> }>;
+  /** Only the fields this scope's row sets. */
+  stored: ProfileStateRulesInput;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
 /** The re-key job `interests.aliases.apply` starts: a `Job` of kind `interests.alias_apply`. */
 export type InterestApplyJob = Job & { jobId: string };
 
@@ -1171,7 +1273,42 @@ type RequestOptions = {
 /** The window of a data-flow record: dates (`to` is exclusive) or RFC 3339 times. */
 export type FlowQuery = { from?: string; to?: string };
 type Json = Record<string, unknown>;
+
+/** What a read of a profile `at` a past time takes besides the time (PF-14). */
+export interface ProfileAtOptions {
+  purpose?: string;
+  include?: string[];
+  keys?: string[];
+  property?: string;
+}
+
+/**
+ * The time of a read as of a past time (PF-14) as the API's RFC 3339 `at`: a Date, or a string
+ * that parses as a time. Anything else throws before the call.
+ */
+export function profileAtParam(at: Date | string): string {
+  const d = at instanceof Date ? at : new Date(at);
+  if (Number.isNaN(d.getTime())) throw new RangeError(`at is not a time: ${String(at)}`);
+  return d.toISOString();
+}
 const enc = encodeURIComponent;
+const many = (v: OneOrMany | undefined) => (Array.isArray(v) ? v.join(",") : v);
+/** An aspect list query as URL parameters (lists are comma-joined, flags sent as true or false). */
+const aspectQuery = (q: AspectQuery & { cursor?: string }): Query => {
+  const { domain, sensitivity, type, sources, purposes, pii, fields, ...rest } = q;
+  return {
+    ...Object.fromEntries(
+      Object.entries(rest).map(([k, v]) => [k, typeof v === "boolean" ? String(v) : v]),
+    ),
+    domain: many(domain),
+    sensitivity: many(sensitivity),
+    type: many(type),
+    sources: many(sources),
+    purposes: many(purposes),
+    pii: many(pii),
+    fields: fields?.join(","),
+  } as Query;
+};
 /** A change-feed query as URL parameters (`affected` is sent as the text true or false). */
 const changesQuery = (q: AspectChangesQuery & { cursor?: string }): Query => ({
   ...q,
@@ -1540,6 +1677,36 @@ export class Admin {
           top: q.top,
         },
       }),
+    /**
+     * A profile as it was at a past time (PF-14): traits, audiences, scores, preferences, consent,
+     * interests and activity as of `at`, inside the org's event retention window. The document
+     * carries `at`, `asOf` and `historical: {complete, since}`; `flags`, `identities` and
+     * `groups` are current-only and left out. A time in the future or past the window is a 400
+     * naming `at`.
+     */
+    at: (subject: string, at: Date | string, q: ProfileAtOptions = {}) =>
+      this.request<Json>("GET", "/profiles", {
+        query: {
+          subject,
+          at: profileAtParam(at),
+          purpose: q.purpose,
+          include: q.include?.join(","),
+          keys: q.keys?.join(","),
+          property: q.property,
+        },
+      }),
+    /** Up to 100 subjects at one past time (a training set reads many people at one time). */
+    lookupAt: (subjects: string[], at: Date | string, q: ProfileAtOptions = {}) =>
+      this.request<{ profiles: Json[] }>("POST", "/profiles/lookup", {
+        query: { property: q.property },
+        body: {
+          subjects,
+          at: profileAtParam(at),
+          ...(q.purpose ? { purpose: q.purpose } : {}),
+          ...(q.include?.length ? { include: q.include.join(",") } : {}),
+          ...(q.keys?.length ? { keys: q.keys.join(",") } : {}),
+        },
+      }),
     panelLayout: () => this.request<PanelLayout>("GET", "/profiles/panel/layout"),
     setPanelLayout: (layout: PanelLayout, orgId?: string) =>
       this.request<PanelLayout>("PUT", "/profiles/panel/layout", {
@@ -1560,9 +1727,17 @@ export class Admin {
   readonly aspects = {
     /** One page; pass `nextCursor` back as `cursor`, or use `all`. */
     list: (q: AspectQuery & { cursor?: string } = {}) =>
-      this.request<GetAspectsResponse>("GET", "/aspects", { query: q }),
+      this.request<GetAspectsResponse>("GET", "/aspects", { query: aspectQuery(q) }),
     /** Every aspect matching `q`, page by page. */
-    all: (q: AspectQuery = {}) => this.paginate<Aspect>("/aspects", q),
+    all: (q: AspectQuery = {}) => this.paginate<Aspect>("/aspects", aspectQuery(q)),
+    /**
+     * Ranked, explained search over the standard map: a word, a phrase or a sentence. Each hit is an
+     * aspect with `score` (0 to 1) and `reason` (which fields matched which words).
+     */
+    search: (q: string, o: AspectSearchQuery = {}) =>
+      this.request<AspectSearchResult>("GET", "/aspects/search", {
+        query: { q, domain: many(o.domain), sensitivity: many(o.sensitivity), limit: o.limit },
+      }),
     /**
      * One aspect with its value `schema`, `range` and relations. The graph is walked to `depth` (1
      * or 2); pass an object to limit it to relation `types` or to edges of at least `minWeight`.
@@ -1591,6 +1766,22 @@ export class Admin {
         body: override,
       }),
     clearOverride: (key: string) => this.request<void>("DELETE", `/aspects/${enc(key)}/override`),
+    /** The org's own aspects, `x.<name>`: define, read, change and delete (PF-47). */
+    custom: {
+      /** Every aspect the org defined, page by page. */
+      all: (q: { search?: string; sensitivity?: string; limit?: number } = {}) =>
+        this.paginate<CustomAspect>("/aspects/custom", q),
+      get: (key: string) => this.request<CustomAspect>("GET", `/aspects/custom/${enc(key)}`),
+      /** Creates it (409 `conflict` when the key exists). */
+      create: (key: string, aspect: CustomAspectInput) =>
+        this.request<CustomAspect>("POST", "/aspects/custom", { body: { key, ...aspect } }),
+      /** Creates or replaces it: a field left out goes back to its default. The type cannot change. */
+      put: (key: string, aspect: CustomAspectInput) =>
+        this.request<CustomAspect>("PUT", `/aspects/custom/${enc(key)}`, { body: aspect }),
+      update: (key: string, aspect: Partial<CustomAspectInput>) =>
+        this.request<CustomAspect>("PATCH", `/aspects/custom/${enc(key)}`, { body: aspect }),
+      delete: (key: string) => this.request<void>("DELETE", `/aspects/custom/${enc(key)}`),
+    },
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
@@ -1943,6 +2134,24 @@ export class Admin {
     normalize: (kind: string, values: string[]) =>
       this.request<{ items: InterestPreview[] }>("POST", "/interests/normalize", {
         body: { kind, values },
+      }),
+  };
+
+  /**
+   * The rules behind a profile's `intent` and `lifecycle` (PF-4), per org and per property. A
+   * property's rules replace the org's wholesale; a field left out takes the default.
+   */
+  readonly profileStateRules = {
+    /** The rules in force for the org, or for `property`. */
+    get: (q: { property?: string } = {}) =>
+      this.request<ProfileStateRules>("GET", "/profiles/state-rules", { query: q }),
+    /** Stores the scope's rules, replacing what was there; `{}` restores the defaults. */
+    set: (b: ProfileStateRulesInput & { property?: string }) =>
+      this.request<ProfileStateRules>("PUT", "/profiles/state-rules", { body: b }),
+    /** Drops the scope's own rules: the next level up applies again. */
+    clear: (q: { property?: string } = {}) =>
+      this.request<ProfileStateRules & { deleted: boolean }>("DELETE", "/profiles/state-rules", {
+        query: q,
       }),
   };
 

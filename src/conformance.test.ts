@@ -309,6 +309,8 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.list(q);
           case "aspects.all":
             return collect(admin.aspects.all(q));
+          case "aspects.search":
+            return admin.aspects.search(String(a.q), { limit: a.limit as number });
           case "aspects.changes":
             return admin.aspects.changes(q as never);
           case "aspects.allChanges":
@@ -321,6 +323,8 @@ describe("shared conformance suite: management", () => {
             });
           case "aspects.types":
             return admin.aspects.types();
+          case "aspects.custom.put":
+            return admin.aspects.custom.put(String(a.key), a.aspect as never);
           case "aspects.setOverride":
             return admin.aspects.setOverride(String(a.key), a.override as never);
           case "taxonomy.propose":
@@ -363,6 +367,12 @@ describe("shared conformance suite: management", () => {
             return admin.support.get(String(a.id));
           case "status.probes":
             return admin.status.probes(a as { component?: string; bucket?: "5m" | "1h" | "1d" });
+          case "profile.stateRules.get":
+            return admin.profileStateRules.get(q);
+          case "profile.stateRules.set":
+            return admin.profileStateRules.set(a as never);
+          case "profile.stateRules.clear":
+            return admin.profileStateRules.clear(q);
           case "interests.aliases.list":
             return admin.interests.aliases.list(q);
           case "interests.aliases.set":
@@ -383,6 +393,10 @@ describe("shared conformance suite: management", () => {
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
+          case "profiles.at":
+            return admin.profiles.at(String(a.subject), String(a.at), a as never);
+          case "profiles.lookupAt":
+            return admin.profiles.lookupAt(a.subjects as string[], String(a.at), a as never);
           case "preferences.setBatch":
             return admin.preferences.setBatch(a.rows as never);
           case "dsr.create":
