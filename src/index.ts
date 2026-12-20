@@ -230,9 +230,14 @@ export {
   type DsrRecipient,
   type EvidenceCheck,
   type EvidenceJwks,
+  SUBJECT_TIMELINE_FORMAT,
+  type SubjectTimeline,
+  type TimelineCheck,
+  type TimelineEntry,
   verifyConsentProof,
   verifyDeletionRecord,
   verifyDsrEvidence,
+  verifySubjectTimeline,
 } from "./evidence.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";

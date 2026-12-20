@@ -25,7 +25,7 @@ import {
   type PutAspectsByKeyOverrideResponse,
 } from "./admin.gen.js";
 import { envDefault } from "./env.js";
-import type { ConsentProof } from "./evidence.js";
+import type { ConsentProof, SubjectTimeline } from "./evidence.js";
 import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js";
 import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
@@ -2954,6 +2954,13 @@ export class Admin {
     /** Which audits and penetration tests exist or are planned, and the questionnaire files (public). */
     compliance: () => this.request<ComplianceFeed>("GET", "/legal/compliance"),
     /**
+     * The org's record of processing, generated from its live settings (CS-86; needs `data.read`).
+     * `digest` compares two exports. Each call is audited as `legal.processing_record_export`.
+     * `format: "md"` returns the Article 30 style Markdown as a string.
+     */
+    processingRecord: (o: { orgId?: string; format?: "json" } = {}) =>
+      this.request<Json>("GET", "/legal/processing-record", { query: o }),
+    /**
      * The org's signed DPA of one version (`2026-12-17`) as PDF bytes, with both signatures. Rejects
      * with 404 `dpa_not_signed` when the org has not signed that version.
      */
@@ -4830,6 +4837,22 @@ export class Admin {
   ): Promise<ConsentProof> {
     return this.request<ConsentProof>("GET", "/consent/subject/proof", {
       query: { subject, propertyId: o.propertyId },
+    });
+  }
+
+  /**
+   * One signed page of a person's timeline (CS-90, `GET /consent/subject/timeline`; needs
+   * `audit.read` and `data.read`): receipts, revocations, consent changes, opt-outs, policy
+   * changes, rights requests, exports and disclosures in one stable order. Page with `limit` (max
+   * 500) and `cursor` (the `nextCursor` of the page before) and check each page offline with
+   * `verifySubjectTimeline(page, jwks, previousPage)`. The call is audited (the person by hash).
+   */
+  consentTimeline(
+    subject: string,
+    o: { since?: string; until?: string; limit?: number; cursor?: string } = {},
+  ): Promise<SubjectTimeline> {
+    return this.request<SubjectTimeline>("GET", "/consent/subject/timeline", {
+      query: { subject, ...o },
     });
   }
 

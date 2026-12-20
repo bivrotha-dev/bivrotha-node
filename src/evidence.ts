@@ -1,4 +1,4 @@
-import { createPublicKey, verify } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 
 /** The format string of a signed DSR evidence envelope. */
 export const DSR_EVIDENCE_FORMAT = "bivrotha.dsr-evidence.v2";
@@ -262,4 +262,96 @@ export function verifyDeletionRecord(envelope: unknown, jwks: EvidenceJwks): Del
   if (!same(signed, e.body)) return bad("body differs from the signed bytes");
   const body = signed as DeletionEnvelope["body"];
   return { ok: true, kid: kid as string, record: body.record, auditHead: body.audit_head };
+}
+
+/** The format string of a signed subject timeline page (CS-90). */
+export const SUBJECT_TIMELINE_FORMAT = "bivrotha.subject-timeline.v1";
+
+/** One entry of `GET /consent/subject/timeline`. */
+export interface TimelineEntry {
+  at: string;
+  type:
+    | "receipt"
+    | "revoke"
+    | "consent_change"
+    | "opt_out"
+    | "opt_in"
+    | "policy_change"
+    | "dsr"
+    | "export"
+    | "disclosure";
+  source: string;
+  ref: string;
+  purposes?: string[];
+  detail: Record<string, unknown>;
+  auditSeq?: number;
+  auditHash?: string;
+}
+
+/** One signed page of a person's timeline. `prevDigest` chains it to the page before. */
+export interface SubjectTimeline {
+  subject: string;
+  subjectHash: string;
+  from: string | null;
+  to: string | null;
+  entries: TimelineEntry[];
+  nextCursor: string | null;
+  prevDigest: string | null;
+  digest: string;
+  signature: { alg: "ed25519"; kid: string; value: string; signed: string };
+  verify: string;
+  disclosuresCompleteFrom: string | null;
+}
+
+export type TimelineCheck =
+  | { ok: true; kid: string; digest: string; entries: number }
+  | { ok: false; kid: string | null; reason: string };
+
+const canonical = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v && typeof v === "object")
+    return `{${Object.entries(v as Record<string, unknown>)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, x]) => `${JSON.stringify(k)}:${canonical(x)}`)
+      .join(",")}}`;
+  return JSON.stringify(v) ?? "null";
+};
+
+/**
+ * Checks one timeline page offline: the digest is the SHA-256 of the canonical JSON of
+ * `{subject, from, to, entries, prevDigest}`, the signed bytes name that digest, and the Ed25519
+ * signature verifies with key `kid` of the published key set. With `prev` (the page before) it also
+ * checks the chain. Never throws for a bad page.
+ */
+export function verifySubjectTimeline(
+  page: unknown,
+  jwks: EvidenceJwks,
+  prev?: Pick<SubjectTimeline, "digest">,
+): TimelineCheck {
+  const p = page as Partial<SubjectTimeline> | null;
+  const kid = typeof p?.signature?.kid === "string" ? p.signature.kid : null;
+  const bad = (reason: string): TimelineCheck => ({ ok: false, kid, reason });
+  if (!p || typeof p !== "object" || !p.signature || !Array.isArray(p.entries))
+    return bad("not a timeline page");
+  if (p.signature.alg !== "ed25519") return bad("unsupported algorithm");
+  const { subject, from, to, entries, prevDigest } = p;
+  const digest = createHash("sha256")
+    .update(canonical({ subject, from, to, entries, prevDigest }))
+    .digest("hex");
+  if (digest !== p.digest) return bad("digest differs from the entries");
+  if (prev && prevDigest !== prev.digest) return bad("page does not follow the previous page");
+  const jwk = jwks.keys?.find((k) => k.kid === kid);
+  if (!jwk) return bad("unknown key");
+  const signed = Buffer.from(p.signature.signed, "base64url");
+  try {
+    const key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: jwk.x }, format: "jwk" });
+    if (!verify(null, signed, key, Buffer.from(p.signature.value, "base64url")))
+      return bad("signature mismatch");
+    const body = JSON.parse(signed.toString("utf8")) as { document?: { digest?: string } };
+    if (body.document?.digest !== digest) return bad("signed bytes name another digest");
+  } catch {
+    return bad("signature mismatch");
+  }
+  return { ok: true, kid: kid as string, digest, entries: entries.length };
 }
