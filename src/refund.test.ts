@@ -38,7 +38,11 @@ describe("shared conformance suite: refund event", () => {
     it(c.name, async () => {
       const { bv, seen } = client();
       const run = () =>
-        bv.refund(c.call.input, { accountId: "a1" }, c.call.refundId ? { refundId: c.call.refundId } : undefined);
+        bv.refund(
+          c.call.input,
+          { accountId: "a1" },
+          c.call.refundId ? { refundId: c.call.refundId } : undefined,
+        );
       if (c.throws) {
         await expect(run()).rejects.toThrow(TypeError);
         await bv.flush();

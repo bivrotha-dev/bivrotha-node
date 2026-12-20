@@ -45,7 +45,10 @@ for (const c of cases.consentBatch.cases) {
         return { ...r, body: n ? { ...r.body, rows: grown({ rows }, n).rows } : r.body };
       });
       const { bv, seen } = fakeEdge(responses);
-      const rows = Array.from({ length: c.rows }, (_, i) => ({ subject: `s${i}`, grant: ["analytics"] }));
+      const rows = Array.from({ length: c.rows }, (_, i) => ({
+        subject: `s${i}`,
+        grant: ["analytics"],
+      }));
       const out = await bv.consent.setConsentBatch(rows);
       expect(seen).toHaveLength(c.requests);
       expect(seen[0]).toMatchObject({ method: c.request.method, path: c.request.path });
@@ -64,12 +67,20 @@ describe("consent lookup", () => {
   for (const c of cases.consentLookup.cases)
     it(c.name, async () => {
       const found = (from: number, n: number) =>
-        Array.from({ length: n }, (_, i) => ({ subject: `s${from + i}`, found: true, purposes: [], denied: [], state: {} }));
+        Array.from({ length: n }, (_, i) => ({
+          subject: `s${from + i}`,
+          found: true,
+          purposes: [],
+          denied: [],
+          state: {},
+        }));
       const { bv, seen } = fakeEdge([
         { status: 200, body: { results: found(0, 1000) } },
         { status: 200, body: { results: found(1000, 1) } },
       ]);
-      const out = await bv.consent.lookupConsent(Array.from({ length: c.subjects }, (_, i) => `s${i}`));
+      const out = await bv.consent.lookupConsent(
+        Array.from({ length: c.subjects }, (_, i) => `s${i}`),
+      );
       expect(seen).toHaveLength(c.requests);
       expect(seen[0]).toMatchObject({ method: "POST", path: c.request.path });
       expect(out).toHaveLength(c.result.count);
@@ -113,7 +124,10 @@ describe("consent proof", () => {
       if (r.ok) expect(r).toMatchObject({ changes: 2, subjectHash: "subj_1" });
     });
   it("an unknown key or format does not verify, and nothing throws", () => {
-    expect(verifyConsentProof(make(), { keys: [] })).toMatchObject({ ok: false, reason: "unknown key" });
+    expect(verifyConsentProof(make(), { keys: [] })).toMatchObject({
+      ok: false,
+      reason: "unknown key",
+    });
     expect(verifyConsentProof({ ...make(), format: "x" }, jwks)).toMatchObject({ ok: false });
     expect(verifyConsentProof(null, jwks)).toMatchObject({ ok: false });
   });

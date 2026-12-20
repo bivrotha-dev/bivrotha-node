@@ -85,9 +85,7 @@ describe("client", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain('region "eu" is not live');
     expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/v1/status"))).toHaveLength(1);
-    expect(String(f.mock.calls[1]?.[0])).toBe(
-      "https://edge.bivrotha.com/v1/audiences/s/members/u",
-    );
+    expect(String(f.mock.calls[1]?.[0])).toBe("https://edge.bivrotha.com/v1/audiences/s/members/u");
   });
 
   it("an explicit base URL wins over the region and reads no status", async () => {

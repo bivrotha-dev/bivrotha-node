@@ -5,8 +5,18 @@ import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {
   name: string;
-  call: { event: string; props: Record<string, unknown>; subject: Record<string, string>; opts: Record<string, any> };
-  expect: { subject?: Record<string, unknown>; parties?: unknown[]; partiesAbsent?: boolean; throws?: string };
+  call: {
+    event: string;
+    props: Record<string, unknown>;
+    subject: Record<string, string>;
+    opts: Record<string, any>;
+  };
+  expect: {
+    subject?: Record<string, unknown>;
+    parties?: unknown[];
+    partiesAbsent?: boolean;
+    throws?: string;
+  };
 }
 
 function client() {
@@ -33,7 +43,9 @@ describe("shared conformance suite: parties", () => {
       const { bv, seen } = client();
       const k = c.call;
       if (c.expect.throws) {
-        await expect(bv.track(k.event, k.props, k.subject, k.opts)).rejects.toThrow(c.expect.throws);
+        await expect(bv.track(k.event, k.props, k.subject, k.opts)).rejects.toThrow(
+          c.expect.throws,
+        );
         await bv.flush();
         expect(seen).toHaveLength(0);
         return;

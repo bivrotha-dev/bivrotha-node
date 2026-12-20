@@ -22,9 +22,16 @@ function client(answers: (() => Response)[]) {
   return { bv, urls };
 }
 const answer = (importId?: string) => () =>
-  new Response(JSON.stringify({ accepted: 1, ...(importId ? { importId } : {}), requestId: "r" }), { status: 202 });
+  new Response(JSON.stringify({ accepted: 1, ...(importId ? { importId } : {}), requestId: "r" }), {
+    status: 202,
+  });
 const rows = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ event: "purchase", occurredAt: "2025-01-02T03:04:05Z", eventId: `e${i}`, subject: { accountId: `u${i}` } }));
+  Array.from({ length: n }, (_, i) => ({
+    event: "purchase",
+    occurredAt: "2025-01-02T03:04:05Z",
+    eventId: `e${i}`,
+    subject: { accountId: `u${i}` },
+  }));
 
 describe("importEvents run id (EV-97)", () => {
   it("returns the run the first chunk opened and sends it with the next chunk", async () => {
@@ -39,7 +46,10 @@ describe("importEvents run id (EV-97)", () => {
     const { bv, urls } = client([answer("2023 orders"), answer("2023 orders")]);
     const r = await bv.importEvents(rows(1001), { importId: "2023 orders" });
     expect(r.importId).toBe("2023 orders");
-    expect(urls.map((u) => new URL(u).searchParams.get("importId"))).toEqual(["2023 orders", "2023 orders"]);
+    expect(urls.map((u) => new URL(u).searchParams.get("importId"))).toEqual([
+      "2023 orders",
+      "2023 orders",
+    ]);
   });
 
   it("a dry run opens no run", async () => {

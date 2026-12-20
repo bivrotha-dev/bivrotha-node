@@ -379,8 +379,7 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
     edge.events.push(e);
     if (!plan) return;
     const issues = validateEvent(plan, e.eventName, e.attributes ?? {});
-    if (issues.length)
-      edge.violations.push({ eventName: e.eventName, eventId: e.eventId, issues });
+    if (issues.length) edge.violations.push({ eventName: e.eventName, eventId: e.eventId, issues });
   };
   const store = (r: Req) => {
     if (r.body) receive(r.body as Envelope);

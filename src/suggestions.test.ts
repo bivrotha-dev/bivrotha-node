@@ -34,9 +34,9 @@ describe("shared conformance suite: suggestion feedback", () => {
       const seen: Record<string, any>[] = [];
       const bv = client(seen);
       for (const [method, props] of c.calls) {
-        const send = (bv.suggestions as unknown as Record<string, (p: unknown, w: unknown) => Promise<boolean>>)[
-          method
-        ];
+        const send = (
+          bv.suggestions as unknown as Record<string, (p: unknown, w: unknown) => Promise<boolean>>
+        )[method];
         expect(await send?.(props, { accountId: "a1" })).toBe(true);
       }
       await bv.flush();

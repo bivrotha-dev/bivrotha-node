@@ -5,8 +5,15 @@ import { Bivrotha } from "./index.js";
 
 interface Case {
   name: string;
-  call: { op: "catalog.setAvailability" | "catalog.putSignals"; catalog: string } & Record<string, unknown>;
-  exchanges: { request: { method: string; path: string; body: unknown }; status: number; response: unknown }[];
+  call: { op: "catalog.setAvailability" | "catalog.putSignals"; catalog: string } & Record<
+    string,
+    unknown
+  >;
+  exchanges: {
+    request: { method: string; path: string; body: unknown };
+    status: number;
+    response: unknown;
+  }[];
   result: unknown;
 }
 
@@ -48,7 +55,13 @@ describe("shared conformance suite: catalogAvailability", () => {
     const f = (() => {
       throw new Error("no request expected");
     }) as unknown as typeof fetch;
-    const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, disabled: true, remoteConfig: false });
+    const bv = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      fetch: f,
+      disabled: true,
+      remoteConfig: false,
+    });
     expect(await bv.catalog.setAvailability([{ id: "i1", available: false }])).toEqual({
       catalog: "default",
       updated: 0,

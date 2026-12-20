@@ -26,14 +26,15 @@ import {
   type PutAspectsByKeyOverrideResponse,
 } from "./admin.gen.js";
 import { envDefault } from "./env.js";
-import type { ConsentProof, SubjectTimeline } from "./evidence.js";
 import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js";
+import type { ConsentProof, SubjectTimeline } from "./evidence.js";
 import type { ExposureReport, ExposureReportQuery } from "./exposure-report.js";
 import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
 import { type ExportProfilesOptions, exportProfiles } from "./profile-export.js";
 import { propertyGroups } from "./property-groups.js";
 
+export type { Address, AddressInput, AddressKind } from "./addresses.js";
 export type {
   ExposureConcentration,
   ExposureReport,
@@ -41,7 +42,6 @@ export type {
   ExposureValue,
 } from "./exposure-report.js";
 export type { ExportedProfile, ExportProfilesOptions, ProfileExport } from "./profile-export.js";
-export type { Address, AddressInput, AddressKind } from "./addresses.js";
 export type {
   PropertyGroup,
   PropertyGroupInput,
@@ -1036,7 +1036,9 @@ export type AudienceWindow =
   | { type: "calendar_month"; utc_offset_minutes?: number }
   | { type: "period"; start_trait: string };
 /** Another number a `trait` or `computed` leaf compares to, in place of `value`. */
-export type AudienceValueFrom = { type: "trait"; path: string } | { type: "computed"; name: string };
+export type AudienceValueFrom =
+  | { type: "trait"; path: string }
+  | { type: "computed"; name: string };
 /** One rule of an audience definition; mirrors the segment AST v2 the API validates. */
 export type AudiencePredicate =
   | { type: "interest"; node: string; min_score: number }
@@ -2314,7 +2316,15 @@ export interface AnalyticsContributor {
 }
 /** The request of POST /analytics/explain (AJ-109): a saved report's id, or a definition; dates as in saved reports (`-7d`, `today`, a day, an instant). */
 export interface AnalyticsExplainRequest {
-  report: string | { definition: { kind: string; params?: Record<string, string>; query?: Record<string, unknown> } };
+  report:
+    | string
+    | {
+        definition: {
+          kind: string;
+          params?: Record<string, string>;
+          query?: Record<string, unknown>;
+        };
+      };
   from: string;
   to: string;
   /** Default: the equally long period that ends where `from` starts. */
@@ -2327,7 +2337,11 @@ export interface AnalyticsExplainRequest {
 }
 /** The answer of POST /analytics/explain: the change of a figure, split by the values of each dimension. */
 export interface AnalyticsExplanation {
-  metric: { kind: "series" | "breakdown" | "query" | "funnel"; event: string | null; measure: string };
+  metric: {
+    kind: "series" | "breakdown" | "query" | "funnel";
+    event: string | null;
+    measure: string;
+  };
   periods: { current: { from: string; to: string }; previous: { from: string; to: string } };
   current: number;
   previous: number;
@@ -2477,7 +2491,11 @@ export interface SearchGaps {
  * @since unreleased
  */
 export type GroupSide =
-  | { groupId: string; members: number; rows: { event: string; value: number; perMember: number }[] }
+  | {
+      groupId: string;
+      members: number;
+      rows: { event: string; value: number; perMember: number }[];
+    }
   | { groupId: string; members: null; suppressed: true };
 /**
  * The answer of POST /analytics/groups/compare.
@@ -4635,21 +4653,28 @@ export class Admin {
       o: Omit<ShareOptions, "bind" | "label"> = {},
     ) =>
       this.request<{
-        links: Pick<CreatedPublicLink, "shareId" | "token" | "url" | "pageUrl" | "embedUrl" | "bind">[];
+        links: Pick<
+          CreatedPublicLink,
+          "shareId" | "token" | "url" | "pageUrl" | "embedUrl" | "bind"
+        >[];
         kMin: number;
         expiresAt: string;
-      }>("POST", `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share/batch`, {
-        body: {
-          binds,
-          ...(o.expiresInDays !== undefined ? { expiresInDays: o.expiresInDays } : {}),
-          ...(o.expiresAt !== undefined ? { expiresAt: o.expiresAt } : {}),
-          ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
-          ...(o.frameAncestors !== undefined ? { frameAncestors: o.frameAncestors } : {}),
-          ...(o.cacheTtlSeconds !== undefined ? { cacheTtlSeconds: o.cacheTtlSeconds } : {}),
-          ...(o.kMin !== undefined ? { kMin: o.kMin } : {}),
+      }>(
+        "POST",
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share/batch`,
+        {
+          body: {
+            binds,
+            ...(o.expiresInDays !== undefined ? { expiresInDays: o.expiresInDays } : {}),
+            ...(o.expiresAt !== undefined ? { expiresAt: o.expiresAt } : {}),
+            ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
+            ...(o.frameAncestors !== undefined ? { frameAncestors: o.frameAncestors } : {}),
+            ...(o.cacheTtlSeconds !== undefined ? { cacheTtlSeconds: o.cacheTtlSeconds } : {}),
+            ...(o.kMin !== undefined ? { kMin: o.kMin } : {}),
+          },
+          headers: o.approval ? { "x-config-approval": o.approval } : {},
         },
-        headers: o.approval ? { "x-config-approval": o.approval } : {},
-      }),
+      ),
     /**
      * Revokes one link. With `shareId` (from `create` or `forTarget`) only that bound link stops
      * working at once and the others stay; without it the single link is revoked.
@@ -4785,11 +4810,12 @@ export class Admin {
   readonly assistantDrafts = {
     list: () => this.request<AssistantDraft[]>("GET", "/assistant/drafts"),
     draftReport: (description: string) =>
-      this.request<{ draft: AssistantDraft; preview: { state: "ok"; rows: number } | { state: "unavailable" } }>(
-        "POST",
-        "/assistant/drafts",
-        { body: { orgId: this.#o.orgId, kind: "report", description } },
-      ),
+      this.request<{
+        draft: AssistantDraft;
+        preview: { state: "ok"; rows: number } | { state: "unavailable" };
+      }>("POST", "/assistant/drafts", {
+        body: { orgId: this.#o.orgId, kind: "report", description },
+      }),
     decide: (id: string, d: { approve: boolean; purpose?: string }) =>
       this.request<AssistantDraft>("POST", `/assistant/drafts/${enc(id)}`, {
         body: { orgId: this.#o.orgId, ...d },
@@ -6511,7 +6537,8 @@ export class Admin {
      * (`"true"` or `"false"`), `subject`, `limit`, `cursor`. Each row says where the person is and, for a finished one,
      * why it ended (`exitReason`, a code of `schema().x-reasons.exit`).
      */
-    enrolments: (id: string, query: Query = {}) => this.request<Json>("GET", `/journeys/${enc(id)}/enrolments`, { query }),
+    enrolments: (id: string, query: Query = {}) =>
+      this.request<Json>("GET", `/journeys/${enc(id)}/enrolments`, { query }),
     /**
      * Enrols a subject in a live journey by hand (409 `not_live`, 409 `already_enrolled`, 404
      * `subject_not_found`). `step` starts elsewhere, `skipHoldout` treats the person whatever the
@@ -6550,8 +6577,7 @@ export class Admin {
   readonly scores = {
     list: () => this.#items<Json>("/scores"),
     get: (name: string) => this.request<Json>("GET", `/scores/${enc(name)}`),
-    put: (name: string, body: Json) =>
-      this.request<Json>("PUT", `/scores/${enc(name)}`, { body }),
+    put: (name: string, body: Json) => this.request<Json>("PUT", `/scores/${enc(name)}`, { body }),
     delete: (name: string) => this.request<void>("DELETE", `/scores/${enc(name)}`),
     values: (name: string, subject: string, o: { limit?: number } = {}) =>
       this.request<Json>("GET", `/scores/${enc(name)}/values`, {
@@ -6803,10 +6829,7 @@ export class Admin {
    * with `verifyConsentProof(proof, jwks)`. The call is audited (the person by hash). Throws
    * `signing_unavailable` (503) when the engine has no signing key: nothing is ever returned unsigned.
    */
-  proofConsentSubject(
-    subject: string,
-    o: { propertyId?: string } = {},
-  ): Promise<ConsentProof> {
+  proofConsentSubject(subject: string, o: { propertyId?: string } = {}): Promise<ConsentProof> {
     return this.request<ConsentProof>("GET", "/consent/subject/proof", {
       query: { subject, propertyId: o.propertyId },
     });
@@ -7383,8 +7406,7 @@ export class Admin {
         body: { ...b, orgId: this.#org(orgId) },
       }),
     /** The moves of the org, newest first. */
-    list: (orgId?: string) =>
-      this.#items<RegionMove>("/region-moves", { orgId: this.#org(orgId) }),
+    list: (orgId?: string) => this.#items<RegionMove>("/region-moves", { orgId: this.#org(orgId) }),
     /** One move; `evidence` is set once it is done. */
     get: (id: string, orgId?: string) =>
       this.request<RegionMoveDetail>("GET", `/region-moves/${encodeURIComponent(id)}`, {

@@ -26,7 +26,10 @@ describe("return and dispute attributes (MK-108, MK-50)", () => {
     expect(() => returnRequestedAttrs("o", { reason: "did_not_fit" as never })).toThrow(TypeError);
   });
   it("builds return_resolved with lines", () => {
-    expect(returnResolvedAttrs("o-1", "refunded")).toEqual({ order_id: "o-1", outcome: "refunded" });
+    expect(returnResolvedAttrs("o-1", "refunded")).toEqual({
+      order_id: "o-1",
+      outcome: "refunded",
+    });
     expect(
       returnResolvedAttrs("o-1", "partial_refund", {
         reason: "damaged",

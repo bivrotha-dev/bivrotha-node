@@ -13,7 +13,8 @@ export const profileLimitsOf = (
   const out = new Set<string>();
   for (const w of warnings ?? []) {
     const rule = w.rule ?? "";
-    if (rule.startsWith(`${PROFILE_LIMIT_RULE}:`)) out.add(rule.slice(PROFILE_LIMIT_RULE.length + 1));
+    if (rule.startsWith(`${PROFILE_LIMIT_RULE}:`))
+      out.add(rule.slice(PROFILE_LIMIT_RULE.length + 1));
   }
   return [...out];
 };

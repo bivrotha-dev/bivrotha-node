@@ -75,7 +75,11 @@ describe("typed change rows (PF-107)", () => {
       },
     ];
     const seen = rows.map((r) =>
-      r.kind === "state_changed" ? r.detail.to : r.kind === "computed_crossed" ? r.detail.direction : "",
+      r.kind === "state_changed"
+        ? r.detail.to
+        : r.kind === "computed_crossed"
+          ? r.detail.direction
+          : "",
     );
     expect(seen).toEqual(["purchase_ready", "down"]);
   });

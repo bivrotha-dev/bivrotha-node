@@ -35,7 +35,10 @@ describe("shared conformance suite: warehouse export backfill and reset", () => 
         return new Response(JSON.stringify(ex?.response ?? {}), { status: ex?.status ?? 500 });
       };
       const w = new Admin({ baseUrl: "https://app", token: "t", fetch: f }).api.warehouse;
-      const args = { path: { id: c.call.id }, ...(c.call.body ? { body: c.call.body } : {}) } as never;
+      const args = {
+        path: { id: c.call.id },
+        ...(c.call.body ? { body: c.call.body } : {}),
+      } as never;
       const run = () => {
         switch (c.call.op) {
           case "warehouse.backfillExport":

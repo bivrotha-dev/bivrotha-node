@@ -14,7 +14,12 @@ describe("recommend anchors, owner rails and exploration (RC-56, RC-57, RC-Q4)",
       filters: { excludeAnchors: false },
       rules: { explore: { share: 0.2 } },
     };
-    await new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f }).recommend(req);
+    await new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      consent: ["analytics"],
+      fetch: f,
+    }).recommend(req);
     const body = JSON.parse(String(f.mock.calls[0]?.[1]?.body));
     expect(body.itemIds).toEqual(req.itemIds);
     expect(body.filters).toEqual({ excludeAnchors: false });

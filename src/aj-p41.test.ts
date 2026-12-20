@@ -3,7 +3,9 @@ import { expect, it, vi } from "vitest";
 import { Admin } from "./admin.js";
 
 // AJ-99, AJ-101: the analyticsSubjects section of sdk/conformance.d/aj-p41.json.
-const file = JSON.parse(readFileSync(new URL("../../conformance.d/aj-p41.json", import.meta.url), "utf8")) as {
+const file = JSON.parse(
+  readFileSync(new URL("../../conformance.d/aj-p41.json", import.meta.url), "utf8"),
+) as {
   analyticsSubjects: {
     cases: {
       name: string;
@@ -29,5 +31,6 @@ for (const c of file.analyticsSubjects.cases)
     const { orgId, ...query } = Object.fromEntries(u.searchParams);
     expect(orgId).toBe("o1");
     expect(query).toEqual(c.request.query);
-    if (c.request.body !== undefined) expect(JSON.parse(String(init?.body))).toEqual(c.request.body);
+    if (c.request.body !== undefined)
+      expect(JSON.parse(String(init?.body))).toEqual(c.request.body);
   });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { COUNTRIES, UNITS } from "./plan-data.js";
 import { loadPlan, type PlanField, validateEvent, validateFields } from "./plan.js";
+import { COUNTRIES, UNITS } from "./plan-data.js";
 
 const repo = (p: string) => new URL(`../../../${p}`, import.meta.url);
 const read = (p: string) => JSON.parse(readFileSync(repo(p), "utf8")) as unknown;

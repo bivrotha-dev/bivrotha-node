@@ -267,7 +267,9 @@ const strLen = (s: string) => [...s].length;
 
 /** Go's time.RFC3339Nano: a date and time with a zone, every part in range. */
 function isTimestamp(s: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/.exec(s);
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/.exec(
+    s,
+  );
   if (!m) return false;
   const [y, mo, d, h, mi, se] = [1, 2, 3, 4, 5, 6].map((i) => Number(m[i]));
   const day = new Date(Date.UTC(y ?? 0, (mo ?? 1) - 1, d ?? 1));

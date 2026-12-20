@@ -64,7 +64,10 @@ export interface ConsentLookupResult {
 }
 
 /** Codes of a refusal that goes away by itself: the row is sent again. */
-export const RETRYABLE_ROW_CODES: ReadonlySet<string> = new Set(["queue_unavailable", "rate_limited"]);
+export const RETRYABLE_ROW_CODES: ReadonlySet<string> = new Set([
+  "queue_unavailable",
+  "rate_limited",
+]);
 
 const wire = (r: ConsentBatchRow) => ({
   ...r,

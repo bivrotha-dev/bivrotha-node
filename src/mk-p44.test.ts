@@ -102,11 +102,16 @@ describe("retract and revision", () => {
       return new Response(JSON.stringify({ events: [{ index: 0, status: "revised" }] }));
     };
     const bv = client(f);
-    await bv.track("purchase", {}, { accountId: "a" }, {
-      eventId: "0192f0a0-0000-7000-8000-0000000000aa",
-      revision: 3,
-      wait: "processed",
-    });
+    await bv.track(
+      "purchase",
+      {},
+      { accountId: "a" },
+      {
+        eventId: "0192f0a0-0000-7000-8000-0000000000aa",
+        revision: 3,
+        wait: "processed",
+      },
+    );
     expect(seen[0]?.revision).toBe(3);
     for (const bad of [0, -1, 1.5, 4294967296]) {
       await expect(

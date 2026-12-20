@@ -12,8 +12,7 @@ interface Case {
   response: unknown;
   result: unknown;
 }
-const cases = (whole as unknown as { warehouseTunnel: { cases: Case[] } }).warehouseTunnel
-  .cases;
+const cases = (whole as unknown as { warehouseTunnel: { cases: Case[] } }).warehouseTunnel.cases;
 
 describe("shared conformance suite: warehouseTunnel", () => {
   for (const c of cases) {

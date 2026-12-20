@@ -59,23 +59,6 @@ import {
   WrongRegionError,
 } from "./errors.js";
 import { eventIdFrom, importEventId } from "./event-id.js";
-import { preferenceKeysParam } from "./preference-keys.js";
-import { type RefundInput, refundAttrs } from "./refund.js";
-import {
-  RISK_FLAG_EVENTS,
-  type RiskFlagAction,
-  type RiskFlagInput,
-  riskFlagAttrs,
-} from "./risk-flag.js";
-import {
-  type SuggestionConvertedProps,
-  type SuggestionEditedProps,
-  type SuggestionFeedback,
-  type SuggestionProps,
-  type SuggestionRejectedProps,
-  suggestionAttrs,
-} from "./suggestions.js";
-import { type TouchInput, touchAttrs } from "./touch.js";
 import {
   type Decision,
   evaluateWith,
@@ -86,6 +69,7 @@ import {
   SSEParser,
 } from "./flags.js";
 import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
+import { preferenceKeysParam } from "./preference-keys.js";
 import {
   type GroupListFilter,
   groupListQuery,
@@ -100,7 +84,23 @@ import {
 } from "./profile-sections.js";
 import { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { maxAgeOf, RecommendCache, recommendQuery } from "./recommend-get.js";
+import { type RefundInput, refundAttrs } from "./refund.js";
+import {
+  RISK_FLAG_EVENTS,
+  type RiskFlagAction,
+  type RiskFlagInput,
+  riskFlagAttrs,
+} from "./risk-flag.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
+import {
+  type SuggestionConvertedProps,
+  type SuggestionEditedProps,
+  type SuggestionFeedback,
+  type SuggestionProps,
+  type SuggestionRejectedProps,
+  suggestionAttrs,
+} from "./suggestions.js";
+import { type TouchInput, touchAttrs } from "./touch.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
 
 /** POST /v1/subscriptions (IN-21). */
@@ -214,14 +214,6 @@ export type PreferenceWarning = {
 };
 
 export type { BivrothaClient } from "./client.gen.js";
-export type {
-  SuggestionConvertedProps,
-  SuggestionEditedProps,
-  SuggestionFeedback,
-  SuggestionProps,
-  SuggestionRejectedProps,
-  SuggestionRejectReason,
-} from "./suggestions.js";
 export type { RemoteConfig, SdkStatus } from "./config.js";
 export {
   CONSENT_CHUNK,
@@ -235,9 +227,9 @@ export {
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
 export type { ReadMeta, ServerTiming } from "./deadline.js";
+export { dedupeAttrs } from "./dedupe.js";
 export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
-export { PROFILE_LIMIT_RULE, profileLimitsOf } from "./profile-limits.js";
 export {
   type EnvelopeResult,
   MAX_ENVELOPE_BATCH,
@@ -266,6 +258,9 @@ export {
   verifyDsrEvidence,
   verifySubjectTimeline,
 } from "./evidence.js";
+export * from "./flags.js";
+export { type Money, money, roundHalfEven, type Units, units } from "./money.js";
+export { PROFILE_LIMIT_RULE, profileLimitsOf } from "./profile-limits.js";
 export {
   REFUND_KINDS,
   type RefundInput,
@@ -275,33 +270,40 @@ export {
   refundAttrs,
 } from "./refund.js";
 export {
+  type DisputeInput,
+  type DisputeKind,
+  disputeClosedAttrs,
+  disputeOpenedAttrs,
+  RETURN_EVENTS,
+  RETURN_REASONS,
+  type ReturnedLine,
+  type ReturnOutcome,
+  type ReturnReason,
+  type ReturnRequestedInput,
+  type ReturnResolvedInput,
+  returnRequestedAttrs,
+  returnResolvedAttrs,
+} from "./returns.js";
+export {
   RISK_FLAG_EVENTS,
   type RiskFlagAction,
   type RiskFlagInput,
   riskFlagAttrs,
 } from "./risk-flag.js";
-export { TOUCH_ID_MAX, type TouchInput, touchAttrs } from "./touch.js";
-export {
-  type DisputeInput,
-  type DisputeKind,
-  RETURN_EVENTS,
-  RETURN_REASONS,
-  type ReturnOutcome,
-  type ReturnReason,
-  type ReturnRequestedInput,
-  type ReturnResolvedInput,
-  type ReturnedLine,
-  disputeClosedAttrs,
-  disputeOpenedAttrs,
-  returnRequestedAttrs,
-  returnResolvedAttrs,
-} from "./returns.js";
-export * from "./flags.js";
-export { dedupeAttrs } from "./dedupe.js";
-export { type Money, money, roundHalfEven, type Units, units } from "./money.js";
-export { duration, type Quantity, quantity } from "./values.js";
 export * from "./signal-keys.js";
+export type {
+  SuggestionConvertedProps,
+  SuggestionEditedProps,
+  SuggestionFeedback,
+  SuggestionProps,
+  SuggestionRejectedProps,
+  SuggestionRejectReason,
+} from "./suggestions.js";
+export { TOUCH_ID_MAX, type TouchInput, touchAttrs } from "./touch.js";
+export { duration, type Quantity, quantity } from "./values.js";
+
 import type { SignalLevel } from "./signal-keys.js";
+
 export {
   ambiguousPurpose,
   PURPOSES,
@@ -2597,7 +2599,12 @@ export interface Profile extends DocumentMeta {
       }
   >;
   /** Interests a purchase set aside (PF-34): the node and when it comes back. */
-  suppressedInterests?: { node: string; until: string; reason: "purchase"; eventId?: string | null }[];
+  suppressedInterests?: {
+    node: string;
+    until: string;
+    reason: "purchase";
+    eventId?: string | null;
+  }[];
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
@@ -5322,10 +5329,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(opts)) if (v !== undefined) q.set(k, String(v));
     const qs = q.toString() ? `?${q}` : "";
-    return this.#c.send(
-      "GET",
-      `/v1/groups/${encodeURIComponent(groupId)}/traits/history${qs}`,
-    );
+    return this.#c.send("GET", `/v1/groups/${encodeURIComponent(groupId)}/traits/history${qs}`);
   }
 
   /**
@@ -6573,7 +6577,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       /** The channels a catalog's offers are on, with how many offers each holds and how many are available. */
       channels: (
         o: { catalog?: string } = {},
-      ): Promise<{ catalog: string; channels: { channel: string; offers: number; available: number }[] }> => {
+      ): Promise<{
+        catalog: string;
+        channels: { channel: string; offers: number; available: number }[];
+      }> => {
         const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
         return this.#c.send(
           "GET",
@@ -6846,10 +6853,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     ): Promise<{ results: RetractResult[] }> => {
       const out: { results: RetractResult[] } = { results: [] };
       for (let i = 0; i < ids.length; i += 100) {
-        const r = await this.#c.send<{ results: RetractResult[] }>("POST", `${ROUTES.events}/retract`, {
-          ids: ids.slice(i, i + 100),
-          ...(opts.reason ? { reason: opts.reason } : {}),
-        });
+        const r = await this.#c.send<{ results: RetractResult[] }>(
+          "POST",
+          `${ROUTES.events}/retract`,
+          {
+            ids: ids.slice(i, i + 100),
+            ...(opts.reason ? { reason: opts.reason } : {}),
+          },
+        );
         out.results.push(...r.results);
       }
       return out;
@@ -7661,7 +7672,13 @@ export interface SuppressionAddedEvent {
   type: "suppression_added";
   channel: SuppressionChannel;
   key: string;
-  reason: "hard_bounce" | "spam_complaint" | "unsubscribed" | "manual" | "legal" | "invalid_address";
+  reason:
+    | "hard_bounce"
+    | "spam_complaint"
+    | "unsubscribed"
+    | "manual"
+    | "legal"
+    | "invalid_address";
   /** `api`, `import` or `connector:<catalog id>` (the automatic feed). */
   source: string;
   createdAt: string;
@@ -8979,7 +8996,13 @@ export interface RecommendResponse {
   /** `fallback: "below_min"`: how many items were found. */
   available?: number;
   /** `bundle_with`: the owner every item is from and how full the bundle is. */
-  bundle?: { owner: string; anchorCount: number; minItems: number; missing: number; available: number };
+  bundle?: {
+    owner: string;
+    anchorCount: number;
+    minItems: number;
+    missing: number;
+    available: number;
+  };
   /** `"spend_cap"`: the org's spend cap is reached with `onCap: "non_personal"`: the answer read no profile and was not counted (OP-38). */
   reason?: "spend_cap";
   /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */

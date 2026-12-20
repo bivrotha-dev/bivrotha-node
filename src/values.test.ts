@@ -6,7 +6,13 @@ import { duration, quantity } from "./values.js";
 describe("conformance: valueTypes", () => {
   const file = new URL("../../conformance.d/ev-p21.json", import.meta.url);
   const section = JSON.parse(readFileSync(file, "utf8")).valueTypes as {
-    quantity: { name: string; value: number | string | null; unit: string; expect?: unknown; throws?: boolean }[];
+    quantity: {
+      name: string;
+      value: number | string | null;
+      unit: string;
+      expect?: unknown;
+      throws?: boolean;
+    }[];
     duration: { name: string; input: number | string; expect?: number; throws?: boolean }[];
   };
   for (const c of section.quantity)

@@ -53,7 +53,8 @@ describe("verifySubjectTimeline (CS-90)", () => {
       const second = page(first.digest, "r2");
       let target = second;
       let prev: SubjectTimeline | undefined = first;
-      if (c.tamper === "entry") target = { ...second, entries: [{ ...second.entries[0]!, ref: "x" }] };
+      if (c.tamper === "entry")
+        target = { ...second, entries: [{ ...second.entries[0]!, ref: "x" }] };
       if (c.tamper === "chain") prev = page(null, "other");
       expect(verifySubjectTimeline(target, jwks, prev)).toMatchObject(c.expect);
     });

@@ -421,7 +421,11 @@ it("reads, writes and deletes the complement map of a catalog (RC-63)", async ()
   const f = vi.fn<typeof fetch>(async () => ok({}));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await a.catalogs.complements.get({ catalog: "shop" });
-  await a.catalogs.complements.put({ catalog: "shop", map: { Tops: ["Bottoms"], Hats: null }, mode: "merge" });
+  await a.catalogs.complements.put({
+    catalog: "shop",
+    map: { Tops: ["Bottoms"], Hats: null },
+    mode: "merge",
+  });
   await a.catalogs.complements.delete({ catalog: "shop", category: "Tops" });
   expect(f.mock.calls.map(([u, i]) => `${i?.method ?? "GET"} ${String(u)}`)).toEqual([
     "GET https://app/api/v1/catalogs/complements?orgId=o1&catalog=shop",

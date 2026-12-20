@@ -22,9 +22,9 @@ describe("riskFlagAttrs (MK-102)", () => {
     expect(riskFlagAttrs("clear", "k", { ref: "case_9" })).toEqual({ key: "k" });
   });
   it("sends the confirming event and all only for a corroboration", () => {
-    expect(
-      riskFlagAttrs("corroborate", "k", { corroboratedByEventId: "ev_1", all: true }),
-    ).toEqual({ key: "k", corroborated_by_event_id: "ev_1", all: true });
+    expect(riskFlagAttrs("corroborate", "k", { corroboratedByEventId: "ev_1", all: true })).toEqual(
+      { key: "k", corroborated_by_event_id: "ev_1", all: true },
+    );
     expect(riskFlagAttrs("set", "k", { all: true, corroboratedByEventId: "ev_1" })).toEqual({
       key: "k",
     });

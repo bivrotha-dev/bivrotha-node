@@ -3,7 +3,9 @@ import { expect, it, vi } from "vitest";
 import { Admin } from "./admin.js";
 
 // MK-35, MK-55: the analyticsUnits section of sdk/conformance.d/mk-p23.json.
-const file = JSON.parse(readFileSync(new URL("../../conformance.d/mk-p23.json", import.meta.url), "utf8")) as {
+const file = JSON.parse(
+  readFileSync(new URL("../../conformance.d/mk-p23.json", import.meta.url), "utf8"),
+) as {
   analyticsUnits: {
     cases: {
       name: string;
@@ -28,5 +30,6 @@ for (const c of file.analyticsUnits.cases)
     const { orgId, ...query } = Object.fromEntries(u.searchParams);
     expect(orgId).toBe("o1");
     expect(query).toEqual(c.request.query);
-    if (c.request.body !== undefined) expect(JSON.parse(String(init?.body))).toEqual(c.request.body);
+    if (c.request.body !== undefined)
+      expect(JSON.parse(String(init?.body))).toEqual(c.request.body);
   });

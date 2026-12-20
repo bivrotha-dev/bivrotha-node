@@ -22,7 +22,9 @@ describe("shared conformance suite: adminAddresses", () => {
         seen.push({
           method: init?.method,
           path: url.pathname,
-          ...(init?.body ? { body: JSON.parse(String(init.body)) } : { query: Object.fromEntries(url.searchParams) }),
+          ...(init?.body
+            ? { body: JSON.parse(String(init.body)) }
+            : { query: Object.fromEntries(url.searchParams) }),
         });
         return new Response(JSON.stringify(ex?.response ?? {}), { status: ex?.status ?? 500 });
       };

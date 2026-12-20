@@ -46,7 +46,13 @@ describe("shared conformance suite: networkTransparency", () => {
         }
       };
       expect(await run()).toEqual(c.result);
-      expect(seen).toEqual(c.exchanges.map((e) => ({ method: e.request.method, path: e.request.path, query: e.request.query ?? {} })));
+      expect(seen).toEqual(
+        c.exchanges.map((e) => ({
+          method: e.request.method,
+          path: e.request.path,
+          query: e.request.query ?? {},
+        })),
+      );
     });
   }
 });
