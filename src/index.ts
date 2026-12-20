@@ -6242,7 +6242,8 @@ export type RecommendReasonCode =
   | "followed_owner"
   | "ending_soon"
   | "more_from_owner"
-  | "exploration";
+  | "exploration"
+  | "sponsored";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -6588,6 +6589,27 @@ export interface RecommendRequest {
     collapse?: "groupId" | "none";
     /** Fills `ceil(limit x share)` positions with catalog items the strategy did not rank (reason `exploration`, `exploration: true`). `share` is 0 to 0.5. */
     explore?: { share: number };
+    /**
+     * RC-68: demote (score x (1 - weight), default weight 0.8), or with `exclude` leave out, an item the
+     * subject was shown `after` (1 to 50) times within `withinDays` (1 to 30) days and never clicked.
+     * Needs the org's `impressionMemory` and the subject's consent; otherwise the answer's `warnings`
+     * has `fatigue_inactive`. A pinned item is never fatigued.
+     */
+    fatigue?: { after: number; withinDays: number; weight?: number; exclude?: boolean };
+  };
+  /**
+   * RC-69: paid candidates placed at fixed 1-based `positions` among the organic items. A candidate
+   * passes what an organic item passes and reaches `minRelevance` (default 0.3); the best `max` by
+   * relevance (ties: higher `bid`, then id) are placed with `sponsored: true` and reason `sponsored`.
+   * The bid is never returned. A slot may store positions, minRelevance and max.
+   */
+  sponsored?: {
+    /** At most 200. */
+    candidates?: Array<{ id: string; bid?: number }>;
+    /** At most 10, each at most `limit`. */
+    positions?: number[];
+    minRelevance?: number;
+    max?: number;
   };
   /**
    * Re-rank mode (needs `candidateIds` or `candidates`): blend your order with the personal ranking,
@@ -6811,6 +6833,8 @@ export interface RecommendedItem {
   exploration?: boolean;
   /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
   fallback?: boolean;
+  /** `true` on an item placed by `sponsored` (RC-69): show the Sponsored label. */
+  sponsored?: boolean;
   /** Blended answers: the component (strategy) that supplied this item. */
   strategy?: RecommendStrategy;
   /** With `links`: the url to put in the email or message. Followed, it records the click and goes to the item (or a similar one when it is gone). */
@@ -6874,6 +6898,8 @@ export interface RecommendationShownProps {
   variant?: string;
   itemIds?: string[];
   viewedItemIds?: string[];
+  /** The sponsored items of the list (RC-69), kept out of `itemIds` so the report counts them as their own line. */
+  sponsoredItemIds?: string[];
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
 }
@@ -6889,8 +6915,26 @@ export interface RecommendationClickedProps {
   strategy?: string;
   variant?: string;
   position?: number;
+  /** `true` when the item was a sponsored placement (RC-69). */
+  sponsored?: boolean;
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
+}
+
+/**
+ * Attributes of `recommendation_dismissed` (RC-68): the person said "not interested". Scope `item`
+ * (default) adds the item to their `not_interested` list, `brand` adds its brand to `hidden_brands`.
+ * It needs no consent or purpose: it is the person's own choice.
+ *
+ * @since unreleased
+ */
+export interface RecommendationDismissedProps {
+  recId: string;
+  itemId: string;
+  slot?: string;
+  strategy?: string;
+  variant?: string;
+  scope?: "item" | "brand";
 }
 
 export interface RecommendResponse {
@@ -6974,8 +7018,21 @@ export interface RecommendResponse {
       | "preference"
       | "not_live"
       | "collapsed"
+      | "fatigued"
       | "filtered";
   }>;
+  /** `sponsored` sent (RC-69): how many candidates were eligible and placed, and why the others were dropped. */
+  sponsored?: {
+    requested: number;
+    eligible: number;
+    placed: number;
+    dropped: Array<{
+      id: string;
+      reason: "unknown_item" | "filtered" | "hidden" | "below_relevance" | "no_position";
+    }>;
+  };
+  /** `fatigue_inactive`: `rules.fatigue` did nothing (no impression memory, no subject or no consent). */
+  warnings?: Array<"fatigue_inactive">;
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
