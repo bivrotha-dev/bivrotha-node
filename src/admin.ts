@@ -2561,6 +2561,54 @@ export interface SlaClaim {
   status: "claimed" | "applied";
 }
 
+/** The add-on packs of OP-51: `events_5m`, `lookups_1m`, `profiles_500k`. */
+export type AddonId = "events_5m" | "lookups_1m" | "profiles_500k";
+
+/** What `POST /billing` takes beside the plan (OP-51). */
+export interface PlanChangeOptions {
+  /** `year` prepays 10 months of the monthly price once a year; quotas stay monthly. */
+  interval?: "month" | "year";
+  /** Packs to hold, pack id to count 0 to 20 (0 drops a pack); left out, the packs stay. */
+  addons?: Partial<Record<AddonId, number>>;
+  /** Start the plan's 30-day trial (Growth or Business) instead of paying; once per org. */
+  trial?: boolean;
+}
+
+/** The month's volumes `POST /billing/estimate` prices (OP-49). */
+export interface EstimateInput {
+  events?: number;
+  profiles?: number;
+  lookups?: number;
+  cleanroomRuns?: number;
+}
+
+/** One plan's price at the estimated volume. */
+export interface PlanEstimateRow {
+  id: "free" | "growth" | "network" | "business" | "enterprise";
+  name: string;
+  /** The plan's monthly fee; null on a contract plan. */
+  monthlyUsd: number | null;
+  /** The month's cost (fee plus overage); null on a contract plan. */
+  totalUsd: number | null;
+  lines: {
+    /** `base` is the fee, else the overage of a meter. */
+    meter: string;
+    quantity: number;
+    included: number | null;
+    billable: number;
+    amountUsd: number;
+  }[];
+  /** False when a meter is past a quota the plan has no overage price for (Free). */
+  fits: boolean;
+  exceeded: string[];
+}
+
+/** `POST /billing/estimate`: every plan, cheapest to dearest, and the cheapest that fits. */
+export interface PlanEstimate {
+  plans: PlanEstimateRow[];
+  cheapest: PlanEstimateRow["id"] | null;
+}
+
 /** Who invoices are made out to (OP-50): `GET /billing/profile`. */
 export interface BillingProfile {
   name: string | null;
@@ -6503,9 +6551,22 @@ export class Admin {
   readonly billing = {
     get: () => this.request<GetBillingResponse>("GET", "/billing"),
     invoices: () => this.request<GetBillingInvoicesResponse>("GET", "/billing/invoices"),
-    /** Owner only. */
-    changePlan: (plan: PostBillingRequest["plan"]) =>
-      this.request<PostBillingResponse>("POST", "/billing", { body: { plan } }),
+    /**
+     * Owner only. `options.interval: "year"` prepays ten months of the monthly price; `options.addons`
+     * holds add-on packs (pack id to count 0 to 20; Growth, Network and Business); `options.trial: true`
+     * starts the 30-day trial of Growth or Business with no payment. Throws `addons_not_available`,
+     * `unknown_addon`, `annual_not_available`, `trial_plan_not_available` (422), `trial_not_available`
+     * and `trial_already_used` (409).
+     */
+    changePlan: (plan: PostBillingRequest["plan"], options: PlanChangeOptions = {}) =>
+      this.request<PostBillingResponse>("POST", "/billing", { body: { plan, ...options } }),
+    /**
+     * What a month of the given volumes costs on every plan, from the list prices (public: no
+     * credential is needed, 30 calls a minute per address; nothing is stored). `cheapest` is the plan
+     * with the lowest total among those the volumes fit in.
+     */
+    estimate: (volumes: EstimateInput = {}) =>
+      this.request<PlanEstimate>("POST", "/billing/estimate", { body: volumes }),
     /** The SLA month (default this month): attainment per covered SLO and the credit earned. */
     sla: (o: { period?: string } = {}) =>
       this.request<SlaReport>("GET", "/billing/sla", { query: o }),

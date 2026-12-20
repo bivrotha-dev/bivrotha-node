@@ -499,6 +499,12 @@ describe("shared conformance suite: management", () => {
             return admin.billing.setProfile(a as never);
           case "billing.portal":
             return admin.billing.portal();
+          case "billing.changePlan": {
+            const { plan, ...options } = a;
+            return admin.billing.changePlan(plan as never, options as never);
+          }
+          case "billing.estimate":
+            return admin.billing.estimate(a as never);
           case "support.report":
             return admin.support.report(a as never);
           case "support.get":
