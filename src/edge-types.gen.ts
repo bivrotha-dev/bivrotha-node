@@ -208,6 +208,22 @@ export type LookalikeOk = {
   vectorAsOf?: string;
   /** `profile`: the stored vector of the named subject answered. `context`: the vector was built from the request (session events count only with consent). */
   vectorSource?: "profile" | "context";
+  /** Which parts of the request context the answer used. Only on an answer built from context (a visitor with no stored profile); a stored profile uses none of it. */
+  contextUsed?: {
+    referrer: boolean;
+    utm: boolean;
+    device: boolean;
+    geo: boolean;
+    /** How the landing page was resolved: from landingItemId, landingCategory, landingOwner, the org's URL map on landingUrl, or `none` (nothing resolved). */
+    landing: "item" | "category" | "owner" | "url_map" | "none";
+    /** Session events that resolved to something and were used. */
+    events: number;
+  };
+  /** Things the caller can fix without the answer failing. landing_unresolved: a landing field or URL was sent but matched no taxonomy node. */
+  warnings?: {
+    code: "landing_unresolved";
+    message: string;
+  }[];
   nextAttributes?: LookalikeNextAttributes;
   /** Outcome price_band: shares of budget, value, mid, premium and luxury among what the similar visitors bought, cut at the org's price quintiles. */
   priceBand?: LookalikeShare[];
@@ -259,6 +275,22 @@ export type LookalikeScoreOk = {
   indexBuiltAt?: string;
   vectorAsOf?: string;
   vectorSource?: "profile" | "context";
+  /** Which parts of the request context the answer used. Only on an answer built from context (a visitor with no stored profile); a stored profile uses none of it. */
+  contextUsed?: {
+    referrer: boolean;
+    utm: boolean;
+    device: boolean;
+    geo: boolean;
+    /** How the landing page was resolved: from landingItemId, landingCategory, landingOwner, the org's URL map on landingUrl, or `none` (nothing resolved). */
+    landing: "item" | "category" | "owner" | "url_map" | "none";
+    /** Session events that resolved to something and were used. */
+    events: number;
+  };
+  /** Things the caller can fix without the answer failing. landing_unresolved: a landing field or URL was sent but matched no taxonomy node. */
+  warnings?: {
+    code: "landing_unresolved";
+    message: string;
+  }[];
   /** The cosine similarity of the subject to the seed's members. */
   similarity?: number;
   /** Only for a seed that has an exclude group: the cosine similarity of the subject to the exclude group. `score` is then `similarity - excludeSimilarity`, and `percentile` ranks that difference. */

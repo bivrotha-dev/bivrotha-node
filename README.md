@@ -943,6 +943,7 @@ exported symbol has no release.
 | `SendOptions` | `groupId` | 0.4.0 |
 | `SendOptions` | `groups` | unreleased |
 | `SendOptions` | `excludeFrom` | unreleased |
+| `SendOptions` | `parties` | unreleased |
 | `SendOptions` | `schemaVersion` | 0.4.0 |
 | `SendOptions` | `dedupeKey` | 0.4.0 |
 | `ShareOptions` | `expiresInDays` | unreleased |
