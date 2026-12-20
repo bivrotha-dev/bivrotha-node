@@ -689,6 +689,25 @@ export type Profile = {
   })[];
   /** Present when the read asked for an interest context other than buy. */
   interestContext?: "sell" | "source" | "all";
+  /** Only with `include=risk_flags`, and holding values only for a read with purpose=security (server credentials); an empty list otherwise, and absent from a browser read. One entry per occurrence of a risk flag, oldest first: its key, its state (observed, corroborated or cleared) and when it reached each. */
+  risk_flags?: ({
+    key: string;
+    state: "observed" | "corroborated" | "cleared";
+    observedAt: string;
+    corroboratedAt?: string;
+    corroboratedByEventId?: string;
+    clearedAt?: string;
+  })[];
+  /** Only with `include=relations`, and holding values only for a read with purpose=security (server credentials); an empty list otherwise, and absent from a browser read. The people this one is related to and never merged with, newest first, at most 500. A relation past its `expiresAt` is left out. */
+  relations?: {
+    kind: string;
+    subject: string;
+    createdAt: string;
+    /** The flow that recorded the relation (128 characters at most); empty when none was given. */
+    source: string;
+    /** When the relation ends; absent when it never does. */
+    expiresAt?: string;
+  }[];
   /** Present, with `personalized` false, when the call carried timeoutMs and the engine did not answer in time. The answer is the empty shape of the route, not a result; header X-Bivrotha-Fallback: deadline says the same. */
   fallback?: "deadline";
   /** False on a deadline answer. */
