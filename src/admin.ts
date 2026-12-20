@@ -1007,7 +1007,9 @@ export type AudienceCmp =
   | "within_last"
   | "within_next"
   | "before"
-  | "after";
+  | "after"
+  | "known"
+  | "unknown";
 type Scalar = string | number | boolean;
 /**
  * A condition on a value: `in` / `not_in` take a list (1 to 100), `exists` / `not_exists` none,
@@ -1017,12 +1019,24 @@ type Scalar = string | number | boolean;
 export interface AudienceCond {
   op: AudienceCmp;
   value?: Scalar | Scalar[];
+  /**
+   * What the condition means when the value is absent: `true` matches, `false` does not. Not with
+   * `exists`, `not_exists`, `known` or `unknown`, which already say it.
+   */
+  if_absent?: boolean;
 }
 /** A step of a sequence rule: an event and the conditions its event must meet. */
 export interface AudienceStep {
   name: string;
   where?: ({ path: string } & AudienceCond)[];
 }
+/** The span an event leaf or a computed trait counts, in place of `window_days` (at most 366 days back). */
+export type AudienceWindow =
+  | { type: "rolling"; days: number }
+  | { type: "calendar_month"; utc_offset_minutes?: number }
+  | { type: "period"; start_trait: string };
+/** Another number a `trait` or `computed` leaf compares to, in place of `value`. */
+export type AudienceValueFrom = { type: "trait"; path: string } | { type: "computed"; name: string };
 /** One rule of an audience definition; mirrors the segment AST v2 the API validates. */
 export type AudiencePredicate =
   | { type: "interest"; node: string; min_score: number }
@@ -1049,14 +1063,42 @@ export type AudiencePredicate =
       value?: number;
       /** The person's earliest such event ever must fall inside the window ("the first sale this week"). */
       first_ever?: boolean;
+      /** The month so far, or since a date trait, in place of `window_days` / `window_secs`. */
+      window?: AudienceWindow;
     }
-  | ({ type: "trait"; path: string } & AudienceCond)
-  /** A number, or for a text trait (most_frequent, first or last of text) text; gt/gte/lt/lte need a number trait. */
-  | { type: "computed"; name: string; op: AudienceCountCmp; value: number | string | boolean }
+  | ({
+      type: "trait";
+      /** A `*` in the path reaches every key of an object or element of a list. */
+      path: string;
+      /** With a `*` path: `any` (default) or `all` of the keys must meet the condition. */
+      match?: "any" | "all";
+      /** The value has held for at least `gte` and at most `lte` days (since it last changed). */
+      held_for_days?: { gte?: number; lte?: number };
+      /** Compare to another number (times `factor`) instead of `value`. */
+      value_from?: AudienceValueFrom;
+      factor?: number;
+    } & AudienceCond)
+  | {
+      type: "computed";
+      name: string;
+      op: AudienceCountCmp;
+      /** A number, or for a text trait (most_frequent, first or last of text) text; gt/gte/lt/lte need a number trait. Or give `value_from`. */
+      value?: number | string | boolean;
+      value_from?: AudienceValueFrom;
+      factor?: number;
+      if_absent?: boolean;
+    }
   | { type: "computed"; name: string; op: "contains"; value: string }
   | { type: "computed"; name: string; op: "exists" | "not_exists" }
-  | { type: "computed"; name: string; op: "within_last" | "within_next"; value: number }
-  | { type: "computed"; name: string; op: "before" | "after"; value: string }
+  | { type: "computed"; name: string; op: "known" | "unknown" }
+  | {
+      type: "computed";
+      name: string;
+      op: "within_last" | "within_next";
+      value: number;
+      if_absent?: boolean;
+    }
+  | { type: "computed"; name: string; op: "before" | "after"; value: string; if_absent?: boolean }
   | {
       type: "sequence";
       /** An event name or a step; give `first` and `then`, or `steps`. */
@@ -1077,7 +1119,13 @@ export type AudiencePredicate =
   | ({ type: "preference"; key: string } & AudienceCond)
   /** MK-18: the person reached the milestone; `exists`, `not_exists` or a time operator on when. */
   | ({ type: "milestone"; key: string } & AudienceCond)
-  | { type: "prediction"; model: string; op: AudienceCountCmp; value: number }
+  | {
+      type: "prediction";
+      model: string;
+      op: AudienceCountCmp;
+      value: number;
+      if_absent?: boolean;
+    }
   | { type: "lookalike"; seed: string; min_percentile: number }
   /** The person is (`member` true, default) or is not (false) in another audience of the organisation. */
   | { type: "audience"; id: string; member?: boolean };
@@ -1089,6 +1137,13 @@ export type AudienceNode =
 export interface AudienceDefinition {
   version: 2;
   root: AudienceNode;
+  /**
+   * What a condition on an absent value means. `unknown` (the default for an audience created
+   * through the API): neither true nor false, `not` of it stays unknown, and only a true rule makes
+   * someone a member. `match_ne`: `ne` and `not_in` are true for an absent value, as audiences saved
+   * before this field behave. Every read returns it.
+   */
+  absent?: "match_ne" | "unknown";
 }
 /** The answer of `audiences.memberCheck` (POST /audiences/{id}/members:check). */
 export interface AudienceMemberCheck {
