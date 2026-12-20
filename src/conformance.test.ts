@@ -359,6 +359,18 @@ describe("shared conformance suite: management", () => {
           }
           case "billing":
             return admin.billing.get();
+          case "properties.reset":
+            return admin.properties.reset(String(a.id), { confirm: String(a.confirm) });
+          case "properties.seed":
+            return admin.properties.seed(String(a.id), a as { profiles?: number; days?: number });
+          case "properties.seedStatus":
+            return admin.properties.seedStatus(String(a.id));
+          case "properties.delete":
+            return admin.properties.delete(String(a.id));
+          case "properties.purge":
+            return admin.properties.delete(String(a.id), { purge: "now" });
+          case "properties.restore":
+            return admin.properties.restore(String(a.id));
           case "vocabulary.install":
             return admin.vocabulary.install(a as { version?: string; merge?: boolean });
           case "identity.contacts.list":

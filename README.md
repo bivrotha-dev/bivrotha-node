@@ -771,6 +771,8 @@ exported symbol has no release.
 | `ClientOptions` | `remoteConfig` | 0.2.0 |
 | `ClientOptions` | `flags` | 0.2.0 |
 | `ClientOptions` | `recommendCache` | unreleased |
+| `ClientOptions` | `recommendTimeoutMs` | ? |
+| `ClientOptions` | `throwOnError` | ? |
 | `ClientOptions` | `fetch` | 0.2.0 |
 | `ClientOptions` | `sleep` | 0.2.0 |
 | `ConstructEventOptions` | `toleranceSec` | 0.4.0 |
@@ -778,6 +780,16 @@ exported symbol has no release.
 | `ConstructEventOptions` | `event` | 0.4.0 |
 | `ConstructEventOptions` | `deliveryId` | 0.4.0 |
 | `ConstructEventOptions` | `strict` | 0.4.0 |
+| `ExportProfilesOptions` | `updatedAfter` | ? |
+| `ExportProfilesOptions` | `audience` | ? |
+| `ExportProfilesOptions` | `include` | ? |
+| `ExportProfilesOptions` | `keys` | ? |
+| `ExportProfilesOptions` | `purpose` | ? |
+| `ExportProfilesOptions` | `property` | ? |
+| `ExportProfilesOptions` | `source` | ? |
+| `ExportProfilesOptions` | `class` | ? |
+| `ExportProfilesOptions` | `pageSize` | ? |
+| `ExportProfilesOptions` | `cursor` | ? |
 | `FileQueueOptions` | `dir` | unreleased |
 | `FileQueueOptions` | `maxBytes` | unreleased |
 | `FlagStoreOptions` | `load` | 0.3.0 |
@@ -852,6 +864,7 @@ exported symbol has no release.
 | `SendOptions` | `effects` | 0.4.0 |
 | `SendOptions` | `detection` | 0.4.0 |
 | `SendOptions` | `groupId` | 0.4.0 |
+| `SendOptions` | `groups` | ? |
 | `SendOptions` | `excludeFrom` | unreleased |
 | `SendOptions` | `schemaVersion` | 0.4.0 |
 | `SendOptions` | `dedupeKey` | 0.4.0 |

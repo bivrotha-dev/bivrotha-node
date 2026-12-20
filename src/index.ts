@@ -38,6 +38,7 @@ import {
   parseNotice,
   parseQuota,
   parseRateLimit,
+  QuotaExceededError,
   type QuotaInfo,
   RateLimitError,
   type RateLimitInfo,
@@ -240,6 +241,7 @@ export {
   PlanLimitReachedError,
   PlanUpgradeRequiredError,
   parseNotice,
+  QuotaExceededError,
   type QuotaInfo,
   RateLimitError,
   type RateLimitInfo,
@@ -2630,7 +2632,8 @@ export interface Receipt {
     | "valid"
     | "anonymous"
     | "sampled"
-    | "overBudget";
+    | "overBudget"
+    | "held";
   /** `agent`: software acting for a person (declared actor.kind agent, or a listed User-Agent). */
   class?: "agent";
   /** false when the event is not the customer acting (a non-person actor, or interactive false). */
@@ -2788,6 +2791,14 @@ export interface Receipts extends ReceiptCounters {
   replayed: boolean;
   /** How many duplicates carry a body that differs from the first one; absent when 0. */
   payloadMismatches?: number;
+  /** Events held at a hard cap (receipt status `held`): count them as accepted, do not resend. Absent when none. */
+  held?: number;
+  /** With `held`: when held events are deleted if the organization has not upgraded. */
+  heldUntil?: string;
+  /** With `held`: the meter at its cap. */
+  meter?: "accepted_events";
+  /** With `held`: the organization's billing page. */
+  upgradeUrl?: string;
   note?: string;
   warnings: { eventId: string; path: string; rule: string }[];
   events: Receipt[];

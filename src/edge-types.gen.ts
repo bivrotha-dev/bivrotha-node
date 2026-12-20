@@ -185,6 +185,8 @@ export type Preference = {
   updatedAt: string;
   /** Server credentials only: who or what set it. */
   setBy?: string;
+  reasonText?: ReasonText;
+  reasonCode?: ReasonCode;
   /** List preferences: value -> its detail. Expired entries are not shown. */
   entries?: Record<string, PreferenceEntry>;
 };
@@ -320,6 +322,8 @@ export type Profile = {
       /** true when the signal came from an anonymous event of a device that carried more than one account; `weight` is then scaled by `sharedDeviceWeight`. */
       sharedDevice?: boolean;
     }[];
+    reasonText?: ReasonText;
+    reasonCode?: ReasonCode;
     /** true: a synthetic network interest of a dev or staging property that turned `networkSample` on (source is `network`). Generated at read time from the subject id; never stored and never on a production property. Absent for a real interest. */
     sample?: boolean;
     /** Whose interest this is: the person's taste (buy), what they sell or what they source. */
@@ -343,6 +347,8 @@ export type Profile = {
       events?: ExplainEvent[];
       predicates?: Record<string, unknown>[];
     };
+    reasonText?: ReasonText;
+    reasonCode?: ReasonCode;
   }[];
   predictions?: Record<string, {
     /** 0 to 1; null when status is not_scored. */
@@ -370,6 +376,8 @@ export type Profile = {
     band?: string;
     /** Where the score sits among the model's scores; also the trait predicted_percentile.<model>. */
     percentile?: number;
+    reasonText?: ReasonText;
+    reasonCode?: ReasonCode;
   }>;
   flags?: Record<string, {
     variant?: unknown;
@@ -426,6 +434,17 @@ export type Profile = {
   computedExplain?: Record<string, unknown>;
   /** explain=1, server credentials only. Per trait key: the value, who set it, and its history (the last 20 changes, newest first). */
   traitsExplain?: Record<string, TraitExplain>;
+  /** Server credentials only. Present when the subject was the id of a profile that was merged away: the profile it went into, which is `profileId`. The retired id keeps resolving to it for as long as the kept profile exists; an unmerge gives the retired id its own profile back. */
+  mergedInto?: string;
+  /** Server credentials only. Present with `mergedInto`: the retired profile id the subject named. */
+  requestedProfileId?: string;
+  /** Server credentials only. The retired profile ids that resolve to this profile, as far as your organization held an id on them. Absent when there are none. */
+  mergedFrom?: string[];
+  /** explain=display only: one sentence per computed trait, under the same key as `computed`. */
+  computedReasons?: Record<string, {
+    reasonText?: ReasonText;
+    reasonCode?: ReasonCode;
+  }>;
   /** How much first-party evidence is behind the document. Always present, in every view. A denied purpose returns {level: cold, events: 0, days: 0, basis: []}. */
   maturity?: {
     level: "cold" | "warming" | "established";
@@ -638,6 +657,12 @@ export type ProfileSubscriptions = {
   sms: ChannelState;
   push: ChannelState;
 };
+
+/** explain=display only: the template the sentence came from; the stable key to translate or restyle from. */
+export type ReasonCode = "interest_events" | "interest_network" | "pref_stated" | "pref_inferred" | "segment_member" | "prediction" | "computed";
+
+/** explain=display only: one sentence a person can be shown, in the request's locale, built only from their own activity (for example "Because you saved three Levi's items this month."). HTML-escaped; values from the person's data are cut to 64 characters. Absent for a value with no explanation to give. */
+export type ReasonText = string;
 
 export type TraitExplain = {
   /** The trait's current value. */
