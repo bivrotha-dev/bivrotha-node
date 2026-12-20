@@ -18,7 +18,7 @@ describe("suppression types (AJ-27)", () => {
       channel,
       key: "hashed_email:b5fc85e55755f9e0d030a10ab4429b6b2944855f9a0d60077fe832becbc41d72",
       reason: "hard_bounce",
-      source: "connector:email.brevo",
+      source: "connector:email.example",
       createdAt: "2026-12-19T12:04:31Z",
     };
     expect(e.key.startsWith("hashed_email:")).toBe(true);

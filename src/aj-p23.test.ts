@@ -32,10 +32,10 @@ describe("admin.addresses (AJ-48)", () => {
 
   it("sets a chat handle (kind defaults to chat_handle)", async () => {
     const seen: { method: string; url: URL; body: unknown }[] = [];
-    await admin(seen).addresses.setAddress(P, { network: "discord", id: "4242" });
+    await admin(seen).addresses.setAddress(P, { network: "matrix", id: "4242" });
     expect(seen[0]?.method).toBe("PUT");
     expect(seen[0]?.url.pathname).toBe(`/api/v1/profiles/${P}/addresses`);
-    expect(seen[0]?.body).toEqual({ kind: "chat_handle", network: "discord", id: "4242" });
+    expect(seen[0]?.body).toEqual({ kind: "chat_handle", network: "matrix", id: "4242" });
   });
 
   it("removes the handle on one network", async () => {
