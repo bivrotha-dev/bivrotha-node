@@ -5291,7 +5291,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       subject: string,
       where: { country?: string; subdivision?: string; group?: string; timeoutMs?: number } = {},
     ): Promise<
-      { member: boolean; since?: string; group?: string; personalized?: boolean } & ReadMeta
+      {
+        member: boolean;
+        since?: string;
+        enteredAt?: string;
+        group?: string;
+        personalized?: boolean;
+      } & ReadMeta
     > => {
       if (this.#c.o.disabled) return { member: false };
       const q = new URLSearchParams();
@@ -5301,24 +5307,60 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       const r = await this.#c.read<{
         member?: boolean;
         since?: string;
+        enteredAt?: string;
         group?: string;
         personalized?: boolean;
       }>(
         "GET",
-        ROUTES.segmentMembership
-          .replace("{segment}", encodeURIComponent(segmentId))
+        ROUTES.audienceMember
+          .replace("{id}", encodeURIComponent(segmentId))
           .replace("{subject}", encodeURIComponent(subject)) + (q.toString() ? `?${q}` : ""),
         undefined,
         where.timeoutMs,
       );
       return {
         member: !!r?.member,
-        ...(r?.since ? { since: r.since } : {}),
+        ...(r?.enteredAt || r?.since ? { since: r.enteredAt ?? r.since } : {}),
+        ...(r?.enteredAt ? { enteredAt: r.enteredAt } : {}),
         ...(r?.group ? { group: r.group } : {}),
         ...(r?.fallback ? { fallback: r.fallback } : {}),
         ...(r?.reason ? { reason: r.reason, personalized: false } : {}),
         ...(r?.serverTiming ? { serverTiming: r.serverTiming } : {}),
       };
+    },
+    /**
+     * Which of the subjects are in the audience now, in as many calls of up to 1,000 as it takes
+     * (a server key; each call counts one lookup per 100 subjects). People are resolved through the
+     * identity graph and consent is applied: `denied` counts members left out by consent.
+     */
+    checkMembers: async (
+      audienceId: string,
+      subjects: readonly string[],
+    ): Promise<{
+      audienceId: string;
+      checked: number;
+      members: { subject: string; enteredAt: string }[];
+      denied: number;
+    }> => {
+      const out = {
+        audienceId,
+        checked: 0,
+        members: [] as { subject: string; enteredAt: string }[],
+        denied: 0,
+      };
+      if (this.#c.o.disabled) return out;
+      const distinct = [...new Set(subjects)];
+      for (let at = 0; at < distinct.length; at += 1000) {
+        const r = await this.#c.send<typeof out>(
+          "POST",
+          ROUTES.audienceMembersCheck.replace("{id}", encodeURIComponent(audienceId)),
+          { subjects: distinct.slice(at, at + 1000) },
+        );
+        out.checked += r.checked;
+        out.denied += r.denied;
+        out.members.push(...r.members);
+      }
+      return out;
     },
   };
 

@@ -52,10 +52,28 @@ describe("client", () => {
     await mk(f, { baseUrl: undefined, region: "eu" }).segments.isMember("s", "u");
     expect(String(f.mock.calls[0]?.[0])).toBe("https://edge.bivrotha.com/v1/status");
     expect(String(f.mock.calls[1]?.[0])).toBe(
-      "https://edge-eu.bivrotha.com/v1/segments/s/membership/u",
+      "https://edge-eu.bivrotha.com/v1/audiences/s/members/u",
     );
     await mk(f, { baseUrl: undefined }).segments.isMember("s", "u");
     expect(String(f.mock.calls[2]?.[0])).toMatch(/^https:\/\/edge\.bivrotha\.com\//);
+  });
+
+  it("checkMembers sends up to 1,000 distinct subjects per call and sums the answers (AJ-19)", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async (_u, init) => {
+      const n = (JSON.parse(String(init?.body)) as { subjects: string[] }).subjects.length;
+      return json({
+        audienceId: "a",
+        checked: n,
+        members: [{ subject: "s0", enteredAt: "2026-12-01T00:00:00Z" }],
+        denied: 1,
+      });
+    });
+    const subjects = Array.from({ length: 2500 }, (_, i) => `s${i}`);
+    const r = await mk(f).segments.checkMembers("a", [...subjects, "s1"]);
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(String(f.mock.calls[0]?.[0])).toContain("/v1/audiences/a/members:check");
+    expect(r).toMatchObject({ audienceId: "a", checked: 2500, denied: 3 });
+    expect(r.members).toHaveLength(3);
   });
 
   it("a region that is not live warns once and uses the default host", async () => {
@@ -68,7 +86,7 @@ describe("client", () => {
     expect(String(warn.mock.calls[0]?.[0])).toContain('region "eu" is not live');
     expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/v1/status"))).toHaveLength(1);
     expect(String(f.mock.calls[1]?.[0])).toBe(
-      "https://edge.bivrotha.com/v1/segments/s/membership/u",
+      "https://edge.bivrotha.com/v1/audiences/s/members/u",
     );
   });
 
