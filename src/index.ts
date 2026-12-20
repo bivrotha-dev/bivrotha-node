@@ -5091,13 +5091,20 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         force?: boolean;
         /** replace session only: abort another open session of the same scope and take its place */
         takeover?: boolean;
+        /** replace only (RC-Q3): also delete the signal rows of the deleted items; always uses a replace session */
+        purgeSignals?: boolean;
       } = {},
-    ): Promise<{ upserted: number; deleted?: number; skipped?: CatalogSkipped[] }> => {
+    ): Promise<{
+      upserted: number;
+      deleted?: number;
+      purged?: { pairs: number; popularity: number; interactions: number };
+      skipped?: CatalogSkipped[];
+    }> => {
       if (this.#c.o.disabled || items.length === 0) return { upserted: 0 };
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const url = `${base}/api/v1/catalogs/items`;
       const catalog = o.catalog ?? "default";
-      const session = o.mode === "replace" && items.length > 1000;
+      const session = o.mode === "replace" && (items.length > 1000 || o.purgeSignals === true);
       // a 409 replace_session_open or replace_would_delete_too_much reaches the caller unchanged
       const scope = o.mode === "replace" && o.owner ? { owner: o.owner } : {};
       const force = o.mode === "replace" && o.force ? { force: true } : {}; // else 400 force_needs_replace
@@ -5113,6 +5120,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       let upserted = 0;
       let deleted: number | undefined;
+      let purged: { pairs: number; popularity: number; interactions: number } | undefined;
       const skipped: CatalogSkipped[] = [];
       try {
         for (let i = 0; i < items.length; i += 1000) {
@@ -5132,13 +5140,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           if (r?.skipped) skipped.push(...r.skipped);
         }
         if (replaceId) {
-          const c = await this.#c.send<{ deleted: number }>(
+          const c = await this.#c.send<{
+            deleted: number;
+            purged?: { pairs: number; popularity: number; interactions: number };
+          }>(
             "POST",
             `${url}/replace/commit`,
-            { catalog, replaceId, ...force },
+            { catalog, replaceId, ...force, ...(o.purgeSignals ? { purgeSignals: true } : {}) },
             uuid(),
           );
           deleted = c.deleted;
+          purged = c.purged;
         }
       } catch (e) {
         if (replaceId) {
@@ -5150,6 +5162,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       return {
         upserted,
         ...(deleted === undefined ? {} : { deleted }),
+        ...(purged ? { purged } : {}),
         ...(skipped.length ? { skipped } : {}),
       };
     },
@@ -5190,10 +5203,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * Deletes catalog items (RC-37): by `ids` (chunks of 1000), or every item matching `filter`
      * (`owner`, `category`, `brand`, `available`, `taxonomySource`, `updatedBefore`; at least one).
      * With `dryRun` nothing is deleted and `wouldDelete` is the count a real delete would remove.
+     * With `purgeSignals` (ids only, RC-Q3) the co-visit, co-buy, popularity and view/purchase rows of
+     * the ids are deleted too and the answer carries `purged`; use it for an id that will be reused for
+     * something else (409 `item_in_other_catalog` when another catalog holds one of the ids).
      */
     delete: async (
       o:
-        | { catalog?: string; ids: readonly string[] }
+        | { catalog?: string; ids: readonly string[]; purgeSignals?: boolean }
         | {
             catalog?: string;
             filter: {
@@ -5206,7 +5222,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             };
             dryRun?: boolean;
           },
-    ): Promise<{ catalog: string; deleted?: number; wouldDelete?: number }> => {
+    ): Promise<{
+      catalog: string;
+      deleted?: number;
+      wouldDelete?: number;
+      purged?: { pairs: number; popularity: number; interactions: number };
+    }> => {
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const catalog = o.catalog ?? "default";
       const url = `${base}/api/v1/catalogs/items`;
@@ -5218,16 +5239,24 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           uuid(),
         );
       let deleted = 0;
+      const purged = { pairs: 0, popularity: 0, interactions: 0 };
       for (let i = 0; i < o.ids.length; i += 1000) {
-        const r = await this.#c.send<{ deleted?: number }>(
+        const r = await this.#c.send<{ deleted?: number; purged?: typeof purged }>(
           "DELETE",
           url,
-          { catalog, ids: o.ids.slice(i, i + 1000) },
+          {
+            catalog,
+            ids: o.ids.slice(i, i + 1000),
+            ...(o.purgeSignals ? { purgeSignals: true } : {}),
+          },
           uuid(),
         );
         deleted += r?.deleted ?? 0;
+        purged.pairs += r?.purged?.pairs ?? 0;
+        purged.popularity += r?.purged?.popularity ?? 0;
+        purged.interactions += r?.purged?.interactions ?? 0;
       }
-      return { catalog, deleted };
+      return { catalog, deleted, ...(o.purgeSignals ? { purged } : {}) };
     },
     /**
      * Queues an import of a file at an https url into a catalog (RC-27) and answers the job at
