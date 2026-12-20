@@ -864,7 +864,24 @@ export interface CatalogItemInput {
   updatedAt?: string;
   /** Your own change counter: a write with a lower version than the stored one is skipped. */
   version?: number;
+  /** Shared node ids, and your own `private/<key>/<value>` nodes. Without a shared node the item is mapped from its category, title and brand (RC-41). */
   taxonomy?: Record<string, number>;
+}
+
+/** What `catalog.preview` says of one item (RC-41). */
+export interface CatalogMapPreview {
+  id: string;
+  taxonomy: Record<string, number>;
+  taxonomySource: "manual" | "mapped" | "auto";
+  /** No shared node was found. */
+  unmapped: boolean;
+  matches: {
+    node: string;
+    label: string;
+    weight: number;
+    via: "label" | "parent" | "category_map" | "synonym" | "value_map";
+    words: { word: string; from: string; weight: number }[];
+  }[];
 }
 
 /**
@@ -5119,7 +5136,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
               category?: string;
               brand?: string;
               available?: boolean;
-              taxonomySource?: "auto" | "manual" | "none";
+              taxonomySource?: "auto" | "manual" | "mapped" | "none";
               updatedBefore?: string;
             };
             dryRun?: boolean;
@@ -5146,6 +5163,40 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         deleted += r?.deleted ?? 0;
       }
       return { catalog, deleted };
+    },
+    /**
+     * What up to 100 items would be mapped to, with the nodes, weights and the rule or words behind
+     * each (RC-41). Nothing is stored.
+     */
+    preview: (items: readonly CatalogItemInput[]): Promise<{ items: CatalogMapPreview[] }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      return this.#c.send("POST", `${base}/api/v1/catalogs/items/preview`, { items }, uuid());
+    },
+    /**
+     * Maps a catalog's items again with the current category map and synonyms (RC-41), page by page
+     * until the catalog is done. Items you gave a taxonomy are left alone.
+     */
+    remap: async (
+      o: { catalog?: string; limit?: number } = {},
+    ): Promise<{ catalog: string; remapped: number; changed: number }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      const catalog = o.catalog ?? "default";
+      let remapped = 0;
+      let changed = 0;
+      let cursor: string | null | undefined;
+      do {
+        const r: { remapped: number; changed: number; nextCursor: string | null } =
+          await this.#c.send(
+            "POST",
+            `${base}/api/v1/catalogs/remap`,
+            { catalog, ...(o.limit ? { limit: o.limit } : {}), ...(cursor ? { cursor } : {}) },
+            uuid(),
+          );
+        remapped += r.remapped;
+        changed += r.changed;
+        cursor = r.nextCursor;
+      } while (cursor);
+      return { catalog, remapped, changed };
     },
     /**
      * Queues an import of a file at an https url into a catalog (RC-27) and answers the job at
