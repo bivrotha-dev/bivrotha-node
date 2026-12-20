@@ -1,0 +1,78 @@
+{
+  "consentScope": {
+    "note": "CS-13, CS-15, CS-16. A server SDK sends scope in the consent.set and consent.revoke bodies, appends ?wait=1[&waitMs=n] when asked to wait, returns the applied answer on 200 and raises its timeout error carrying changeId when the edge answers 202 with applied false, and reads propertyId and region as query parameters of consent.get. Each case runs one call against a fake edge that answers `respond` (default 200 {}); `expect` is matched against the one request the fake edge saw; `throws` names the error the call must raise (`changeId` is matched when given).",
+    "cases": [
+      {
+        "name": "consent.set sends the scope in the body",
+        "call": {"op": "consent.set", "subject": "a1", "purposes": ["analytics"], "opts": {"scope": "org"}},
+        "expect": {"method": "PUT", "path": "/v1/consent/a1", "body": {"grant": ["PURPOSE_ANALYTICS"], "scope": "org"}, "queryAbsent": ["wait", "waitMs"]}
+      },
+      {
+        "name": "consent.set without a scope sends none: the org default applies",
+        "call": {"op": "consent.set", "subject": "a1", "purposes": ["analytics"], "opts": {}},
+        "expect": {"method": "PUT", "path": "/v1/consent/a1", "bodyAbsent": ["scope", "wait"]}
+      },
+      {
+        "name": "consent.set with wait appends wait=1 and keeps it out of the body",
+        "call": {"op": "consent.set", "subject": "a1", "purposes": ["analytics"], "opts": {"wait": true}},
+        "expect": {"method": "PUT", "path": "/v1/consent/a1", "query": {"wait": "1"}, "queryAbsent": ["waitMs"], "bodyAbsent": ["wait"]}
+      },
+      {
+        "name": "consent.set with a wait of milliseconds sends waitMs",
+        "call": {"op": "consent.set", "subject": "a1", "purposes": [], "opts": {"wait": 2500, "gpc": true}},
+        "expect": {"method": "PUT", "path": "/v1/consent/a1", "query": {"wait": "1", "waitMs": "2500"}, "bodyAbsent": ["wait", "grant"]}
+      },
+      {
+        "name": "a waited write that is applied returns the answer",
+        "call": {"op": "consent.set", "subject": "a1", "purposes": ["analytics"], "opts": {"wait": true}},
+        "respond": {"status": 200, "body": {"status": "applied", "changeId": "c1", "applied": true, "appliedInMs": 40}},
+        "expect": {"method": "PUT", "path": "/v1/consent/a1", "result": {"status": "applied", "applied": true, "changeId": "c1"}}
+      },
+      {
+        "name": "a waited write that timed out raises the timeout error with the change id",
+        "call": {"op": "consent.set", "subject": "a1", "purposes": ["analytics"], "opts": {"wait": true}},
+        "respond": {"status": 202, "body": {"status": "accepted", "changeId": "c9", "applied": false}},
+        "expect": {"method": "PUT", "path": "/v1/consent/a1"},
+        "throws": {"name": "ConsentWaitTimeoutError", "changeId": "c9"}
+      },
+      {
+        "name": "an unwaited 202 is returned as it is",
+        "call": {"op": "consent.set", "subject": "a1", "purposes": ["analytics"], "opts": {}},
+        "respond": {"status": 202, "body": {"status": "accepted", "changeId": "c9"}},
+        "expect": {"method": "PUT", "path": "/v1/consent/a1", "result": {"status": "accepted", "changeId": "c9"}}
+      },
+      {
+        "name": "consent.revoke sends scope and allProperties in the body and waits in the query",
+        "call": {"op": "consent.revoke", "subject": "a1", "opts": {"scope": "property", "allProperties": true, "wait": true}},
+        "expect": {"method": "POST", "path": "/v1/consent/revoke", "query": {"wait": "1"}, "body": {"subject": "a1", "scope": "property", "allProperties": true}, "bodyAbsent": ["wait"]}
+      },
+      {
+        "name": "consent.get reads as a property in a region",
+        "call": {"op": "consent.get", "subject": "a1", "opts": {"propertyId": "p1", "region": "US"}},
+        "expect": {"method": "GET", "path": "/v1/consent/a1", "query": {"propertyId": "p1", "region": "US"}}
+      },
+      {
+        "name": "consent.get without options sends no query",
+        "call": {"op": "consent.get", "subject": "a1", "opts": {}},
+        "expect": {"method": "GET", "path": "/v1/consent/a1", "queryAbsent": ["propertyId", "region"]}
+      }
+    ],
+    "stateGolden": {
+      "note": "A consent.get answer with a state object: every purpose present, value one of granted, denied, unset, default; a person who only denied is found.",
+      "answer": {
+        "subject": "a1",
+        "found": true,
+        "region": "US",
+        "policy": {"region": "US", "mode": "opt_out"},
+        "state": {
+          "analytics": {"value": "granted", "at": "2026-12-01T10:00:00.000Z", "receiptId": "r1", "changeId": "c1", "basis": "consent", "source": "api", "subjectRef": "a1", "scope": "org", "noticeVersion": "v1"},
+          "advertising": {"value": "denied", "at": "2026-12-02T10:00:00.000Z", "receiptId": null, "changeId": "c2", "basis": "consent", "source": "api", "subjectRef": "a1", "scope": "org", "noticeVersion": null},
+          "measurement": {"value": "default", "at": null, "receiptId": null, "changeId": null, "basis": "region_default", "source": null, "subjectRef": null, "scope": null, "noticeVersion": null},
+          "research": {"value": "unset", "at": null, "receiptId": null, "changeId": null, "basis": null, "source": null, "subjectRef": null, "scope": null, "noticeVersion": null},
+          "security": {"value": "granted", "at": null, "receiptId": null, "changeId": null, "basis": "strictly_necessary", "source": null, "subjectRef": null, "scope": null, "noticeVersion": null}
+        }
+      },
+      "expect": {"granted": ["analytics", "security"], "denied": ["advertising"], "default": ["measurement"], "unset": ["research"]}
+    }
+  }
+}

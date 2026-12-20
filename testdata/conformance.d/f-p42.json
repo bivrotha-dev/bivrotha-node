@@ -1,0 +1,53 @@
+{
+  "consentChange": {
+    "note": "CS-34. A server SDK reads where a consent change stands with GET /v1/consent/changes/{changeId}, the id encoded in the path, and returns the document as the edge sent it; `waitForChange` reads again until no effect is pending. An unknown id is a 404 error. `responses` are answered in order.",
+    "cases": [
+      {
+        "name": "change reads the change by id",
+        "call": { "op": "consent.change", "changeId": "rv_01" },
+        "requests": 1,
+        "request": { "method": "GET", "path": "/v1/consent/changes/rv_01" },
+        "responses": [
+          {
+            "status": 200,
+            "body": {
+              "changeId": "rv_01",
+              "kind": "revoke",
+              "source": "api_revoke",
+              "subject": "subj_abc",
+              "revoked": ["*"],
+              "erase": false,
+              "createdAt": "2026-12-19T10:00:00.000Z",
+              "status": "pending",
+              "completedAt": null,
+              "effects": [
+                { "effect": "collection_stopped", "status": "done", "completedAt": "2026-12-19T10:00:01.000Z" },
+                { "effect": "destination_removed", "status": "pending", "completedAt": null, "destinationId": "d1" }
+              ]
+            }
+          }
+        ],
+        "result": { "changeId": "rv_01", "status": "pending" }
+      },
+      {
+        "name": "waitForChange reads until nothing is pending",
+        "call": { "op": "consent.waitForChange", "changeId": "rv_01" },
+        "requests": 2,
+        "request": { "method": "GET", "path": "/v1/consent/changes/rv_01" },
+        "responses": [
+          { "status": 200, "body": { "changeId": "rv_01", "status": "pending", "effects": [] } },
+          { "status": 200, "body": { "changeId": "rv_01", "status": "completed", "completedAt": "2026-12-19T10:00:09.000Z", "effects": [] } }
+        ],
+        "result": { "changeId": "rv_01", "status": "completed" }
+      },
+      {
+        "name": "an unknown change is a 404 error",
+        "call": { "op": "consent.change", "changeId": "nope" },
+        "requests": 1,
+        "request": { "method": "GET", "path": "/v1/consent/changes/nope" },
+        "responses": [{ "status": 404, "body": { "error": "unknown_change", "message": "no change with this id" } }],
+        "error": { "status": 404 }
+      }
+    ]
+  }
+}

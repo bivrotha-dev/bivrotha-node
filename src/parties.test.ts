@@ -1,6 +1,6 @@
 // MK-63: events with parties (sdk/conformance.d/f-p11.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {

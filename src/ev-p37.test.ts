@@ -16,7 +16,7 @@ type Case = {
   returns?: unknown;
   throws?: string;
 };
-const file = fileURLToPath(new URL("../../conformance.d/ev-p37.json", import.meta.url));
+const file = fileURLToPath(new URL("../testdata/conformance.d/ev-p37.json", import.meta.url));
 const section = JSON.parse(readFileSync(file, "utf8")).identityRulesPreview as { cases: Case[] };
 
 describe("preview and re-apply of identity rules (EV-82)", () => {

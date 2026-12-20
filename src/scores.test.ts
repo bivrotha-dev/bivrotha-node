@@ -1,6 +1,6 @@
 // PF-95: bulk prediction scores. The shared cases (sdk/conformance.d/f-p45.json) and the admin calls.
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 import { Bivrotha, BivrothaError } from "./index.js";
 

@@ -4,7 +4,7 @@ import { Admin } from "./admin.js";
 
 // MK-35, MK-55: the analyticsUnits section of sdk/conformance.d/mk-p23.json.
 const file = JSON.parse(
-  readFileSync(new URL("../../conformance.d/mk-p23.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/mk-p23.json", import.meta.url), "utf8"),
 ) as {
   analyticsUnits: {
     cases: {

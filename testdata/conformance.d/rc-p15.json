@@ -1,0 +1,20 @@
+{
+  "catalogDeletePurge": {
+    "note": "catalog.delete with purgeSignals (RC-Q3). `call` is the catalog.delete argument; `request` is what the management API must see (method, path, JSON body); `purged` is the answer's purged object after the chunks are summed. Run by the node SDK's own tests.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "purgeSignals is sent with the ids and the purged counts come back",
+        "call": { "catalog": "shop", "ids": ["a", "b"], "purgeSignals": true },
+        "request": { "method": "DELETE", "path": "/api/v1/catalogs/items", "body": { "catalog": "shop", "ids": ["a", "b"], "purgeSignals": true } },
+        "purged": { "pairs": 4, "popularity": 1, "interactions": 2 }
+      },
+      {
+        "name": "a plain delete sends no purgeSignals and answers no purged",
+        "call": { "catalog": "shop", "ids": ["a"] },
+        "request": { "method": "DELETE", "path": "/api/v1/catalogs/items", "body": { "catalog": "shop", "ids": ["a"] } },
+        "purged": null
+      }
+    ]
+  }
+}

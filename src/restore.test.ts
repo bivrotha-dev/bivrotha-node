@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 
 const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });

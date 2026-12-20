@@ -1,6 +1,6 @@
 // CS-7: the consent block of a receipt and of a fate reaches the caller (sdk/conformance.d/cs-p3.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {

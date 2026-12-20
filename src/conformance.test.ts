@@ -1,8 +1,8 @@
 // The server section of the one conformance file (MOB-5): sdk/conformance.json, on a fake edge.
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
-import { checkServerCase, type Recorded, type ServerCase } from "../../conformance-kit/src/compare";
+import whole from "../testdata/conformance.json";
+import { checkServerCase, type Recorded, type ServerCase } from "./kit-compare";
 import { Admin } from "./admin.js";
 import { globMatch } from "./config.js";
 import {

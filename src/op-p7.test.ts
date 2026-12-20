@@ -1,7 +1,7 @@
 // OP-45, OP-46: 429 quota_exceeded is not retried and carries what, how much and until when; a receipt
 // with status held is a 202 and is not retried.
 import { describe, expect, it, vi } from "vitest";
-import fragment from "../../conformance.d/op-p7.json" with { type: "json" };
+import fragment from "../testdata/conformance.d/op-p7.json" with { type: "json" };
 import { QuotaExceededError } from "./errors.js";
 import { Bivrotha, BivrothaError } from "./index.js";
 

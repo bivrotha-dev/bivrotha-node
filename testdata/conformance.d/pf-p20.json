@@ -1,0 +1,65 @@
+{
+  "changeFeedExpiry": {
+    "note": "PF-108. A cursor older than the rows the change feed keeps (7 days) is a 410 cursor_expired whose body says where to continue. `call.opts` is passed to `changes()`; each case answers `exchanges` in order; `request` is matched against what was sent (`query` as the parsed query string), `result` against the answer and `error` against the thrown error (`resyncFrom` and `retentionDays` are properties of it). A cursor of 0 or none never answers 410, and every page carries `oldestAvailable`.",
+    "cases": [
+      {
+        "name": "changes with an expired cursor fails with cursor_expired and carries resyncFrom and retentionDays",
+        "call": { "op": "changes", "opts": { "after": "1" } },
+        "exchanges": [
+          {
+            "request": { "method": "GET", "path": "/v1/profiles/changes", "query": { "after": "1" } },
+            "status": 410,
+            "response": {
+              "error": "cursor_expired",
+              "message": "changes before 2026-12-13T08:00:00Z were removed after 7 days; continue from after=40",
+              "resyncFrom": { "after": "40", "at": "2026-12-13T08:00:00Z" },
+              "retentionDays": 7
+            }
+          }
+        ],
+        "error": {
+          "status": 410,
+          "code": "cursor_expired",
+          "resyncFrom": { "after": "40", "at": "2026-12-13T08:00:00Z" },
+          "retentionDays": 7
+        }
+      },
+      {
+        "name": "changes from the resync cursor answers the rows kept and the oldest row available",
+        "call": { "op": "changes", "opts": { "after": "40" } },
+        "exchanges": [
+          {
+            "request": { "method": "GET", "path": "/v1/profiles/changes", "query": { "after": "40" } },
+            "status": 200,
+            "response": {
+              "changes": [
+                {
+                  "id": 41,
+                  "subject": "u1",
+                  "kind": "state_changed",
+                  "detail": { "field": "intent", "from": "research", "to": "purchase_ready", "since": "2026-12-13T08:00:00Z" },
+                  "at": "2026-12-13T08:00:00Z"
+                }
+              ],
+              "next": "41",
+              "oldestAvailable": { "id": 41, "at": "2026-12-13T08:00:00Z" }
+            }
+          }
+        ],
+        "result": ["state_changed"]
+      },
+      {
+        "name": "changes without a cursor starts from the oldest row kept and sends no after",
+        "call": { "op": "changes", "opts": {} },
+        "exchanges": [
+          {
+            "request": { "method": "GET", "path": "/v1/profiles/changes", "query": {} },
+            "status": 200,
+            "response": { "changes": [], "next": "0", "oldestAvailable": null }
+          }
+        ],
+        "result": []
+      }
+    ]
+  }
+}

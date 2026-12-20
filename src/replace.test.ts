@@ -1,7 +1,7 @@
 // Correct an event in place (EV-101): the shared `replace` conformance section, track's replace
 // option and the checks that need no edge.
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, BivrothaError } from "./index.js";
 
 interface ReplaceCase {

@@ -1,0 +1,113 @@
+{
+  "legal-compliance": {
+    "note": "Compliance evidence (GET /api/v1/legal/compliance, public) and the signed DPA PDF (GET /api/v1/legal/dpa/<version>.pdf): server SDKs. Ops: legal.compliance {} returns the feed; legal.dpaPdf {version, orgId?} returns the PDF bytes of the org's signed DPA of that version and raises the API error (404 dpa_not_signed) when the org has not signed it. The request carries orgId in the query.",
+    "cases": [
+      {
+        "name": "read the compliance feed",
+        "call": {
+          "op": "legal.compliance"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "GET",
+              "path": "/api/v1/legal/compliance"
+            },
+            "status": 200,
+            "response": {
+              "version": "2026-12-19",
+              "updatedAt": "2026-12-19",
+              "audits": [
+                {
+                  "name": "SOC 2 Type I (no report; readiness work starts by the planned date)",
+                  "status": "planned",
+                  "plannedFor": "2027-06-30",
+                  "completedAt": null,
+                  "reportUrl": null
+                }
+              ],
+              "penetrationTests": [
+                {
+                  "vendor": null,
+                  "status": "planned",
+                  "plannedFor": "2027-03-31",
+                  "completedAt": null,
+                  "summaryUrl": null
+                }
+              ],
+              "questionnaires": [
+                {
+                  "name": "Security questionnaire (self-assessed)",
+                  "format": "csv",
+                  "url": "https://app.bivrotha.com/legal/security-questionnaire.csv",
+                  "updatedAt": "2026-12-19"
+                }
+              ],
+              "contact": "security@bivrotha.com"
+            }
+          }
+        ],
+        "result": {
+          "version": "2026-12-19",
+          "updatedAt": "2026-12-19",
+          "audits": [
+            {
+              "name": "SOC 2 Type I (no report; readiness work starts by the planned date)",
+              "status": "planned",
+              "plannedFor": "2027-06-30",
+              "completedAt": null,
+              "reportUrl": null
+            }
+          ],
+          "penetrationTests": [
+            {
+              "vendor": null,
+              "status": "planned",
+              "plannedFor": "2027-03-31",
+              "completedAt": null,
+              "summaryUrl": null
+            }
+          ],
+          "questionnaires": [
+            {
+              "name": "Security questionnaire (self-assessed)",
+              "format": "csv",
+              "url": "https://app.bivrotha.com/legal/security-questionnaire.csv",
+              "updatedAt": "2026-12-19"
+            }
+          ],
+          "contact": "security@bivrotha.com"
+        }
+      },
+      {
+        "name": "the DPA PDF of a version the org has not signed is a 404",
+        "call": {
+          "op": "legal.dpaPdf",
+          "version": "2026-12-17",
+          "orgId": "o1"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "GET",
+              "path": "/api/v1/legal/dpa/2026-12-17.pdf",
+              "query": {
+                "orgId": "o1"
+              }
+            },
+            "status": 404,
+            "response": {
+              "error": "dpa_not_signed",
+              "message": "The organization has not signed DPA version 2026-12-17.",
+              "requestId": "r1"
+            }
+          }
+        ],
+        "error": {
+          "status": 404,
+          "code": "dpa_not_signed"
+        }
+      }
+    ]
+  }
+}

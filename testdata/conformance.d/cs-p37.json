@@ -1,0 +1,37 @@
+{
+  "publicLinks": {
+    "note": "Management clients that make public links and delete events by range (CS-74, CS-73). `call` is what the app does; `request` is the one call it must send (path under /api/v1, org id in the query). A link is created with the lifetime and passcode the app gave; a range delete carries the count of its dry run as confirm and an approved request as x-config-approval.",
+    "cases": [
+      {
+        "name": "a report link names its lifetime and passcode",
+        "call": {"op": "shares.create", "kind": "report", "id": "r1", "expiresInDays": 7, "passcode": "correct horse"},
+        "request": {"method": "POST", "path": "/analytics/reports/r1/share", "query": {"orgId": "o1"}, "body": {"expiresInDays": 7, "passcode": "correct horse"}}
+      },
+      {
+        "name": "a dashboard link without options sends an empty body",
+        "call": {"op": "shares.create", "kind": "dashboard", "id": "d1"},
+        "request": {"method": "POST", "path": "/analytics/dashboards/d1/share", "query": {"orgId": "o1"}, "body": {}}
+      },
+      {
+        "name": "an approved request is sent as x-config-approval",
+        "call": {"op": "shares.create", "kind": "report", "id": "r1", "approval": "a1"},
+        "request": {"method": "POST", "path": "/analytics/reports/r1/share", "query": {"orgId": "o1"}, "body": {}, "headers": {"x-config-approval": "a1"}}
+      },
+      {
+        "name": "all links are listed and revoked at /analytics/shares",
+        "call": {"op": "shares.revokeAll"},
+        "request": {"method": "DELETE", "path": "/analytics/shares", "query": {"orgId": "o1"}}
+      },
+      {
+        "name": "a range delete carries the count and the approval",
+        "call": {"op": "events.delete", "from": "2026-01-01T00:00:00Z", "to": "2026-01-15T00:00:00Z", "confirm": 42, "approval": "a1"},
+        "request": {"method": "DELETE", "path": "/events", "query": {"orgId": "o1", "from": "2026-01-01T00:00:00Z", "to": "2026-01-15T00:00:00Z", "confirm": "42"}, "headers": {"x-config-approval": "a1"}}
+      },
+      {
+        "name": "a dry run counts only",
+        "call": {"op": "events.delete", "from": "2026-01-01T00:00:00Z", "to": "2026-01-15T00:00:00Z", "dryRun": true},
+        "request": {"method": "DELETE", "path": "/events", "query": {"orgId": "o1", "from": "2026-01-01T00:00:00Z", "to": "2026-01-15T00:00:00Z", "dryRun": "1"}}
+      }
+    ]
+  }
+}

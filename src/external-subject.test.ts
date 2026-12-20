@@ -1,6 +1,6 @@
 // MK-65: subject.external (sdk/conformance.d/mk-p42.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose, type Subject } from "./index.js";
 
 interface Case {

@@ -5,7 +5,7 @@ import { Admin } from "./admin.js";
 // MK-62 / MK-103: the audienceFromTemplate cases of sdk/conformance.d/mk-p39.json, run against a recording server
 // biome-ignore lint/suspicious/noExplicitAny: the fixture is JSON
 const section: any = JSON.parse(
-  readFileSync(new URL("../../conformance.d/mk-p39.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/mk-p39.json", import.meta.url), "utf8"),
 ).audienceFromTemplate;
 
 describe("audience from a template conformance (MK-62)", () => {

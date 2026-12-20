@@ -1,6 +1,6 @@
 // CS-62: age band on consent.set and on events (sdk/conformance.d/cs-p31.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {

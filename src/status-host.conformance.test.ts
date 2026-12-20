@@ -1,6 +1,6 @@
 // The statusHost section of the one conformance file: sdk/conformance.json, on a fake status host.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 
 interface Case {

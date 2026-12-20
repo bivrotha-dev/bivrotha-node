@@ -1,0 +1,29 @@
+{
+  "embedTokens": {
+    "note": "Embed tokens (MK-83), server SDKs. `call.op` mint sends the scope to POST /v1/embed-tokens; `request` is the one request the fake edge saw, `response` what it answered and `result` what the SDK returns. A disabled SDK sends nothing and returns null.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "mint sends origin, group, slots and ttlSeconds",
+        "call": {
+          "op": "mint",
+          "body": { "origin": "https://shop.example", "group": "seller-9", "slots": ["more-from-shop"], "ttlSeconds": 3600 }
+        },
+        "request": {
+          "method": "POST",
+          "path": "/v1/embed-tokens",
+          "body": { "origin": "https://shop.example", "group": "seller-9", "slots": ["more-from-shop"], "ttlSeconds": 3600 }
+        },
+        "response": { "token": "e1.a.b", "header": "X-Bivrotha-Embed", "origin": "https://shop.example", "group": "seller-9", "slots": ["more-from-shop"], "expiresAt": "2026-12-19T01:00:00Z" },
+        "result": { "token": "e1.a.b", "header": "X-Bivrotha-Embed", "origin": "https://shop.example", "group": "seller-9", "slots": ["more-from-shop"], "expiresAt": "2026-12-19T01:00:00Z" }
+      },
+      {
+        "name": "mint leaves ttlSeconds out when it is not given",
+        "call": { "op": "mint", "body": { "origin": "https://shop.example", "group": "g", "slots": ["s"] } },
+        "request": { "method": "POST", "path": "/v1/embed-tokens", "body": { "origin": "https://shop.example", "group": "g", "slots": ["s"] } },
+        "response": { "token": "e1.c.d", "header": "X-Bivrotha-Embed" },
+        "result": { "token": "e1.c.d", "header": "X-Bivrotha-Embed" }
+      }
+    ]
+  }
+}

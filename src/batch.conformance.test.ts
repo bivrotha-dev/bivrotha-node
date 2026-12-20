@@ -1,6 +1,6 @@
 // The batch section of the one conformance file (DX-88): sdk/conformance.json, on a fake management API.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin, type BatchItem } from "./admin.js";
 import { BivrothaError } from "./errors.js";
 

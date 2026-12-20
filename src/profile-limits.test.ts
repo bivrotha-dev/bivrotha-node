@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import suite from "../../conformance.json";
+import suite from "../testdata/conformance.json";
 import { profileLimitsOf } from "./profile-limits.js";
 
 type Case = {

@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import cases from "../../conformance.d/cs-p43.json";
+import cases from "../testdata/conformance.d/cs-p43.json";
 import { Admin } from "./admin";
 import { type SubjectTimeline, verifySubjectTimeline } from "./index";
 

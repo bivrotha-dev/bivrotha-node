@@ -1,6 +1,6 @@
 // CS-50: rights.viewToken (sdk/conformance.d/cs-p22.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.d/cs-p22.json";
+import whole from "../testdata/conformance.d/cs-p22.json";
 import { Admin } from "./admin.js";
 
 describe("shared conformance suite: preference centre view token", () => {

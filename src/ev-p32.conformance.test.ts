@@ -1,6 +1,6 @@
 // EV-75, EV-76: trait scope, bulk trait writes and the property read (sdk/conformance.d/ev-p32.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {

@@ -1,6 +1,6 @@
 // PF-24, PF-26: the group read's options and the group write's warnings (sdk/conformance.d/pf-p12.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type GroupSection } from "./index.js";
 
 interface Case {

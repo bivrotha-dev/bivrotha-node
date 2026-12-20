@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Bivrotha, BivrothaError } from "./index.js";
 
 const frag = JSON.parse(
-  readFileSync(new URL("../../conformance.d/ev-p15.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/ev-p15.json", import.meta.url), "utf8"),
 ) as {
   edgeLimits: {
     cases: {

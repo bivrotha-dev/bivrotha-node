@@ -1,6 +1,6 @@
 // MK-92, MK-93: suggestion feedback helpers (sdk/conformance.d/mk-p53.json, section suggestionFeedback).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 type Call = [string, Record<string, unknown>];
