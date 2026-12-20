@@ -5934,6 +5934,8 @@ export interface GroupOwnProfile {
   audiences: { id: string; name: string }[];
   predictions: { model: string; score: number }[];
   interests: { node: string; score: number }[];
+  /** PF-25: the events that name the group: how many in all and when the last one came. */
+  activity?: { eventsTotal: number; lastSeen: string | null };
 }
 
 export interface GroupMember {
@@ -5942,7 +5944,19 @@ export interface GroupMember {
 }
 
 /** The sections of a group read (`include`); without it every section is answered. */
-export type GroupSection = "traits" | "aspects" | "members" | "rollup" | "attributed" | "profile";
+export type GroupSection =
+  | "traits"
+  | "aspects"
+  | "members"
+  | "rollup"
+  | "attributed"
+  | "profile"
+  // PF-25: parts of the group's own profile, each as a top-level member of the answer
+  | "computed"
+  | "interests"
+  | "audiences"
+  | "predictions"
+  | "activity";
 
 /** A trait of a group that was stored but not as sent (`aspect_person_only`, or the rule of a changed value). */
 export interface GroupWriteWarning {
@@ -5981,6 +5995,21 @@ export type GroupRead = Record<string, unknown> & {
   groupsIncluded?: number;
   nextCursor?: string | null;
   profile?: GroupOwnProfile | null;
+  /** PF-25, with `include=computed`: the group's own computed traits (`unit: "group"`), by name. */
+  computed?: Record<string, unknown>;
+  /** PF-25, with `include=interests`: from the events that name the group, not its members'. */
+  interests?: { node: string; score: number }[];
+  /** PF-25, with `include=audiences`: the audiences of groups it is in. */
+  audiences?: { id: string; name: string }[];
+  /** PF-25, with `include=predictions`: the scores of models with `unit: "group"`. */
+  predictions?: { model: string; score: number }[];
+  /** PF-25, with `include=activity`: the events that name the group, counted over 7 and 30 days. */
+  activity?: {
+    eventsTotal: number;
+    events7d: number;
+    events30d: number;
+    lastSeen: string | null;
+  };
 };
 
 interface ChangeBase {
