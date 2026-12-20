@@ -859,7 +859,8 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
   const table = (Object.entries(ROUTES) as [string, string][])
     .sort(
       (a, b) =>
-        a[1].split("{").length - b[1].split("{").length || Number(!ONLY[a[0]]) - Number(!ONLY[b[0]]),
+        a[1].split("{").length - b[1].split("{").length ||
+        Number(!ONLY[a[0]]) - Number(!ONLY[b[0]]),
     )
     .map(([name, tpl]) => {
       const keys: string[] = [];

@@ -43,7 +43,10 @@ for (const c of cases.consentBatch.cases) {
       const responses = c.responses.map((r) => {
         const rows = (r.body as { rows: unknown }).rows;
         const n = typeof rows === "string" ? Number(rows.split(":")[1]) : 0;
-        return { ...r, body: n ? { ...(r.body as Body), rows: (grown({ rows }, n) as Body).rows } : r.body };
+        return {
+          ...r,
+          body: n ? { ...(r.body as Body), rows: (grown({ rows }, n) as Body).rows } : r.body,
+        };
       });
       const { bv, seen } = fakeEdge(responses);
       const rows = Array.from({ length: c.rows }, (_, i) => ({
