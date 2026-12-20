@@ -2134,8 +2134,8 @@ export interface AnalyticsReadQuery {
   touchId?: string;
   /** IANA zone days and weeks are cut in (AJ-89); default the org's analytics zone. */
   tz?: string;
-  /** `person` counts one per profile, `subject` one per subject_ref (AJ-90). */
-  countBy?: "person" | "subject";
+  /** `person` counts one per profile, `subject` one per subject_ref (AJ-90); a funnel also counts `session` or `group` (AJ-87). */
+  countBy?: "person" | "subject" | "session" | "group";
   /** `event` reads a trait as it was at each event, `latest` as it is now (AJ-91). */
   traitAt?: "event" | "latest";
   /** Same for segment membership. */
@@ -4117,7 +4117,10 @@ export class Admin {
 
   /**
    * One analytics read (`series`, `funnel`, `retention`, `breakdown`, `paths`, `time-to-convert`,
-   * `ltv`, `content`, `attribution`) with the route's own parameters. `filter` is sent once per
+   * `ltv`, `content`, `attribution`, `active`) with the route's own parameters: a funnel's `order`,
+   * `exclude`, `matchOn`, `interval` and `stepWindows`, a retention's `grain`, `mode`, `startEvent`
+   * and `returnEvent`, a path's `exclude`, `label` and `format: "graph"`, and `active` (daily, weekly
+   * and monthly active people with their ratios, AJ-94). `filter` is sent once per
    * entry; `touchType` and `touchId` bind attribution to a channel or a partner. A scope with fewer
    * people than the minimum cohort answers `{ insufficientData: true, minCohort, result: null }`.
    */
