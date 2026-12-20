@@ -129,6 +129,115 @@ export interface PanelLayout {
   top: number;
 }
 
+/** One row of the request log (GET /requests, OP-84). */
+export interface RequestLogRow {
+  requestId: string;
+  method: string;
+  path: string;
+  /** The matched route pattern, e.g. `/v1/profiles/{subject}`. */
+  route: string;
+  status: number;
+  error: string | null;
+  actor: string | null;
+  keyId: string | null;
+  propertyId: string | null;
+  traceId: string | null;
+  durationMs: number;
+  at: string;
+  source: "api" | "edge";
+  [k: string]: unknown;
+}
+
+/** Filters of `requests.list`; every one narrows the answer. */
+export interface RequestsQuery {
+  orgId?: string;
+  requestId?: string;
+  status?: "error" | "ok";
+  source?: "api" | "edge";
+  since?: string;
+  until?: string;
+  pathPrefix?: string;
+  route?: string;
+  keyId?: string;
+  propertyId?: string;
+  /** An exact status ("503") or a class ("5xx"). */
+  statusCode?: string;
+  method?: string;
+  minDurationMs?: number;
+  /** At most 1000. */
+  limit?: number;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string;
+}
+
+/** One bucket of `requests.stats`; the group fields are present for the dimensions asked in `groupBy`. */
+export interface RequestStatsBucket {
+  at: string;
+  route?: string;
+  status?: number;
+  keyId?: string;
+  propertyId?: string;
+  source?: string;
+  count: number;
+  errorCount: number;
+  p50Ms: number;
+  p95Ms: number;
+}
+
+/** A log drain (OP-84): one stream shipped to an HTTPS intake or an S3-compatible bucket. */
+export interface LogDrain {
+  id: string;
+  name: string;
+  kind: "https" | "object_storage";
+  stream: "requests" | "deliveries" | "alerts" | "audit";
+  config: Record<string, unknown>;
+  secretKeys: string[];
+  /** `https` drains: verify `X-Bivrotha-Signature` with this; null for other kinds. */
+  signingSecret: string | null;
+  enabled: boolean;
+  cursorAt: string;
+  lastOkAt: string | null;
+  lastError: string | null;
+  failures: number;
+  /** `failures` once the worker switched the drain off after 50 failed batches. */
+  disabledReason: string | null;
+  createdAt: string;
+}
+
+/** What `logDrains.create` takes. */
+export type LogDrainInput =
+  | {
+      orgId?: string;
+      kind: "https";
+      name: string;
+      stream: LogDrain["stream"];
+      config: { url: string; authHeader?: string };
+      secrets?: { token: string };
+    }
+  | {
+      orgId?: string;
+      kind: "object_storage";
+      name: string;
+      stream: LogDrain["stream"];
+      config: { endpoint: string; bucket: string; region?: string; prefix?: string };
+      secrets: { accessKeyId: string; secretAccessKey: string };
+    };
+
+/** The answer of `logDrains.test`. */
+export interface LogDrainTest {
+  ok: boolean;
+  status: number;
+  error: string | null;
+  at: string;
+}
+
+/** `metrics.get({ format: "json" })`: the numbers behind the OpenMetrics text of the org. */
+export interface OrgMetrics {
+  orgId: string;
+  generatedAt: string;
+  [k: string]: unknown;
+}
+
 /** GET /limits?orgId= (OP-59, OP-62): what an org is held to and what it uses. */
 export interface OrgLimits {
   plan: string;
@@ -3453,6 +3562,88 @@ export class Admin {
     /** The org's requests, newest first. */
     increaseRequests: (orgId?: string) =>
       this.#items<LimitIncreaseRequest>("/limits/increase-requests", { orgId: this.#org(orgId) }),
+  };
+
+  /** The request log (OP-84): filters, keyset paging and 5-minute aggregates. */
+  readonly requests = {
+    /**
+     * Requests of the org, newest first. `nextCursor` is set when more rows match: pass it back as
+     * `cursor` for the next page.
+     */
+    list: ({ orgId, ...q }: RequestsQuery = {}) =>
+      this.request<{ requests: RequestLogRow[]; nextCursor: string | null }>("GET", "/requests", {
+        query: { ...q, ...(orgId ? { orgId } : {}) },
+      }),
+    /** Counts, errors and p50/p95 latency per `hour` (default) or `5m` bucket, grouped by `groupBy`. */
+    stats: (
+      q: {
+        orgId?: string;
+        since?: string;
+        until?: string;
+        bucket?: "hour" | "5m";
+        groupBy?: ("route" | "status" | "key" | "property" | "source")[];
+        source?: "api" | "edge";
+      } = {},
+    ) =>
+      this.request<{ buckets: RequestStatsBucket[] }>("GET", "/requests/stats", {
+        query: {
+          ...(q.orgId ? { orgId: q.orgId } : {}),
+          ...(q.since ? { since: q.since } : {}),
+          ...(q.until ? { until: q.until } : {}),
+          ...(q.bucket ? { bucket: q.bucket } : {}),
+          ...(q.groupBy?.length ? { groupBy: q.groupBy.join(",") } : {}),
+          ...(q.source ? { source: q.source } : {}),
+        },
+      }),
+  };
+
+  /** Log drains (OP-84): ship the request, delivery, alert and audit streams out of the platform. */
+  readonly logDrains = {
+    list: (orgId?: string) =>
+      this.request<LogDrain[]>("GET", "/log-drains", { query: orgId ? { orgId } : {} }),
+    get: (id: string, orgId?: string) =>
+      this.request<LogDrain>("GET", `/log-drains/${encodeURIComponent(id)}`, {
+        query: orgId ? { orgId } : {},
+      }),
+    create: ({ orgId, ...b }: LogDrainInput) =>
+      this.request<LogDrain>("POST", "/log-drains", {
+        query: orgId ? { orgId } : {},
+        body: b,
+      }),
+    /** Renames, switches on or off, or replaces the config or secrets; `enabled: true` clears the failures. */
+    update: (
+      id: string,
+      b: {
+        name?: string;
+        enabled?: boolean;
+        config?: Record<string, unknown>;
+        secrets?: Record<string, string>;
+        rotateSigningSecret?: boolean;
+      },
+      orgId?: string,
+    ) =>
+      this.request<LogDrain>("PATCH", `/log-drains/${encodeURIComponent(id)}`, {
+        query: orgId ? { orgId } : {},
+        body: b,
+      }),
+    delete: (id: string, orgId?: string) =>
+      this.request<{ id: string }>("DELETE", `/log-drains/${encodeURIComponent(id)}`, {
+        query: orgId ? { orgId } : {},
+      }),
+    /** Sends one sample record through the drain and answers what the intake or bucket said. */
+    test: (id: string, orgId?: string) =>
+      this.request<LogDrainTest>("POST", `/log-drains/${encodeURIComponent(id)}/test`, {
+        query: orgId ? { orgId } : {},
+      }),
+  };
+
+  /** The org's metrics (OP-83): OpenMetrics text by default, the same numbers as JSON with `format: "json"`. */
+  readonly metrics = {
+    get: (orgId?: string) => this.#text("/observability/metrics", orgId ? { orgId } : {}),
+    json: (orgId?: string) =>
+      this.request<OrgMetrics>("GET", "/observability/metrics", {
+        query: { format: "json", ...(orgId ? { orgId } : {}) },
+      }),
   };
 
   /** Support (OP-89): how to reach it, its targets, and tickets with the request context attached. */
