@@ -977,6 +977,8 @@ export interface CatalogOwner {
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
 export interface CatalogItemInput {
   id: string;
+  /** RC-62: vectors in the catalog's declared client spaces, by space name (exactly the space's dimension), `null` removes one. `upsert` sends 200 items per request when any item carries them (a request body is capped at 8 MB). */
+  vectors?: Record<string, number[] | null>;
   title?: string;
   url?: string;
   image?: string;
@@ -4997,7 +4999,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     });
     total.skipped = events.length - items.length;
     if (this.#c.o.disabled) return { ...total, accepted: items.length };
-    for (let i = 0; i < items.length; i += 1000) {
+    for (let i = 0; i < items.length; i += step) {
       if (i > 0) await this.#c.pause();
       const at: number[] = []; // events[] position of each envelope of this chunk
       const chunk: Envelope[] = [];
@@ -5621,7 +5623,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const url = `${base}/api/v1/catalogs/items`;
       const catalog = o.catalog ?? "default";
-      const session = o.mode === "replace" && (items.length > 1000 || o.purgeSignals === true);
+      const step = items.some((x) => x.vectors) ? 200 : 1000; // 200 vectors of 1024 numbers stay under the 8 MB cap
+      const session = o.mode === "replace" && (items.length > step || o.purgeSignals === true);
       // a 409 replace_session_open or replace_would_delete_too_much reaches the caller unchanged
       const scope = o.mode === "replace" && o.owner ? { owner: o.owner } : {};
       const force = o.mode === "replace" && o.force ? { force: true } : {}; // else 400 force_needs_replace
@@ -5645,7 +5648,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           const body = {
             catalog,
             mode: o.mode ?? "upsert",
-            items: items.slice(i, i + 1000),
+            items: items.slice(i, i + step),
             ...(replaceId ? { replaceId } : { ...scope, ...force }),
             ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
           };
@@ -7043,6 +7046,7 @@ export type RecommendStrategy =
   | "bundle_with"
   | "upcoming"
   | "upcoming_for_you"
+  | "visually_similar"
   | "for_query";
 
 /**
@@ -7076,7 +7080,8 @@ export type RecommendReasonCode =
   | "exploration"
   | "sponsored"
   | "bundle_with"
-  | "good_price";
+  | "good_price"
+  | "visually_similar";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -7499,6 +7504,8 @@ export interface RecommendRequest {
     collapse?: "groupId" | "none";
     /** Fills `ceil(limit x share)` positions with catalog items the strategy did not rank (reason `exploration`, `exploration: true`). `share` is 0 to 0.5. */
     explore?: { share: number };
+    /** RC-62: for_you and new_for_you: how much the person's recent items lift items that look like them, per vector space (0 to 1, default 0.3). */
+    vectorBlend?: number;
     /**
      * RC-68: demote (score x (1 - weight), default weight 0.8), or with `exclude` leave out, an item the
      * subject was shown `after` (1 to 50) times within `withinDays` (1 to 30) days and never clicked.
@@ -7567,7 +7574,13 @@ export interface RecommendRequest {
    * (default 0.7), `for_you` adds `w * similarity` to the taste score (default 0.3). 0 ignores the
    * vectors. A slot's weights apply unless you set them here.
    */
-  weights?: { vector?: number };
+  weights?: {
+    vector?: number;
+    /** RC-62: per declared vector space, 0 to 1: how much `similar` adds that space's cosine to the anchor (default 0). */
+    vectors?: Record<string, number>;
+  };
+  /** RC-62, `visually_similar`: rank against this instead of the anchor's stored vector: `values` (exactly the space's dimension; search by photo) or `text` (a computed space; search by words). `space` defaults to `image`, else the catalog's first. */
+  vector?: { space?: string; values?: number[]; text?: string };
   /** Stay inside one catalog owner (a store): candidates and popularity come from that owner only. */
   scope?: { owner: string };
   /** Rules per stated preference key, on top of the slot's; a key here overrides the slot's. */
