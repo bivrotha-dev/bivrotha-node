@@ -40,6 +40,7 @@
 - Admin: `aspects.custom.all`, `get`, `create`, `put`, `update` and `delete` for the org's own aspects `x.<name>` (`/aspects/custom`); `aspects.list` takes `origin` (`standard` or `org`). New types `CustomAspect` and `CustomAspectInput`.
 - `Admin.aspects.search(q, { domain, sensitivity, limit })`: ranked search over the standard aspect map, each hit with `score` and `reason` (types `AspectSearchResult`, `AspectSearchHit`, `AspectSearchQuery`). `AspectQuery` gains `type`, `sources`, `purposes`, `pii`, `explicitConsent`, `overridden`, `enabled`, `fields`, `relations` and `sort`; `domain` and `sensitivity` take a list.
 - `preferences.add(subject, key, entries, {ttlDays})`, `preferences.remove` and `preferences.hiddenItems(subject, {cursor, limit})` (PF-73, PF-75); `Profile.preferences[key].entries` carries each list entry's weight, expiry and note. Types `PreferenceEntry`, `TruncatedWarning`, `HiddenItemsPage`.
+- `Admin.profiles.at(subject, at, options)` and `Admin.profiles.lookupAt(subjects, at, options)` (PF-14): a profile as it was at a past time (`GET /profiles?at=`, `POST /profiles/lookup` with `at`); `profileAtParam` and `ProfileAtOptions`. The document carries `at`, `asOf` and `historical`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

@@ -331,6 +331,10 @@ describe("shared conformance suite: management", () => {
             return admin.getTombstone(String(a.subject));
           case "tombstone.lift":
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
+          case "profiles.at":
+            return admin.profiles.at(String(a.subject), String(a.at), a as never);
+          case "profiles.lookupAt":
+            return admin.profiles.lookupAt(a.subjects as string[], String(a.at), a as never);
           case "preferences.setBatch":
             return admin.preferences.setBatch(a.rows as never);
           case "dsr.create":

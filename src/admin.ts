@@ -1229,6 +1229,24 @@ type RequestOptions = {
   op?: string;
 };
 type Json = Record<string, unknown>;
+
+/** What a read of a profile `at` a past time takes besides the time (PF-14). */
+export interface ProfileAtOptions {
+  purpose?: string;
+  include?: string[];
+  keys?: string[];
+  property?: string;
+}
+
+/**
+ * The time of a read as of a past time (PF-14) as the API's RFC 3339 `at`: a Date, or a string
+ * that parses as a time. Anything else throws before the call.
+ */
+export function profileAtParam(at: Date | string): string {
+  const d = at instanceof Date ? at : new Date(at);
+  if (Number.isNaN(d.getTime())) throw new RangeError(`at is not a time: ${String(at)}`);
+  return d.toISOString();
+}
 const enc = encodeURIComponent;
 const many = (v: OneOrMany | undefined) => (Array.isArray(v) ? v.join(",") : v);
 /** An aspect list query as URL parameters (lists are comma-joined, flags sent as true or false). */
@@ -1598,6 +1616,36 @@ export class Admin {
           include: q.include?.join(","),
           traits: q.traits?.join(","),
           top: q.top,
+        },
+      }),
+    /**
+     * A profile as it was at a past time (PF-14): traits, audiences, scores, preferences, consent,
+     * interests and activity as of `at`, inside the org's event retention window. The document
+     * carries `at`, `asOf` and `historical: {complete, since}`; `flags`, `identities` and
+     * `groups` are current-only and left out. A time in the future or past the window is a 400
+     * naming `at`.
+     */
+    at: (subject: string, at: Date | string, q: ProfileAtOptions = {}) =>
+      this.request<Json>("GET", "/profiles", {
+        query: {
+          subject,
+          at: profileAtParam(at),
+          purpose: q.purpose,
+          include: q.include?.join(","),
+          keys: q.keys?.join(","),
+          property: q.property,
+        },
+      }),
+    /** Up to 100 subjects at one past time (a training set reads many people at one time). */
+    lookupAt: (subjects: string[], at: Date | string, q: ProfileAtOptions = {}) =>
+      this.request<{ profiles: Json[] }>("POST", "/profiles/lookup", {
+        query: { property: q.property },
+        body: {
+          subjects,
+          at: profileAtParam(at),
+          ...(q.purpose ? { purpose: q.purpose } : {}),
+          ...(q.include?.length ? { include: q.include.join(",") } : {}),
+          ...(q.keys?.length ? { keys: q.keys.join(",") } : {}),
         },
       }),
     panelLayout: () => this.request<PanelLayout>("GET", "/profiles/panel/layout"),
