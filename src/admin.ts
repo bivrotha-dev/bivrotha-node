@@ -827,6 +827,45 @@ export interface AudienceDefinition {
   version: 2;
   root: AudienceNode;
 }
+/** The answer of `audiences.memberCheck` (POST /audiences/{id}/members:check). */
+export interface AudienceMemberCheck {
+  audienceId: string;
+  /** Distinct subjects looked at. */
+  checked: number;
+  members: { subject: string; enteredAt: string | null }[];
+  denied: number;
+}
+
+/** Options of an audience export (`columns`: see GET /audiences/export; default `subject`). */
+export interface AudienceExportOptions {
+  columns?: string[];
+  /** Consent purpose; default the audience's own. */
+  purpose?: string;
+  /** Leave out the people on this channel's suppression list. */
+  channel?: string;
+  format?: "csv" | "ndjson";
+  /** `profile` (default): one row per person; `subject`: one row per key. */
+  dedupe?: "profile" | "subject";
+}
+
+/** One export of an audience (GET /audiences/{id}/exports/{exportId}). */
+export interface AudienceExport {
+  id: string;
+  audienceId: string;
+  status: "pending" | "running" | "done" | "failed";
+  rows: number;
+  bytes: number;
+  columns: string[];
+  /** Columns policy left empty for the export's purpose. */
+  withheldColumns: string[];
+  /** result_too_large, below_k_min, erased or expired when `failed`. */
+  error: string | null;
+  /** One-time link, good for 15 minutes; each read issues a new one until `expiresAt`. */
+  downloadUrl: string | null;
+  expiresAt: string | null;
+  createdAt: string | null;
+}
+
 /** How soon membership follows a change (GET /audiences/{id}); `null` where no rule needs it. */
 export interface AudienceRefresh {
   triggers: ("event" | "scores" | "preferences" | "schedule" | "timer")[];
@@ -4165,6 +4204,75 @@ export class Admin {
       this.request<void>("DELETE", `/audiences/${encodeURIComponent(id)}`, {
         query: { org: this.#o.orgId },
       }),
+    /**
+     * Which of up to 1,000 subjects are in the audience now (exact keys, no consent filter; the
+     * edge's `segments.checkMembers` resolves people and applies consent).
+     */
+    memberCheck: (id: string, subjects: readonly string[]) =>
+      this.request<AudienceMemberCheck>(
+        "POST",
+        `/audiences/${encodeURIComponent(id)}/members:check`,
+        { body: { subjects } },
+      ),
+    /**
+     * The members as one CSV or NDJSON text, up to 50,000 rows and 20 seconds (413
+     * `export_too_large` past that: use `startExport`). `columns` picks and orders the columns.
+     */
+    export: (id: string, o: AudienceExportOptions = {}) =>
+      this.#text("/audiences/export", {
+        audienceId: id,
+        ...(o.columns?.length ? { columns: o.columns.join(",") } : {}),
+        purpose: o.purpose,
+        channel: o.channel,
+        format: o.format,
+        dedupe: o.dedupe,
+      }),
+    /** Starts an export as a background job (no row limit; 100 MB gzip at most). */
+    startExport: (id: string, o: AudienceExportOptions = {}) =>
+      this.request<{ id: string; status: "pending" }>(
+        "POST",
+        `/audiences/${encodeURIComponent(id)}/exports`,
+        { body: o },
+      ),
+    /** The last exports of the audience, newest first. */
+    listExports: (id: string) =>
+      this.request<{ items: AudienceExport[] }>(
+        "GET",
+        `/audiences/${encodeURIComponent(id)}/exports`,
+      ),
+    /** One export; a finished one carries a fresh one-time `downloadUrl`. */
+    getExport: (id: string, exportId: string) =>
+      this.request<AudienceExport>(
+        "GET",
+        `/audiences/${encodeURIComponent(id)}/exports/${encodeURIComponent(exportId)}`,
+      ),
+    /** Polls an export until it is done or failed (`timeoutMs` default 10 minutes). */
+    waitExport: async (
+      id: string,
+      exportId: string,
+      o: { pollMs?: number; timeoutMs?: number } = {},
+    ): Promise<AudienceExport> => {
+      const until = Date.now() + (o.timeoutMs ?? 600_000);
+      for (;;) {
+        const e = await this.audiences.getExport(id, exportId);
+        if (e.status === "done" || e.status === "failed") return e;
+        if (Date.now() > until)
+          throw new BivrothaError(408, "export not finished in time", "timeout");
+        await new Promise((ok) => setTimeout(ok, o.pollMs ?? 2000));
+      }
+    },
+    /** The gzip file of a finished export, through its one-time link (read the export again for a new one). */
+    downloadExport: async (id: string, exportId: string): Promise<Uint8Array> => {
+      const e = await this.audiences.getExport(id, exportId);
+      if (!e.downloadUrl)
+        throw new BivrothaError(409, `the export is ${e.status}`, "export_not_ready");
+      const res = await (this.#o.fetch ?? fetch)(`${this.#o.baseUrl}${e.downloadUrl}`, {
+        headers: { authorization: `Bearer ${this.#o.token}` },
+        signal: AbortSignal.timeout(this.#o.timeoutMs ?? 30_000),
+      });
+      if (!res.ok) throw await BivrothaError.from(res);
+      return new Uint8Array(await res.arrayBuffer());
+    },
   };
 
   /** Clean-room agreements (docs/network.md#collaborations). */

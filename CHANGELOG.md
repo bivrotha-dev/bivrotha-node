@@ -4,6 +4,7 @@
 
 ### Added
 
+- Audience membership (AJ-18, AJ-19, AJ-28): `segments.isMember` reads GET /v1/audiences/{id}/members/{subject} (the answer carries `enteredAt` beside `since`; the segments path is deprecated until 2027-12-31), `segments.checkMembers(audienceId, subjects)` checks any number of subjects in calls of up to 1,000, and `Admin.audiences` gets `memberCheck`, `export`, `startExport`, `listExports`, `getExport`, `waitExport` and `downloadExport`.
 - Suppression lists (AJ-27): `SuppressionChannel` and `SuppressionAddedEvent` type the channels and the body of the suppression_added webhook.
 - Paging and blending (RC-50, RC-58): `recommend` takes `paging`, `cursor` and `mix` (`RecommendMixEntry`), the answer carries `nextCursor` and `mix` (`RecommendMixServed`) and each item its `strategy`; `recommendPages(req)` yields every page of one ranked list (up to 1000 items) by following `nextCursor`. An expired list is a 410 `cursor_expired`.
 
