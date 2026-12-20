@@ -2176,6 +2176,69 @@ export interface AnalyticsDimensions {
   builtIn: string[];
   kept: { maxKeys: number; order: string };
 }
+/** One value of a dimension that moved a figure (POST /analytics/explain). */
+export interface AnalyticsContributor {
+  dim: string;
+  value: string | null;
+  current: number;
+  previous: number;
+  /** current - previous. */
+  delta: number;
+  /** delta / the change of the whole figure; null when nothing changed. */
+  share: number | null;
+  /** Set for uniques and a funnel step: a person under two values counts under both. */
+  approximate?: true;
+}
+/** The request of POST /analytics/explain (AJ-109): a saved report's id, or a definition; dates as in saved reports (`-7d`, `today`, a day, an instant). */
+export interface AnalyticsExplainRequest {
+  report: string | { definition: { kind: string; params?: Record<string, string>; query?: Record<string, unknown> } };
+  from: string;
+  to: string;
+  /** Default: the equally long period that ends where `from` starts. */
+  compareFrom?: string;
+  compareTo?: string;
+  /** Up to 8, e.g. `country`, `utm_campaign`, `attr.plan`; default the built-in ones and the event's most filled attributes. */
+  dimensions?: string[];
+  /** How many values are listed, 1 to 20 (default 5). */
+  top?: number;
+}
+/** The answer of POST /analytics/explain: the change of a figure, split by the values of each dimension. */
+export interface AnalyticsExplanation {
+  metric: { kind: "series" | "breakdown" | "query" | "funnel"; event: string | null; measure: string };
+  periods: { current: { from: string; to: string }; previous: { from: string; to: string } };
+  current: number;
+  previous: number;
+  change: number;
+  /** change / previous; null when previous is 0. */
+  changePct: number | null;
+  /** The values that moved most across every dimension read, biggest absolute change first. */
+  contributors: AnalyticsContributor[];
+  /** The top two dimensions crossed: one campaign on one device type. */
+  combined: {
+    dims: { a: string; b: string };
+    values: { a: string | null; b: string | null };
+    current: number;
+    previous: number;
+    delta: number;
+    share: number | null;
+    approximate?: true;
+  }[];
+  /** The part of `change` the listed values of the best dimension leave out. */
+  unexplained: number;
+  notes: string[];
+}
+/** A draft of the assistant (POST /assistant/drafts): an audience or, with `kind: report`, a saved report. */
+export interface AssistantDraft {
+  id: string;
+  kind: "audience" | "report";
+  prompt: string;
+  definition: Record<string, unknown>;
+  actor: string;
+  status: "draft" | "approved" | "rejected";
+  segmentId: string | null;
+  /** The saved report an approved report draft created. */
+  reportId: string | null;
+}
 /** One event name of the catalogue (GET /analytics/events). */
 export interface AnalyticsEventRow {
   name: string;
@@ -4179,6 +4242,35 @@ export class Admin {
      */
     backfill: (b: { event?: string; path: string; from?: string; to?: string }) =>
       this.request<{ state: "running" }>("POST", "/analytics/dimensions/backfill", { body: b }),
+  };
+
+  /**
+   * Why a report's figure changed between two periods (AJ-109): the change split by the values of
+   * each dimension (`contributors`), the top two dimensions crossed (`combined`) and what is left
+   * `unexplained`. Plain arithmetic over the stored events.
+   */
+  analyticsExplain(b: AnalyticsExplainRequest) {
+    return this.request<AnalyticsExplanation>("POST", "/analytics/explain", { body: b });
+  }
+
+  /**
+   * The assistant's drafts (AJ-109). `draftReport` turns a plain-language description into a draft
+   * saved report: only names reach the model, and `preview.rows` is how many rows it returns now.
+   * `decide` approves (a person with the permission, or an agent with the approver role that did not
+   * draft it: the report is saved and `reportId` set) or rejects it.
+   */
+  readonly assistantDrafts = {
+    list: () => this.request<AssistantDraft[]>("GET", "/assistant/drafts"),
+    draftReport: (description: string) =>
+      this.request<{ draft: AssistantDraft; preview: { state: "ok"; rows: number } | { state: "unavailable" } }>(
+        "POST",
+        "/assistant/drafts",
+        { body: { orgId: this.#o.orgId, kind: "report", description } },
+      ),
+    decide: (id: string, d: { approve: boolean; purpose?: string }) =>
+      this.request<AssistantDraft>("POST", `/assistant/drafts/${enc(id)}`, {
+        body: { orgId: this.#o.orgId, ...d },
+      }),
   };
 
   /** The event catalogue (AJ-104): names with count, first and last seen and a 7-day trend. */
