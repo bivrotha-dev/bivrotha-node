@@ -312,6 +312,10 @@ export class PlanLimitReachedError extends BivrothaError {
  * 429 rate_limited from the edge: `scope` names the bucket that refused, `limit` is its refill in
  * requests per second, `burst` its capacity and `retryAfterMs` how long until one request would pass.
  * The client already waits that long before it retries; `rateLimit` is the RateLimit-* headers.
+ * `scope` is `group` when one group (a store, a seller) has used its share of the organisation's
+ * rate: only requests and events about that group are refused (`groupLimited`), and the others
+ * in the same second go through. In a batch such an event is a `rejected` receipt with reason
+ * `rate_limited` instead of an error.
  */
 export class RateLimitError extends BivrothaError {
   override readonly name: string = "RateLimitError";
@@ -343,6 +347,11 @@ export class RateLimitError extends BivrothaError {
     if (detail.burst !== undefined) this.burst = detail.burst;
     if (detail.retryAfterMs !== undefined) this.retryAfterMs = detail.retryAfterMs;
     if (detail.rateLimit !== undefined) this.rateLimit = detail.rateLimit;
+  }
+
+  /** True when the group the call was about, not the organisation or the key, has used its share (MK-16). */
+  get groupLimited(): boolean {
+    return this.scope === "group";
   }
 }
 

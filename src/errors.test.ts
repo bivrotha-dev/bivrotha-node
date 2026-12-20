@@ -79,6 +79,17 @@ describe("rate limit errors (OP-56, OP-57)", () => {
     expect(e.retryable).toBe(true);
   });
 
+  it("a 429 with scope group says one group is over its share, nothing else is", async () => {
+    const e = await BivrothaError.from(
+      res(429, { error: "rate_limited", scope: "group", limit: 400, burst: 800, retryAfterMs: 5 }),
+    );
+    expect(e).toBeInstanceOf(RateLimitError);
+    expect((e as RateLimitError).scope).toBe("group");
+    expect((e as RateLimitError).groupLimited).toBe(true);
+    const o = await BivrothaError.from(res(429, { error: "rate_limited", scope: "org" }));
+    expect((o as RateLimitError).groupLimited).toBe(false);
+  });
+
   it("a 429 without the new fields is still a RateLimitError", async () => {
     const e = await BivrothaError.from(res(429, { error: "rate_limited" }));
     expect(e).toBeInstanceOf(RateLimitError);
