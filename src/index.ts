@@ -6567,6 +6567,8 @@ export interface RecommendResponse {
     | "insufficient_support"
     /** lookalike: the index is still building. popular was served. */
     | "index_building"
+    /** lookalike: fewer than 50 eligible profiles yet (OP-35). popular was served. Treat a fallback you do not know as "no lookalike numbers". */
+    | "waiting_for_data"
     /** lookalike: the property has no lookalike index. popular was served. */
     | "not_configured"
     /** `minItems` was not met: `items` is empty and `available` is how many were found. */

@@ -34,6 +34,19 @@ export type LookalikeBudgetExhausted = {
   indexBuiltAt?: string;
 };
 
+/** The room of the site index that answered: its rows against the organization's row cap, and what limits it. `limitedBy` is `none`, `plan_row_cap` (more profiles are eligible than the plan's rows; the most recently active are indexed) or `operator_storage` (growth is paused because Bivrotha's own storage is short; existing rows keep being refreshed and the lookalikes status component shows an incident). Absent on network answers. */
+export type LookalikeCapacity = {
+  /** Profiles in the index. */
+  rows: number;
+  /** The most profiles the plan lets the index hold. */
+  rowCap: number;
+  /** rows / rowCap, 0 to 1. */
+  ratio: number;
+  limitedBy: "none" | "plan_row_cap" | "operator_storage";
+  /** Eligible profiles that are not in the index (eligible minus rows, never below 0). */
+  notIndexed: number;
+};
+
 /** The org's lookalike index is still being built: no numbers are returned; retry later. */
 export type LookalikeIndexBuilding = {
   status: "index_building";
@@ -46,6 +59,7 @@ export type LookalikeIndexBuilding = {
 export type LookalikeInsufficientSupport = {
   status: "insufficient_support";
   scope?: "site" | "network";
+  capacity?: LookalikeCapacity;
   /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
   indexBuiltAt?: string;
 };
@@ -124,6 +138,7 @@ export type LookalikeOk = {
     /** Laplace scale of `support`: mechanisms / epsilon. Null when exact. */
     supportScale: number | null;
   };
+  capacity?: LookalikeCapacity;
   /** Present and true when the answer repeats one given in the last 15 minutes for a near-identical visitor: the same numbers, and nothing was spent. */
   cached?: true;
   /** A scope `auto` answer that stayed on the site because the visitor's network budget for today is spent. */
@@ -137,7 +152,7 @@ export type LookalikeOk = {
 };
 
 /** The answer of POST /v1/lookalike: one schema per status. Any status but ok carries no numbers. */
-export type LookalikeResponse = LookalikeOk | LookalikeInsufficientSupport | LookalikeNoConsent | LookalikeIndexBuilding | LookalikeBudgetExhausted;
+export type LookalikeResponse = LookalikeOk | LookalikeInsufficientSupport | LookalikeNoConsent | LookalikeIndexBuilding | LookalikeWaitingForData | LookalikeBudgetExhausted;
 
 /** The org's lookalike index is still being built: no score; retry later. */
 export type LookalikeScoreIndexBuilding = {
@@ -174,6 +189,21 @@ export type LookalikeScoreOk = {
 
 /** The answer of POST /v1/lookalike/score: one schema per status. */
 export type LookalikeScoreResponse = LookalikeScoreOk | LookalikeScoreInsufficientSupport | LookalikeScoreNoConsent | LookalikeScoreIndexBuilding;
+
+/** The organization does not have enough eligible profiles yet: no numbers are returned. Eligible profiles are people with activity in the last 365 days who granted the personalization_site purpose; 50 are needed. Treat this like index_building: no numbers, try again later. A client that does not know a status must treat it as 'no numbers'. */
+export type LookalikeWaitingForData = {
+  status: "waiting_for_data";
+  scope?: "site" | "network";
+  /** Eligible profiles now. */
+  eligibleProfiles: number;
+  /** Eligible profiles needed before the index answers (50). */
+  neededProfiles: number;
+  /** What holds the index back: too_few_profiles (too few people sent events), no_consent (enough people were active but too few granted the personalization_site purpose), no_outcome_events (no conversion in the horizon, so answers would carry no conversion numbers). Absent when nothing does. */
+  blockedBy?: "too_few_profiles" | "no_outcome_events" | "no_consent";
+  /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
+  indexBuiltAt?: string;
+  capacity?: LookalikeCapacity;
+};
 
 /** One stated or inferred preference of a profile: its value and where it came from. */
 export type Preference = {
