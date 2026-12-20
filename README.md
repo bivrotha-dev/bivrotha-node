@@ -830,6 +830,9 @@ exported symbol has no release.
 | `ProfileChangeSettings` | `updatedAt` | 0.4.0 |
 | `RedisQueueOptions` | `key` | unreleased |
 | `RedisQueueOptions` | `maxLen` | unreleased |
+| `RekeyOptions` | `merge` | unreleased |
+| `RekeyOptions` | `dryRun` | unreleased |
+| `RekeyOptions` | `note` | unreleased |
 | `RemoteConfig` | `consent` | unreleased |
 | `RemoteConfig` | `enabled` | 0.3.0 |
 | `RemoteConfig` | `disabledEvents` | 0.3.0 |
@@ -870,7 +873,10 @@ exported symbol has no release.
 | `SendOptions` | `schemaVersion` | 0.4.0 |
 | `SendOptions` | `dedupeKey` | 0.4.0 |
 | `ShareOptions` | `expiresInDays` | unreleased |
+| `ShareOptions` | `expiresAt` | unreleased |
 | `ShareOptions` | `passcode` | unreleased |
+| `ShareOptions` | `frameAncestors` | unreleased |
+| `ShareOptions` | `cacheTtlSeconds` | unreleased |
 | `ShareOptions` | `approval` | unreleased |
 | `SlotConfig` | `catalog` | 0.4.0 |
 | `SlotConfig` | `strategy` | 0.4.0 |
