@@ -27,8 +27,10 @@ import { envDefault } from "./env.js";
 import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js";
 import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
+import { type ExportProfilesOptions, exportProfiles } from "./profile-export.js";
 
 export type { DryRun };
+export type { ExportedProfile, ExportProfilesOptions, ProfileExport } from "./profile-export.js";
 export { BatchNotAtomicError, type BatchRoute };
 
 export interface AdminOptions extends InstrumentOptions {
@@ -2533,6 +2535,12 @@ export class Admin {
           ...(q.keys?.length ? { keys: q.keys.join(",") } : {}),
         },
       }),
+    /**
+     * Every profile of an export walk (PF-110): by change with `updatedAfter`, one `audience`, the
+     * chosen sections, `source: "first_party"`. Follows the cursors; read `asOf` after the loop and
+     * pass it as the next run's `updatedAfter`.
+     */
+    exportProfiles: (q: ExportProfilesOptions = {}) => exportProfiles(this, q),
     panelLayout: () => this.request<PanelLayout>("GET", "/profiles/panel/layout"),
     setPanelLayout: (layout: PanelLayout, orgId?: string) =>
       this.request<PanelLayout>("PUT", "/profiles/panel/layout", {
