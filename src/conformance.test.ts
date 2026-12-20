@@ -587,6 +587,9 @@ interface IngestCase {
         events: IngestEvent[];
         atomic?: boolean;
         effects?: "all" | "profile_only" | "none";
+        /** importEvents only (EV-95, EV-98): the dryRun and importId options. */
+        dryRun?: boolean;
+        importId?: string;
         /** The batch call's defaults argument (EV-20). */
         defaults?: Record<string, unknown>;
       };
@@ -635,6 +638,8 @@ describe("shared conformance suite: ingest", () => {
           : {
               atomic: call.atomic === true,
               ...(call.effects ? { effects: call.effects } : {}),
+              ...(call.dryRun ? { dryRun: true } : {}),
+              ...(call.importId ? { importId: call.importId } : {}),
               ...(call.defaults ? { defaults: call.defaults } : {}),
             };
       let result: unknown;
