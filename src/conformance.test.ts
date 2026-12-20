@@ -487,6 +487,12 @@ describe("shared conformance suite: management", () => {
             return admin.billing.sla(a as { period?: string });
           case "billing.claimSla":
             return admin.billing.claimSla(String(a.period));
+          case "billing.profile":
+            return admin.billing.profile();
+          case "billing.setProfile":
+            return admin.billing.setProfile(a as never);
+          case "billing.portal":
+            return admin.billing.portal();
           case "support.report":
             return admin.support.report(a as never);
           case "support.get":
