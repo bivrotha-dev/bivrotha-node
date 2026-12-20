@@ -3726,6 +3726,31 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   };
 
   /**
+   * Embed tokens (MK-83): recommendations on a page of a site you do not own, with nothing stored
+   * about the visitor. `mint({origin, group, slots, ttlSeconds})` answers a token that works only
+   * from that https origin, only for `recommend` and the event calls, only for the listed slots, and
+   * shows only the items of the owner `group`. Give `token` to the page (the browser SDK's
+   * `@bivrotha/sdk/embed` or `<bv-recommended embed-token>`); it is shown once, so do not log it.
+   * `ttlSeconds` is 60 to 2592000 (default 86400). Resolves null when the SDK is disabled.
+   */
+  readonly embedTokens = {
+    mint: (o: {
+      origin: string;
+      group: string;
+      slots: string[];
+      ttlSeconds?: number;
+    }): Promise<{
+      token: string;
+      header: string;
+      origin: string;
+      group: string;
+      slots: string[];
+      expiresAt: string;
+    } | null> =>
+      this.#c.o.disabled ? Promise.resolve(null) : this.#c.send("POST", "/v1/embed-tokens", o, uuid()),
+  };
+
+  /**
    * A subject's emails and phone numbers, masked (server only). `list` answers the contacts your
    * own events sent; `remove` takes one off the subject by the id `list` returned and rejects with
    * a 404 BivrothaError when it is not the subject's. To swap one for another send `replaces`
