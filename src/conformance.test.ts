@@ -552,6 +552,13 @@ describe("shared conformance suite: management", () => {
               { toRegion: a.toRegion as "apac" },
               { orgId: String(a.orgId) },
             );
+          case "regionMoves.plan":
+            return admin.regionMoves.plan(
+              { propertyId: String(a.propertyId), to: a.to as "eu" },
+              String(a.orgId),
+            );
+          case "regionMoves.cancel":
+            return admin.regionMoves.cancel(String(a.id), String(a.orgId));
           case "orgs.regionMigrationReport":
             return admin.orgs.regionMigrationReport(a.to as "eu", String(a.orgId));
           case "limits.get":
