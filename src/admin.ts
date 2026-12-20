@@ -6539,6 +6539,15 @@ export class Admin {
     create: (body: Json) => this.request<Json>("POST", "/predictions", { body }),
     update: (name: string, body: Json) =>
       this.request<Json>("PUT", `/predictions/${enc(name)}`, { body }),
+    /**
+     * Defines a model whose scores you compute yourself (PF-96): `{source: "external", purpose,
+     * card: {target, ...}, staleAfterDays?, bands?}`. It is never trained; upload its scores with
+     * `scores.put`.
+     */
+    putExternal: (name: string, body: Json) =>
+      this.request<Json>("PUT", `/predictions/${enc(name)}`, {
+        body: { ...body, source: "external" },
+      }),
     delete: (name: string) => this.request<void>("DELETE", `/predictions/${enc(name)}`),
     /**
      * One subject's score: `scores({name, subject})` as before, or `scores.get(name, subject,
@@ -6558,6 +6567,20 @@ export class Admin {
               ...(o.limit != null ? { limit: String(o.limit) } : {}),
             },
           }),
+        /**
+         * Uploads up to 1,000 `{subject, score, scoredAt?, value?}` rows to an external model;
+         * answers `{accepted, rejected: [{index, subject, error}]}`. Sending a row again is safe.
+         */
+        put: (name: string, scores: Json[]) => {
+          if (scores.length < 1 || scores.length > 1000)
+            return Promise.reject(new RangeError("scores: 1 to 1000 rows per call"));
+          return this.request<Json>("PUT", `/predictions/${enc(name)}/scores`, {
+            body: { scores },
+          });
+        },
+        /** Removes one person's uploaded score and its history. */
+        remove: (name: string, subject: string) =>
+          this.request<Json>("DELETE", `/predictions/${enc(name)}/scores`, { query: { subject } }),
         lookup: (name: string, subjects: string[]) => {
           if (subjects.length < 1 || subjects.length > 1000)
             return Promise.reject(new RangeError("subjects: 1 to 1000 ids per call"));
