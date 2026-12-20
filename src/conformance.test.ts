@@ -569,6 +569,12 @@ describe("shared conformance suite: management", () => {
             return admin.checkSensitivityBatch(a as never);
           case "catalogSensitivity.get":
             return admin.catalogSensitivity(a as { catalog?: string });
+          case "catalogs.complements.get":
+            return admin.catalogs.complements.get(a as { catalog?: string; category?: string });
+          case "catalogs.complements.put":
+            return admin.catalogs.complements.put(a as never);
+          case "catalogs.complements.delete":
+            return admin.catalogs.complements.delete(a as { catalog?: string; category?: string });
           case "schemaSettings.put":
             return admin.schemaSettings.put(a as never);
           case "integration.verify":

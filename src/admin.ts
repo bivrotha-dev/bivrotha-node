@@ -1476,6 +1476,20 @@ export interface CatalogSensitivity {
   termsSampled: boolean;
   allow: string[];
 }
+/** GET /catalogs/complements (RC-63): the manual map and the pairs learned from purchases. */
+export interface CatalogComplements {
+  catalog: string;
+  /** Category path -> the category paths that go with it, best first. */
+  map: Record<string, string[]>;
+  learned: Record<string, { category: string; score: number; support: number }[]>;
+  updatedAt: string | null;
+}
+/** Body of PUT /catalogs/complements. `merge` changes the categories named (null deletes one); `replace` (default) is the whole map. */
+export interface CatalogComplementsPut {
+  catalog?: string;
+  map: Record<string, string[] | null>;
+  mode?: "replace" | "merge";
+}
 /** GET /data-health/sensitivity (MK-51). */
 export interface SensitivityHealth {
   days: number;
@@ -6070,6 +6084,30 @@ export class Admin {
       query: { catalog: o?.catalog },
     });
   }
+
+  /**
+   * The categories that complete a look (RC-63), for `recommend({ strategy: "complements" })`:
+   * `get` the manual map with the learned pairs, `put` the map (`mode: "merge"` changes only the
+   * categories named, null deletes one), `delete` the manual rows of a catalog or one category.
+   */
+  readonly catalogs = {
+    complements: {
+      get: (o?: { catalog?: string; category?: string }) =>
+        this.request<CatalogComplements>("GET", "/catalogs/complements", {
+          query: { catalog: o?.catalog, category: o?.category },
+        }),
+      put: (b: CatalogComplementsPut) =>
+        this.request<{ catalog: string; categories: number; complements: number; deleted: number }>(
+          "PUT",
+          "/catalogs/complements",
+          { body: b },
+        ),
+      delete: (o?: { catalog?: string; category?: string }) =>
+        this.request<{ catalog: string; deleted: number }>("DELETE", "/catalogs/complements", {
+          query: { catalog: o?.catalog, category: o?.category },
+        }),
+    },
+  };
 
   /** Scans a catalog's stored items for sensitive terms again (items written before the rule, a changed allow list). */
   rescanCatalogSensitivity(o?: {

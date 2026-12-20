@@ -417,6 +417,24 @@ it("reads the sensitive-term list, checks a payload and saves item fields", asyn
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).subjectMatter).toEqual({ title: "item" });
 });
 
+it("reads, writes and deletes the complement map of a catalog (RC-63)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.catalogs.complements.get({ catalog: "shop" });
+  await a.catalogs.complements.put({ catalog: "shop", map: { Tops: ["Bottoms"], Hats: null }, mode: "merge" });
+  await a.catalogs.complements.delete({ catalog: "shop", category: "Tops" });
+  expect(f.mock.calls.map(([u, i]) => `${i?.method ?? "GET"} ${String(u)}`)).toEqual([
+    "GET https://app/api/v1/catalogs/complements?orgId=o1&catalog=shop",
+    "PUT https://app/api/v1/catalogs/complements?orgId=o1",
+    "DELETE https://app/api/v1/catalogs/complements?orgId=o1&catalog=shop&category=Tops",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({
+    catalog: "shop",
+    map: { Tops: ["Bottoms"], Hats: null },
+    mode: "merge",
+  });
+});
+
 it("reads the descriptor-field rule: terms, batch check, catalog counts and health (MK-51)", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
