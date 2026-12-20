@@ -252,7 +252,7 @@ export {
 } from "./refund.js";
 export * from "./flags.js";
 export { dedupeAttrs } from "./dedupe.js";
-export { type Money, money, roundHalfEven } from "./money.js";
+export { type Money, money, roundHalfEven, type Units, units } from "./money.js";
 export { duration, type Quantity, quantity } from "./values.js";
 export * from "./signal-keys.js";
 import type { SignalLevel } from "./signal-keys.js";
@@ -2841,6 +2841,7 @@ export type FieldRule =
   | "type:country"
   | "type:url"
   | "type:item_ref"
+  | "type:units"
   | "minimum"
   | "maximum"
   | "min_length"
@@ -2851,6 +2852,8 @@ export type FieldRule =
   | "duration_rewritten"
   | "country_rewritten"
   | "item_ref:unknown"
+  | "units:unregistered"
+  | "base_currency_mismatch"
   | "type:enum"
   | "type:array"
   | "type:object"

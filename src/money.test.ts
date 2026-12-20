@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { money, roundHalfEven } from "./money.js";
+import { money, roundHalfEven, units } from "./money.js";
 
 describe("money (node)", () => {
   it("rounds numbers to the currency's minor unit", () => {
@@ -43,5 +43,23 @@ describe("conformance: moneyRounding", () => {
     it(c.name, () => {
       if (c.throws) expect(() => money(c.amount, c.currency)).toThrow(TypeError);
       else expect(money(c.amount, c.currency).amount).toBe(c.expect);
+    });
+});
+
+// EV-54: the shared vectors every SDK's units() must reproduce.
+describe("conformance: unitsHelper", () => {
+  const file = new URL("../../conformance.d/f-p21.json", import.meta.url);
+  interface Case {
+    name: string;
+    amount: number | string;
+    unit: string;
+    expect?: { amount: string; unit: string };
+    throws?: boolean;
+  }
+  const section = JSON.parse(readFileSync(file, "utf8")).unitsHelper as { cases: Case[] };
+  for (const c of section.cases)
+    it(c.name, () => {
+      if (c.throws) expect(() => units(c.amount, c.unit)).toThrow(TypeError);
+      else expect(units(c.amount, c.unit)).toEqual(c.expect);
     });
 });
