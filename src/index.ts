@@ -697,6 +697,8 @@ export interface Envelope {
     accountId?: string;
     ageBand?: AgeBand;
     identifiers?: Identifier[];
+    /** An event about a group and no person (EV-92): server credentials only, and alone in the subject. */
+    groupId?: string;
   };
   /** The send option dedupeKey (EV-18); the edge reads and removes it. */
   dedupeKey?: string;
@@ -1830,6 +1832,8 @@ export interface GroupListResult {
   groups: {
     groupId: string;
     kind?: string | null;
+    /** The group directly above this one (EV-93); null or absent when it has none. */
+    parent?: string | null;
     members?: number;
     updatedAt?: string;
     role?: string;
@@ -3151,10 +3155,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     who: Subject,
     o: SendOptions & TraitOps,
     ids: Identifier[] = [],
+    groupSubject?: string,
   ): Envelope {
     const id = o.eventId ?? uuid7();
-    const s = { ...this.#s.subject, ...who };
-    if (!s.anonymousId && !s.accountId) this.#c.warnNoSubject(event);
+    const s = groupSubject ? {} : { ...this.#s.subject, ...who };
+    if (!groupSubject && !s.anonymousId && !s.accountId) this.#c.warnNoSubject(event);
     const identifiers = [...(s.identifiers ?? []), ...ids];
     const c = o.context ?? this.#s.context;
     const ctx = c && {
@@ -3182,12 +3187,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       occurredAt: typeof at === "string" ? at : at.toISOString(),
       // The anonymous id only when there is one: with accountId alone the edge stores the event
       // under the account, and an event id must never stand in for a subject.
-      subject: {
-        ...(s.anonymousId ? { propertyIdScoped: s.anonymousId } : {}),
-        ...(s.accountId ? { accountId: s.accountId } : {}),
-        ...(s.ageBand ? { ageBand: s.ageBand } : {}),
-        ...(identifiers.length ? { identifiers } : {}),
-      },
+      subject: groupSubject
+        ? { groupId: groupSubject }
+        : {
+            ...(s.anonymousId ? { propertyIdScoped: s.anonymousId } : {}),
+            ...(s.accountId ? { accountId: s.accountId } : {}),
+            ...(s.ageBand ? { ageBand: s.ageBand } : {}),
+            ...(identifiers.length ? { identifiers } : {}),
+          },
       ...(o.purpose === "inherit" ? {} : { purposes: [purposeWire(o.purpose ?? "analytics")] }),
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
       ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
@@ -3264,6 +3271,33 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       return r !== null;
     }
     const e = this.#prepare(this.#envelope(event, props, who, o));
+    if (e) this.#c.enqueue(e);
+    return true;
+  }
+
+  /**
+   * Queues an event about a group and no person (EV-92): a store's stock count, a business account's
+   * plan change. The group is the subject (`subject.groupId`), so no profile is built and the event
+   * never counts as a person; server credentials only (a public key gets 403 group_subject_server_only).
+   * The purposes are analytics (default) and security; any other is dropped by the edge with the
+   * warning purpose_not_for_group_subject. Resolves false (nothing queued) when this client may not
+   * send for the purpose.
+   */
+  async trackGroup(
+    groupId: string,
+    event: string,
+    attributes: Props = {},
+    options: SendOptions = {},
+  ): Promise<boolean> {
+    if (!groupId || groupId.length > 256)
+      throw new RangeError("groupId is 1 to 256 characters");
+    if (options.groupId && options.groupId !== groupId)
+      throw new RangeError("groupId names the group already; leave it out of the options");
+    const { groupId: _same, ...o } = options;
+    if (!this.allowed(o.purpose)) return false;
+    this.#check(event, attributes);
+    if (this.#c.o.disabled) return true;
+    const e = this.#prepare(this.#envelope(event, attributes, {}, o, [], groupId));
     if (e) this.#c.enqueue(e);
     return true;
   }
@@ -3985,6 +4019,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     groupId: string,
     body: {
       kind?: string;
+      /** The group this one sits under (EV-93), or null to remove it; leave out to keep it. */
+      parent?: string | null;
       traits?: Props;
       members?: GroupMember[];
       addMembers?: GroupMember[];
@@ -4001,12 +4037,19 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    */
   getGroup(
     groupId: string,
-    opts: { purpose?: string; after?: string; limit?: number } = {},
+    opts: {
+      purpose?: string;
+      after?: string;
+      limit?: number;
+      /** `descendants` rolls up the members of every group below this one too (EV-93). */
+      rollup?: "self" | "descendants";
+    } = {},
   ): Promise<Record<string, unknown> & { profile?: GroupOwnProfile | null }> {
     const q = new URLSearchParams();
     if (opts.purpose) q.set("purpose", opts.purpose);
     if (opts.after) q.set("after", opts.after);
     if (opts.limit) q.set("limit", String(opts.limit));
+    if (opts.rollup) q.set("rollup", opts.rollup);
     const qs = q.toString() ? `?${q}` : "";
     return this.#c.send("GET", ROUTES.group.replace("{group}", encodeURIComponent(groupId)) + qs);
   }
