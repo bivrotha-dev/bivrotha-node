@@ -280,6 +280,28 @@ export interface OrgMetrics {
   [k: string]: unknown;
 }
 
+/** One alert kind of `alertKinds.list()` (OP-81). */
+export interface AlertKindInfo {
+  kind: string;
+  severity: "info" | "warning" | "critical";
+  /** `org`: raised once for the org (property_id null). */
+  scope: "property" | "org";
+  category: "pipeline" | "privacy" | "security" | "delivery" | "quota" | "api";
+  description: string;
+  /** false: fires on any occurrence; a rule can mute it or change its severity only. */
+  configurable: boolean;
+  /** false: an org created before the kind existed has it off until a rule switches it on. */
+  enabledForExistingOrgs: boolean;
+  defaultRule: {
+    threshold: number;
+    windowMinutes: number | null;
+    thresholdMeaning: string;
+    severity: "info" | "warning" | "critical";
+  };
+  /** The generic webhook body of a firing alert of this kind, with fixed ids. */
+  payloadExample: Record<string, unknown>;
+}
+
 /** A change to a gate, quota, limit, default or price that is announced and not in force yet (OP-91). */
 export interface UpcomingChange {
   kind: "gating" | "limits" | "pricing" | "default";
@@ -587,8 +609,20 @@ export interface OrgRegionReport {
   from: string;
   to: string;
   cellLive: boolean;
-  properties: { id: string; name: string | null; dataRegion: string | null; events: number; wouldMove: boolean }[];
-  totals: { events: number; profiles: number; consentReceipts: number; auditRows: number; bytesEstimate: number };
+  properties: {
+    id: string;
+    name: string | null;
+    dataRegion: string | null;
+    events: number;
+    wouldMove: boolean;
+  }[];
+  totals: {
+    events: number;
+    profiles: number;
+    consentReceipts: number;
+    auditRows: number;
+    bytesEstimate: number;
+  };
   blockers: string[];
 }
 
@@ -4884,6 +4918,11 @@ export class Admin {
       this.request<OrgMetrics>("GET", "/observability/metrics", {
         query: { format: "json", ...(orgId ? { orgId } : {}) },
       }),
+  };
+
+  /** The catalog of alert kinds (OP-81): severity, scope, category, default rule and an example body. */
+  readonly alertKinds = {
+    list: () => this.request<{ kinds: AlertKindInfo[] }>("GET", "/observability/alert-kinds"),
   };
 
   /** Support (OP-89): how to reach it, its targets, and tickets with the request context attached. */
