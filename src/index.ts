@@ -889,6 +889,8 @@ export interface CatalogItemInput {
   taxonomy?: Record<string, number>;
   /** Items that share it are the same product (a GTIN, an MPN or a style code, 1 to 256 characters); co-signals survive a sale (RC-60). */
   productKey?: string;
+  /** The product group of the item, another name for `productKey` (send one, or the same value in both): what people did with an item that sold still ranks the items of its group that are for sale (MK-39). */
+  groupId?: string;
 }
 
 /**
@@ -6227,7 +6229,9 @@ export type RecommendField =
   | "color"
   | "material"
   | "department"
-  | "gender";
+  | "gender"
+  | "productKey"
+  | "groupId";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -6783,6 +6787,8 @@ export interface RecommendedItem {
   gender?: CatalogItemGender;
   /** With `fields=productKey`. */
   productKey?: string;
+  /** With `fields=groupId`: the product group, the same value as `productKey` (MK-39). */
+  groupId?: string;
 }
 
 /**
