@@ -505,6 +505,8 @@ describe("shared conformance suite: management", () => {
           }
           case "billing.estimate":
             return admin.billing.estimate(a as never);
+          case "billing.usageExport":
+            return admin.billing.usageExport(a as { period?: string; groupBy?: string });
           case "support.report":
             return admin.support.report(a as never);
           case "support.get":

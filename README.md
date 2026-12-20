@@ -835,6 +835,14 @@ exported symbol has no release.
 | `ConstructEventOptions` | `event` | 0.4.0 |
 | `ConstructEventOptions` | `deliveryId` | 0.4.0 |
 | `ConstructEventOptions` | `strict` | 0.4.0 |
+| `EmbedOptions` | `dashboardId` | ? |
+| `EmbedOptions` | `propertyId` | ? |
+| `EmbedOptions` | `propertyGroupId` | ? |
+| `EmbedOptions` | `allowedOrigins` | ? |
+| `EmbedOptions` | `expiresInDays` | ? |
+| `EmbedOptions` | `label` | ? |
+| `EmbedOptions` | `kMin` | ? |
+| `EmbedOptions` | `cacheTtlSeconds` | ? |
 | `ExportProfilesOptions` | `updatedAfter` | unreleased |
 | `ExportProfilesOptions` | `audience` | unreleased |
 | `ExportProfilesOptions` | `include` | unreleased |
