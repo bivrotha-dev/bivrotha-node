@@ -268,7 +268,15 @@ export interface Identifier {
    * subject's contact flag and never links two people (a token moves between accounts on a shared
    * device).
    */
-  kind: "email" | "phone" | "device" | "network_id" | "push_token" | (string & {});
+  kind:
+    | "email"
+    | "phone"
+    | "device"
+    | "network_id"
+    | "push_token"
+    | "postal_address"
+    | "payment_instrument"
+    | (string & {});
   value: string;
   /**
    * Email or phone only (server credentials): the old value this one replaces. It is removed from
@@ -1568,6 +1576,27 @@ export interface GroupListResult {
     since?: string;
   }[];
   nextCursor?: string | null;
+}
+
+export type GroupProposalStatus = "proposed" | "accepted" | "dismissed";
+
+/** One proposed group of GET /v1/groups/proposals (EV-90). */
+export interface GroupProposal {
+  id: string;
+  kind: string;
+  basis: "postal_address" | "payment_instrument";
+  members: { subject: string }[];
+  createdAt: string;
+  status: GroupProposalStatus;
+  groupId?: string | null;
+  decidedAt?: string | null;
+  decidedBy?: string | null;
+}
+
+/** One page of GET /v1/groups/proposals. */
+export interface GroupProposalList {
+  proposals: GroupProposal[];
+  nextCursor: string | null;
 }
 
 /** A list was longer than its cap: `dropped` entries went (the oldest of a PATCH, the tail of a PUT). */
@@ -3405,6 +3434,40 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (opts.limit) q.set("limit", String(opts.limit));
     const qs = q.toString() ? `?${q}` : "";
     return this.#c.send("GET", ROUTES.group.replace("{group}", encodeURIComponent(groupId)) + qs);
+  }
+
+  /**
+   * Groups proposed from people who share a postal address or a payment fingerprint (households),
+   * oldest first; page with `cursor`. Off until the organization turns group proposals on. A
+   * proposal names its members and what they share, never the shared value.
+   */
+  listGroupProposals(
+    opts: {
+      kind?: string;
+      status?: GroupProposalStatus | "all";
+      limit?: number;
+      cursor?: string;
+    } = {},
+  ): Promise<GroupProposalList> {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(opts)) if (v !== undefined) q.set(k, String(v));
+    const qs = q.toString() ? `?${q}` : "";
+    return this.#c.send("GET", `/v1/groups/proposals${qs}`);
+  }
+
+  /**
+   * Accepts a proposal (an ordinary group of its kind is made; `groupId` names it, else
+   * `<kind>:<12 characters of the id>`) or dismisses it (the same people at the same value are not
+   * proposed again). Deciding twice the same way is answered again; the other way is a 409.
+   */
+  decideGroupProposal(
+    id: string,
+    action: "accept" | "dismiss",
+    opts: { groupId?: string; actor?: string } = {},
+  ): Promise<{ id: string; status: "accepted" | "dismissed"; groupId: string | null }> {
+    const q = opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : "";
+    const body = opts.groupId === undefined ? { action } : { action, groupId: opts.groupId };
+    return this.#c.send("POST", `/v1/groups/proposals/${encodeURIComponent(id)}${q}`, body);
   }
 
   /**
