@@ -9,6 +9,8 @@ export const PURPOSES = [
   "security",
   "clean_room",
   "messaging",
+  "ai_assist",
+  "ai_improvement",
 ] as const;
 
 export type PurposeName = (typeof PURPOSES)[number];
@@ -21,6 +23,8 @@ const ALIASES = {
   marketing: "advertising",
   recommendation: "recommendations",
   cleanroom: "clean_room",
+  ai: "ai_assist",
+  ai_training: "ai_improvement",
 } as const satisfies Record<string, PurposeName>;
 
 /** Names refused because they have two readings; `functional` is a CMP category name, never a purpose (CS-26). */
