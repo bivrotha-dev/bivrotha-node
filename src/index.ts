@@ -4272,6 +4272,69 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     }
   }
 
+  /** The last contexts read, by request, with their version: a repeat read is conditional and a 304 returns the stored one (MK-90). */
+  readonly #contexts = new Map<string, { etag: string; ctx: ProfileContextRead }>();
+
+  /**
+   * The person's profile shaped for a model prompt (MK-90, MK-96): `summary` (a few plain sentences)
+   * and `facts` (each marked `stated`, `inferred` or `observed`, with a confidence and a day), at most
+   * `maxTokens` (64..4000, default 400) as estimated by bytes / 4. Never holds an identifier, a
+   * sensitive category or a computed trait whose name does not start with `ctx_`. `purpose` is
+   * `personalization` (default), `recommendations` or `security` (the `risk` block alone). For the
+   * first two the person must have granted that purpose and `ai_assist`; without them the answer has
+   * `access.allowed: false` and `access.missing`, no facts and is not an error. `topics` keeps only
+   * those topics (sizes, brands, categories, budget, condition, interests, recent, lifecycle, computed,
+   * risk). A repeat read sends `If-None-Match` with `version` and returns the stored context on a 304
+   * (`fresh: true` skips this). Needs a secret key.
+   */
+  async profileContext(
+    subject: string,
+    opts: {
+      purpose?: Purpose;
+      maxTokens?: number;
+      topics?: ProfileContextTopic[];
+      locale?: string;
+      format?: "both" | "text" | "json";
+      fresh?: boolean;
+    } = {},
+  ): Promise<ProfileContextRead> {
+    if (
+      opts.maxTokens !== undefined &&
+      (!Number.isInteger(opts.maxTokens) || opts.maxTokens < 64 || opts.maxTokens > 4000)
+    )
+      throw new RangeError("profileContext: maxTokens is an integer 64..4000");
+    const bad = opts.topics?.find((t) => !PROFILE_CONTEXT_TOPICS.includes(t));
+    if (bad) throw new RangeError(`profileContext: unknown topic ${bad}`);
+    if (opts.topics && !opts.topics.length)
+      throw new RangeError("profileContext: name at least one topic");
+    if (opts.format && !["both", "text", "json"].includes(opts.format))
+      throw new RangeError('profileContext: format is "both", "text" or "json"');
+    const purpose = opts.purpose ?? "personalization";
+    const q = new URLSearchParams({ purpose: purposeName(purpose) ?? purpose });
+    if (opts.maxTokens !== undefined) q.set("maxTokens", String(opts.maxTokens));
+    if (opts.topics) q.set("topics", opts.topics.join(","));
+    if (opts.locale) q.set("locale", opts.locale);
+    if (opts.format) q.set("format", opts.format);
+    const path = `${ROUTES.profile.replace("{subject}", encodeURIComponent(subject))}/context?${q}`;
+    const kept = opts.fresh ? undefined : this.#contexts.get(path);
+    const res = await this.#c.readResponse(
+      "GET",
+      path,
+      undefined,
+      undefined,
+      false,
+      kept ? { ifNoneMatch: kept.etag } : undefined,
+    );
+    if (res.status === 304 && kept) return kept.ctx;
+    const ctx = (await res.json()) as ProfileContextRead;
+    const etag = res.headers.get("etag") ?? `W/"${ctx.version}"`;
+    this.#contexts.delete(path);
+    this.#contexts.set(path, { etag, ctx });
+    if (this.#contexts.size > 50)
+      this.#contexts.delete(this.#contexts.keys().next().value as string);
+    return ctx;
+  }
+
   /**
    * Why `key` has no value for the subject (PF-100). `key` is `<section>.<name>`: `interest.<node>`,
    * `segment.<id or name>`, `trait.<key>`, `prediction.<model>`, `computed.<name>` or
@@ -7161,6 +7224,57 @@ export interface ProfileStateValue<V extends string> {
   since: string | null;
   /** explain: the rule that decided it and the events it counted. */
   explain?: { rule: string; events: { name: string; count: number; last: string | null }[] };
+}
+
+/** The topics of a profile context, in the order they are listed (MK-90). */
+export const PROFILE_CONTEXT_TOPICS = [
+  "sizes",
+  "brands",
+  "categories",
+  "budget",
+  "condition",
+  "interests",
+  "recent",
+  "lifecycle",
+  "computed",
+  "risk",
+] as const;
+export type ProfileContextTopic = (typeof PROFILE_CONTEXT_TOPICS)[number];
+
+/** One fact of a profile context (GET /v1/profiles/{subject}/context). */
+export interface ProfileContextFact {
+  topic: ProfileContextTopic;
+  key: string;
+  value: unknown;
+  /** stated: the person or you said it. inferred: worked out from activity. observed: seen. */
+  basis: "stated" | "inferred" | "observed";
+  /** 0..1, on an inferred fact only. */
+  confidence?: number;
+  /** Interests only. */
+  strength?: "strong" | "moderate" | "weak";
+  /** The day the fact was last true, `YYYY-MM-DD`. */
+  asOf: string;
+}
+
+/** A profile shaped for a model prompt (`profileContext`). */
+export interface ProfileContextRead {
+  known: boolean;
+  purpose: string;
+  access: { allowed: boolean; reason: string; missing: string[] };
+  /** Stable while the context is equal: cache by it. */
+  version: string;
+  asOf: string;
+  locale: string;
+  summary: string;
+  facts: ProfileContextFact[];
+  /** `purpose: "security"` only. */
+  risk?: {
+    level: "unknown" | "normal" | "elevated" | "high";
+    facts: ProfileContextFact[];
+    /** Instructions to whoever drafts the reply, never statements about the person. */
+    cautions: string[];
+  };
+  tokens: { estimate: number; max: number; truncated: boolean; droppedTopics: string[] };
 }
 
 /** A profile read (GET /v1/profiles/{subject}); generated from the edge OpenAPI schema `Profile`. */
