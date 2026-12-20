@@ -343,6 +343,8 @@ describe("shared conformance suite: management", () => {
             });
           case "aspects.types":
             return admin.aspects.types();
+          case "computedTraits.update":
+            return admin.computedTraits.update(a as never);
           case "aspects.suggest":
             return admin.aspects.suggest(a.req as never);
           case "aspects.setMapping":
