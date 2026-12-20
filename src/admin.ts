@@ -730,6 +730,35 @@ export interface IssuedKey extends ApiKey {
   /** Shown once. */
   secret: string;
 }
+/** One access token as GET /tokens and GET /service-accounts/{id}/tokens list it: never the secret (OP-31). */
+export interface AccessToken {
+  id: string;
+  name: string;
+  readOnly: boolean;
+  scopes: string[];
+  allowedIps: string[];
+  createdAt: string;
+  expiresAt: string;
+  /** Written at most once a minute; null = never used. */
+  lastUsedAt: string | null;
+  lastUsedIp: string | null;
+  /** Id of the token that replaced this one; it still works until `expiresAt`. */
+  rotatedTo: string | null;
+  [k: string]: unknown;
+}
+/** A rotated token: the new one, shown once, and what became of the old one. */
+export interface RotatedToken {
+  id: string;
+  name: string;
+  /** The new token; shown once. */
+  token: string;
+  scopes: string[];
+  readOnly: boolean;
+  allowedIps: string[];
+  expiresAt: string;
+  previous: { id: string; expiresAt: string };
+  [k: string]: unknown;
+}
 export interface EventSchema {
   eventName: string;
   version?: number;
@@ -2912,6 +2941,44 @@ export class Admin {
         "DELETE",
         `/users/${encodeURIComponent(id)}/tokens/${encodeURIComponent(tokenId)}`,
       ),
+  };
+
+  /**
+   * Access tokens (OP-31): your own, with last use and expiry, and the service accounts' of the org.
+   * `rotate` makes a new token with the same scopes; the old one works for `overlapHours` more
+   * (default 24, 0 to 168; 0 ends it now). A token may rotate itself.
+   */
+  readonly tokens = {
+    list: () => this.request<AccessToken[]>("GET", "/tokens"),
+    get: (id: string) => this.request<AccessToken>("GET", `/tokens/${encodeURIComponent(id)}`),
+    rotate: (id: string, o: { overlapHours?: number } = {}) =>
+      this.request<RotatedToken>("POST", `/tokens/${encodeURIComponent(id)}/rotate`, { query: o }),
+    revoke: (id: string) => this.request<void>("DELETE", `/tokens/${encodeURIComponent(id)}`),
+    /** The tokens of a service account (needs members.manage). */
+    serviceAccount: {
+      list: (serviceAccountId: string, o: { orgId?: string } = {}) =>
+        this.request<AccessToken[]>(
+          "GET",
+          `/service-accounts/${encodeURIComponent(serviceAccountId)}/tokens`,
+          { query: o },
+        ),
+      rotate: (
+        serviceAccountId: string,
+        tokenId: string,
+        o: { orgId?: string; overlapHours?: number } = {},
+      ) =>
+        this.request<RotatedToken>(
+          "POST",
+          `/service-accounts/${encodeURIComponent(serviceAccountId)}/tokens/${encodeURIComponent(tokenId)}/rotate`,
+          { query: o },
+        ),
+      revoke: (serviceAccountId: string, tokenId: string, o: { orgId?: string } = {}) =>
+        this.request<void>(
+          "DELETE",
+          `/service-accounts/${encodeURIComponent(serviceAccountId)}/tokens/${encodeURIComponent(tokenId)}`,
+          { query: o },
+        ),
+    },
   };
 
   readonly audit = {
