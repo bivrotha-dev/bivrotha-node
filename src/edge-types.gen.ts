@@ -199,6 +199,8 @@ export type LookalikeOk = {
   }[];
   /** The share of the neighbours who opened a dispute (`dispute_opened`) in the horizon. Released with `returnRate`: it is present when `returnRate` is asked for, with its own noise draw, so asking for returnRate spends two mechanisms of the privacy budget. */
   disputeRate?: number;
+  /** Outcome sales_channels (site scope only, MK-74): where the similar visitors' purchases and sales happened, by the `channel` of the event (top 5, under the same floor of distinct neighbours as categories and brands). It is not channelPreference, which is the engagement channel (email, push). */
+  salesChannels?: LookalikeShare[];
   capacity?: LookalikeCapacity;
   /** Present and true when the answer repeats one given in the last 15 minutes for a near-identical visitor: the same numbers, and nothing was spent. */
   cached?: true;
