@@ -2045,15 +2045,25 @@ export interface AfterPurchaseRule {
  * @since unreleased
  */
 export interface InterestSettings {
+  /** @since unreleased */
   eventWeights: Record<string, number>;
+  /** @since unreleased */
   defaultEventWeight: number;
+  /** @since unreleased */
   halfLifeDays: Record<string, number>;
+  /** @since unreleased */
   defaultPrivateHalfLifeDays: number;
+  /** @since unreleased */
   purchaseEvents: string[];
+  /** @since unreleased */
   afterPurchase: AfterPurchaseRule[];
+  /** @since unreleased */
   defaultAfterPurchase: "boost" | "neutral";
+  /** @since unreleased */
   interestAttributes: InterestAttribute[];
+  /** @since unreleased */
   interestAttributesInherited: boolean;
+  /** @since unreleased */
   defaults: {
     baseWeight: number;
     eventWeight: number;
@@ -2061,7 +2071,9 @@ export interface InterestSettings {
     scoreCap: number;
     pruneBelow: number;
   };
+  /** @since unreleased */
   formula: string;
+  /** @since unreleased */
   updatedAt: string | null;
 }
 /**
