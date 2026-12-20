@@ -849,6 +849,20 @@ export interface CatalogItemInput {
   material?: string | string[];
   department?: string;
   gender?: CatalogItemGender;
+  /** The variation group of the item (the sizes or colors of one product share it): a collapsing recommend answer holds one member per group, the one in the person's stated size. At most 256 characters. */
+  groupId?: string;
+  /** Every image in display order, at most 10 http(s) URLs; the first is the primary `image` (a different `image` is a 400). An item with only `image` has `[image]`. */
+  images?: string[];
+  /** Width of the primary image in pixels (1 to 20000). */
+  imageWidth?: number;
+  /** Height of the primary image in pixels (1 to 20000). */
+  imageHeight?: number;
+  /** The item is recommended from this instant on (ISO 8601); before it recommend skips it. `null` on a patch removes it. Must be before `availableUntil`. */
+  availableFrom?: string | null;
+  /** The item is recommended until this instant, exclusive (ISO 8601); after it recommend skips it and `ending_soon` ranks by it. `null` on a patch removes it. */
+  availableUntil?: string | null;
+  /** Per BCP 47 tag (at most 50), the `title`, `url` and `image` to show in that locale; a recommend request with `locale` picks the exact tag, else the language. Sending it replaces the whole object. */
+  translations?: Record<string, { title?: string; url?: string; image?: string }>;
   available?: boolean;
   stock?: number;
   /** Default `active`: a PUT that leaves it out puts a sold item back on sale; `catalog.patch` is the safe way to change it. */
@@ -6041,6 +6055,7 @@ export type RecommendStrategy =
   | "recently_updated"
   | "lookalike"
   | "from_followed"
+  | "ending_soon"
   | "for_query";
 
 /**
@@ -6067,7 +6082,8 @@ export type RecommendReasonCode =
   | "candidate"
   | "stated_preference"
   | "interest"
-  | "followed_owner";
+  | "followed_owner"
+  | "ending_soon";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -6095,7 +6111,13 @@ export type RecommendField =
   | "color"
   | "material"
   | "department"
-  | "gender";
+  | "gender"
+  | "groupId"
+  | "images"
+  | "imageWidth"
+  | "imageHeight"
+  | "availableFrom"
+  | "availableUntil";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -6346,7 +6368,9 @@ export interface RecommendRequest {
   /**
    * The language of `reason.text`: a BCP 47 tag (en, es, fr, de, it, pt, nl, ja ship; `pt-BR` reads as
    * `pt`, anything else as `en`). The texts are the org's explanation templates (MK-98). Without it
-   * the default English texts are returned. Not the item `filters.locale`.
+   * the default English texts are returned. It also picks the item's `translations` (RC-34): the exact
+   * tag, else the language (`es-MX` reads `es`), else the item's own title, url and image; the item's
+   * `locale` then names the tag served. `filters.locale` does the same when this is not sent.
    */
   locale?: string;
   /**
@@ -6392,6 +6416,13 @@ export interface RecommendRequest {
     boost?: Array<RecommendRule | RecommendPreferenceListRule>;
     bury?: Array<RecommendRule | RecommendPreferenceListRule>;
     diversity?: { field: string; max: number };
+    /**
+     * `groupId` (default): one item per variation group (items sharing `groupId`): the pinned member,
+     * else the in-stock one in the subject's stated size, else the best scored. `none`: every member.
+     * Re-rank (`candidateIds`) is never thinned unless `groupId` is sent; thinned ids are `removed` with
+     * reason `collapsed`.
+     */
+    collapse?: "groupId" | "none";
   };
   /**
    * Re-rank mode (needs `candidateIds` or `candidates`): blend your order with the personal ranking,
@@ -6647,6 +6678,18 @@ export interface RecommendedItem {
   material?: string[];
   department?: string;
   gender?: CatalogItemGender;
+  /** The variation group of the item: a collapsing answer holds one member per group. */
+  groupId?: string;
+  /** Every image in display order (at most 10); the first is the primary image. */
+  images?: string[];
+  /** Width of the primary image in pixels. */
+  imageWidth?: number;
+  /** Height of the primary image in pixels. */
+  imageHeight?: number;
+  /** The item is served from this instant (ISO 8601). */
+  availableFrom?: string;
+  /** The item is served until this instant, exclusive (ISO 8601); `ending_soon` ranks by it. */
+  availableUntil?: string;
 }
 
 /**
@@ -6762,6 +6805,8 @@ export interface RecommendResponse {
       | "avoided"
       | "over_budget"
       | "preference"
+      | "not_live"
+      | "collapsed"
       | "filtered";
   }>;
   flagKey?: string;
