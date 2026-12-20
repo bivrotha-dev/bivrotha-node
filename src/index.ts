@@ -4316,7 +4316,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       wait - ABORT_MARGIN_MS >= 20 ? Math.min(wait - ABORT_MARGIN_MS, 5000) : undefined;
     // no subject: the answer is the same for everyone, so GET it and let the client cache keep it;
     // a call that sets timeoutMs is a POST (the deadline rides in the body)
-    const query = timeoutMs === undefined ? recommendQuery(body) : undefined;
+    // links are one answer's own (a new recId and token set each time): never the shared GET
+    const query =
+      timeoutMs === undefined && req.links === undefined ? recommendQuery(body) : undefined;
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     // One attempt, no retry. The race also ends a fetch that ignores the abort signal.
@@ -5817,6 +5819,13 @@ export interface RecommendRequest {
   minItems?: number;
   /** `true` fills a list shorter than `limit` from `fallbacks`; each added item has `fallback: true`. The answer's `toppedUp` counts them. */
   topUp?: boolean;
+  /**
+   * Links that resolve when followed (RC-91): every item answers a `clickUrl` (and an `imageUrl`)
+   * that records the click and goes to the item, or to a similar one when it has sold. `true` is the
+   * defaults. For emails and messages; needs the property secret (a public key answers 400
+   * `links_server_only`). At most `limit` 100. A slot may store the setting; `false` turns it off.
+   */
+  links?: boolean | RecommendLinks;
   purpose?: Purpose;
   /**
    * Catalog fields to return per item (at most 32; an unknown name answers 400 naming `fields[n]`).
@@ -5838,6 +5847,21 @@ export interface RecommendRequest {
    * `fallback: "unavailable"` and `error`; a 400, 401, 403, 404, 413 or 421 always throws.
    */
   throwOnError?: boolean;
+}
+
+/**
+ * The options of `links` (RC-91).
+ * @since unreleased
+ */
+export interface RecommendLinks {
+  /** `similar` (default): a followed link whose item is gone lands on a similar available item; `original`: the item's own url with `bv_unavailable=1&bv_rec=<recId>` added. */
+  onUnavailable?: "similar" | "original";
+  /** Where a link goes when nothing usable is left, and when it has expired. https only. */
+  fallbackUrl?: string;
+  /** Days the links work: 1 to 90, default 30. */
+  ttlDays?: number;
+  /** `false` leaves out `imageUrl`. Default `true`. */
+  image?: boolean;
 }
 
 /** A strategy `fallbacks` may name: none reads the person's own data. */
@@ -5910,6 +5934,10 @@ export interface RecommendedItem {
   preferences?: string[];
   /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
   fallback?: boolean;
+  /** With `links`: the url to put in the email or message. Followed, it records the click and goes to the item (or a similar one when it is gone). */
+  clickUrl?: string;
+  /** With `links` (and `image` not false): the picture of the item the click would land on; it records nothing. */
+  imageUrl?: string;
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
   source?: "first_party" | "profile_interests" | "catalog";
   /** When the ranking was computed. */
@@ -6007,6 +6035,8 @@ export interface RecommendResponse {
   available?: number;
   /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */
   error?: { status: number; code: string };
+  /** Present when `links` were asked for: when they stop working. */
+  links?: { expiresAt: string };
   personalized: boolean;
   /** True when the answer was ranked for `request.simulate`: its `recId` starts `sim_`. */
   simulated?: boolean;
