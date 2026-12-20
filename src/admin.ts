@@ -282,6 +282,76 @@ export interface OrgLimits {
   [k: string]: unknown;
 }
 
+/**
+ * The addresses every outbound request comes from (GET /meta/outbound-addresses, `outbound` of GET /limits).
+ *
+ * @since unreleased
+ */
+export interface OutboundAddresses {
+  /** CIDRs. */
+  addresses: string[];
+  userAgents: { webhooks: string; alerts: string; destinations: string; feeds: string };
+  updatedAt: string | null;
+  /** An announced change, at least 30 days ahead; both lists are valid until `at`. */
+  nextChange: { at: string; addresses: string[] } | null;
+}
+
+/**
+ * One delivery of a management webhook (GET /webhooks/{id}/deliveries/{deliveryId}, redeliver).
+ *
+ * @since unreleased
+ */
+export interface WebhookDelivery {
+  id: string;
+  eventId: string;
+  type: string;
+  status: "pending" | "done" | "dead" | "held";
+  attempts: number;
+  nextAt: string | null;
+  lastStatus: number | null;
+  lastError: string | null;
+  createdAt: string;
+  /** The delivery this one sends again; null for an original. */
+  redeliveryOf: string | null;
+}
+
+/**
+ * One row of the delivery log of any source (GET /observability/deliveries).
+ *
+ * @since unreleased
+ */
+export interface DeliveryLogRow {
+  id: number;
+  outboxId: string;
+  endpointId: string;
+  attempt: number;
+  httpStatus: number;
+  error: string;
+  durationMs: number;
+  outcome: "sent" | "retry" | "failed";
+  at: string;
+  kind: "event_webhook" | "destination" | "management_webhook" | "alert";
+  targetId: string;
+  targetName: string;
+}
+
+/**
+ * One bucket of GET /observability/deliveries/stats.
+ *
+ * @since unreleased
+ */
+export interface DeliveryStatsPoint {
+  at: string;
+  targetId: string;
+  targetName: string;
+  sent: number;
+  retry: number;
+  failed: number;
+  successRate: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+}
+
 /** A customer's request for a higher rate limit (POST /limits/increase-requests). */
 export interface LimitIncreaseRequest {
   id: string;
@@ -2398,8 +2468,36 @@ export class Admin {
       this.request<OperatorGrant>("POST", `/operator-access/${encodeURIComponent(id)}/revoke`),
   };
 
-  /** Webhook endpoints: replay what one missed. */
+  /** Webhook endpoints: replay what one missed, and send deliveries again. */
   readonly webhooks = {
+    /** One delivery with the event it sends (`payload`); rows are kept 30 days. */
+    delivery: (id: string, deliveryId: string) =>
+      this.request<WebhookDelivery & { payload: Json }>(
+        "GET",
+        `/webhooks/${enc(id)}/deliveries/${enc(deliveryId)}`,
+      ),
+    /**
+     * Sends one delivery again as a new delivery with the same event id (the receiver sees
+     * `x-bivrotha-redelivery: true`); answers the new delivery. Throws `conflict` while the webhook is disabled.
+     */
+    redeliver: (id: string, deliveryId: string) =>
+      this.request<WebhookDelivery>(
+        "POST",
+        `/webhooks/${enc(id)}/deliveries/${enc(deliveryId)}/redeliver`,
+      ),
+    /**
+     * Sends up to 1000 deliveries of a status (default `dead`) created since `since` again, the
+     * replay after an outage; `nextSince` continues when more matched.
+     */
+    redeliverMany: (
+      id: string,
+      b: { since: string; until?: string; status?: "dead" | "held" | "done" },
+    ) =>
+      this.request<{ queued: number; nextSince: string | null }>(
+        "POST",
+        `/webhooks/${enc(id)}/deliveries/redeliver`,
+        { body: b },
+      ),
     /**
      * Queue again what a webhook missed. Give `since` (a time window, at most 30 days) or
      * `afterSeq` (every audit entry after that seq, at most `limit`, default 1000): the answer's
@@ -3862,6 +3960,43 @@ export class Admin {
     /** The org's requests, newest first. */
     increaseRequests: (orgId?: string) =>
       this.#items<LimitIncreaseRequest>("/limits/increase-requests", { orgId: this.#org(orgId) }),
+  };
+
+  /** Where Bivrotha's outbound requests come from (OP-87). Public: needs no token. */
+  readonly meta = {
+    /** The CIDRs, user agents and an announced change (at least 30 days ahead). */
+    outboundAddresses: () => this.request<OutboundAddresses>("GET", "/meta/outbound-addresses"),
+  };
+
+  /** The delivery log of event webhooks, destinations, management webhooks and alert sends (OP-87). */
+  readonly deliveryLog = {
+    /** One page, newest first; `before` is the last row's `id`. */
+    list: (
+      q: {
+        source?: DeliveryLogRow["kind"];
+        outcome?: DeliveryLogRow["outcome"];
+        endpointId?: string;
+        before?: number;
+        limit?: number;
+      } = {},
+    ) =>
+      this.request<{ rows: DeliveryLogRow[]; lag: { pending: number; oldestDueSeconds: number } }>(
+        "GET",
+        "/observability/deliveries",
+        { query: q },
+      ),
+    /** Counts, success rate and p50/p95 per target and bucket (`hour` or `5m`), since a time (default 24 h). */
+    stats: (
+      q: {
+        source?: DeliveryLogRow["kind"];
+        targetId?: string;
+        since?: string;
+        bucket?: "hour" | "5m";
+      } = {},
+    ) =>
+      this.request<{ series: DeliveryStatsPoint[] }>("GET", "/observability/deliveries/stats", {
+        query: q,
+      }),
   };
 
   /** The request log (OP-84): filters, keyset paging and 5-minute aggregates. */
