@@ -214,8 +214,10 @@ export function matches(c: Condition, ctx: EvalContext): boolean {
   };
   switch (c.op) {
     case "exists":
+    case "known":
       return !missing;
     case "not_exists":
+    case "unknown":
       return missing;
     case "not_in":
     case "neq":
