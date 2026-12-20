@@ -792,6 +792,33 @@ export interface PropertyJobState {
   finishedAt: string | null;
 }
 
+/** What `sandbox.seed` generates (EV-110). */
+export interface SandboxSeedInput {
+  /** A property whose environment is `dev`. */
+  propertyId: string;
+  /** The shape of the traffic (default `marketplace`). */
+  scenario?: "marketplace" | "storefront" | "subscription" | "mobile_app";
+  /** People, 10 to 2000 (default 500). */
+  subjects?: number;
+  /** Days of history ending yesterday, 1 to 90 (default 30). */
+  days?: number;
+  /** Fixes every random choice; the same seed adds nothing the second time (default 1). */
+  seed?: number;
+}
+
+/** `POST /sandbox/seed`: the job to follow with `GET /jobs/{jobId}` and the exact size of the seed. */
+export interface SandboxSeedJob {
+  jobId: string;
+  status: "queued";
+  estimate: { events: number; subjects: number };
+}
+
+/** `DELETE /sandbox/seed`: the job that removes what the seeds made. */
+export interface SandboxClearJob {
+  jobId: string;
+  status: "queued";
+}
+
 /** One agent sandbox org (`GET /agents/sandboxes`). */
 export interface Sandbox {
   /** The sandbox org id (the same as `orgId`). */
@@ -3562,6 +3589,22 @@ export class Admin {
         "DELETE",
         `/agents/sandboxes/${encodeURIComponent(orgId)}`,
       ),
+  };
+
+  /**
+   * Sample traffic for a development property (EV-110): realistic, labelled people, sessions,
+   * purchases, refunds and account links through the normal ingest path. A property whose
+   * environment is not `dev` answers 409 `not_a_dev_property`.
+   */
+  readonly sandbox = {
+    /** Start a seed (a job: follow it with `GET /jobs/{jobId}`); the same seed adds nothing twice. */
+    seed: (b: SandboxSeedInput, o: { orgId?: string } = {}) =>
+      this.request<SandboxSeedJob>("POST", "/sandbox/seed", { body: b, query: o }),
+    /** Remove what the seeds of the property made: their events and the seeded people. */
+    clear: (propertyId: string, o: { orgId?: string } = {}) =>
+      this.request<SandboxClearJob>("DELETE", "/sandbox/seed", {
+        query: { ...o, propertyId },
+      }),
   };
 
   /** The signed records of purged properties and orgs (OP-20). */
