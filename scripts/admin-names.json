@@ -174,7 +174,7 @@
   "getAudiencesByIdMembersBySubject": "audiences.getMembers",
   "getAudiencesByIdMembersImportsByImportId": "audiences.membersImports",
   "getAudiencesByIdMembersImportsByImportIdUnresolved": "audiences.membersImportsUnresolved",
-  "getAudiencesByIdVersions": "audiences.listVersions",
+  "getAudiencesByIdVersions": "audiences.versions",
   "getAudiencesByIdVersionsByVersion": "audiences.getVersions",
   "getAudiencesCatalog": "audiences.catalog",
   "getAudiencesExport": "audiences.export",
@@ -572,7 +572,7 @@
   "patchPropertyGroupsById": "propertyGroups.update",
   "patchScimV2GroupsById": "scim.updateGroups",
   "patchScimV2UsersById": "scim.updateUsers",
-  "patchServiceAccountsById": "serviceAccounts.updateById",
+  "patchServiceAccountsById": "serviceAccounts.update",
   "patchSourcesById": "sources.update",
   "patchStatusSubscriptionsById": "status.updateSubscriptions",
   "patchTeamsById": "teams.update",
@@ -907,5 +907,9 @@
   "putWarehouseModelsById": "warehouse.replaceModels",
   "putWebhooksEventNames": "webhooks.replaceEventNames",
   "rekeyIdentity": "identity.rekey",
-  "getRightsPreferencesHost": "rights.preferencesHost"
+  "getRightsPreferencesHost": "rights.preferencesHost",
+  "$aliases": {
+    "getAudiencesByIdVersions": ["audiences.listVersions"],
+    "patchServiceAccountsById": ["serviceAccounts.updateById"]
+  }
 }
