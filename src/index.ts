@@ -6055,6 +6055,29 @@ export interface AudienceMembershipEvent {
   profile: { features: Record<string, unknown>; traits?: Record<string, unknown> };
 }
 
+/**
+ * The channel of a suppression list (AJ-27); `all` blocks every channel.
+ *
+ * @since unreleased
+ */
+export type SuppressionChannel = "email" | "sms" | "push" | "chat" | "in_app" | "ads" | "all";
+
+/**
+ * The body of a suppression_added webhook: a contact landed on a suppression list. `key` is a hash
+ * (`hashed_email:<sha256>`, `hashed_phone:<sha256>`) or `subject:<key>`, never an address.
+ *
+ * @since unreleased
+ */
+export interface SuppressionAddedEvent {
+  type: "suppression_added";
+  channel: SuppressionChannel;
+  key: string;
+  reason: "hard_bounce" | "spam_complaint" | "unsubscribed" | "manual" | "legal" | "invalid_address";
+  /** `api`, `import` or `connector:<catalog id>` (the automatic feed). */
+  source: string;
+  createdAt: string;
+}
+
 /** One change of the profile feed, stream or a webhook, discriminated on `kind`. */
 export type ProfileChange = ChangeBase &
   (

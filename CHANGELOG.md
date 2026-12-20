@@ -4,6 +4,7 @@
 
 ### Added
 
+- Suppression lists (AJ-27): `SuppressionChannel` and `SuppressionAddedEvent` type the channels and the body of the suppression_added webhook.
 - Paging and blending (RC-50, RC-58): `recommend` takes `paging`, `cursor` and `mix` (`RecommendMixEntry`), the answer carries `nextCursor` and `mix` (`RecommendMixServed`) and each item its `strategy`; `recommendPages(req)` yields every page of one ranked list (up to 1000 items) by following `nextCursor`. An expired list is a 410 `cursor_expired`.
 
 - `RecommendRequest.filters` takes `interactedOnly`, `seenWithinDays` and `purchasedWithinDays`, and a recommend reason carries `interaction` (`offered`, `saved` or `viewed`) on `back_in_stock` and `price_dropped` (RC-59).
