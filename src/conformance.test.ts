@@ -1777,6 +1777,10 @@ describe("shared conformance suite: catalog writes", () => {
             return bv.catalog.remap(a as never);
           case "catalog.demand":
             return bv.catalog.demand(a as never);
+          case "catalog.triggers":
+            return bv.catalog.triggers();
+          case "catalog.setTriggers":
+            return bv.catalog.setTriggers(a as never);
           case "catalog.import":
             return bv.catalog.import(a as never);
           case "catalog.importStatus":

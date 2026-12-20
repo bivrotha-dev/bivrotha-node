@@ -1080,6 +1080,69 @@ export interface CatalogDemand {
   nextCursor: string | null;
 }
 
+/** The five events the platform sends when a catalog item changes (RC-93). */
+export type CatalogTriggerName =
+  | "item_price_dropped"
+  | "item_back_in_stock"
+  | "item_sold"
+  | "new_item_from_followed_owner"
+  | "item_matched";
+
+/** A cap: at most `max` events in `perSecs` seconds (60 or more). */
+export interface CatalogTriggerCap {
+  max: number;
+  perSecs: number;
+}
+
+/** What `catalog.setTriggers` takes for one trigger; a setting left out is back at its default. */
+export interface CatalogTriggerSettings {
+  /** Switching on starts at the newest catalog change: nothing earlier is sent. */
+  enabled: boolean;
+  /** Catalogs whose changes count. Default: all. */
+  catalogs?: string[];
+  /** Interactions that make a person concerned. Default per trigger. */
+  interactions?: Array<"item_saved" | "offer_made" | "item_added" | "item_viewed">;
+  /** How far back an interaction counts, 1 to 365. Default 60. */
+  windowDays?: number;
+  /** item_price_dropped only: the smallest drop in percent. Default 5. */
+  minDropPct?: number;
+  /** The purpose the consent check uses. Default marketing. */
+  purpose?: string;
+  /** Most events of this trigger per person. Default 3 a day. */
+  cap?: CatalogTriggerCap;
+}
+
+/** What one trigger counted: the changes read, the events sent and the people left out by reason. */
+export interface CatalogTriggerCounters {
+  changesRead: number;
+  emitted: number;
+  suppressed: { consent: number; trigger_cap: number; subject_cap: number; no_property: number };
+}
+
+/** The state of the org's catalog triggers (RC-93). */
+export interface CatalogTriggers {
+  orgId: string;
+  triggers: Record<
+    CatalogTriggerName,
+    {
+      enabled: boolean;
+      settings: Required<Omit<CatalogTriggerSettings, "enabled" | "minDropPct">> & {
+        minDropPct?: number;
+      };
+      /** The last catalog change this trigger has read. */
+      cursorChangeId: number;
+      /** Changes logged after the cursor that it has yet to read; 0 when off. */
+      lag: number;
+      updatedAt: string | null;
+      last24h: CatalogTriggerCounters;
+      last7d: CatalogTriggerCounters;
+    }
+  >;
+  /** Most events of all triggers together per person. Default 5 a day. */
+  subjectCap: CatalogTriggerCap;
+  defaults: { cap: CatalogTriggerCap; subjectCap: CatalogTriggerCap };
+}
+
 /** What `catalog.preview` says of one item (RC-41). */
 export interface CatalogMapPreview {
   id: string;
@@ -5926,6 +5989,27 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         cursor = r.nextCursor;
       } while (cursor);
       return { catalog, remapped, changed };
+    },
+    /**
+     * The org's catalog triggers (RC-93): item_price_dropped, item_back_in_stock, item_sold,
+     * new_item_from_followed_owner and item_matched, each with its switch, settings, lag and the
+     * counters of the last 24 hours and 7 days (read, sent, left out by reason).
+     */
+    triggers: (): Promise<CatalogTriggers> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      return this.#c.send("GET", `${base}/api/v1/catalogs/triggers`);
+    },
+    /**
+     * Switches catalog triggers on or off and sets who is told and how often (RC-93). Each trigger
+     * named is replaced, the others are unchanged; `subjectCap` is the cap across all triggers.
+     * A person is told only with consent for the trigger's purpose.
+     */
+    setTriggers: (o: {
+      triggers?: Partial<Record<CatalogTriggerName, CatalogTriggerSettings>>;
+      subjectCap?: CatalogTriggerCap;
+    }): Promise<CatalogTriggers> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      return this.#c.send("PUT", `${base}/api/v1/catalogs/triggers`, o);
     },
     /**
      * What consented people are interested in against what a catalog has for sale (RC-112), per

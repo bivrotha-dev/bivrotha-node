@@ -771,6 +771,13 @@ exported symbol has no release.
 | `CatalogImportOptions` | `replaceId` | 0.4.0 |
 | `CatalogImportOptions` | `maxRejects` | 0.4.0 |
 | `CatalogImportOptions` | `effects` | unreleased |
+| `CatalogTriggerSettings` | `enabled` | unreleased |
+| `CatalogTriggerSettings` | `catalogs` | unreleased |
+| `CatalogTriggerSettings` | `interactions` | unreleased |
+| `CatalogTriggerSettings` | `windowDays` | unreleased |
+| `CatalogTriggerSettings` | `minDropPct` | unreleased |
+| `CatalogTriggerSettings` | `purpose` | unreleased |
+| `CatalogTriggerSettings` | `cap` | unreleased |
 | `ClientOptions` | `schemaVersions` | 0.4.0 |
 | `ClientOptions` | `baseUrl` | 0.2.0 |
 | `ClientOptions` | `region` | 0.2.0 |
