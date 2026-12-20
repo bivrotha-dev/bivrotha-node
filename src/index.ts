@@ -7332,7 +7332,8 @@ export type RecommendReasonCode =
   | "sponsored"
   | "bundle_with"
   | "good_price"
-  | "visually_similar";
+  | "visually_similar"
+  | "session";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -7545,9 +7546,41 @@ export interface LookalikeContext {
   utm?: { source?: string; medium?: string; campaign?: string };
   userAgent?: string;
   landingUrl?: string;
+  /** What the landing page is about: a taxonomy node id or the catalog's own category (RC-98). Resolved after `landingItemId`. */
+  landingCategory?: string;
+  /** The catalog item the landing page shows; resolved first (RC-98). */
+  landingItemId?: string;
+  /** The seller or store the landing page belongs to; resolved last of the three (RC-98). */
+  landingOwner?: string;
   /** 0-23, the visitor's local hour. */
   localHour?: number;
-  events?: { type: string; itemId?: string; query?: string }[];
+  /** The session so far, at most 50 (RC-99). for_you, new_for_you and a re-rank read them as the current visit (RC-67). */
+  events?: LookalikeEvent[];
+}
+
+/**
+ * One session event. `viewed`, `searched` (itemId or query), `added_to_cart`, `saved` and `offer_made`
+ * name an itemId (or a query for searched); `followed_owner` names an owner; `filtered` names a
+ * category or a price range. Weights: viewed, searched and filtered 1; saved and followed_owner 2;
+ * added_to_cart and offer_made 3. `size` is at most 64 characters; a price range counts by its midpoint.
+ */
+export interface LookalikeEvent {
+  type:
+    | "viewed"
+    | "searched"
+    | "added_to_cart"
+    | "saved"
+    | "offer_made"
+    | "followed_owner"
+    | "filtered";
+  itemId?: string;
+  query?: string;
+  owner?: string;
+  category?: string;
+  brand?: string;
+  size?: string;
+  priceMin?: number;
+  priceMax?: number;
 }
 
 export interface LookalikeOptions {
@@ -7689,8 +7722,12 @@ export interface RecommendRequest {
   /** The id you send as the event subject; omit for anonymous (non-personal) recommendations. */
   subject?: string;
   /**
-   * The lookalike strategy's arrival context (referrer, utm, userAgent, landingUrl, localHour 0-23,
-   * events): required for a visitor with no `subject`, ignored by every other strategy. Validated
+   * The arrival context (referrer, utm, userAgent, landingUrl, landingCategory, landingItemId,
+   * landingOwner, localHour 0-23, events). The lookalike strategy requires it for a visitor with no
+   * `subject`; for_you, new_for_you and a re-rank read `events` as the current visit (RC-67: reason
+   * `session`, source `request_context`, `rules.sessionBlend`; with no subject `consent.purposes`
+   * must hold recommendations, personalization or personalization_site, else fallback
+   * `no_consent`); every other strategy ignores it. Validated
    * on every request (a bad value answers 400 by field path). `country` and `subdivision` are the
    * stated place for the region's consent default (CS-3, server credentials): the edge reads and
    * removes them first. `device` names the device class the answer log keeps (RC-84), for example
@@ -7772,6 +7809,8 @@ export interface RecommendRequest {
     explore?: { share: number };
     /** RC-62: for_you and new_for_you: how much the person's recent items lift items that look like them, per vector space (0 to 1, default 0.3). */
     vectorBlend?: number;
+    /** RC-67: for_you, new_for_you and re-rank: how much the events of the current visit (`context.events`) add to the stored taste, 0 to 1 (default 0.6; 0 turns the visit off). */
+    sessionBlend?: number;
     /**
      * RC-68: demote (score x (1 - weight), default weight 0.8), or with `exclude` leave out, an item the
      * subject was shown `after` (1 to 50) times within `withinDays` (1 to 30) days and never clicked.
@@ -8129,8 +8168,8 @@ export interface RecommendedItem {
   clickUrl?: string;
   /** With `links` (and `image` not false): the picture of the item the click would land on; it records nothing. */
   imageUrl?: string;
-  /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
-  source?: "first_party" | "profile_interests" | "catalog";
+  /** Provenance of the reason (NET-6): first_party, profile_interests, request_context or catalog. */
+  source?: "first_party" | "profile_interests" | "catalog" | "request_context";
   /** When the ranking was computed. */
   asOf?: string;
   title?: string;
