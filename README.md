@@ -659,6 +659,16 @@ await replay(client, fixture); // their events, oldest first, with the recorded 
 
 `edge.load` serves the profile under `fixture.subject` (`subject_1` in a scrubbed file), puts the subject in each recorded audience and answers `recommend` per slot from `edge.recommendations`. `bivrotha dev --fixtures fixtures.json` serves the same file from the local edge.
 
+A tracking plan can be enforced offline. Save it with `bivrotha generate --api --format json-schema`, then:
+
+```ts
+const { client, edge } = createTestClient({ plan: "./events.schema.json", onViolation: "throw" });
+await client.track("signup", { plan: "Pro" }, { accountId: "a" }); // throws PlanViolationError (rule type:enum)
+await client.identify({ accountId: "a", traits: { plan: "Pro" } }); // checked against the trait plan
+```
+
+`onViolation: "record"` keeps the violations in `edge.violations` and `expectNoPlanViolations(edge)` fails with all of them. `loadPlan`, `validateEvent` and `validateFields` are exported for other test runners. The checks are the edge's, with the same rule names.
+
 In CI without a test edge, `new Bivrotha({ disabled: true })` accepts every call and sends nothing. The full guide is [Testing server code](https://bivrotha.com/docs/guides/testing).
 
 ## Webhooks

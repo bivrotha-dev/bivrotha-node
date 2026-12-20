@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import whole from "../../conformance.json";
 import { ADMIN_OPERATIONS, type AdminOperationId } from "./admin.gen.js";
@@ -6,10 +9,12 @@ import { ROUTES } from "./routes.gen.js";
 import {
   type BivrothaMatchers,
   createTestClient,
+  expectNoPlanViolations,
   loadFixture,
   matchers,
   memoryAdmin,
   memoryEdge,
+  PlanViolationError,
   type RecordedFixture,
   replay,
   webhookDelivery,
@@ -355,4 +360,68 @@ describe("test kit conformance", () => {
       }
     });
   }
+});
+
+describe("a tracking plan offline (EV-64)", () => {
+  const plan = {
+    $defs: {
+      signup: {
+        type: "object",
+        required: ["plan"],
+        properties: { plan: { type: "string", enum: ["free", "pro"] } },
+      },
+    },
+  };
+
+  it("throws a PlanViolationError at the call for an event the plan does not list, and sends nothing", async () => {
+    const t = createTestClient({ plan, onViolation: "throw" });
+    const err = await t.client
+      .track("not_in_plan", {}, { accountId: "a" })
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PlanViolationError);
+    expect((err as PlanViolationError).rule).toBe("unknown_event");
+    expect((err as PlanViolationError).eventName).toBe("not_in_plan");
+    await t.client.flush();
+    expect(t.edge.requests).toEqual([]);
+    expect(t.edge.events).toEqual([]);
+  });
+
+  it("names the field of an event that breaks its schema, and lets a good one through", async () => {
+    const t = createTestClient({ plan });
+    await expect(t.client.track("signup", { plan: "gold" }, { accountId: "a" })).rejects.toThrow(
+      /\$\.plan \(type:enum\)/,
+    );
+    await t.client.track("signup", { plan: "pro" }, { accountId: "a" });
+    await t.expectTracked("signup", { plan: "pro" });
+    expectNoPlanViolations(t.edge);
+  });
+
+  it("records violations instead when asked, and expectNoPlanViolations then throws", async () => {
+    const t = createTestClient({ plan, onViolation: "record" });
+    await t.client.track("signup", {}, { accountId: "a" });
+    await t.client.track("not_in_plan", {}, { accountId: "a" });
+    await t.client.flush();
+    expect(t.edge.violations.map((v) => [v.eventName, v.issues[0]?.rule])).toEqual([
+      ["signup", "required"],
+      ["not_in_plan", "unknown_event"],
+    ]);
+    expect(() => expectNoPlanViolations(t.edge)).toThrow(PlanViolationError);
+  });
+
+  it("holds batch, identify and traits to the plan and takes a saved file", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "plan-"));
+    const file = join(dir, "plan.json");
+    const traits = { type: "object", properties: { plan: { type: "string", enum: ["free"] } } };
+    writeFileSync(file, JSON.stringify({ ...plan, "x-bv-traits": traits }));
+    const t = createTestClient({ plan: file });
+    await expect(t.client.batch([{ event: "nope", subject: { accountId: "a" } }])).rejects.toThrow(
+      PlanViolationError,
+    );
+    await expect(t.client.identify({ accountId: "a", traits: { plan: "pro" } })).rejects.toThrow(
+      /\$\.plan \(type:enum\)/,
+    );
+    await expect(t.client.traits({ accountId: "a" }, { plan: "pro" })).rejects.toThrow(
+      PlanViolationError,
+    );
+  });
 });
