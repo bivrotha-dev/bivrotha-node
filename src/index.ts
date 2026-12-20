@@ -7299,6 +7299,7 @@ export type RecommendStrategy =
   | "upcoming_for_you"
   | "visually_similar"
   | "complements"
+  | "saved_search_matches"
   | "for_query";
 
 /**
@@ -7335,7 +7336,9 @@ export type RecommendReasonCode =
   | "good_price"
   | "visually_similar"
   | "session"
-  | "complements";
+  | "complements"
+  | "query_match"
+  | "saved_search";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -7870,6 +7873,13 @@ export interface RecommendRequest {
   /** Your id of this search: echoed on the answer, and sent as `searchId` on the `searched`,
    * `recommendation_shown` and `recommendation_clicked` events of the search. */
   searchId?: string;
+  /**
+   * `saved_search_matches` (RC-73): only items that matched a saved search after this time (RFC 3339;
+   * default 14 days ago). Send the answer's `nextSince` to read what is new since. Not with another strategy.
+   */
+  since?: string;
+  /** `saved_search_matches`: read only these saved searches (at most 50 ids); default all of the person's. */
+  savedSearchIds?: string[];
   /** Skip this many ranked items before `limit` (0 to 900); with `query`, `candidateIds` or `candidates`. */
   offset?: number;
   /**
@@ -8317,6 +8327,8 @@ export interface RecommendResponse {
   searchId?: string;
   /** Query and re-rank modes: candidates kept after the filters, before `offset` and `limit`. */
   total?: number;
+  /** `saved_search_matches`: send it as `since` for the next read; absent without consent. */
+  nextSince?: string;
   requestedStrategy?: RecommendStrategy;
   fallback?:
     | "no_subject"
@@ -8326,6 +8338,8 @@ export interface RecommendResponse {
     | "engine_unavailable"
     | "empty_scope"
     | "empty_catalog"
+    /** `for_query` found no item for the text: the non-personal chain answered. */
+    | "no_match"
     /** `timeoutMs` ran out before the engine answered: the non-personal chain answered. */
     | "deadline"
     /** similar or for_you could not use the item-vector index (still building, over its memory cap); catalog fields ranked. */
