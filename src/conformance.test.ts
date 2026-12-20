@@ -362,7 +362,13 @@ describe("shared conformance suite: management", () => {
           case "taxonomy.proposals":
             return admin.taxonomy.proposals(q as never);
           case "aspects.setDomain":
-            return admin.aspects.setDomain(String(a.domain), { disabled: Boolean(a.disabled) });
+            return admin.aspects.setDomain(String(a.domain), {
+              ...(a.disabled !== undefined ? { disabled: Boolean(a.disabled) } : {}),
+              ...(a.purposes !== undefined ? { purposes: a.purposes as string[] | null } : {}),
+              ...(a.personalization !== undefined
+                ? { personalization: Boolean(a.personalization) }
+                : {}),
+            });
           case "aspects.clearDomain":
             return admin.aspects.clearDomain(String(a.domain));
           case "aspects.collisions":

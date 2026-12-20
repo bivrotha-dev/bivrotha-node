@@ -1564,7 +1564,15 @@ export type AspectSearchQuery = {
   limit?: number;
 };
 /** PUT /aspects/domains/{domain}/override. */
-export type AspectDomainOverride = { domain: string; disabled: boolean; updatedAt: string | null };
+export type AspectDomainOverride = {
+  domain: string;
+  disabled: boolean;
+  /** The purposes of every aspect of the domain without an override of its own; null = the standard ones. */
+  purposes: string[] | null;
+  /** A restricted domain (`risk_fraud`, `trust_safety`) may enter personalisation, lookalikes and affinities. */
+  personalization: boolean;
+  updatedAt: string | null;
+};
 /** One row of GET /aspects/collisions. */
 export type AspectCollision = {
   name: string;
@@ -4496,8 +4504,15 @@ export class Admin {
     /** Removes the mapping named by event, source path and aspect. */
     deleteMapping: (m: { event: string; sourcePath: string; aspect: string }) =>
       this.request<void>("DELETE", "/aspects/mappings", { query: m }),
-    /** Switch a whole aspect domain off for this org (`disabled: true`) so none of it is read from events. */
-    setDomain: (domain: string, body: { disabled: boolean }) =>
+    /**
+     * Set what this org does with a whole aspect domain: switch it off (`disabled: true`), set the
+     * purposes of every aspect in it (`purposes`; null = the standard ones) or opt a restricted
+     * domain into personalisation (`personalization: true`). A field you leave out keeps its value.
+     */
+    setDomain: (
+      domain: string,
+      body: { disabled?: boolean; purposes?: string[] | null; personalization?: boolean },
+    ) =>
       this.request<AspectDomainOverride>("PUT", `/aspects/domains/${enc(domain)}/override`, {
         body,
       }),
