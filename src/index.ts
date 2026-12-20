@@ -2987,6 +2987,8 @@ type ImportChunkAnswer = Partial<ReceiptCounters> & {
   replayed?: boolean;
   payloadMismatches?: number;
   events?: Receipt[];
+  /** The run this request joined or opened (EV-97). */
+  importId?: string;
 };
 
 /** Times one import chunk is sent again after a 429 before the error is thrown. */
@@ -3018,6 +3020,12 @@ export interface ImportResult extends ReceiptCounters {
   replayed: boolean;
   /** Duplicates whose body differs from the first one, added up over the chunks. */
   payloadMismatches: number;
+  /**
+   * The run the events were stored under (EV-97): the `importId` you passed, else the run the first
+   * chunk opened (every later chunk joins it). `bivrotha imports get`, `GET /imports/{id}` and
+   * `DELETE /imports/{id}` take it. Absent for a dry run or when nothing was sent.
+   */
+  importId?: string;
 }
 
 /**
@@ -3748,6 +3756,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         });
       }
       total.payloadMismatches += r?.payloadMismatches ?? 0;
+      // the first chunk opens the run when no importId was given; the others join it
+      if (r?.importId && !opts.dryRun) {
+        total.importId = r.importId;
+        opts = { ...opts, importId: r.importId };
+      }
       chunks++;
       if (r?.replayed) replayedChunks++;
     }
@@ -4588,7 +4601,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    *
    * One bad row does not stop the others: the result lists every row that was not accepted in
    * `errors` (with the row's index in `events`), and `rejected` counts them. `dryRun: true` checks
-   * the rows and stores nothing. `importId` stamps the run on its events. A body over 64 KiB is
+   * the rows and stores nothing. `importId` stamps the run on its events; without one the first
+   * request opens a run and the result's `importId` names it (later chunks join it). A body over 64 KiB is
    * gzipped (`gzip` overrides).
    */
   async importEvents(
