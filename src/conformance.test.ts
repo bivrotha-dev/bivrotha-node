@@ -1549,6 +1549,8 @@ describe("shared conformance suite: catalog writes", () => {
             return bv.catalog.upsert(a.items as never, a as never);
           case "catalog.patch":
             return bv.catalog.patch(a.items as never, a as never);
+          case "catalog.delete":
+            return bv.catalog.delete(a as never);
           case "catalog.import":
             return bv.catalog.import(a as never);
           case "catalog.importStatus":
