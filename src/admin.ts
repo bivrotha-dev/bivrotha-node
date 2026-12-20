@@ -620,6 +620,45 @@ export interface PropertyMove {
   decidedAt: string | null;
 }
 
+/** The settings a clone or a promote copies (OP-16). */
+export type PropertyCopySection = "flags" | "sdkConfig" | "eventPolicy" | "consent" | "network";
+
+/**
+ * One change of a promote plan, in the shape `POST /config/approvals` takes as `summary` (OP-16).
+ *
+ * @since unreleased
+ */
+export interface PromoteChange {
+  op: "create" | "update" | "delete";
+  kind: string;
+  name: string;
+  fields: string[];
+}
+
+/**
+ * The plan of a promote (OP-16). `planDigest` is 64 hex characters: the value an approval is bound to.
+ * `applied` is false for a dry run.
+ *
+ * @since unreleased
+ */
+export interface PropertyPromotePlan {
+  changes: PromoteChange[];
+  planDigest: string;
+  applied: boolean;
+  /** Environment-specific fields the target keeps as it has them (the SDK config endpoint). */
+  kept: { kind: string; name: string; field: string }[];
+}
+
+/**
+ * What `properties.clone` answers: the new property and how many settings of each section were copied (OP-16).
+ *
+ * @since unreleased
+ */
+export interface PropertyClone {
+  property: Property;
+  copied: Partial<Record<PropertyCopySection, number>>;
+}
+
 /**
  * A move of a property's data, or of an org's, to another region's cell (OP-Q9, OP-22).
  *
@@ -3516,16 +3555,61 @@ export class Admin {
       this.request<RegionMove>("GET", `/properties/${encodeURIComponent(id)}/region-move`, {
         query: o,
       }),
+    /**
+     * A new property in `environment` with this one's settings (OP-16): flags and experiment designs,
+     * the SDK config without its endpoint, the event policy, consent settings and network controls
+     * (`include` picks some). Keys, domains, the public key and the sharing mode are not copied.
+     */
+    clone: (
+      id: string,
+      b: { environment: Environment; name?: string; include?: PropertyCopySection[] },
+      o: { orgId?: string; approvalId?: string } = {},
+    ) =>
+      this.request<PropertyClone>("POST", `/properties/${encodeURIComponent(id)}/clone`, {
+        body: b,
+        query: o.orgId ? { orgId: o.orgId } : {},
+        ...(o.approvalId ? { headers: { "x-config-approval": o.approvalId } } : {}),
+      }),
+    /**
+     * Sets this property's settings down on property `to` (OP-16). `dryRun: true` answers the plan and
+     * its `planDigest`; a real run takes `approvalId` (a sensitive kind), `confirmEnvironment: "prod"`
+     * (a production target) and the `planDigest` of the plan you reviewed.
+     */
+    promote: (
+      id: string,
+      b: { to: string; only?: PropertyCopySection[]; dryRun?: boolean; planDigest?: string },
+      o: { orgId?: string; approvalId?: string; confirmEnvironment?: string } = {},
+    ) =>
+      this.request<PropertyPromotePlan>("POST", `/properties/${encodeURIComponent(id)}/promote`, {
+        body: b,
+        query: o.orgId ? { orgId: o.orgId } : {},
+        headers: {
+          ...(o.approvalId ? { "x-config-approval": o.approvalId } : {}),
+          ...(o.confirmEnvironment ? { "x-confirm-environment": o.confirmEnvironment } : {}),
+        },
+      }),
+    /**
+     * `confirmEnvironment` is required when the body changes `environment` or `testMode` (OP-17): the
+     * new environment, or `test` / `live` for a test-mode change alone (409 `environment_change_unconfirmed`).
+     */
     update: (
       id: string,
       b: {
         environment?: Environment;
+        testMode?: boolean;
         sharingMode?: SharingMode;
         nicheNode?: string | null;
         networkSample?: boolean;
         defaultSizeSystem?: SizeSystem | null;
       },
-    ) => this.request<Property>("PUT", `/properties/${encodeURIComponent(id)}`, { body: b }),
+      o: { confirmEnvironment?: string } = {},
+    ) =>
+      this.request<Property>("PUT", `/properties/${encodeURIComponent(id)}`, {
+        body: b,
+        ...(o.confirmEnvironment
+          ? { headers: { "x-confirm-environment": o.confirmEnvironment } }
+          : {}),
+      }),
     create: (b: {
       orgId?: string;
       environment?: Environment;
