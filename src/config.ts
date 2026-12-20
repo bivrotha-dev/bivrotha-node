@@ -4,6 +4,12 @@
  * server-side collection are typed; unknown fields are ignored so the document can grow.
  */
 export interface RemoteConfig {
+  /**
+   * The region policy of the caller, added by the edge per request (read-only: a saved document with
+   * it is refused, 422 consent_is_derived). country, subdivision, policyRegion, mode (opt_in|opt_out),
+   * defaultPurposes, honorGpc, gpcRemoves, honorDnt, dntRemoves. Never cached.
+   */
+  consent?: Record<string, unknown>;
   /** `false` is the kill switch: stop all collection for this property. */
   enabled?: boolean;
   /** Events switched off (globs, `*` matches any run). Checked first. */
