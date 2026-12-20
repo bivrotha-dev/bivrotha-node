@@ -3941,7 +3941,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * The aspects worth asking this person next, ranked by what the answer would add to the profile
    * (PF-119). Skips what is known or marked unknown by the person. `consent: "missing"` answers no
    * questions; pass `purposes` to ask before consent is stored. Write the answer with
-   * `preferences.set(subject, { aspects: { [key]: value } })`.
+   * `preferences.set(subject, { [key]: value })`: the aspect key is the preference key, one stated record (PF-71).
    */
   async nextQuestions(
     subject: string,
@@ -4045,13 +4045,29 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   readonly preferences = {
-    get: (subject: string): Promise<Preferences> =>
-      this.#c.o.disabled
+    /**
+     * The stored preferences. `keys` reads only those entries (1..50), each a name or an aspect key
+     * such as `commerce.favorite_brands`: the short name and the aspect key of one fact answer the
+     * same entry, which carries its `aspect` (PF-71).
+     */
+    get: (subject: string, o: { keys?: string[] } = {}): Promise<Preferences> => {
+      if (o.keys !== undefined) {
+        if (o.keys.length < 1 || o.keys.length > 50)
+          throw new RangeError("preferences.get: keys takes 1..50 keys");
+        const bad = o.keys.find((k) => !/^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63})?$/.test(k));
+        if (bad !== undefined)
+          throw new RangeError(
+            `preferences.get: ${JSON.stringify(bad)} is not a preference key (a name, or an aspect key such as commerce.favorite_brands)`,
+          );
+      }
+      return this.#c.o.disabled
         ? Promise.resolve({ subject, preferences: {} })
         : this.#c.send(
             "GET",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)),
-          ),
+            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+              (o.keys ? `?keys=${encodeURIComponent([...new Set(o.keys)].join(","))}` : ""),
+          );
+    },
     /**
      * Stated preferences by default; inference never overwrites them (PREF-1). A server may record
      * what a model inferred or the network supplied with `source`, `confidence` and `actor` (who
