@@ -214,6 +214,7 @@ export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./
 export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
+export { PROFILE_LIMIT_RULE, profileLimitsOf } from "./profile-limits.js";
 export {
   type EnvelopeResult,
   MAX_ENVELOPE_BATCH,
@@ -2848,6 +2849,7 @@ export type FieldRule =
   | "identifier"
   | "shared_anonymous_id"
   | "no_stored_consent"
+  | `profile.limit_reached:${string}`
   | "sensitive_dropped"
   | "field_dropped_purpose"
   | "unregistered_field"
