@@ -114,3 +114,26 @@ describe("validateEvent over a bundle", () => {
     expect(() => loadPlan({ nothing: true })).toThrow(/not a schema bundle/);
   });
 });
+
+describe("the shared conformance cases of the plan check (EV-63, EV-64)", () => {
+  const { trackingPlan } = read("sdk/conformance.d/ev-p25.json") as {
+    trackingPlan: {
+      plan: Record<string, unknown>;
+      cases: {
+        name: string;
+        event: string;
+        attributes: Record<string, unknown>;
+        expect: string[];
+      }[];
+    };
+  };
+  it("gives every case the issues the edge gives", () => {
+    for (const c of trackingPlan.cases)
+      expect(
+        validateEvent(trackingPlan.plan, c.event, c.attributes)
+          .map((i) => `${i.path} ${i.rule}`)
+          .sort(),
+        c.name,
+      ).toEqual([...c.expect].sort());
+  });
+});
