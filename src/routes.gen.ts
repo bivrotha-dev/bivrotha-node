@@ -44,6 +44,7 @@ export const ROUTES = {
   whoami: "/v1/whoami",
   profileWearers: "/v1/profiles/{subject}/wearers",
   profileWearer: "/v1/profiles/{subject}/wearers/{wearer}",
+  profileNextQuestions: "/v1/profiles/{subject}/next-questions",
   profileFixtures: "/v1/profiles/fixtures",
   profileWhyNot: "/v1/profiles/{subject}/why-not",
   recommendBatch: "/v1/recommend/batch",
