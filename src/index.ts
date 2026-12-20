@@ -48,7 +48,8 @@ import {
   ServerOnlyError,
   WrongRegionError,
 } from "./errors.js";
-import { importEventId } from "./event-id.js";
+import { eventIdFrom, importEventId } from "./event-id.js";
+import { type RefundInput, refundAttrs } from "./refund.js";
 import {
   type Decision,
   evaluateWith,
@@ -193,7 +194,6 @@ export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./
 export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
-export { eventIdFrom } from "./event-id.js";
 export {
   type EnvelopeResult,
   MAX_ENVELOPE_BATCH,
@@ -213,6 +213,14 @@ export {
   verifyDeletionRecord,
   verifyDsrEvidence,
 } from "./evidence.js";
+export {
+  REFUND_KINDS,
+  type RefundInput,
+  type RefundItem,
+  type RefundKind,
+  type RefundMoney,
+  refundAttrs,
+} from "./refund.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
 export {
@@ -3478,6 +3486,33 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const e = this.#prepare(this.#envelope(event, props, who, o));
     if (e) this.#c.enqueue(e);
     return true;
+  }
+
+  /**
+   * Records that money went back for an order (EV-105, EV-106): a `refund` event naming the order, so
+   * the revenue report, experiments and lifetime value are net of it. With no `amount`, everything
+   * the purchase has left is refunded. `refundId` makes it once-only: the event id is derived from
+   * the order and the id, so a retry from any system is one refund (the edge answers `duplicate`).
+   * Throws a TypeError on a bad order id, kind or amount. Resolves false (nothing queued) when this
+   * client may not send for the purpose.
+   */
+  async refund(
+    input: RefundInput,
+    who: Subject = {},
+    opts?: (Purpose | SendOptions) & { refundId?: string },
+  ): Promise<boolean> {
+    const o: SendOptions & { refundId?: string } =
+      typeof opts === "string" ? { purpose: opts } : (opts ?? {});
+    const { refundId, ...send } = o;
+    if (refundId !== undefined && (refundId === "" || refundId.length > 128))
+      throw new TypeError("refund: refundId is 1 to 128 characters");
+    const attrs = refundAttrs(input) as E[keyof E & string];
+    const eventId =
+      send.eventId ?? (refundId ? eventIdFrom("refund", input.orderId, refundId) : undefined);
+    return this.track("refund" as keyof E & string, attrs, who, {
+      ...send,
+      ...(eventId ? { eventId } : {}),
+    });
   }
 
   /**
