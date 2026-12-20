@@ -15,7 +15,7 @@ import { COUNTRIES, UNITS } from "./plan-data.js";
 export interface PlanIssue {
   path: string;
   rule: string;
-  /** The machine reason of `type:money` and `type:quantity`. */
+  /** The machine reason of `type:money`, `type:quantity` and `type:units`. */
   reason?: string;
 }
 
@@ -67,6 +67,8 @@ const MAX_URL = 2048;
 const MAX_MONEY = 1e15; // 15 integer digits
 const DECIMAL = /^-?[0-9]+(\.[0-9]+)?$/;
 const CURRENCY = /^[A-Z]{3}$/;
+const UNIT_CODE = /^[A-Z][A-Z0-9_]{1,11}$/;
+const MAX_UNITS_DIGITS = 30; // a token with 18 decimals still fits the engine's exact numbers
 const TAXONOMY = /^[a-z0-9_]+(\/[a-z0-9_]+)*$/;
 const COUNTRY_SET = new Set(COUNTRIES);
 const UNIT_DIM = new Map(Object.entries(UNITS).flatMap(([dim, us]) => us.map((u) => [u, dim])));
@@ -81,6 +83,7 @@ const BV_TYPES = new Set([
   "country",
   "url",
   "item_ref",
+  "units",
 ]);
 
 const isObj = (v: unknown): v is Js => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -293,6 +296,22 @@ function moneyReason(v: unknown): string {
   return typeof v.currency === "string" && CURRENCY.test(v.currency) ? "" : "currency_not_code";
 }
 
+/** `type:units` (EV-54): `{amount, unit}` with a decimal amount and a unit code of the registered shape. */
+function unitsReason(v: unknown): string {
+  if (!isObj(v)) return "not_object";
+  if (Object.keys(v).some((k) => k !== "amount" && k !== "unit")) return "extra_keys";
+  const a = v.amount;
+  if (typeof a === "string") {
+    if (!DECIMAL.test(a)) return "amount_not_decimal";
+    const whole = (a.replace(/^-/, "").split(".")[0] ?? "").replace(/^0+/, "");
+    if (whole.length > MAX_UNITS_DIGITS) return "amount_too_large";
+  } else if (typeof a === "number") {
+    if (!Number.isFinite(a)) return "amount_not_decimal";
+    if (Math.abs(a) >= 10 ** MAX_UNITS_DIGITS) return "amount_too_large";
+  } else return "amount_not_decimal";
+  return typeof v.unit === "string" && UNIT_CODE.test(v.unit) ? "" : "unit_not_code";
+}
+
 function quantityReason(v: unknown, of: unknown): string {
   if (!isObj(v)) return "not_object";
   if (Object.keys(v).length !== 2 || !("value" in v) || !("unit" in v)) return "extra_keys";
@@ -368,6 +387,11 @@ function check(t: Typed, v: unknown, path: string, depth: number, out: PlanIssue
     case "money": {
       const reason = moneyReason(v);
       if (reason) out.push({ path, rule: "type:money", reason });
+      return;
+    }
+    case "units": {
+      const reason = unitsReason(v);
+      if (reason) out.push({ path, rule: "type:units", reason });
       return;
     }
     case "quantity": {

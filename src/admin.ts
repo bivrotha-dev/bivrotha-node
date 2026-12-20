@@ -3944,6 +3944,11 @@ export class Admin {
     return this.#o.statusUrl ? { publicBase: this.#o.statusUrl } : {};
   }
 
+  /** A write body that also names the organisation (the routes read it from the query or the body). */
+  #withOrg(body: Json): Json {
+    return { ...(this.#o.orgId ? { orgId: this.#o.orgId } : {}), ...body };
+  }
+
   #api: AdminApi | undefined;
   /**
    * The complete management API, typed from the OpenAPI document: `admin.api.<group>.<method>(args)`
@@ -6575,7 +6580,8 @@ export class Admin {
   readonly scores = {
     list: () => this.#items<Json>("/scores"),
     get: (name: string) => this.request<Json>("GET", `/scores/${enc(name)}`),
-    put: (name: string, body: Json) => this.request<Json>("PUT", `/scores/${enc(name)}`, { body }),
+    put: (name: string, body: Json) =>
+      this.request<Json>("PUT", `/scores/${enc(name)}`, { body: this.#withOrg(body) }),
     delete: (name: string) => this.request<void>("DELETE", `/scores/${enc(name)}`),
     values: (name: string, subject: string, o: { limit?: number } = {}) =>
       this.request<Json>("GET", `/scores/${enc(name)}/values`, {
@@ -6606,7 +6612,7 @@ export class Admin {
      */
     putExternal: (name: string, body: Json) =>
       this.request<Json>("PUT", `/predictions/${enc(name)}`, {
-        body: { ...body, source: "external" },
+        body: this.#withOrg({ ...body, source: "external" }),
       }),
     delete: (name: string) => this.request<void>("DELETE", `/predictions/${enc(name)}`),
     /**
@@ -6635,7 +6641,7 @@ export class Admin {
           if (scores.length < 1 || scores.length > 1000)
             return Promise.reject(new RangeError("scores: 1 to 1000 rows per call"));
           return this.request<Json>("PUT", `/predictions/${enc(name)}/scores`, {
-            body: { scores },
+            body: this.#withOrg({ scores }),
           });
         },
         /** Removes one person's uploaded score and its history. */

@@ -20,7 +20,8 @@ describe("shared conformance suite: recommendLinks", () => {
         seen.push({
           method: init?.method,
           path: new URL(String(u)).pathname,
-          body: JSON.parse(String(init?.body)),
+          // the wait the client allows goes along as timeoutMs (RC-79); the case is about the links
+          body: (({ timeoutMs: _t, ...b }) => b)(JSON.parse(String(init?.body))),
         });
         return new Response(JSON.stringify(c.response));
       };

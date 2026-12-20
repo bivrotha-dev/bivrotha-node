@@ -14,7 +14,9 @@ const cases = (whole as unknown as { suggestionFeedback: { cases: Case[] } }).su
 
 function client(seen: Record<string, any>[]) {
   const f: typeof fetch = async (_u, init) => {
-    seen.push(...JSON.parse(String(init?.body ?? "null")).events);
+    // one event goes to /v1/events as itself, more to /v1/batch as {events}
+    const body = JSON.parse(String(init?.body ?? "null"));
+    seen.push(...(body.events ?? [body]));
     return new Response("{}", { status: 200 });
   };
   return new Bivrotha({

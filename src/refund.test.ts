@@ -18,7 +18,9 @@ interface Case {
 function client() {
   const seen: { events: Record<string, any>[] }[] = [];
   const f: typeof fetch = async (_u, init) => {
-    seen.push(JSON.parse(String(init?.body ?? "null")));
+    // one event goes to /v1/events as itself, more to /v1/batch as {events}
+    const body = JSON.parse(String(init?.body ?? "null"));
+    seen.push(body.events ? body : { events: [body] });
     return new Response("{}", { status: 200 });
   };
   const bv = new Bivrotha({
