@@ -1063,6 +1063,8 @@ export type AudiencePredicate =
       value?: number;
       /** The person's earliest such event ever must fall inside the window ("the first sale this week"). */
       first_ever?: boolean;
+      /** AJ-12: count the events of this property only (a property id). */
+      property_id?: string;
       /** The month so far, or since a date trait, in place of `window_days` / `window_secs`. */
       window?: AudienceWindow;
     }
@@ -1115,6 +1117,8 @@ export type AudiencePredicate =
       /** Exactly one of `window_days` (1 to 366) and `window_secs` (60 to 2678400). */
       window_days?: number;
       window_secs?: number;
+      /** AJ-12: count the events of this property only (a property id). */
+      property_id?: string;
     }
   | ({ type: "preference"; key: string } & AudienceCond)
   /** MK-18: the person reached the milestone; `exists`, `not_exists` or a time operator on when. */
@@ -1128,7 +1132,16 @@ export type AudiencePredicate =
     }
   | { type: "lookalike"; seed: string; min_percentile: number }
   /** The person is (`member` true, default) or is not (false) in another audience of the organisation. */
-  | { type: "audience"; id: string; member?: boolean };
+  | { type: "audience"; id: string; member?: boolean }
+  /** The person belongs to a group of `kind` (any when absent) in `role` (any when absent) whose traits meet `where`. */
+  | {
+      type: "group";
+      kind?: string;
+      role?: string;
+      where: ({ path: string } & AudienceCond)[];
+      /** AJ-8: the same group must be held by this group audience (same kind) right now. */
+      in_audience?: string;
+    };
 /** A boolean tree of predicates, at most 16 levels deep. */
 export type AudienceNode =
   | { op: "and" | "or"; children: AudienceNode[] }
