@@ -7872,6 +7872,8 @@ export interface RecommendationShownProps {
   exploredItemIds?: string[];
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
+  /** The catalog the props' item ids belong to (RC-28): from the answer's `catalog`; send it when two catalogs share ids. */
+  catalog?: string;
   /** The answer's `signalLevel` (RC-60). */
   level?: SignalLevel;
 }
@@ -7891,6 +7893,8 @@ export interface RecommendationClickedProps {
   sponsored?: boolean;
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
+  /** The catalog the props' item ids belong to (RC-28): from the answer's `catalog`; send it when two catalogs share ids. */
+  catalog?: string;
   /** The `reason.level` of the item (RC-60). */
   level?: SignalLevel;
 }
