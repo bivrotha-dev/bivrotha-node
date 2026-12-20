@@ -135,7 +135,7 @@ describe("min_sdk (AJ-73)", () => {
       });
     expect(exposure).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(String((onError.mock.calls[0]?.[0] as Error).message)).toContain(
+    expect(String((onError.mock.calls[0]?.[0] as Error)?.message)).toContain(
       `needs flags SDK level ${FLAGS_SDK_LEVEL + 1}`,
     );
   });

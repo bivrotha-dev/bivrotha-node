@@ -2004,7 +2004,8 @@ export class Admin {
    * signatures; this is every operation, under the stable names of `x-sdk-name`.
    */
   get api(): AdminApi {
-    return (this.#api ??= adminApi(this));
+    this.#api ??= adminApi(this);
+    return this.#api;
   }
 
   /**

@@ -34,7 +34,7 @@ describe("limits() (EV-39)", () => {
     await c.limits();
     expect(f).toHaveBeenCalledTimes(1);
     expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/limits");
-    const h = (f.mock.calls[0]?.[1] as RequestInit).headers as Record<string, string>;
+    const h = (f.mock.calls[0]?.[1] as RequestInit)?.headers as Record<string, string>;
     expect(h["x-bivrotha-secret"]).toBe("k");
     expect(a.serverBatch?.maxEvents).toBe(1000);
     expect(a.credential?.rate[0]?.scope).toBe("key");

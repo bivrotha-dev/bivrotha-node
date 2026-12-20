@@ -644,7 +644,7 @@ it("asks for the list envelope on lists and callAdmin GETs, not on other calls (
   const page = { items: [{ id: "k" }], total: 1, nextCursor: null };
   const f = vi.fn<typeof fetch>(async () => ok(page));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f });
-  const accept = (i: number) => (f.mock.calls[i]?.[1]?.headers as Record<string, string>).accept;
+  const accept = (i: number) => (f.mock.calls[i]?.[1]?.headers as Record<string, string>)?.accept;
   expect(await a.keys.list()).toEqual([{ id: "k" }]);
   await a.request("GET", "/audit/actions");
   await a.request("GET", "/keys", { op: "getKeys" });

@@ -91,7 +91,7 @@ describe("shared conformance suite: testMode", () => {
       vi.stubEnv("BIVROTHA_TEST", c.env ?? "");
       const seen: (string | undefined)[] = [];
       const f: typeof fetch = async (_u, init) => {
-        seen.push((init?.headers as Record<string, string>)["x-bivrotha-test"]);
+        seen.push((init?.headers as Record<string, string>)?.["x-bivrotha-test"]);
         return new Response("{}", { status: 200 });
       };
       const bv = new Bivrotha({

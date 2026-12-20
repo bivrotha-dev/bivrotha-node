@@ -195,7 +195,7 @@ describe("shared conformance suite: import pacing", () => {
         c.exchanges.map((x) => x.request),
       );
       expect(sleeps).toHaveLength(c.minSleepsMs.length);
-      c.minSleepsMs.forEach((min, i) => expect(sleeps[i]).toBeGreaterThanOrEqual(min));
+      for (const [i, min] of c.minSleepsMs.entries()) expect(sleeps[i]).toBeGreaterThanOrEqual(min);
       if (c.sameChunk) {
         expect(seen[1]?.body).toBe(seen[0]?.body);
         expect(seen[1]?.key).toBe(seen[0]?.key);

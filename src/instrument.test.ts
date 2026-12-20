@@ -132,10 +132,16 @@ function fakeTracer() {
       const rec: (typeof spans)[number] = { name, attrs: {}, events: [], ended: false };
       spans.push(rec);
       const span: TracerSpan = {
-        setAttribute: (k, v) => void (rec.attrs[k] = v),
+        setAttribute: (k, v) => {
+          rec.attrs[k] = v;
+        },
         addEvent: (n) => void rec.events.push(n),
-        setStatus: (s) => void (rec.status = s.code),
-        end: () => void (rec.ended = true),
+        setStatus: (s) => {
+          rec.status = s.code;
+        },
+        end: () => {
+          rec.ended = true;
+        },
         spanContext: () => ({
           traceId: "0af7651916cd43dd8448eb211c80319c",
           spanId: "b7ad6b7169203331",
