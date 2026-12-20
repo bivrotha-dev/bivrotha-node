@@ -2142,7 +2142,59 @@ export interface AnalyticsReadQuery {
   segmentAt?: "event" | "latest";
   /** Attribution and ltv: only this ISO 4217 currency (AJ-97). */
   currency?: string;
-  [param: string]: string | number | string[] | undefined;
+  /**
+   * A day series, a breakdown by country or event, or a count: also the events accepted without a
+   * profile, counted per UTC day and never stored (AJ-96). Rows gain `anonymous`.
+   */
+  includeAnonymous?: boolean;
+  /** `false` returns raw counts of the kept events instead of counts weighted by the sample rate (EV-67). */
+  weighted?: boolean;
+  [param: string]: string | number | boolean | string[] | undefined;
+}
+/** One attribute path an org declared as a dimension (GET /analytics/dimensions). */
+export interface AnalyticsDimension {
+  /** An event name, or `*` for every event. */
+  event: string;
+  /** 1 to 4 keys joined by a dot, e.g. `item.category`; read as `attr.<path>`. */
+  path: string;
+  since: string;
+  /** Of recent events stored since the declaration, the share that carry it; null when none yet. */
+  fillRate: number | null;
+  backfill: {
+    state: "none" | "running" | "done";
+    /** Older events that now have the value on their row. */
+    recovered: number;
+    /** Older events with no value left: raw attributes are not stored, so these cannot be recovered. */
+    missing: number;
+    startedAt: string | null;
+    doneAt: string | null;
+  };
+}
+/** GET and PUT /analytics/dimensions. */
+export interface AnalyticsDimensions {
+  dimensions: AnalyticsDimension[];
+  builtIn: string[];
+  kept: { maxKeys: number; order: string };
+}
+/** One event name of the catalogue (GET /analytics/events). */
+export interface AnalyticsEventRow {
+  name: string;
+  count: number;
+  firstSeen: string | null;
+  lastSeen: string | null;
+  /** Events per day over the last 7 complete UTC days, oldest first. */
+  trend: number[];
+}
+/** One attribute of an event (GET /analytics/events/{name}/attributes). */
+export interface AnalyticsEventAttribute {
+  key: string;
+  type: "string" | "number" | "boolean" | "mixed" | null;
+  fillRate: number;
+  distinctApprox: number;
+  /** Values at least 5 sampled events carry; none for a sensitive key. */
+  topValues: { value: string | number | boolean; count: number }[];
+  sensitive: boolean;
+  declared: boolean;
 }
 export interface ShareOptions {
   /** 1..365 days, and at most the org's `publicLinkMaxDays`; default 90. */
@@ -3169,7 +3221,7 @@ export interface TaxonomyNode {
   sensitive: boolean;
 }
 
-type Query = Record<string, string | number | string[] | undefined>;
+type Query = Record<string, string | number | boolean | string[] | undefined>;
 type RequestOptions = {
   query?: Query;
   body?: unknown;
@@ -4114,6 +4166,40 @@ export class Admin {
         body: typeof change === "number" ? { groupMinCohort: change } : change,
       }),
   };
+
+  /** Attribute paths declared as dimensions (AJ-92); `put` needs schemas.manage. */
+  readonly analyticsDimensions = {
+    list: () => this.request<AnalyticsDimensions>("GET", "/analytics/dimensions"),
+    /** Replaces the whole list; what is left out stops being kept on new events. */
+    set: (dimensions: { event?: string; path: string }[]) =>
+      this.request<AnalyticsDimensions>("PUT", "/analytics/dimensions", { body: { dimensions } }),
+    /**
+     * Starts the backfill of one declared dimension: recovers only what older rows still hold and
+     * reports the rest as `missing` in `list()`.
+     */
+    backfill: (b: { event?: string; path: string; from?: string; to?: string }) =>
+      this.request<{ state: "running" }>("POST", "/analytics/dimensions/backfill", { body: b }),
+  };
+
+  /** The event catalogue (AJ-104): names with count, first and last seen and a 7-day trend. */
+  analyticsEvents(q: { from?: string; to?: string; propertyId?: string; limit?: number } = {}) {
+    return this.request<AnalyticsEventRow[]>("GET", "/analytics/events", { query: q });
+  }
+
+  /** The attributes one event carries, with type, fill rate and most frequent values (AJ-104). */
+  analyticsEventAttributes(
+    event: string,
+    q: { from?: string; to?: string; propertyId?: string; top?: number } = {},
+  ) {
+    return this.request<{
+      event: string;
+      from: string;
+      to: string;
+      sampled: number;
+      total: number;
+      attributes: AnalyticsEventAttribute[];
+    }>("GET", `/analytics/events/${enc(event)}/attributes`, { query: q });
+  }
 
   /**
    * One analytics read (`series`, `funnel`, `retention`, `breakdown`, `paths`, `time-to-convert`,

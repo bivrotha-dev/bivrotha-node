@@ -764,6 +764,9 @@ exported symbol has no release.
 | `AdminOptions` | `apiVersion` | 0.4.0 |
 | `AnalyticsSettings` | `groupMinCohort` | unreleased |
 | `AnalyticsSettings` | `isDefault` | unreleased |
+| `AnalyticsSettings` | `tz` | ? |
+| `AnalyticsSettings` | `weekStart` | ? |
+| `AnalyticsSettings` | `tzIsDefault` | ? |
 | `AudienceExportOptions` | `columns` | unreleased |
 | `AudienceExportOptions` | `purpose` | unreleased |
 | `AudienceExportOptions` | `channel` | unreleased |
