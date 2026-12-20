@@ -829,6 +829,9 @@ exported symbol has no release.
 | `ProfileChangeSettings` | `updatedAt` | 0.4.0 |
 | `RedisQueueOptions` | `key` | unreleased |
 | `RedisQueueOptions` | `maxLen` | unreleased |
+| `RekeyOptions` | `merge` | unreleased |
+| `RekeyOptions` | `dryRun` | unreleased |
+| `RekeyOptions` | `note` | unreleased |
 | `RemoteConfig` | `consent` | ? |
 | `RemoteConfig` | `enabled` | 0.3.0 |
 | `RemoteConfig` | `disabledEvents` | 0.3.0 |
