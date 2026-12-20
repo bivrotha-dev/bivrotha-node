@@ -1812,6 +1812,50 @@ export interface Evaluation {
   finishedAt: string | null;
 }
 
+/** The body of POST /recommend/bulk (RC-49): one recommend request for an audience or a list of subjects. */
+export interface RecommendBulkRequest {
+  /** The body of POST /recommend without the person; `limit` 1 to 20. */
+  request: Record<string, unknown>;
+  /** Every member of this audience. Send this or `subjects`. */
+  audienceId?: string;
+  /** Up to 100,000 subjects. */
+  subjects?: string[];
+  /** Leave out, and do not bill, a recipient whose answer is not personal. */
+  skipNonPersonal?: boolean;
+  /** Also write the rows to a warehouse object-store connection when done. */
+  destination?: { connectionId: string; prefix?: string };
+  idempotencyKey?: string;
+}
+export type RecommendBulkStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+/** A bulk run: GET /recommend/bulk/{id}. */
+export interface RecommendBulkRun {
+  id: string;
+  status: RecommendBulkStatus;
+  total: number;
+  /** Rows written; each counts one lookup. */
+  done: number;
+  /** Recipients left out by skipNonPersonal. */
+  skipped: number;
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** Signed URL valid 24 hours, set when done; every `get` issues a new one. */
+  resultUrl: string | null;
+  resultExpiresAt: string | null;
+  pushedAt: string | null;
+  pushError: string | null;
+}
+/** One line of a run's result. */
+export interface RecommendBulkRow {
+  subject: string;
+  recId: string;
+  strategy: string;
+  items: Record<string, unknown>[];
+  personalized: boolean;
+  fallback: string | null;
+}
+
 /** Which values of a field a mapping applies to: exactly one key (PF-29). */
 export type MappingMatch =
   | { equals: string }
@@ -3221,6 +3265,59 @@ export class Admin {
           );
         await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 3000, left)));
       }
+    },
+
+    /** Bulk runs (RC-49): one recommend request ranked for an audience or a list of subjects. Needs data.export. */
+    bulk: {
+      /** Queues a run (202). 429 `quota_exceeded` without lookups left; 422 `idempotency_key_reused`. */
+      create: (body: RecommendBulkRequest) =>
+        this.request<{ id: string; status: "queued"; total: number }>("POST", "/recommend/bulk", {
+          body,
+        }),
+      /** The org's runs, newest first (no `resultUrl`: `get` one run for a link). */
+      list: (q: { limit?: number; cursor?: string } = {}) =>
+        this.request<{ items: RecommendBulkRun[]; total: number; nextCursor: string | null }>(
+          "GET",
+          "/recommend/bulk",
+          { query: q },
+        ),
+      get: (id: string) => this.request<RecommendBulkRun>("GET", `/recommend/bulk/${enc(id)}`),
+      /** Stops a queued or running run; rows already written stay. 409 `conflict` once it has ended. */
+      cancel: (id: string) =>
+        this.request<RecommendBulkRun>("DELETE", `/recommend/bulk/${enc(id)}`),
+      /**
+       * The rows of a done run, parsed from the NDJSON of its result link (no credential is sent to
+       * it). Rejects `bulk_not_done` while the run has no link.
+       */
+      download: async (id: string): Promise<RecommendBulkRow[]> => {
+        const run = await this.recommend.bulk.get(id);
+        if (!run.resultUrl)
+          throw new BivrothaError(409, `run ${id} is ${run.status}`, "bulk_not_done");
+        const res = await (this.#o.fetch ?? fetch)(run.resultUrl);
+        if (!res.ok) throw new BivrothaError(res.status, `bulk results: HTTP ${res.status}`);
+        return (await res.text())
+          .split("\n")
+          .filter((l) => l.trim() !== "")
+          .map((l) => JSON.parse(l) as RecommendBulkRow);
+      },
+      /**
+       * Polls until the run has ended and resolves it (done, failed or cancelled: check `status`).
+       * Rejects with code `bulk_wait_timeout` after timeoutMs (default 2 hours); it keeps running.
+       */
+      wait: async (
+        id: string,
+        o: { timeoutMs?: number; intervalMs?: number } = {},
+      ): Promise<RecommendBulkRun> => {
+        const until = Date.now() + (o.timeoutMs ?? 7_200_000);
+        for (;;) {
+          const r = await this.recommend.bulk.get(id);
+          if (r.status === "done" || r.status === "failed" || r.status === "cancelled") return r;
+          const left = until - Date.now();
+          if (left <= 0)
+            throw new BivrothaError(0, `run ${id} is still ${r.status}`, "bulk_wait_timeout");
+          await new Promise((res) => setTimeout(res, Math.min(o.intervalMs ?? 5000, left)));
+        }
+      },
     },
   };
 

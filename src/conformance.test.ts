@@ -297,7 +297,7 @@ describe("shared conformance suite: management", () => {
         const url = new URL(String(u));
         const ex = queue.shift();
         seen.push({
-          method: init?.method,
+          method: init?.method ?? "GET",
           path: url.pathname,
           query: Object.fromEntries(url.searchParams),
           ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
@@ -371,6 +371,16 @@ describe("shared conformance suite: management", () => {
             return admin.properties.delete(String(a.id), { purge: "now" });
           case "properties.restore":
             return admin.properties.restore(String(a.id));
+          case "recommend.bulk.create":
+            return admin.recommend.bulk.create(a as never);
+          case "recommend.bulk.get":
+            return admin.recommend.bulk.get(String(a.id));
+          case "recommend.bulk.list":
+            return admin.recommend.bulk.list(a as never);
+          case "recommend.bulk.cancel":
+            return admin.recommend.bulk.cancel(String(a.id));
+          case "recommend.bulk.download":
+            return admin.recommend.bulk.download(String(a.id));
           case "vocabulary.install":
             return admin.vocabulary.install(a as { version?: string; merge?: boolean });
           case "identity.contacts.list":
