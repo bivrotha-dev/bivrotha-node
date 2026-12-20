@@ -357,6 +357,18 @@ describe("shared conformance suite: management", () => {
               afterSeq: a.afterSeq,
               limit: a.limit,
             } as never);
+          case "requests.list":
+            return admin.requests.list(a as never);
+          case "requests.stats":
+            return admin.requests.stats(a as never);
+          case "logDrains.create":
+            return admin.logDrains.create(a as never);
+          case "logDrains.update": {
+            const { id, orgId, ...b } = a;
+            return admin.logDrains.update(String(id), b as never, String(orgId));
+          }
+          case "logDrains.test":
+            return admin.logDrains.test(String(a.id), String(a.orgId));
           case "billing.sla":
             return admin.billing.sla(a as { period?: string });
           case "billing.claimSla":
