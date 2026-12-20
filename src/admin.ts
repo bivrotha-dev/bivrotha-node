@@ -734,6 +734,60 @@ export type AspectTypeInfo = {
   example: unknown;
 };
 
+/** A field of the sender's events to find aspects for (POST /aspects/suggest). */
+export type AspectSuggestField = {
+  name: string;
+  sampleValues?: unknown[];
+  description?: string;
+  /** The declared type, e.g. `string`, `integer`, `boolean`, `timestamp`. */
+  type?: string;
+};
+/** What `aspects.suggest` asks for: exactly one of `fields` and `event`. */
+export type AspectSuggestRequest = {
+  fields?: AspectSuggestField[];
+  /** A registered event name: its schema's fields are used. */
+  event?: string;
+  /** Candidates per field, 1 to 10 (default 3). */
+  limit?: number;
+};
+/** One standard aspect a field may be, with how sure the match is and the value map to store. */
+export type AspectCandidate = {
+  aspect: string;
+  label: string;
+  domain: string;
+  type: string;
+  values: string[] | null;
+  unit: string | null;
+  /** 0 to 1; 1 for a field named like the aspect. */
+  confidence: number;
+  reason: string;
+  exact: boolean;
+  /** The field's values -> the aspect's enum values, only where they differ. */
+  valueMap: Record<string, string> | null;
+  unmappedValues: unknown[];
+  sensitivity: string;
+  purposes: string[];
+  explicitConsent: boolean;
+  enabled: boolean;
+};
+export type AspectSuggestion = {
+  items: { field: string; sourcePath: string; candidates: AspectCandidate[] }[];
+};
+/** A stored field-to-aspect mapping (PUT /aspects/mappings). */
+export type AspectMappingInput = {
+  /** An event name, or `*` for every event. */
+  event: string;
+  /** JSON pointer of the field in the event's attributes, like `/shipMode`. */
+  sourcePath: string;
+  /** An aspect key (a retired alias is stored as its current key). */
+  aspect: string;
+  /** Your value -> the aspect's enum value; enum and multi_enum aspects only. */
+  valueMap?: Record<string, string> | null;
+  /** The unit of your numbers (`inch`, `lb`, `currency_minor`, `percent`, ...), converted to the aspect's. */
+  unit?: string | null;
+};
+export type AspectMapping = Required<AspectMappingInput> & { updatedAt: string };
+
 /** An aspect the org defines for itself, `x.<name>` (PUT /aspects/custom/{key}). */
 export type CustomAspectInput = {
   label: string;
@@ -2131,6 +2185,25 @@ export class Admin {
         this.request<CustomAspect>("PATCH", `/aspects/custom/${enc(key)}`, { body: aspect }),
       delete: (key: string) => this.request<void>("DELETE", `/aspects/custom/${enc(key)}`),
     },
+    /**
+     * The standard aspects each of your own fields most likely is (POST /aspects/suggest): send
+     * `fields` or the name of a registered `event`. Deterministic; nothing is saved.
+     */
+    suggest: (req: AspectSuggestRequest) =>
+      this.request<AspectSuggestion>("POST", "/aspects/suggest", { body: req }),
+    /** One page of the stored field-to-aspect mappings; pass `nextCursor` back as `cursor`. */
+    mappings: (q: { event?: string; aspect?: string; cursor?: string; limit?: number } = {}) =>
+      this.request<{ items: AspectMapping[]; total: number; nextCursor: string | null }>(
+        "GET",
+        "/aspects/mappings",
+        { query: q },
+      ),
+    /** Stores (or replaces) a mapping: the engine reads your field as the aspect and your event keeps the field. */
+    setMapping: (mapping: AspectMappingInput) =>
+      this.request<AspectMapping>("PUT", "/aspects/mappings", { body: mapping }),
+    /** Removes the mapping named by event, source path and aspect. */
+    deleteMapping: (m: { event: string; sourcePath: string; aspect: string }) =>
+      this.request<void>("DELETE", "/aspects/mappings", { query: m }),
     /** Switch a whole aspect domain off for this org (`disabled: true`) so none of it is read from events. */
     setDomain: (domain: string, body: { disabled: boolean }) =>
       this.request<AspectDomainOverride>("PUT", `/aspects/domains/${enc(domain)}/override`, {
