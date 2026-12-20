@@ -1288,6 +1288,60 @@ export type AspectUsagePage = {
   nextCursor: string | null;
   since: string;
 };
+/**
+ * What GET /aspects/coverage takes (PF-56).
+ *
+ * @since unreleased
+ */
+export type AspectCoverageQuery = {
+  /** Comma-separated domains to keep, such as `demographics,account`. */
+  domain?: string;
+  /** Only aspects some profile holds or some event was dropped for in the last 30 days. */
+  held?: boolean;
+  /** Only aspects whose shown `profiles` is at least this (a withheld count never matches). */
+  minProfiles?: number;
+  /** `aspect`, `domain`, `profiles`, `medianConfidence` or `dropped`, `-` for descending; default `-profiles`. */
+  sort?: string;
+  limit?: number;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string;
+};
+/**
+ * What an aspect holds across the org's profiles (one item of GET /aspects/coverage).
+ *
+ * @since unreleased
+ */
+export type AspectCoverage = {
+  aspect: string;
+  label: string;
+  domain: string;
+  sensitivity: "standard" | "personal" | "sensitive" | "special";
+  /** Profiles holding a live value at the last run; null when `suppressed`. */
+  profiles: number | null;
+  /** `profiles` / `profilesTotal`; null when `suppressed`. */
+  share: number | null;
+  /** Profiles by how the value is known; null when `suppressed`. */
+  bySource: { declared: number; observed: number; inferred: number } | null;
+  /** The middle confidence of the held values; null when none is held or `suppressed`. */
+  medianConfidence: number | null;
+  /** Events dropped in the last 30 days, by reason; given even when `suppressed`. */
+  dropped30d: { consent: number; explicitConsent: number; type: number; disabled: number };
+  /** Held by fewer than `kMin` profiles (50 when sensitive or special): the counts are withheld. */
+  suppressed: boolean;
+};
+/**
+ * One page of GET /aspects/coverage; `computedAt` null with no items = the first run has not happened.
+ *
+ * @since unreleased
+ */
+export type AspectCoveragePage = {
+  computedAt: string | null;
+  profilesTotal: number | null;
+  kMin: number;
+  items: AspectCoverage[];
+  total: number;
+  nextCursor: string | null;
+};
 /** What `aspects.get` walks: the relation graph around the aspect. */
 export type AspectGraphQuery = {
   /** Relation hops: 1 (default) or 2; anything else is a 400. */
@@ -3649,6 +3703,18 @@ export class Admin {
     /** Which fields of your events were read as which aspects, and what became of their values (PF-38). */
     usage: (q: AspectUsageQuery = {}) =>
       this.request<AspectUsagePage>("GET", "/aspects/usage", { query: q }),
+    /**
+     * Which aspects the org holds (PF-56): per aspect the profiles with a live value by source, the
+     * median confidence and the events dropped in 30 days. Counts of an aspect held by too few
+     * profiles are null (`suppressed`). `computedAt` null: the first 6-hourly run has not happened.
+     */
+    coverage: (q: AspectCoverageQuery = {}) =>
+      this.request<AspectCoveragePage>("GET", "/aspects/coverage", {
+        query: { ...q, held: q.held === undefined ? undefined : String(q.held) },
+      }),
+    /** Queues a coverage run now (a background job; read it with `jobs.get`); one already queued is returned. */
+    refreshCoverage: () =>
+      this.request<{ jobId: string; status: string }>("POST", "/aspects/coverage/refresh"),
     /** Counts the aspect fields of the events stored over the last `days` days (1 to 90) into the usage report. */
     scanUsage: (days = 30) =>
       this.request<{ scannedDays: number; rows: number }>("POST", "/aspects/usage/scan", {
