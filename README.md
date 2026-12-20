@@ -378,6 +378,8 @@ Before 0.5 nothing wrote the `bv_consent` cookie: the application had to set it,
 
 ## Management client
 
+`new Admin({ environment: "dev" })` reads and writes the dev [environment data space](https://bivrotha.com/docs/concepts/environments) of an org with environment isolation (`prod`, `staging` or `dev`; default `prod`); it is sent as `?environment=` on every call.
+
 ```ts
 import { Admin } from "@bivrotha/node/admin";
 const admin = new Admin({ token: process.env.BV_TOKEN!, orgId });
@@ -729,6 +731,7 @@ exported symbol has no release.
 | `AdminOptions` | `fetch` | 0.2.0 |
 | `AdminOptions` | `timeoutMs` | 0.2.0 |
 | `AdminOptions` | `apiVersion` | 0.4.0 |
+| `AdminOptions` | `environment` | unreleased |
 | `BatchOptions` | `stopOnError` | 0.4.0 |
 | `BatchOptions` | `atomic` | 0.4.0 |
 | `BatchOptions` | `dryRun` | unreleased |
