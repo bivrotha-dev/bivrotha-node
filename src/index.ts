@@ -2638,8 +2638,6 @@ export interface EventFate {
   duplicateOf?: string;
   /** The aggregates the event is kept out of (MK-104); absent when none. */
   excludeFrom?: ExcludeFrom[];
-  /** What became of each party of an event that names several (MK-63); absent for one subject. */
-  parties?: PartyReceipt[];
   [k: string]: unknown;
 }
 
@@ -3117,6 +3115,8 @@ export interface Receipt {
     | "replaced"
     | "revised"
     | "retracted";
+  /** What became of each party of an event that names several (MK-63); absent for one subject. */
+  parties?: PartyReceipt[];
   /** `retracted`: the id of the event that took its place (the replacedBy of the retraction), when one was named. */
   replacedBy?: string;
   /** `revised`: the revision this receipt stands for. */
