@@ -2148,8 +2148,10 @@ export interface AnalyticsReadQuery {
   traitAt?: "event" | "latest";
   /** Same for segment membership. */
   segmentAt?: "event" | "latest";
-  /** Attribution and ltv: only this ISO 4217 currency (AJ-97). */
+  /** Attribution: only this ISO 4217 currency (AJ-97). Ltv and breakdown: convert into `reporting` or an ISO code (AJ-84). */
   currency?: string;
+  /** Ltv: only revenue in this ISO 4217 currency, no conversion (AJ-97). */
+  onlyCurrency?: string;
   [param: string]: string | number | string[] | undefined;
 }
 export interface ShareOptions {
