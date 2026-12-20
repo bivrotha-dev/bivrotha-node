@@ -676,6 +676,67 @@ export interface EventExcluded {
   requestId?: string;
 }
 
+/**
+ * What events.delete and events.deleteMany answer (EV-103): what was deleted from the property.
+ * An id the property does not have is `matched: 0, deleted: 0`, not an error.
+ *
+ * @since unreleased
+ */
+export interface EventsDeleted {
+  dryRun: boolean;
+  matched: number;
+  deleted: number;
+  subjects?: number;
+  /** Absent on a dry run; the organisation reads what reached each destination under this id. */
+  deletionId?: string;
+  /** When the 7-day undo copy ends. */
+  restorableUntil?: string | null;
+  requestId?: string;
+}
+
+/**
+ * What refunds.create takes (EV-103): name the purchase by `eventId` or by `orderId`.
+ *
+ * @since unreleased
+ */
+export interface RefundRequest {
+  eventId?: string;
+  orderId?: string;
+  /** A decimal string such as "12.30"; omit to refund what is left. */
+  amount?: string;
+  /** ISO 4217, upper case; must match the purchase. */
+  currency?: string;
+  reason?: string;
+  /** Once-only key: the same id again returns the stored refund and changes nothing. */
+  refundId?: string;
+  /** When the money went back (ISO). */
+  occurredAt?: string;
+  kind?: "refund" | "cancellation" | "return" | "chargeback";
+  items?: { item_id: string; quantity?: number; amount?: string }[];
+}
+
+/**
+ * One refund, as refunds.create, refunds.list and refunds.delete answer it.
+ *
+ * @since unreleased
+ */
+export interface Refund {
+  id: string;
+  eventId: string | null;
+  orderId: string | null;
+  refundId: string | null;
+  /** `pending`: the purchase is not stored yet; it is applied when it arrives. */
+  status: "applied" | "pending" | "rejected" | "expired";
+  amount: string | null;
+  currency: string | null;
+  kind: "refund" | "cancellation" | "return" | "chargeback";
+  reason: string;
+  /** True when `refundId` was sent before: nothing changed. */
+  replayed?: boolean;
+  fullyRefunded?: boolean;
+  requestId?: string;
+}
+
 /** SendOptions of a call that waits for processing. */
 export type WaitOptions = SendOptions & { wait: "processed" };
 
@@ -5811,6 +5872,25 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         opts.waitMs ?? 0,
       ),
     /**
+     * Deletes one stored event of the property and what was built from it (EV-103; needs the key
+     * scope `events:correct`, `full` covers it). An id the property does not have answers
+     * `matched: 0, deleted: 0`. `dryRun` only counts.
+     */
+    delete: (eventId: string, opts: { dryRun?: boolean } = {}): Promise<EventsDeleted> =>
+      this.#c.send(
+        "DELETE",
+        ROUTES.eventDelete.replace("{id}", encodeURIComponent(eventId)) +
+          (opts.dryRun ? "?dryRun=1" : ""),
+      ),
+    /**
+     * Deletes up to 1,000 events by id, or every event of the property that carries an order id
+     * (EV-103; scope `events:correct`). More than 10,000 matches reject with 413 `too_many_events`
+     * and delete nothing.
+     */
+    deleteMany: (
+      sel: { eventIds: string[]; dryRun?: boolean } | { orderId: string; dryRun?: boolean },
+    ): Promise<EventsDeleted> => this.#c.send("POST", ROUTES.eventsDeleteMany, sel),
+    /**
      * Keeps a stored event out of aggregates after the fact (MK-104), or puts it back with an empty
      * list. The list replaces the earlier one. Popularity stops counting the event at once; counters
      * are rebuilt; lookalike outcomes and predictions follow at their next nightly run.
@@ -5905,6 +5985,28 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       return out;
     },
+  };
+
+  /**
+   * Refunds of the property's purchases (EV-103; scope `events:correct` to create and delete, a
+   * read scope to list). The service that learns an order changed needs no management token.
+   */
+  readonly refunds = {
+    /**
+     * Refunds a purchase named by `eventId` or `orderId`, in full (no `amount`) or in part. Never
+     * more than is left (422 `refund_exceeds_revenue`). With `refundId` the call is once-only.
+     */
+    create: (refund: RefundRequest): Promise<Refund> =>
+      this.#c.send("POST", ROUTES.refunds, refund),
+    /** The refunds of a purchase (`eventId`) or an order (`orderId`), newest first. */
+    list: (q: { eventId: string } | { orderId: string }): Promise<{ items: Refund[] }> =>
+      this.#c.send(
+        "GET",
+        `${ROUTES.refunds}?${new URLSearchParams(q as Record<string, string>).toString()}`,
+      ),
+    /** Removes a refund made by mistake; the purchase counts as before. */
+    delete: (id: string): Promise<{ deleted: boolean; refund: Refund }> =>
+      this.#c.send("DELETE", ROUTES.refund.replace("{id}", encodeURIComponent(id))),
   };
 
   async *#iterateEvents(opts: Omit<EventListOptions, "cursor">): AsyncGenerator<EventFate> {
