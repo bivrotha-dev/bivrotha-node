@@ -214,7 +214,7 @@ export {
   verifyDsrEvidence,
 } from "./evidence.js";
 export * from "./flags.js";
-export { type Money, money } from "./money.js";
+export { type Money, money, roundHalfEven } from "./money.js";
 export {
   ambiguousPurpose,
   PURPOSES,

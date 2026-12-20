@@ -1,3 +1,5 @@
+import { MINOR_UNITS } from "./currencies.generated.js";
+
 /**
  * The money type (EV-12): `revenue` and prices are
  * `{ amount: "<decimal string>", currency: "<ISO 4217>" }`. The edge rewrites the deprecated
@@ -8,21 +10,44 @@ export interface Money {
   currency: string;
 }
 
-/** ISO 4217 currencies whose minor unit is not a hundredth. */
-const ZERO = "BIF CLP DJF GNF JPY KMF KRW MGA PYG RWF UGX VND VUV XAF XOF XPF".split(" ");
-const THREE = "BHD JOD KWD OMR TND".split(" ");
-const digits = (c: string) => (ZERO.includes(c) ? 0 : THREE.includes(c) ? 3 : 2);
+/**
+ * Rounds the decimal string `amount` half to even at `digits` decimals and writes exactly that many
+ * (no floating point: "1.005" is "1.00", "2.675" is "2.68", "2.5" is "2" at 0 decimals). EV-53.
+ */
+export function roundHalfEven(amount: string, digits: number): string {
+  const neg = amount.startsWith("-");
+  const [whole = "0", frac = ""] = (neg ? amount.slice(1) : amount).split(".");
+  let n = BigInt(whole + frac.slice(0, digits).padEnd(digits, "0"));
+  const rest = frac.slice(digits);
+  if (rest) {
+    const first = Number(rest[0]);
+    if (first > 5 || (first === 5 && (/[1-9]/.test(rest.slice(1)) || n % 2n === 1n))) n += 1n;
+  }
+  const s = n.toString().padStart(digits + 1, "0");
+  const out = digits ? `${s.slice(0, -digits)}.${s.slice(-digits)}` : s;
+  return neg && n !== 0n ? `-${out}` : out;
+}
+
+/** The shortest decimal string of a number, never in exponent form. */
+function decimalOf(n: number): string {
+  if (!Number.isFinite(n)) throw new TypeError(`money: "${n}" is not a decimal amount`);
+  const s = String(n);
+  if (!/e/i.test(s)) return s;
+  return n.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 });
+}
 
 /**
- * A money value. A number is rounded to the currency's minor unit; a string must already be a
- * decimal. Negative amounts are refunds. Throws on a bad amount or currency.
+ * A money value. A number or a decimal string is rounded half to even to the currency's minor unit
+ * on its decimal string; a negative amount is allowed (a refund). Throws on a bad amount, or on a
+ * currency that is not three letters; a three-letter code that is not ISO 4217 is accepted (the
+ * edge keeps the value and warns).
  * `track("purchase", { order_id: "o1", revenue: money(12.3, "eur") })`
  */
 export function money(amount: number | string, currency: string): Money {
   const c = currency.trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(c)) throw new TypeError(`money: "${currency}" is not an ISO 4217 code`);
-  const a = typeof amount === "number" ? amount.toFixed(digits(c)) : amount.trim();
-  if (!Number.isFinite(Number(a)) || !/^-?[0-9]+(\.[0-9]+)?$/.test(a))
+  const a = typeof amount === "number" ? decimalOf(amount) : amount.trim();
+  if (!/^-?[0-9]+(\.[0-9]+)?$/.test(a))
     throw new TypeError(`money: "${amount}" is not a decimal amount`);
-  return { amount: a, currency: c };
+  return { amount: roundHalfEven(a, MINOR_UNITS[c] ?? 2), currency: c };
 }
