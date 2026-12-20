@@ -4293,9 +4293,58 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       members?: GroupMember[];
       addMembers?: GroupMember[];
       removeMembers?: GroupMember[];
+      /** A trait is not written when its stored `observedAt` is newer (EV-94); default now. */
+      observedAt?: string;
+      /** Who wrote the traits (1 to 64 characters), kept in the trait history; default `api`. */
+      source?: string;
     },
-  ): Promise<{ groupId: string; ok: boolean; warnings?: GroupWriteWarning[] }> {
+  ): Promise<{
+    groupId: string;
+    ok: boolean;
+    warnings?: GroupWriteWarning[];
+    /** Traits not written because the stored value is newer than `observedAt`. */
+    skipped?: string[];
+  }> {
     return this.#c.send("PUT", ROUTES.group.replace("{group}", encodeURIComponent(groupId)), body);
+  }
+
+  /**
+   * Writes up to 1,000 groups (20,000 member entries in all) in one call (EV-94). Each group is the
+   * body of `setGroup` plus `groupId`, is written on its own, and has its own entry in `results`
+   * (`status` `ok` or `error`); one bad group never fails the others. A trait set to null is removed.
+   * Server credentials only.
+   */
+  setGroups(
+    groups: ({ groupId: string } & Parameters<Bivrotha["setGroup"]>[1])[],
+  ): Promise<GroupsBatchResult> {
+    return this.#c.send("POST", "/v1/groups/batch", { groups }, undefined, 30000);
+  }
+
+  /**
+   * Renames a group id (EV-94), keeping its traits, members and history. The old id still reads the
+   * group (with `rekeyedFrom`). `merge: true` merges into a group that already has the new id;
+   * without it that is a 409 `group_exists`. Server credentials only.
+   */
+  rekeyGroup(
+    from: string,
+    to: string,
+    opts: { merge?: boolean } = {},
+  ): Promise<{ from: string; to: string; members: number; merged: boolean }> {
+    return this.#c.send("POST", "/v1/groups/rekey", { from, to, ...opts });
+  }
+
+  /** What was written to a group's traits, newest first (EV-94); page with `cursor`. Server credentials only. */
+  groupTraitHistory(
+    groupId: string,
+    opts: { key?: string; limit?: number; cursor?: string } = {},
+  ): Promise<GroupTraitHistory> {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(opts)) if (v !== undefined) q.set(k, String(v));
+    const qs = q.toString() ? `?${q}` : "";
+    return this.#c.send(
+      "GET",
+      `/v1/groups/${encodeURIComponent(groupId)}/traits/history${qs}`,
+    );
   }
 
   /**
@@ -5787,7 +5836,39 @@ export interface GroupMember {
 }
 
 /** The sections of a group read (`include`); without it every section is answered. */
-export type GroupSection = "traits" | "aspects" | "members" | "rollup" | "attributed" | "profile";
+export type GroupSection =
+  | "traits"
+  | "aspects"
+  | "members"
+  | "rollup"
+  | "attributed"
+  | "profile"
+  | "traitMeta";
+
+export interface GroupsBatchResult {
+  results: {
+    index: number;
+    groupId: string;
+    status: "ok" | "error";
+    skipped?: string[];
+    warnings?: GroupWriteWarning[];
+    error?: { code: string; message: string; fields?: Record<string, unknown>[] };
+  }[];
+  counts: { ok: number; error: number };
+}
+
+export interface GroupTraitHistory {
+  groupId: string;
+  history: {
+    key: string;
+    value: unknown;
+    unset: boolean;
+    observedAt: string;
+    source: string;
+    writtenAt: string;
+  }[];
+  nextCursor: string | null;
+}
 
 /** A trait of a group that was stored but not as sent (`aspect_person_only`, or the rule of a changed value). */
 export interface GroupWriteWarning {
@@ -5826,6 +5907,10 @@ export type GroupRead = Record<string, unknown> & {
   groupsIncluded?: number;
   nextCursor?: string | null;
   profile?: GroupOwnProfile | null;
+  /** Only when the id asked for is one the group was renamed from (EV-94): that id. */
+  rekeyedFrom?: string;
+  /** With `include: ["traitMeta"]`: when each trait was observed and who wrote it. */
+  traitMeta?: Record<string, { observedAt: string; source: string }>;
 };
 
 interface ChangeBase {
