@@ -5113,6 +5113,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       } = {},
     ): Promise<{
       upserted: number;
+      /** Accepted items identical to the stored ones: counted in `upserted`, not written (RC-46). */
+      unchanged?: number;
       deleted?: number;
       purged?: { pairs: number; popularity: number; interactions: number };
       skipped?: CatalogSkipped[];
@@ -5136,6 +5138,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         replaceId = r.replaceId;
       }
       let upserted = 0;
+      let unchanged: number | undefined;
       let deleted: number | undefined;
       let purged: { pairs: number; popularity: number; interactions: number } | undefined;
       const skipped: CatalogSkipped[] = [];
@@ -5149,10 +5152,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           };
           const r = await this.#c.send<{
             upserted?: number;
+            unchanged?: number;
             deleted?: number;
             skipped?: CatalogSkipped[];
           }>("PUT", url, body, uuid());
           upserted += r?.upserted ?? 0;
+          if (r?.unchanged !== undefined) unchanged = (unchanged ?? 0) + r.unchanged;
           if (r?.deleted !== undefined) deleted = r.deleted;
           if (r?.skipped) skipped.push(...r.skipped);
         }
@@ -5178,6 +5183,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       return {
         upserted,
+        ...(unchanged === undefined ? {} : { unchanged }),
         ...(deleted === undefined ? {} : { deleted }),
         ...(purged ? { purged } : {}),
         ...(skipped.length ? { skipped } : {}),
