@@ -8,6 +8,7 @@
   property's late-event rule kept the event out of: `journeys`, `destinations`). The admin event
   policy takes `lateEvents.journeysMaxAgeSeconds` and `lateEvents.destinationsMaxAgeSeconds`.
 - Flags level 4: `prerequisites` (flags that must serve a listed variant to the same person before a flag's rules run) and `exclusion` (the range of an exclusion group a flag owns). The local evaluator reads the other flags of the document, records no exposure for a prerequisite, and serves the default when one is not met or a flag is outside its range. `evaluateWith(flag, ctx, flags)` takes the flag set, `evaluateIn(flags, key, ctx)` evaluates by key; `FLAGS_SDK_LEVEL` is 4, so a flag marked `min_sdk` 4 is served only by this release. Types `Prerequisite`, `Exclusion`, `FlagSet`; `MAX_PREREQUISITE_DEPTH`.
+- Flag usage (AJ-75): the client counts the variants it serves (`flag`, `flagSync`, `flags`) and sends the counts, with no subject and no attribute, to `POST /v1/flags/usage` at most once a minute and on `shutdown()`; `flags: { usage: false }` turns it off (`LocalFlags`: `usage: false`). Exports `FlagUsage`, `FLAGS_USAGE_FLUSH_MS`, `FLAGS_USAGE_MAX_ROWS`. `createTestClient` leaves it off unless `flags: { usage: true }`.
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
   events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.

@@ -444,6 +444,74 @@ export interface FlagUser {
 }
 
 /** @deprecated BV-DEP-0010: use the Bivrotha client methods flag, flagValue, flagDecision and flags. Removed in 0.7.0. */
+/**
+ * How often the usage counters are sent at most (AJ-75).
+ * @since unreleased
+ */
+export const FLAGS_USAGE_FLUSH_MS = 60_000;
+/**
+ * The most counters one usage request carries.
+ * @since unreleased
+ */
+export const FLAGS_USAGE_MAX_ROWS = 500;
+
+/** @since unreleased */
+export interface FlagUsageRow {
+  key: string;
+  variant: string;
+  n: number;
+}
+
+/**
+ * Counts served decisions per flag and variant, in memory, and sends them to `POST /v1/flags/usage`
+ * at most once a minute (AJ-75). The rows hold no subject and no attribute. The first count of a
+ * minute starts the timer; a failed send drops that batch (telemetry never throws).
+ * @since unreleased
+ */
+export class FlagUsage {
+  #counts = new Map<string, number>();
+  #timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    private readonly send: (rows: FlagUsageRow[]) => Promise<unknown>,
+    private readonly onError?: (e: unknown) => void,
+    private readonly everyMs = FLAGS_USAGE_FLUSH_MS,
+  ) {}
+
+  count(key: string, variant: string): void {
+    const k = `${key}\u0000${variant}`;
+    this.#counts.set(k, (this.#counts.get(k) ?? 0) + 1);
+    if (!this.#timer) {
+      this.#timer = setTimeout(() => void this.flush(), this.everyMs);
+      (this.#timer as { unref?: () => void }).unref?.();
+    }
+  }
+
+  /** Sends what was counted now, FLAGS_USAGE_MAX_ROWS rows a request. */
+  async flush(): Promise<void> {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = undefined;
+    const rows = [...this.#counts].map(([k, n]): FlagUsageRow => {
+      const [key = "", variant = ""] = k.split("\u0000");
+      return { key, variant, n };
+    });
+    this.#counts.clear();
+    for (let i = 0; i < rows.length; i += FLAGS_USAGE_MAX_ROWS) {
+      try {
+        await this.send(rows.slice(i, i + FLAGS_USAGE_MAX_ROWS));
+      } catch (e) {
+        this.onError?.(e);
+      }
+    }
+  }
+
+  /** Stops the timer; the counts are kept for a last `flush()`. */
+  close(): void {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = undefined;
+  }
+}
+
 export interface LocalFlagsOptions {
   /** stream (default): SSE updates within seconds; poll: GET every `pollMs`; manual: refresh(). */
   mode?: "stream" | "poll" | "manual";
@@ -457,6 +525,12 @@ export interface LocalFlagsOptions {
    * `{ exposure: false }` and call `exposed(key, user)` where the variant is shown.
    */
   exposures?: boolean;
+  /**
+   * Report how often each variant was served (default true; AJ-75): counts per flag and variant, no
+   * subject, sent at most once a minute. `false` turns it off.
+   * @since unreleased
+   */
+  usage?: boolean;
   /**
    * The subject lookup behind `resolve(user)` (AJ-69): answers are cached `ttlMs` (default 60 000)
    * and at most `maxEntries` people are kept (default 10 000, the oldest dropped first).
@@ -517,11 +591,26 @@ export class LocalFlags {
   #warned = new Set<string>();
   #lookups = new Map<string, { at: number; doc: SubjectDoc }>();
   #inflight = new Map<string, Promise<SubjectDoc | undefined>>();
+  readonly #usage: FlagUsage | undefined;
   readonly #ready: Promise<void>;
 
   constructor(t: FlagsTransport, o: LocalFlagsOptions = {}) {
     this.#t = t;
     this.#o = o;
+    this.#usage =
+      o.usage === false
+        ? undefined
+        : new FlagUsage(
+            async (counts) => {
+              const res = await t.fetch(`${t.baseUrl}${ROUTES.flagsUsage}`, {
+                method: "POST",
+                headers: { ...t.headers, "content-type": "application/json" },
+                body: JSON.stringify({ counts }),
+              });
+              if (!res.ok) throw new Error(`flags usage: status ${res.status}`);
+            },
+            (e) => this.#o.onError?.(e),
+          );
     this.#ready = this.refresh();
     this.#ready.catch((e) => this.#o.onError?.(e));
     const mode = o.mode ?? "stream";
@@ -599,6 +688,7 @@ export class LocalFlags {
     const flag = this.#flags.get(key);
     if (!flag) return { variant: fallback, value: fallback, exposure: false };
     const d = this.#decide(flag, user);
+    this.#usage?.count(key, d.variant);
     if (o.exposure !== false) this.#expose(flag, d, user);
     return d;
   }
@@ -782,9 +872,15 @@ export class LocalFlags {
     return [...this.#flags.values()];
   }
 
+  /** Sends the counted decisions now (tests, a process that is going away). */
+  flushUsage(): Promise<void> {
+    return this.#usage?.flush() ?? Promise.resolve();
+  }
+
   close(): void {
     this.#closed = true;
     this.#abort.abort();
+    this.#usage?.close();
     if (this.#timer) clearInterval(this.#timer);
   }
 }
