@@ -249,6 +249,7 @@ export {
   refundAttrs,
 } from "./refund.js";
 export * from "./flags.js";
+export { dedupeAttrs } from "./dedupe.js";
 export { type Money, money, roundHalfEven } from "./money.js";
 export * from "./signal-keys.js";
 import type { SignalLevel } from "./signal-keys.js";
