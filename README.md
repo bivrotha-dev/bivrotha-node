@@ -882,6 +882,9 @@ exported symbol has no release.
 | `NextQuestionsOptions` | `exclude` | unreleased |
 | `NextQuestionsOptions` | `limit` | unreleased |
 | `NextQuestionsOptions` | `purposes` | unreleased |
+| `PlanChangeOptions` | `interval` | unreleased |
+| `PlanChangeOptions` | `addons` | unreleased |
+| `PlanChangeOptions` | `trial` | unreleased |
 | `ProfileAtOptions` | `purpose` | 0.4.0 |
 | `ProfileAtOptions` | `include` | 0.4.0 |
 | `ProfileAtOptions` | `keys` | 0.4.0 |
