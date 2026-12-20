@@ -872,6 +872,28 @@ export type CatalogItemCondition =
 /** Who a catalog item is for (RC-17). */
 export type CatalogItemGender = "women" | "men" | "unisex" | "girls" | "boys" | "kids" | "baby";
 
+/** An owner (seller) record of a catalog: what `catalog.owners.put` takes (MK-106). */
+export type CatalogOwnerStatus = "active" | "paused" | "suspended";
+export interface CatalogOwnerInput {
+  /** The owner id items carry in `owner`. */
+  id: string;
+  /** A new owner is `active`. A `paused` or `suspended` owner's items are left out of every recommend answer. */
+  status?: CatalogOwnerStatus;
+  /** 0 to 5; `null` clears it. */
+  rating?: number | null;
+  /** Merged by key (a key sent as `null` is removed); rules read them as `owner.<key>`. */
+  attributes?: Record<string, string | number | boolean | string[] | null>;
+}
+/** An owner record as `catalog.owners.list` returns it. */
+export interface CatalogOwner {
+  catalog: string;
+  id: string;
+  status: CatalogOwnerStatus;
+  rating: number | null;
+  attributes: Record<string, unknown>;
+  updatedAt: string;
+}
+
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
 export interface CatalogItemInput {
   id: string;
@@ -910,6 +932,16 @@ export interface CatalogItemInput {
   availableFrom?: string | null;
   /** The item is recommended until this instant, exclusive (ISO 8601); after it recommend skips it and `ending_soon` ranks by it. `null` on a patch removes it. */
   availableUntil?: string | null;
+  /** How the item is sold: fixed (default), auction, drop, group_buy or show. Filter with `filters.kinds`. */
+  kind?: "fixed" | "auction" | "drop" | "group_buy" | "show";
+  /** verified, unverified or flagged. A flagged item is never recommended unless the request sets `filters.includeFlagged`. `null` on a patch removes it. */
+  authenticity?: "verified" | "unverified" | "flagged" | null;
+  /** 0 (safe) to 1 (risky) from your own fraud check; filter with `filters.attributes.riskScore`. `null` on a patch removes it. */
+  riskScore?: number | null;
+  /** Audience ids (at most 20): only a person in one of them is recommended the item, and only with a `subject`. An unknown audience is 422 `unknown_audience`. */
+  visibleTo?: string[] | null;
+  /** Audience id (or `*` for everyone else) to the time the item becomes visible to it (ISO 8601): an early-access window. */
+  visibleFrom?: Record<string, string> | null;
   /** Per BCP 47 tag (at most 50), the `title`, `url` and `image` to show in that locale; a recommend request with `locale` picks the exact tag, else the language. Sending it replaces the whole object. */
   translations?: Record<string, { title?: string; url?: string; image?: string }>;
   available?: boolean;
@@ -5621,6 +5653,57 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         await sleep(Math.min(o.intervalMs ?? 2000, left));
       }
     },
+    /**
+     * Owner (seller) records of a catalog (MK-106): status, rating and attributes. A paused or
+     * suspended owner's items stay in the catalog and are left out of every recommend answer from the
+     * next call; `active` serves them again. Rules read the record as `owner.status`, `ownerRating` and
+     * `owner.<attribute>`.
+     */
+    owners: {
+      /**
+       * Upserts owner records in chunks of 1000. A field you leave out is kept; `rating: null` clears
+       * the rating; `attributes` merge by key and a key sent as `null` is removed.
+       */
+      put: async (
+        owners: readonly CatalogOwnerInput[],
+        o: { catalog?: string } = {},
+      ): Promise<{ catalog: string; owners: number }> => {
+        const catalog = o.catalog ?? "default";
+        if (this.#c.o.disabled || owners.length === 0) return { catalog, owners: 0 };
+        const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+        let n = 0;
+        for (let i = 0; i < owners.length; i += 1000) {
+          const r = await this.#c.send<{ owners?: number }>(
+            "PUT",
+            `${base}/api/v1/catalogs/owners`,
+            { catalog, owners: owners.slice(i, i + 1000) },
+            uuid(),
+          );
+          n += r?.owners ?? 0;
+        }
+        return { catalog, owners: n };
+      },
+      /** A page of owner records by id; pass `nextCursor` as `cursor` for the next page. */
+      list: (
+        o: { catalog?: string; status?: CatalogOwnerStatus; cursor?: string; limit?: number } = {},
+      ): Promise<{ owners: CatalogOwner[]; nextCursor: string | null }> => {
+        const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+        const q = new URLSearchParams({ catalog: o.catalog ?? "default" });
+        if (o.status) q.set("status", o.status);
+        if (o.cursor) q.set("cursor", o.cursor);
+        if (o.limit) q.set("limit", String(o.limit));
+        return this.#c.send("GET", `${base}/api/v1/catalogs/owners?${q}`);
+      },
+      /** Deletes one owner record; the owner's items are untouched and served again (404 when there is none). */
+      delete: (
+        id: string,
+        o: { catalog?: string } = {},
+      ): Promise<{ catalog: string; id: string; deleted: boolean }> => {
+        const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+        const q = new URLSearchParams({ catalog: o.catalog ?? "default", id });
+        return this.#c.send("DELETE", `${base}/api/v1/catalogs/owners?${q}`, undefined, uuid());
+      },
+    },
   };
 
   /**
@@ -6657,6 +6740,8 @@ export type RecommendStrategy =
   | "ending_soon"
   | "more_from_owner"
   | "bundle_with"
+  | "upcoming"
+  | "upcoming_for_you"
   | "for_query";
 
 /**
@@ -6685,6 +6770,7 @@ export type RecommendReasonCode =
   | "interest"
   | "followed_owner"
   | "ending_soon"
+  | "upcoming"
   | "more_from_owner"
   | "exploration"
   | "sponsored"
@@ -6722,7 +6808,12 @@ export type RecommendField =
   | "imageWidth"
   | "imageHeight"
   | "availableFrom"
-  | "availableUntil";
+  | "availableUntil"
+  | "kind"
+  | "authenticity"
+  | "riskScore"
+  | "ownerStatus"
+  | "ownerRating";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -6774,13 +6865,26 @@ export interface RecommendRange {
   lt?: number;
 }
 
+/** A comparison on one attribute (MK-107): every part given must hold. The names riskScore, ownerRating, authenticity, kind, price and stock read the item's own field. */
+export interface RecommendComparison {
+  eq?: string | number | boolean;
+  ne?: string | number | boolean;
+  in?: Array<string | number | boolean>;
+  /** true: the item has the attribute; false: it has not. */
+  known?: boolean;
+  gte?: number;
+  gt?: number;
+  lte?: number;
+  lt?: number;
+}
 /** One value of `filters.attributes` or `filters.excludeAttributes`: a scalar (equal), a list of up to 100 (any of) or a number range. */
 export type RecommendAttributeMatch =
   | string
   | number
   | boolean
   | Array<string | number | boolean>
-  | RecommendRange;
+  | RecommendRange
+  | RecommendComparison;
 
 /** The filters of a recommend request (docs/recommendations.md, "Every filter, and how it matches"). */
 export interface RecommendFilters {
@@ -6834,6 +6938,14 @@ export interface RecommendFilters {
   seenWithinDays?: number;
   /** How far back a purchase counts for `excludePurchased` (1 to 400, default 365). */
   purchasedWithinDays?: number;
+  /** Keep items of these sale kinds (MK-48): fixed, auction, drop, group_buy, show. */
+  kinds?: Array<"fixed" | "auction" | "drop" | "group_buy" | "show">;
+  /** The window of the `ending_soon` strategy in hours, 1 to 720 (default 72). */
+  endsWithinHours?: number;
+  /** The window of the `upcoming` and `upcoming_for_you` strategies in hours, 1 to 720 (default 168). */
+  startsWithinHours?: number;
+  /** Return items whose authenticity is `flagged` too (MK-107); by default they are left out of every answer. */
+  includeFlagged?: boolean;
   /** Re-rank mode: drop candidate ids the catalog does not hold (removed reason `unknown`). */
   knownOnly?: boolean;
   /** The same switch as `knownOnly`. */
@@ -7111,6 +7223,8 @@ export interface RecommendRequest {
   preferences?: Record<string, RecommendPreferenceRule>;
   /** The intent of this conversation, for this call only. */
   session?: RecommendSession;
+  /** Audience ids the person is known to belong to (MK-119, at most 20): they count as membership for an item's `visibleTo` and `visibleFrom`. Server keys only. */
+  entitlements?: string[];
   /**
    * Rank for a made-up person instead of a stored one, to build and test before there is traffic
    * (RC-88). Nothing is read about `subject`: no consent check, no stored profile, no engine call.
@@ -7348,6 +7462,16 @@ export interface RecommendedItem {
   availableFrom?: string;
   /** The item is served until this instant, exclusive (ISO 8601); `ending_soon` ranks by it. */
   availableUntil?: string;
+  /** How the item is sold; absent for a fixed-price item. */
+  kind?: "auction" | "drop" | "group_buy" | "show";
+  /** The item's authenticity status; a `flagged` item is returned only with `filters.includeFlagged`. */
+  authenticity?: "verified" | "unverified" | "flagged";
+  /** 0 (safe) to 1 (risky), as stored on the item. */
+  riskScore?: number;
+  /** The status of the item's owner record, when it has one. */
+  ownerStatus?: "active" | "paused" | "suspended";
+  /** The owner's rating, 0 to 5. */
+  ownerRating?: number;
 }
 
 /**
@@ -7494,6 +7618,9 @@ export interface RecommendResponse {
       | "over_budget"
       | "preference"
       | "not_live"
+      | "owner_inactive"
+      | "flagged"
+      | "not_entitled"
       | "collapsed"
       | "fatigued"
       | "filtered";
