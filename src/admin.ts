@@ -54,6 +54,16 @@ export interface AdminOptions extends InstrumentOptions {
   token?: string;
   /** Sent as ?orgId (and ?org on audience routes) on every call. Default BIVROTHA_ORG. */
   orgId?: string;
+  /**
+   * The environment data space every call reads and writes (OP-12), sent as `?environment=`: `prod`
+   * (the default), `staging` or `dev`. An organization with environment isolation keeps the profiles,
+   * audiences, schemas, models, lookalike index and analytics of its staging and dev properties apart
+   * from production; this picks which of them a call sees. A property id in the call finds its space
+   * without it. Give another value for one call as `query: { environment }`.
+   *
+   * @since unreleased
+   */
+  environment?: "prod" | "staging" | "dev";
   fetch?: typeof fetch;
   timeoutMs?: number;
   /**
@@ -452,6 +462,8 @@ export type SizeSystem =
 export interface Property {
   id: string;
   orgId: string;
+  /** The environment data space that holds the property; absent for a property of the org itself (OP-12). */
+  spaceId?: string | null;
   environment: Environment;
   sharingMode: SharingMode;
   nicheNode?: string | null;
@@ -519,6 +531,10 @@ export interface Org {
   supportAccess?: SupportAccess;
   /** When an owner last confirmed the contacts; null = never. */
   contactsConfirmedAt?: string | null;
+  /** True when staging and dev properties live in data spaces of their own, apart from production (OP-12). */
+  environmentIsolation?: boolean;
+  /** The environment data spaces made so far (OP-12); reach one with the `environment` option. */
+  spaces?: { environment: "staging" | "dev"; id: string }[];
   [k: string]: unknown;
 }
 /** A notice Bivrotha sent the org (GET /notices). */
@@ -2612,7 +2628,12 @@ export class Admin {
     const dry = o.dryRun ? { dryRun: "1" } : {};
     const own = o.publicBase === undefined;
     for (const [k, v] of Object.entries({
-      ...(own ? { orgId: this.#o.orgId } : {}),
+      ...(own
+        ? {
+            orgId: this.#o.orgId,
+            environment: this.#o.environment === "prod" ? undefined : this.#o.environment,
+          }
+        : {}),
       ...o.query,
       ...dry,
     })) {
@@ -2672,7 +2693,11 @@ export class Admin {
   /** A route that answers text (a CSV, a markdown file) rather than JSON. */
   async #text(path: string, query: Query): Promise<string> {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ orgId: this.#o.orgId, ...query })) {
+    for (const [k, v] of Object.entries({
+      orgId: this.#o.orgId,
+      environment: this.#o.environment === "prod" ? undefined : this.#o.environment,
+      ...query,
+    })) {
       if (v !== undefined && v !== "") q.set(k, String(v));
     }
     const res = await (this.#o.fetch ?? fetch)(`${this.#o.baseUrl}/api/v1${path}?${q}`, {
@@ -2782,8 +2807,9 @@ export class Admin {
     get: (orgId?: string) =>
       this.request<Org>("GET", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
     /**
-     * Change names, jurisdictions, notice contacts or `supportAccess` (whether Bivrotha staff may
-     * ask for access: `allowed`, `on_approval` or `never`); a contacts key sent replaces that category.
+     * Change names, jurisdictions, notice contacts, `supportAccess` (whether Bivrotha staff may
+     * ask for access: `allowed`, `on_approval` or `never`) or `environmentIsolation`; a contacts key
+     * sent replaces that category.
      */
     update: (
       b: {
@@ -2792,6 +2818,11 @@ export class Admin {
         jurisdictions?: string[];
         contacts?: Partial<OrgContacts>;
         supportAccess?: SupportAccess;
+        /**
+         * true gives the org staging and dev data spaces and moves its existing staging and dev
+         * properties into them (OP-12); it cannot be switched off again.
+         */
+        environmentIsolation?: boolean;
       },
       orgId?: string,
     ) => this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),

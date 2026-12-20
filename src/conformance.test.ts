@@ -305,11 +305,26 @@ describe("shared conformance suite: management", () => {
         const body = ex?.response == null ? null : JSON.stringify(ex.response);
         return new Response(body, { status: ex?.status ?? 500 });
       };
-      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      // OP-12: a case may build the client with the environment option (and the org it is sent next to)
+      const admin = new Admin({
+        baseUrl: "https://app",
+        token: "t",
+        fetch: f,
+        ...(c.call.adminEnvironment
+          ? {
+              environment: c.call.adminEnvironment as "dev",
+              orgId: String(c.call.orgId),
+            }
+          : {}),
+      });
       const { op, ...a } = c.call;
       const q = a as Record<string, string | number>;
       const run = (): Promise<unknown> => {
         switch (op) {
+          case "orgs.get":
+            return admin.orgs.get(String(a.orgId));
+          case "orgs.update":
+            return admin.orgs.update(a.body as never, String(a.orgId));
           case "aspects.list":
             return admin.aspects.list(q);
           case "aspects.all":
