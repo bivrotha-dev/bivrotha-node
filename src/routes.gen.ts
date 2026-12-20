@@ -35,6 +35,7 @@ export const ROUTES = {
   eventFates: "/v1/events/fates",
   rules: "/v1/rules",
   limits: "/v1/limits",
+  traitsBatch: "/v1/traits/batch",
   aliasBatch: "/v1/alias/batch",
   predictionScoresLookup: "/v1/predictions/scores/lookup",
   whoami: "/v1/whoami",
