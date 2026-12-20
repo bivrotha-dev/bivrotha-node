@@ -57,6 +57,13 @@ export interface SectionOptions {
    * credential's own property's events built. Audiences, consent and flags do not change.
    */
   scope?: "merged" | "property";
+  /**
+   * A property of the org (a uuid): read the person as that property sees it, in place of the
+   * credential's own. The same as `scope: "property"` for that property (MK-5).
+   */
+  property?: string;
+  /** Which interests `interests` lists: `"buy"` (default), `"sell"`, `"source"` or `"all"` (MK-6). */
+  interestContext?: "buy" | "sell" | "source" | "all";
   interests?: InterestOptions;
   lastEvents?: LastEventsOptions;
 }
@@ -104,6 +111,16 @@ export function sectionOptionParams(o: SectionOptions = {}): [string, string][] 
   if (o.scope !== undefined) {
     if (o.scope !== "merged" && o.scope !== "property") fail('scope is "merged" or "property"');
     out.push(["scope", o.scope]);
+  }
+  if (o.property !== undefined) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.property))
+      fail("property is a property id (uuid)");
+    out.push(["property", o.property]);
+  }
+  if (o.interestContext !== undefined) {
+    if (!["buy", "sell", "source", "all"].includes(o.interestContext))
+      fail('interestContext is "buy", "sell", "source" or "all"');
+    out.push(["interestContext", o.interestContext]);
   }
   const i = o.interests;
   if (i?.limit !== undefined) {
