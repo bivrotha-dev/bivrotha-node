@@ -2912,6 +2912,38 @@ export type GroupTokenScope =
   | "group:audiences"
   | "group:recommend";
 
+/** An amount of money: `amount` is a decimal string. */
+export interface GroupMoney {
+  currency: string;
+  amount: string;
+}
+
+/** One person's relationship with one group (GET /v1/groups/{group}/subjects/{subject}). */
+export interface GroupSubject {
+  groupId?: string;
+  /** The subject, echoed exactly as sent. */
+  subject: string;
+  known: boolean;
+  purpose?: string;
+  access?: { allowed: boolean; reason?: string };
+  firstSeen?: string | null;
+  lastSeen?: string | null;
+  events30d?: number;
+  items?: {
+    viewed: { itemId: string; count: number; lastAt: string | null }[];
+    saved: { itemId: string; count: number; lastAt: string | null }[];
+  };
+  offers?: { count: number; lastAt: string | null };
+  orders?: { count: number; firstAt: string | null; lastAt: string | null };
+  spend?: GroupMoney[];
+  returns?: { count: number; refunded: GroupMoney[] };
+  messages?: { count: number; lastAt: string | null };
+  categories?: { value: string; viewed: number; bought: number }[];
+  brands?: { value: string; viewed: number; bought: number }[];
+  audiences?: { id: string; name: string }[];
+  traits?: Record<string, unknown>;
+}
+
 export class Bivrotha<E extends EventMap = RegisteredEvents> {
   readonly #c: Core;
   readonly #s: ChildState;
@@ -4697,6 +4729,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.send("POST", ROUTES.visitorTokens, { subject, ...opts }, uuid());
   }
 
+  /** Group-bound read tokens (MK-8): `groupTokens.mint({ group, scopes, ttlSeconds })`. */
+  readonly groupTokens = {
+    mint: (o: { group: string; scopes: GroupTokenScope[]; ttlSeconds?: number }) =>
+      this.mintGroupToken(
+        o.group,
+        o.scopes,
+        o.ttlSeconds === undefined ? {} : { ttlSeconds: o.ttlSeconds },
+      ),
+  };
+
   /**
    * Mints a read token bound to one group (MK-8), for a seller's page or app. Server credentials
    * only; the organisation must have group tokens on (`group_tokens_disabled` otherwise). `ttlSeconds`
@@ -4720,7 +4762,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     group: string,
     subject: string,
     opts: { purpose?: string } = {},
-  ): Promise<Record<string, unknown>> {
+  ): Promise<GroupSubject> {
     const q = opts.purpose ? `?purpose=${encodeURIComponent(opts.purpose)}` : "";
     return this.#c.send(
       "GET",
@@ -4733,15 +4775,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     group: string,
     subjects: string[],
     opts: { purpose?: string } = {},
-  ): Promise<Record<string, unknown>[]> {
+  ): Promise<GroupSubject[]> {
     if (subjects.length < 1 || subjects.length > 100)
       throw new RangeError("groupSubjects takes 1 to 100 subjects");
-    const r = await this.#c.send<{ subjects: Record<string, unknown>[] }>(
+    const r = await this.#c.send<{ results: GroupSubject[] }>(
       "POST",
       `/v1/groups/${encodeURIComponent(group)}/subjects/lookup`,
       { subjects, ...opts },
     );
-    return r.subjects;
+    return r.results;
   }
 
   /**
