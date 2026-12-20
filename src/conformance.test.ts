@@ -558,6 +558,18 @@ describe("shared conformance suite: management", () => {
             });
           case "readiness.get":
             return admin.properties.readiness(String(a.id));
+          case "sandbox.seed":
+            return admin.sandbox.seed(
+              {
+                propertyId: String(a.propertyId),
+                scenario: a.scenario as "marketplace",
+                subjects: Number(a.subjects),
+                days: Number(a.days),
+              },
+              { orgId: String(a.orgId) },
+            );
+          case "sandbox.clear":
+            return admin.sandbox.clear(String(a.propertyId), { orgId: String(a.orgId) });
           case "properties.move":
             return admin.properties.move(
               String(a.id),
