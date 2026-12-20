@@ -5188,6 +5188,7 @@ export type RecommendStrategy =
   | "newest"
   | "recently_updated"
   | "lookalike"
+  | "from_followed"
   | "for_query";
 
 /**
@@ -5213,7 +5214,8 @@ export type RecommendReasonCode =
   | "pinned"
   | "candidate"
   | "stated_preference"
-  | "interest";
+  | "interest"
+  | "followed_owner";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -5250,6 +5252,69 @@ export interface RecommendRule {
   field: string;
   value: string;
   weight?: number;
+}
+
+/**
+ * A rule that names a stated list instead of a value (RC-54): it matches an item whose `field` is in the
+ * subject's list for `preference` (a brand without regard to case, a category with the prefix rule, any
+ * other field exactly), for example `{ preference: "followed_owners", field: "owner", weight: 0.5 }`. It
+ * needs the subject's consent; without it, or with an empty list, it does nothing.
+ */
+export interface RecommendPreferenceListRule {
+  /** A standard or custom string-list preference key, such as `followed_owners`. */
+  preference: string;
+  field: string;
+  weight?: number;
+}
+
+/** A number range for an attribute match: at least one bound. */
+export interface RecommendRange {
+  gte?: number;
+  gt?: number;
+  lte?: number;
+  lt?: number;
+}
+
+/** One value of `filters.attributes` or `filters.excludeAttributes`: a scalar (equal), a list of up to 100 (any of) or a number range. */
+export type RecommendAttributeMatch =
+  | string
+  | number
+  | boolean
+  | Array<string | number | boolean>
+  | RecommendRange;
+
+/** The filters of a recommend request (docs/recommendations.md, "Every filter, and how it matches"). */
+export interface RecommendFilters {
+  priceMin?: number;
+  priceMax?: number;
+  currency?: string;
+  /** A category also covers the ones below it: `Shoes` matches `Shoes > Running` and `Shoes/Running`, not `Shoestring`. */
+  categories?: string[];
+  brands?: string[];
+  owners?: string[];
+  locale?: string;
+  /** Per attribute: a value, a list (any of) or a range `{gte, gt, lte, lt}`. Every key must match. */
+  attributes?: Record<string, RecommendAttributeMatch>;
+  /** Drops an item whose attribute matches any entry (same shapes as `attributes`). */
+  excludeAttributes?: Record<string, RecommendAttributeMatch>;
+  /** At most 1000 owners. */
+  excludeOwners?: string[];
+  /** At most 100 brands. */
+  excludeBrands?: string[];
+  /** At most 100 categories; each also excludes the ones below it. */
+  excludeCategories?: string[];
+  /** RFC 3339: only items listed at or after it. */
+  createdSince?: string;
+  /** `true`: only items with an image; `false`: only items without. */
+  hasImage?: boolean;
+  inStock?: boolean;
+  excludeSeen?: boolean;
+  excludePurchased?: boolean;
+  excludeIds?: string[];
+  /** Re-rank mode: drop candidate ids the catalog does not hold (removed reason `unknown`). */
+  knownOnly?: boolean;
+  /** The same switch as `knownOnly`. */
+  strict?: boolean;
 }
 
 /** First request and session of a visitor (POST /v1/lookalike `context`). */
@@ -5415,28 +5480,11 @@ export interface RecommendRequest {
     [attr: string]: unknown;
   }>;
   seenIds?: string[];
-  filters?: {
-    priceMin?: number;
-    priceMax?: number;
-    currency?: string;
-    categories?: string[];
-    brands?: string[];
-    owners?: string[];
-    locale?: string;
-    attributes?: Record<string, string | string[]>;
-    inStock?: boolean;
-    excludeSeen?: boolean;
-    excludePurchased?: boolean;
-    excludeIds?: string[];
-    /** Re-rank mode: drop candidate ids the catalog does not hold (removed reason `unknown`). */
-    knownOnly?: boolean;
-    /** The same switch as `knownOnly`. */
-    strict?: boolean;
-  };
+  filters?: RecommendFilters;
   rules?: {
     pin?: string[];
-    boost?: RecommendRule[];
-    bury?: RecommendRule[];
+    boost?: Array<RecommendRule | RecommendPreferenceListRule>;
+    bury?: Array<RecommendRule | RecommendPreferenceListRule>;
     diversity?: { field: string; max: number };
   };
   /**
@@ -5566,6 +5614,8 @@ export interface RecommendedItem {
     itemId?: string;
     signal?: "vector" | "catalog";
     matched?: string[];
+    /** `followed_owner`: the owner of this item that the subject follows. */
+    owner?: string;
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
