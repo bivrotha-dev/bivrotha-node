@@ -2956,10 +2956,13 @@ export class Admin {
     /**
      * The org's record of processing, generated from its live settings (CS-86; needs `data.read`).
      * `digest` compares two exports. Each call is audited as `legal.processing_record_export`.
-     * `format: "md"` returns the Article 30 style Markdown as a string.
+     * Use `processingRecordText` for the Article 30 style Markdown.
      */
-    processingRecord: (o: { orgId?: string; format?: "json" } = {}) =>
+    processingRecord: (o: { orgId?: string } = {}) =>
       this.request<Json>("GET", "/legal/processing-record", { query: o }),
+    /** The same record as Article 30 style Markdown (`format=md`), as a string. */
+    processingRecordText: (o: { orgId?: string } = {}) =>
+      this.#text("/legal/processing-record", { ...o, format: "md" }),
     /**
      * The org's signed DPA of one version (`2026-12-17`) as PDF bytes, with both signatures. Rejects
      * with 404 `dpa_not_signed` when the org has not signed that version.
