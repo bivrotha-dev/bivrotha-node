@@ -4,6 +4,7 @@
 
 ### Added
 
+- Interest settings (PF-33, PF-34, PF-37, PF-106, PF-36): `Admin.interests.settings.get()` / `.set(patch)` (`InterestSettings`, `InterestSettingsPatch`, `InterestAttribute`, `AfterPurchaseRule`), `interestAttributes` on a property, `profiles.changeSettings.set({interestRules, scoreDeltas, kindsDisabled})`, and the profile read option `networkRecency` with `recency`, `halfLifeDays`, `belowThresholdAt` on each interest and `suppressedInterests`.
 - Paging and blending (RC-50, RC-58): `recommend` takes `paging`, `cursor` and `mix` (`RecommendMixEntry`), the answer carries `nextCursor` and `mix` (`RecommendMixServed`) and each item its `strategy`; `recommendPages(req)` yields every page of one ranked list (up to 1000 items) by following `nextCursor`. An expired list is a 410 `cursor_expired`.
 
 - `RecommendRequest.filters` takes `interactedOnly`, `seenWithinDays` and `purchasedWithinDays`, and a recommend reason carries `interaction` (`offered`, `saved` or `viewed`) on `back_in_stock` and `price_dropped` (RC-59).
