@@ -3895,18 +3895,18 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     },
     /**
      * Where a group stands among the groups of its kind (MK-15): its cohort, the cohort's quartiles
-     * and its percentile, for the benchmark `name` (all of them without). `status` is ok,
+     * and its percentile. With `name` the answer is that one `GroupBenchmark`; without it `{groupId, benchmarks[]}` lists them all. `status` is ok,
      * cohort_too_small, no_value or opted_out. `day` (YYYY-MM-DD) picks a day; the latest by default.
      */
     benchmarks: (
       group: string,
       opts: { name?: string; day?: string } = {},
-    ): Promise<GroupBenchmarks> => {
+    ): Promise<GroupBenchmark | GroupBenchmarks> => {
       if (this.#c.o.disabled) return Promise.resolve({ groupId: group, benchmarks: [] });
       const q = new URLSearchParams();
       if (opts.name) q.set("name", opts.name);
       if (opts.day) q.set("day", opts.day);
-      return this.#c.send<GroupBenchmarks>(
+      return this.#c.send<GroupBenchmark | GroupBenchmarks>(
         "GET",
         `/v1/groups/${encodeURIComponent(group)}/benchmarks${q.size ? `?${q}` : ""}`,
       );
