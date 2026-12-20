@@ -1,6 +1,7 @@
-// Profile relations (IN-78): the shared `profileRelation` conformance section.
+// Profile relations (IN-78) and the signed envelope (IN-Q11): the shared `profileRelation` and `signedEnvelope` conformance sections.
 import { describe, expect, it } from "vitest";
 import section from "../../conformance.d/in-p39.json";
+import { type SignedEnvelope, sendEnvelopes } from "./envelopes.js";
 import { Bivrotha } from "./index.js";
 
 describe("shared conformance suite: profile relations", () => {
@@ -30,6 +31,20 @@ describe("shared conformance suite: profile relations", () => {
       }
       expect(await run()).toEqual({ created: true });
       expect(seen).toEqual([{ method: "PUT", path: c.path, body: c.body }]);
+    });
+  }
+});
+
+describe("shared conformance suite: signed envelope", () => {
+  for (const c of section.signedEnvelope.cases) {
+    it(c.name, async () => {
+      let sent: unknown;
+      const f = (async (_u: string, init: RequestInit) => {
+        sent = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({ accepted: 1 }), { status: 202 });
+      }) as unknown as typeof fetch;
+      await sendEnvelopes("https://e/in", "whsec", [c.envelope as SignedEnvelope], { fetch: f });
+      expect(sent).toEqual(c.body);
     });
   }
 });

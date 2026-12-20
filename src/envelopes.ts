@@ -9,9 +9,14 @@ export interface SignedEnvelope {
   id: string;
   type: string;
   occurred_at: string;
-  person: { id: string; anonymous_id?: string; email?: string; email_verified?: boolean };
+  /** Absent only for an envelope a catalog rule writes as a context fact (a campaign send or cost, IN-76). */
+  person?: { id: string; anonymous_id?: string; email?: string; email_verified?: boolean };
   org?: { id: string; name?: string };
   consent_ref?: string;
+  /** The link, referral or campaign tracking id behind the event (IN-Q11). Never an identity key, and not the handoff Network ID. */
+  attribution_id?: string;
+  /** The deprecated old name of `attribution_id`, still read (docs/deprecation-policy.md); send `attribution_id`. */
+  network_id?: string;
   purposes?: string[];
   context?: {
     page_url?: string;
