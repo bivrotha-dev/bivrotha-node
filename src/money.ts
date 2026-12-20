@@ -51,3 +51,29 @@ export function money(amount: number | string, currency: string): Money {
     throw new TypeError(`money: "${amount}" is not a decimal amount`);
   return { amount: roundHalfEven(a, MINOR_UNITS[c] ?? 2), currency: c };
 }
+
+/**
+ * A value in a unit that is not an ISO 4217 currency (EV-54): points, credits, tokens.
+ * @since unreleased
+ */
+export interface Units {
+  amount: string;
+  unit: string;
+}
+
+/**
+ * A units value, `{ amount: "<decimal string>", unit: "<CODE>" }`. The amount is not rounded here:
+ * the edge rounds half to even to the decimals the org registered for the unit
+ * (`PUT /events/units`) and warns `money_rounded`; an unregistered code is kept and warned
+ * `units:unregistered`. A unit is never converted to a currency. Throws on a bad amount or code.
+ * `track("purchase", { order_id: "o1", gmv: units(12.1234567, "usdc") })`
+ * @since unreleased
+ */
+export function units(amount: number | string, unit: string): Units {
+  const u = unit.trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]{1,11}$/.test(u)) throw new TypeError(`units: "${unit}" is not a unit code`);
+  const a = typeof amount === "number" ? decimalOf(amount) : amount.trim();
+  if (!/^-?[0-9]+(\.[0-9]+)?$/.test(a))
+    throw new TypeError(`units: "${amount}" is not a decimal amount`);
+  return { amount: a, unit: u };
+}
