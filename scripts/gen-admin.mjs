@@ -86,7 +86,8 @@ function responseType(op) {
     if (!/^2\d\d$/.test(status)) continue;
     if (status === "204") return "void";
     // DX-87: a list is typed as its envelope, the form every call of this client asks for
-    const json = r?.content?.["application/vnd.bivrotha.list+json"] ?? r?.content?.["application/json"];
+    const json =
+      r?.content?.["application/vnd.bivrotha.list+json"] ?? r?.content?.["application/json"];
     if (json) return tsOf(json.schema, "    ");
     return r?.content ? "string" : "void";
   }
@@ -137,12 +138,15 @@ export function nameOf(op) {
   const name = op["x-sdk-name"] ?? op.name;
   const parts = typeof name === "string" ? name.split(".") : [];
   if (parts.length !== 2 || !parts.every((p) => IDENT.test(p)))
-    throw new Error(`${op.operationId ?? op.id}: x-sdk-name must be <group>.<method>, got ${JSON.stringify(name)}`);
+    throw new Error(
+      `${op.operationId ?? op.id}: x-sdk-name must be <group>.<method>, got ${JSON.stringify(name)}`,
+    );
   return { name, group: parts[0], method: parts[1] };
 }
 
 const ALIASES = "$aliases";
-const sortedObject = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+const sortedObject = (o) =>
+  Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
 /**
  * Checks the document's names against the lock (DX-42). The lock owns the name of every operation
@@ -161,7 +165,9 @@ export function reconcile(ops, lock = {}) {
   const final = new Map(); // group.method -> operationId
   for (const o of ops) {
     if (!o.name) {
-      problems.push(`${o.id}: the document gives it no x-sdk-name; regenerate the OpenAPI document`);
+      problems.push(
+        `${o.id}: the document gives it no x-sdk-name; regenerate the OpenAPI document`,
+      );
       continue;
     }
     nameOf(o);
@@ -178,7 +184,10 @@ export function reconcile(ops, lock = {}) {
   const aliases = new Map();
   for (const o of ops)
     for (const old of kept[o.id] ?? []) {
-      if (final.has(old)) problems.push(`${old} is listed as an alias of ${o.id} but is the name of ${final.get(old)}`);
+      if (final.has(old))
+        problems.push(
+          `${old} is listed as an alias of ${o.id} but is the name of ${final.get(old)}`,
+        );
       else aliases.set(old, o.id);
     }
   const out = sortedObject(next);
@@ -219,7 +228,9 @@ export function renderApi(ops, names, aliases) {
   ];
   for (const [group, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
     lines.push(`  ${key(group)}: {`);
-    for (const { method, id, deprecatedFor } of list.sort((a, b) => (a.method < b.method ? -1 : 1))) {
+    for (const { method, id, deprecatedFor } of list.sort((a, b) =>
+      a.method < b.method ? -1 : 1,
+    )) {
       const o = byId.get(id);
       const sum = `${o.method} ${o.path}${o.summary ? `: ${o.summary.replace(/\*\//g, "*\\/")}` : ""}`;
       lines.push(
@@ -364,7 +375,7 @@ export function renderAdmin(spec, lock = {}) {
     "  admin: AdminTransport,",
     "  id: K,",
     "  args: Args<K> & { dryRun?: boolean },",
-    '): Promise<unknown> {',
+    "): Promise<unknown> {",
     "  const [method, template] = ADMIN_OPERATIONS[id];",
     "  const params = (args.path ?? {}) as Record<string, string | number>;",
     "  const path = template.replace(/\\{(\\w+)\\}/g, (_, k: string) => {",
@@ -385,14 +396,14 @@ export function renderAdmin(spec, lock = {}) {
     "let adminOpTable: [AdminOperationId, string, RegExp][] | undefined;",
     "/** The operationId of a management request (method and path relative to /api/v1); undefined when none matches. */",
     "export function adminOpOf(method: string, path: string): AdminOperationId | undefined {",
-    "  const p = path.split(\"?\")[0] ?? path;",
+    '  const p = path.split("?")[0] ?? path;',
     "  adminOpTable ??= (Object.entries(ADMIN_OPERATIONS) as [AdminOperationId, readonly [string, string]][])",
     "    // a literal path before a templated one that could also match it",
-    "    .sort((a, b) => a[1][1].split(\"{\").length - b[1][1].split(\"{\").length)",
+    '    .sort((a, b) => a[1][1].split("{").length - b[1][1].split("{").length)',
     "    .map(([id, [m, t]]): [AdminOperationId, string, RegExp] => [",
     "      id,",
     "      m,",
-    "      new RegExp(`^${t.replace(/[.*+?^$()|[\\]\\\\]/g, \"\\\\$&\").replace(/\\{\\w+\\}/g, \"[^/]+\")}$`),",
+    '      new RegExp(`^${t.replace(/[.*+?^$()|[\\]\\\\]/g, "\\\\$&").replace(/\\{\\w+\\}/g, "[^/]+")}$`),',
     "    ]);",
     "  const verb = method.toUpperCase();",
     "  return adminOpTable.find(([, m, re]) => m === verb && re.test(p))?.[0];",
@@ -418,7 +429,12 @@ export function renderReadmeTable(names, aliases = new Map()) {
     "| `admin.api.` group | Methods |",
     "|---|---|",
     ...[...groups].map(([g, m]) => `| \`${g}\` | ${m.map((x) => `\`${x}\``).join(", ")} |`),
-    ...(aliases.size ? ["", `Deprecated names still callable: ${[...aliases.keys()].map((n) => `\`${n}\``).join(", ")}.`] : []),
+    ...(aliases.size
+      ? [
+          "",
+          `Deprecated names still callable: ${[...aliases.keys()].map((n) => `\`${n}\``).join(", ")}.`,
+        ]
+      : []),
     "",
     README_END,
   ].join("\n");
@@ -500,13 +516,17 @@ async function main() {
   const stale = Object.keys(FILES).filter((k) => out[k] && readOr(FILES[k]) !== out[k]);
   if (argv.includes("--check")) {
     if (stale.length) {
-      console.error(`${stale.map((k) => fileURLToPath(FILES[k])).join(", ")} stale: run node scripts/gen-admin.mjs`);
+      console.error(
+        `${stale.map((k) => fileURLToPath(FILES[k])).join(", ")} stale: run node scripts/gen-admin.mjs`,
+      );
       process.exit(1);
     }
     return;
   }
   for (const k of stale) writeFileSync(FILES[k], out[k]);
-  console.log(stale.length ? `wrote ${stale.map((k) => fileURLToPath(FILES[k])).join(", ")}` : "up to date");
+  console.log(
+    stale.length ? `wrote ${stale.map((k) => fileURLToPath(FILES[k])).join(", ")}` : "up to date",
+  );
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();

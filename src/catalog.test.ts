@@ -71,10 +71,17 @@ describe("catalog.upsert", () => {
 
 describe("catalog.upsert skipped (RC-25)", () => {
   it("sums skipped across chunks and omits the key when nothing was skipped", async () => {
-    const stale = { id: "a", reason: "stale", storedUpdatedAt: "2026-12-19T10:00:05.000Z", storedVersion: null };
+    const stale = {
+      id: "a",
+      reason: "stale",
+      storedUpdatedAt: "2026-12-19T10:00:05.000Z",
+      storedVersion: null,
+    };
     const f = vi
       .fn<typeof fetch>()
-      .mockImplementationOnce(async () => new Response(JSON.stringify({ upserted: 1000, skipped: [stale] })))
+      .mockImplementationOnce(
+        async () => new Response(JSON.stringify({ upserted: 1000, skipped: [stale] })),
+      )
       .mockImplementationOnce(async () => new Response(JSON.stringify({ upserted: 5 })));
     const c = new Bivrotha({ apiKey: "k", fetch: f });
     const items = Array.from({ length: 1005 }, (_, i) => ({ id: `i${i}`, version: 3 }));
@@ -93,7 +100,11 @@ describe("catalog.patch (RC-24)", () => {
       .fn<typeof fetch>()
       .mockImplementationOnce(async () => json({ updated: 1000, notFound: ["x"] }))
       .mockImplementationOnce(async () =>
-        json({ updated: 1, notFound: [], skipped: [{ id: "z", reason: "stale", storedUpdatedAt: null, storedVersion: 9 }] }),
+        json({
+          updated: 1,
+          notFound: [],
+          skipped: [{ id: "z", reason: "stale", storedUpdatedAt: null, storedVersion: 9 }],
+        }),
       );
     const c = new Bivrotha({ apiKey: "k", managementUrl: "https://m.example", fetch: f });
     const items = Array.from({ length: 1001 }, (_, i) => ({ id: `i${i}`, price: 10 }));
@@ -112,7 +123,9 @@ describe("catalog.patch (RC-24)", () => {
   });
 
   it("sends null to clear and nothing for an empty list", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ updated: 1, notFound: [] }));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => json({ updated: 1, notFound: [] }));
     const c = new Bivrotha({ apiKey: "k", fetch: f });
     expect(await c.catalog.patch([])).toEqual({ updated: 0, notFound: [] });
     expect(f).not.toHaveBeenCalled();
@@ -134,11 +147,15 @@ describe("catalog.import (RC-27)", () => {
       .mockImplementationOnce(async () => json({ id: "j1", status: "queued", statusUrl: "/x" }))
       .mockImplementationOnce(async () => json(imp("running")));
     const c = new Bivrotha({ apiKey: "k", fetch: f });
-    expect(await c.catalog.import({ url: "https://f.example/a.ndjson.gz", catalog: "shop" })).toMatchObject({
+    expect(
+      await c.catalog.import({ url: "https://f.example/a.ndjson.gz", catalog: "shop" }),
+    ).toMatchObject({
       id: "j1",
       status: "queued",
     });
-    expect(String(f.mock.calls[0]?.[0])).toBe("https://app.bivrotha.com/api/v1/catalogs/items/import");
+    expect(String(f.mock.calls[0]?.[0])).toBe(
+      "https://app.bivrotha.com/api/v1/catalogs/items/import",
+    );
     expect(f.mock.calls[0]?.[1]?.method).toBe("POST");
     expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
       url: "https://f.example/a.ndjson.gz",
@@ -152,7 +169,9 @@ describe("catalog.import (RC-27)", () => {
 
   it("waitForImport polls until the import has ended", async () => {
     const seq = ["queued", "running", "succeeded"];
-    const f = vi.fn<typeof fetch>().mockImplementation(async () => json(imp(seq.shift() ?? "succeeded")));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => json(imp(seq.shift() ?? "succeeded")));
     const c = new Bivrotha({ apiKey: "k", fetch: f, sleep: async () => {} });
     expect((await c.catalog.waitForImport("j1", { intervalMs: 1 })).status).toBe("succeeded");
     expect(f).toHaveBeenCalledTimes(3);
@@ -167,7 +186,11 @@ describe("catalog replace scope and delete (RC-37, RC-38)", () => {
   it("sends owner and force on a single-request replace", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => ok(1));
     const c = new Bivrotha({ apiKey: "k", fetch: f });
-    await c.catalog.upsert([{ id: "a", owner: "s9" }], { mode: "replace", owner: "s9", force: true });
+    await c.catalog.upsert([{ id: "a", owner: "s9" }], {
+      mode: "replace",
+      owner: "s9",
+      force: true,
+    });
     expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toMatchObject({
       mode: "replace",
       owner: "s9",
@@ -195,13 +218,18 @@ describe("catalog replace scope and delete (RC-37, RC-38)", () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async (u, i) => {
       if (String(u).endsWith("/replace")) return json({ replaceId: "r1" });
       if (String(u).endsWith("/replace/commit"))
-        return json({ type: "x", title: "t", status: 409, error: "replace_would_delete_too_much" }, 409);
+        return json(
+          { type: "x", title: "t", status: 409, error: "replace_would_delete_too_much" },
+          409,
+        );
       if (i?.method === "DELETE") return json({ ok: true });
       return ok(1);
     });
     const c = new Bivrotha({ apiKey: "k", fetch: f });
     const many = Array.from({ length: 1001 }, (_, i) => ({ id: `${i}` }));
-    await expect(c.catalog.upsert(many, { mode: "replace" })).rejects.toMatchObject({ status: 409 });
+    await expect(c.catalog.upsert(many, { mode: "replace" })).rejects.toMatchObject({
+      status: 409,
+    });
     expect(f.mock.calls.at(-1)?.[1]?.method).toBe("DELETE");
   });
 
@@ -209,7 +237,9 @@ describe("catalog replace scope and delete (RC-37, RC-38)", () => {
     const f = vi
       .fn<typeof fetch>()
       .mockImplementation(async (_u, i) =>
-        json(JSON.parse(String(i?.body)).dryRun ? { catalog: "shop", wouldDelete: 3 } : { deleted: 1 }),
+        json(
+          JSON.parse(String(i?.body)).dryRun ? { catalog: "shop", wouldDelete: 3 } : { deleted: 1 },
+        ),
       );
     const c = new Bivrotha({ apiKey: "k", fetch: f });
     expect(

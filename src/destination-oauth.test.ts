@@ -4,9 +4,18 @@ import { Admin } from "./admin.js";
 
 interface Case {
   name: string;
-  call: { op: "destinations.oauthStart" | "destinations.oauthDisconnect"; id: string; redirectAfter?: string };
+  call: {
+    op: "destinations.oauthStart" | "destinations.oauthDisconnect";
+    id: string;
+    redirectAfter?: string;
+  };
   exchange: {
-    request: { method: string; path: string; query: Record<string, string>; body?: Record<string, unknown> };
+    request: {
+      method: string;
+      path: string;
+      query: Record<string, string>;
+      body?: Record<string, unknown>;
+    };
     status: number;
     response: unknown;
   };
@@ -17,7 +26,12 @@ describe("shared conformance suite: destinationOAuth (IN-18)", () => {
   for (const c of (whole as unknown as { destinationOAuth: { cases: Case[] } }).destinationOAuth
     .cases) {
     it(c.name, async () => {
-      const seen: { method?: string; path: string; query: Record<string, string>; body?: unknown }[] = [];
+      const seen: {
+        method?: string;
+        path: string;
+        query: Record<string, string>;
+        body?: unknown;
+      }[] = [];
       const f: typeof fetch = async (u, init) => {
         const url = new URL(String(u));
         seen.push({

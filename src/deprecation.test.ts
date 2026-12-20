@@ -9,7 +9,8 @@ const load = async () => {
 const client = (sdk: Awaited<ReturnType<typeof load>>["sdk"], o: object = {}) =>
   new sdk.Bivrotha({
     baseUrl: "https://e/",
-    apiKey: "bvk_k", propertyId: "p",
+    apiKey: "bvk_k",
+    propertyId: "p",
     consent: ["analytics"],
     remoteConfig: false,
     onError: () => {},

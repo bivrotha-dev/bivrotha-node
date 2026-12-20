@@ -16,7 +16,8 @@ interface Case {
 }
 
 describe("shared conformance suite: device identifier", () => {
-  const cases = (whole as unknown as { deviceIdentifier: { cases: Case[] } }).deviceIdentifier.cases;
+  const cases = (whole as unknown as { deviceIdentifier: { cases: Case[] } }).deviceIdentifier
+    .cases;
   for (const c of cases) {
     it(c.name, async () => {
       const seen: { path: string; query: string; body: Record<string, unknown> }[] = [];

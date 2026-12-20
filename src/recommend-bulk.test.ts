@@ -18,7 +18,11 @@ const admin = (f: typeof fetch) =>
 it("recommend.bulk maps to the bulk routes", async () => {
   const f = vi.fn<typeof fetch>(async () => ok(run("queued"), 202));
   const a = admin(f);
-  await a.recommend.bulk.create({ request: { slot: "digest", limit: 5 }, subjects: ["a1"], skipNonPersonal: true });
+  await a.recommend.bulk.create({
+    request: { slot: "digest", limit: 5 },
+    subjects: ["a1"],
+    skipNonPersonal: true,
+  });
   await a.recommend.bulk.get("r/1");
   await a.recommend.bulk.list({ limit: 5 });
   await a.recommend.bulk.cancel("r1");
@@ -44,7 +48,9 @@ it("recommend.bulk.wait polls until the run has ended", async () => {
 
 it("recommend.bulk.wait rejects with bulk_wait_timeout while it still runs", async () => {
   const f = vi.fn<typeof fetch>(async () => ok(run("running")));
-  await expect(admin(f).recommend.bulk.wait("r1", { timeoutMs: 5, intervalMs: 1 })).rejects.toMatchObject({
+  await expect(
+    admin(f).recommend.bulk.wait("r1", { timeoutMs: 5, intervalMs: 1 }),
+  ).rejects.toMatchObject({
     status: 0,
     code: "bulk_wait_timeout",
   });
@@ -52,13 +58,31 @@ it("recommend.bulk.wait rejects with bulk_wait_timeout while it still runs", asy
 
 it("recommend.bulk.download reads the NDJSON of the result link without the token", async () => {
   const rows = [
-    { subject: "a1", recId: "x", strategy: "popular", items: [], personalized: true, fallback: null },
-    { subject: "a2", recId: "y", strategy: "popular", items: [], personalized: false, fallback: "no_history" },
+    {
+      subject: "a1",
+      recId: "x",
+      strategy: "popular",
+      items: [],
+      personalized: true,
+      fallback: null,
+    },
+    {
+      subject: "a2",
+      recId: "y",
+      strategy: "popular",
+      items: [],
+      personalized: false,
+      fallback: "no_history",
+    },
   ];
   const f = vi.fn<typeof fetch>(async (u) =>
     String(u).includes("/results")
       ? new Response(`${rows.map((r) => JSON.stringify(r)).join("\n")}\n`)
-      : ok(run("done", { resultUrl: "https://app/api/v1/recommend/bulk/r1/results?org=o1&exp=1&sig=s" })),
+      : ok(
+          run("done", {
+            resultUrl: "https://app/api/v1/recommend/bulk/r1/results?org=o1&exp=1&sig=s",
+          }),
+        ),
   );
   expect(await admin(f).recommend.bulk.download("r1")).toEqual(rows);
   expect(new Headers(f.mock.calls[1]?.[1]?.headers).get("authorization")).toBeNull();
@@ -66,5 +90,7 @@ it("recommend.bulk.download reads the NDJSON of the result link without the toke
 
 it("recommend.bulk.download rejects bulk_not_done while there is no link", async () => {
   const f = vi.fn<typeof fetch>(async () => ok(run("running")));
-  await expect(admin(f).recommend.bulk.download("r1")).rejects.toMatchObject({ code: "bulk_not_done" });
+  await expect(admin(f).recommend.bulk.download("r1")).rejects.toMatchObject({
+    code: "bulk_not_done",
+  });
 });

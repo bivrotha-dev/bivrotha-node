@@ -390,7 +390,9 @@ describe("shared conformance suite: management", () => {
           case "recommend.bulk.download":
             return admin.recommend.bulk.download(String(a.id));
           case "vocabulary.install":
-            return admin.vocabulary.install(a as { version?: string; merge?: boolean; pack?: string });
+            return admin.vocabulary.install(
+              a as { version?: string; merge?: boolean; pack?: string },
+            );
           case "identity.contacts.list":
             return admin.identity.contacts.list(String(a.subject));
           case "identity.contacts.remove":
@@ -488,15 +490,13 @@ describe("shared conformance suite: management", () => {
             const { id, ...rest } = a;
             return admin.dsr.extend(String(id), rest as never);
           }
-          case "dsr.exportLink":
-            {
+          case "dsr.exportLink": {
             const { id, ...rest } = a;
             return admin.dsr.exportLink(String(id), rest as never);
           }
           case "dsr.bulk":
             return admin.dsr.bulk(a as never);
-          case "dsr.bulkStatus":
-            {
+          case "dsr.bulkStatus": {
             const { jobId, ...rest } = q;
             return admin.dsr.bulkStatus(String(a.jobId), rest);
           }
@@ -1202,7 +1202,11 @@ describe("shared conformance suite: destinationLog", () => {
 
 interface DestinationConfigCase {
   name: string;
-  call: { op: "destinations.patch" | "destinations.test"; id: string; body: Record<string, unknown> };
+  call: {
+    op: "destinations.patch" | "destinations.test";
+    id: string;
+    body: Record<string, unknown>;
+  };
   exchange: {
     request: { method: string; path: string; body: unknown };
     status: number;
@@ -1212,9 +1216,8 @@ interface DestinationConfigCase {
 }
 
 describe("shared conformance suite: destinationConfig", () => {
-  for (const c of (
-    whole as unknown as { destinationConfig: { cases: DestinationConfigCase[] } }
-  ).destinationConfig.cases) {
+  for (const c of (whole as unknown as { destinationConfig: { cases: DestinationConfigCase[] } })
+    .destinationConfig.cases) {
     it(c.name, async () => {
       const seen: unknown[] = [];
       const f: typeof fetch = async (u, init) => {
@@ -1543,7 +1546,8 @@ interface TestLaneCase {
 describe("shared conformance suite: test lane (DX-93)", () => {
   for (const c of (whole as unknown as { testLane: { cases: TestLaneCase[] } }).testLane.cases) {
     it(c.name, async () => {
-      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] = [];
+      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] =
+        [];
       const f: typeof fetch = async (u, init) => {
         const url = new URL(String(u));
         seen.push({
@@ -1690,8 +1694,11 @@ describe("shared conformance suite: recommendFailure", () => {
     .recommendFailure;
   for (const c of cases) {
     it(c.name, async () => {
-      const seen: Array<{ method?: string | undefined; path: string; body: Record<string, unknown> }> =
-        [];
+      const seen: Array<{
+        method?: string | undefined;
+        path: string;
+        body: Record<string, unknown>;
+      }> = [];
       const r = c.response;
       const f: typeof fetch = async (u, init) => {
         seen.push({

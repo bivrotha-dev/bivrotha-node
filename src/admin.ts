@@ -31,13 +31,13 @@ import { type ExportProfilesOptions, exportProfiles } from "./profile-export.js"
 import { propertyGroups } from "./property-groups.js";
 
 export type { ExportedProfile, ExportProfilesOptions, ProfileExport } from "./profile-export.js";
-export type { DryRun };
 export type {
   PropertyGroup,
   PropertyGroupInput,
   PropertyGroupMember,
   PropertyGroupPatch,
 } from "./property-groups.js";
+export type { DryRun };
 export { BatchNotAtomicError, type BatchRoute };
 
 export interface AdminOptions extends InstrumentOptions {
@@ -587,8 +587,20 @@ export interface OrgRegionReport {
   from: string;
   to: string;
   cellLive: boolean;
-  properties: { id: string; name: string | null; dataRegion: string | null; events: number; wouldMove: boolean }[];
-  totals: { events: number; profiles: number; consentReceipts: number; auditRows: number; bytesEstimate: number };
+  properties: {
+    id: string;
+    name: string | null;
+    dataRegion: string | null;
+    events: number;
+    wouldMove: boolean;
+  }[];
+  totals: {
+    events: number;
+    profiles: number;
+    consentReceipts: number;
+    auditRows: number;
+    bytesEstimate: number;
+  };
   blockers: string[];
 }
 

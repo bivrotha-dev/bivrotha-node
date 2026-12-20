@@ -13,7 +13,8 @@ type Case = {
   query?: Record<string, string>;
   error?: string;
 };
-const cases = (suite as unknown as { profileConfidence: { cases: Case[] } }).profileConfidence.cases;
+const cases = (suite as unknown as { profileConfidence: { cases: Case[] } }).profileConfidence
+  .cases;
 
 for (const c of cases) {
   it(`profile confidence: ${c.name}`, () => {

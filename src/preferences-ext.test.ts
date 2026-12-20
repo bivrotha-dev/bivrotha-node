@@ -7,7 +7,12 @@ const links = (f: typeof fetch) =>
 
 it("setGroup sends the group as a query parameter and consent beside values", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({ changed: 1, receiptId: "rc_1" }));
-  const r = await links(f).setGroup("email:a@b.c", "store/42", { channel_email: true }, { source: "checkout" });
+  const r = await links(f).setGroup(
+    "email:a@b.c",
+    "store/42",
+    { channel_email: true },
+    { source: "checkout" },
+  );
   expect(r.receiptId).toBe("rc_1");
   expect(String(f.mock.calls[0]?.[0])).toBe(
     "https://e/v1/profiles/email%3Aa%40b.c/preferences?group=store%2F42",

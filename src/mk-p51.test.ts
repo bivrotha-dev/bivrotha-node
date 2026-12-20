@@ -34,8 +34,16 @@ describe("embedTokens.mint (MK-83)", () => {
       calls++;
       return new Response("{}");
     };
-    const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f, remoteConfig: false, disabled: true });
-    expect(await bv.embedTokens.mint({ origin: "https://a.example", group: "g", slots: ["s"] })).toBeNull();
+    const bv = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "k",
+      fetch: f,
+      remoteConfig: false,
+      disabled: true,
+    });
+    expect(
+      await bv.embedTokens.mint({ origin: "https://a.example", group: "g", slots: ["s"] }),
+    ).toBeNull();
     expect(calls).toBe(0);
   });
 });

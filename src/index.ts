@@ -1,3 +1,4 @@
+import type { BivrothaClient } from "./client.gen.js";
 import {
   admits,
   type RemoteConfig,
@@ -7,16 +8,7 @@ import {
   sdkVersionNotice,
 } from "./config.js";
 import { type ConsentSigner, signConsent } from "./consent-sign.js";
-import type {
-  LookalikeResponse,
-  LookalikeScoreOk,
-  LookalikeScoreResponse,
-  Preferences,
-  PreferencesCleared,
-  Profile as EdgeProfile,
-  ProfileWhyNot,
-} from "./edge-types.gen.js";
-import { warnDeprecated } from "./deprecation.js";
+import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
 import {
   ABORT_MARGIN_MS,
   checkTimeoutMs,
@@ -25,6 +17,16 @@ import {
   withReadMeta,
   withTimeoutMs,
 } from "./deadline.js";
+import { warnDeprecated } from "./deprecation.js";
+import type {
+  Profile as EdgeProfile,
+  LookalikeResponse,
+  LookalikeScoreOk,
+  LookalikeScoreResponse,
+  Preferences,
+  PreferencesCleared,
+  ProfileWhyNot,
+} from "./edge-types.gen.js";
 import { envDefault, envTest } from "./env.js";
 import {
   AliasConflictError,
@@ -51,26 +53,24 @@ import {
   type Decision,
   evaluateWith,
   type Flag,
-  type FlagsDocument,
   FlagStore,
+  type FlagsDocument,
   FlagUsage,
   SSEParser,
 } from "./flags.js";
-import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
+import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import {
   type GroupListFilter,
   groupListQuery,
   type NextQuestions,
   type NextQuestionsOptions,
   nextQuestionsParams,
-  type SectionOptions,
-  type ProfileFreshness,
   type ProfileCompleteness,
+  type ProfileFreshness,
+  type SectionOptions,
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
-import type { BivrothaClient } from "./client.gen.js";
-import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { maxAgeOf, RecommendCache, recommendQuery } from "./recommend-get.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
@@ -188,14 +188,23 @@ export type PreferenceWarning = {
 
 export type { BivrothaClient } from "./client.gen.js";
 export type { RemoteConfig, SdkStatus } from "./config.js";
-export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
+export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
+export type { ReadMeta, ServerTiming } from "./deadline.js";
+export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
+  type EnvelopeResult,
+  MAX_ENVELOPE_BATCH,
+  type SignedEnvelope,
+  sendEnvelopes,
+} from "./envelopes.js";
+export { eventIdFrom } from "./event-id.js";
+export {
   DELETION_RECORD_FORMAT,
-  DSR_EVIDENCE_FORMAT,
   type DeletionEnvelope,
   type DeletionRecordCheck,
+  DSR_EVIDENCE_FORMAT,
   type DsrEvidence,
   type DsrRecipient,
   type EvidenceCheck,
@@ -203,11 +212,8 @@ export {
   verifyDeletionRecord,
   verifyDsrEvidence,
 } from "./evidence.js";
-export { eventIdFrom } from "./event-id.js";
-export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
-export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
 export {
   ambiguousPurpose,
   PURPOSES,
@@ -222,12 +228,6 @@ export {
   type TraitValueOptions,
   traitValue,
 } from "./trait.js";
-export {
-  type EnvelopeResult,
-  MAX_ENVELOPE_BATCH,
-  type SignedEnvelope,
-  sendEnvelopes,
-} from "./envelopes.js";
 export {
   type ConstructEventOptions,
   constructEvent,
@@ -459,7 +459,10 @@ export type WearerInput = Pick<Wearer, "label" | "relation" | "sizes" | "halfLif
  */
 export interface ProfileFixture {
   subject: string;
-  profile: { preset?: "cold" | "buyer" | "seller" | "buyer_and_seller" | "heavy" } & Record<string, unknown>;
+  profile: { preset?: "cold" | "buyer" | "seller" | "buyer_and_seller" | "heavy" } & Record<
+    string,
+    unknown
+  >;
 }
 /**
  * One row of the list of test profiles, or with `subject` the stored document too.
@@ -1961,7 +1964,14 @@ export interface HiddenItemsPage {
 /** The fields every document read carries, typed from the edge schema (PF-6, PF-7, PF-8, PF-11). */
 type DocumentMeta = Pick<
   ProfileDocument,
-  "etag" | "consistent" | "consistency" | "scope" | "property" | "aspects" | "affinities" | "maturity"
+  | "etag"
+  | "consistent"
+  | "consistency"
+  | "scope"
+  | "property"
+  | "aspects"
+  | "affinities"
+  | "maturity"
 >;
 
 export interface Profile extends DocumentMeta {
@@ -2001,7 +2011,13 @@ export interface Profile extends DocumentMeta {
   >;
   interests?: Record<
     string,
-    number | { score: number; source?: string; nodeKind?: "network" | "private"; context?: "buy" | "sell" | "source" }
+    | number
+    | {
+        score: number;
+        source?: string;
+        nodeKind?: "network" | "private";
+        context?: "buy" | "sell" | "source";
+      }
   >;
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
@@ -3477,8 +3493,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     attributes: Props = {},
     options: SendOptions = {},
   ): Promise<boolean> {
-    if (!groupId || groupId.length > 256)
-      throw new RangeError("groupId is 1 to 256 characters");
+    if (!groupId || groupId.length > 256) throw new RangeError("groupId is 1 to 256 characters");
     if (options.groupId && options.groupId !== groupId)
       throw new RangeError("groupId names the group already; leave it out of the options");
     const { groupId: _same, ...o } = options;
@@ -3891,8 +3906,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     subject: string,
     opts: NextQuestionsOptions & { timeoutMs?: number } = {},
   ): Promise<NextQuestions & ReadMeta> {
-    if (this.#c.o.disabled)
-      return { subject, known: false, consent: "missing", questions: [] };
+    if (this.#c.o.disabled) return { subject, known: false, consent: "missing", questions: [] };
     const q = new URLSearchParams();
     for (const [k, v] of nextQuestionsParams(opts)) q.set(k, v);
     return this.#c.read<NextQuestions>(
@@ -3921,11 +3935,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * A production property answers 409 `fixtures_non_production`.
    */
   readonly fixtures = {
-    put: (input: ProfileFixture | { fixtures: ProfileFixture[] }): Promise<{ written: number; subjects: string[] }> =>
+    put: (
+      input: ProfileFixture | { fixtures: ProfileFixture[] },
+    ): Promise<{ written: number; subjects: string[] }> =>
       this.#c.o.disabled
         ? Promise.resolve({ written: 0, subjects: [] })
         : this.#c.send("PUT", ROUTES.profileFixtures, input),
-    get: (opts: { subject?: string; limit?: number; cursor?: string } = {}): Promise<ProfileFixturePage | ProfileFixtureInfo> => {
+    get: (
+      opts: { subject?: string; limit?: number; cursor?: string } = {},
+    ): Promise<ProfileFixturePage | ProfileFixtureInfo> => {
       if (this.#c.o.disabled) return Promise.resolve({ fixtures: [], nextCursor: null });
       const q = new URLSearchParams();
       if (opts.subject) q.set("subject", opts.subject);
@@ -4065,31 +4083,31 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       !this.allowed("personalization")
         ? Promise.resolve({ ok: false })
         : this.#c.o.disabled
-        ? Promise.resolve({})
-        : this.#c.send(
-            "PATCH",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
-            {
-              add: {
-                [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
-                  typeof e === "string"
-                    ? e
-                    : {
-                        ...e,
-                        ...(e.expiresAt instanceof Date
-                          ? { expiresAt: e.expiresAt.toISOString() }
-                          : {}),
-                        ...(e.addedAt instanceof Date
-                          ? { addedAt: e.addedAt.toISOString() }
-                          : {}),
-                      },
-                ),
+          ? Promise.resolve({})
+          : this.#c.send(
+              "PATCH",
+              ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+                (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+              {
+                add: {
+                  [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
+                    typeof e === "string"
+                      ? e
+                      : {
+                          ...e,
+                          ...(e.expiresAt instanceof Date
+                            ? { expiresAt: e.expiresAt.toISOString() }
+                            : {}),
+                          ...(e.addedAt instanceof Date
+                            ? { addedAt: e.addedAt.toISOString() }
+                            : {}),
+                        },
+                  ),
+                },
+                ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
               },
-              ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
-            },
-            uuid(),
-          ),
+              uuid(),
+            ),
     /** Removes values from a list preference. Needs the personalization purpose (`ok: false` without it). */
     remove: (
       subject: string,
@@ -4100,14 +4118,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       !this.allowed("personalization")
         ? Promise.resolve({ ok: false })
         : this.#c.o.disabled
-        ? Promise.resolve({})
-        : this.#c.send(
-            "PATCH",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
-            { remove: { [key]: Array.isArray(values) ? values : [values] } },
-            uuid(),
-          ),
+          ? Promise.resolve({})
+          : this.#c.send(
+              "PATCH",
+              ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+                (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+              { remove: { [key]: Array.isArray(values) ? values : [values] } },
+              uuid(),
+            ),
     /** A page of the subject's hide list (`hidden_items`), newest first. */
     hiddenItems: (
       subject: string,
@@ -4204,7 +4222,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       slots: string[];
       expiresAt: string;
     } | null> =>
-      this.#c.o.disabled ? Promise.resolve(null) : this.#c.send("POST", "/v1/embed-tokens", o, uuid()),
+      this.#c.o.disabled
+        ? Promise.resolve(null)
+        : this.#c.send("POST", "/v1/embed-tokens", o, uuid()),
   };
 
   /**
@@ -4298,9 +4318,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   lookup(
     subjects: string[],
     opts: ProfileOptions & { timeoutMs?: number } = {},
-  ): Promise<
-    LookupResult & ReadMeta
-  > {
+  ): Promise<LookupResult & ReadMeta> {
     const { include, keys, timeoutMs, ...rest } = opts;
     sectionOptionParams(opts); // the same range checks, before the call
     return this.#c.read(
@@ -4837,13 +4855,20 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       segmentId: string,
       subject: string,
       where: { country?: string; subdivision?: string; group?: string; timeoutMs?: number } = {},
-    ): Promise<{ member: boolean; since?: string; group?: string; personalized?: boolean } & ReadMeta> => {
+    ): Promise<
+      { member: boolean; since?: string; group?: string; personalized?: boolean } & ReadMeta
+    > => {
       if (this.#c.o.disabled) return { member: false };
       const q = new URLSearchParams();
       if (where.group) q.set("group", where.group);
       if (where.country) q.set("country", where.country);
       if (where.country && where.subdivision) q.set("subdivision", where.subdivision);
-      const r = await this.#c.read<{ member?: boolean; since?: string; group?: string; personalized?: boolean }>(
+      const r = await this.#c.read<{
+        member?: boolean;
+        since?: string;
+        group?: string;
+        personalized?: boolean;
+      }>(
         "GET",
         ROUTES.segmentMembership
           .replace("{segment}", encodeURIComponent(segmentId))
@@ -4962,7 +4987,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           "PUT",
           ROUTES.consent.replace("{subject}", encodeURIComponent(subject)) + waitQuery(wait),
           {
-            ...(purposes.length || !("gpc" in o || "saleShareOptOut" in o || "ageBand" in o) ? { grant } : {}),
+            ...(purposes.length || !("gpc" in o || "saleShareOptOut" in o || "ageBand" in o)
+              ? { grant }
+              : {}),
             ...(denied ? { deny: denied } : {}),
             ...rest,
             ...proof,
@@ -5321,9 +5348,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       opts?: Purpose | SendOptions,
     ): Promise<Receipt | null> => {
       if (!eventId)
-        throw new BivrothaError(0, "replace needs the eventId of the stored event", "invalid_event", [
-          { path: "eventId", rule: "required" },
-        ]);
+        throw new BivrothaError(
+          0,
+          "replace needs the eventId of the stored event",
+          "invalid_event",
+          [{ path: "eventId", rule: "required" }],
+        );
       const o = this.#opts(opts);
       if (!this.allowed(o.purpose) || this.#c.o.disabled) return null;
       const e = this.#prepare(this.#envelope(event, props, who, { ...o, eventId }));
@@ -5361,7 +5391,6 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
   }
-
 
   /**
    * What the edge itself knows about this key (OP-71, GET /v1/whoami): its id, scopes, property,

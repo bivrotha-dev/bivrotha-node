@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Admin } from "./admin.js";
 import whole from "../../conformance.json";
-import { BivrothaError, Bivrotha, PlanLimitReachedError } from "./index.js";
+import { Admin } from "./admin.js";
 import { parseQuota } from "./errors.js";
+import { Bivrotha, BivrothaError, PlanLimitReachedError } from "./index.js";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -89,7 +89,10 @@ describe("shared conformance suite: edgeLimits", () => {
   for (const c of cases.filter((x) => x.kind === "quota")) {
     it(c.name, async () => {
       expect(parseQuota(new Headers(c.headers))).toEqual(c.expect ?? undefined);
-      const bv = client(async () => new Response("{}", { status: 200, ...(c.headers ? { headers: c.headers } : {}) }));
+      const bv = client(
+        async () =>
+          new Response("{}", { status: 200, ...(c.headers ? { headers: c.headers } : {}) }),
+      );
       expect(bv.limits.quota).toBeUndefined();
       await bv.whoami();
       expect(bv.limits.quota).toEqual(c.expect ?? undefined);

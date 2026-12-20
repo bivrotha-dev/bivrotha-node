@@ -32,7 +32,10 @@ describe("shared conformance suite: group profile", () => {
         remoteConfig: false,
         flushAt: 1,
       });
-      const out = await bv.getGroup(c.call.group, c.call.purpose ? { purpose: c.call.purpose } : {});
+      const out = await bv.getGroup(
+        c.call.group,
+        c.call.purpose ? { purpose: c.call.purpose } : {},
+      );
       expect(seen).toHaveLength(1);
       expect(seen[0]?.method).toBe(c.expect.method);
       expect(seen[0]?.url.pathname).toBe(c.expect.path);

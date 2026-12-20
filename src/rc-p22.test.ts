@@ -40,7 +40,13 @@ describe("richer filters, owner preferences and from_followed (RC-52, RC-53, RC-
         strategy,
         personalized: true,
         items: [
-          { id: "a", itemId: "a", score: 1, relevance: 1, reason: { code, text: "x", owner: "seller-12" } },
+          {
+            id: "a",
+            itemId: "a",
+            score: 1,
+            relevance: 1,
+            reason: { code, text: "x", owner: "seller-12" },
+          },
         ],
       }),
     );

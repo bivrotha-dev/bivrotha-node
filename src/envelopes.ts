@@ -1,5 +1,5 @@
 import { BivrothaError } from "./errors.js";
-import { WEBHOOK_SIGNATURE_HEADER, signWebhook } from "./webhook.js";
+import { signWebhook, WEBHOOK_SIGNATURE_HEADER } from "./webhook.js";
 
 /** At most this many envelopes in one request (the edge answers 400 too_many past it). */
 export const MAX_ENVELOPE_BATCH = 100;

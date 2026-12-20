@@ -130,33 +130,33 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 
 ## Options
 
-| Option                                                  | Default                                       |                                                                                                                           |
-| ------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `baseUrl` / `region`                                    | `https://edge.bivrotha.com`                   | `region`: `us`, `eu`, `uk`, `apac`                                                                                        |
-| `apiKey` + `propertyId`, or `clientId` + `clientSecret` |                                               | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT) |
-| `consent`                                               | none (sends nothing)                          |                                                                                                                           |
-| `flushAt`                                               | 20                                            | events per batch; `1` sends each on its own                                                                               |
-| `flushIntervalMs`                                       | 5000                                          |                                                                                                                           |
-| `maxQueueSize`                                          | 1000                                          | beyond it events are dropped and reported to `onError`                                                                    |
-| `queueStore`                                            | none (memory only)                            | where a batch goes when the edge is unreachable, replayed later: [Durable queue](#durable-queue)                         |
-| `onDrop(events, reason, err?)`                          | none                                          | events the client gives up on: `queue_full`, `send_failed`, `shutdown`                                                    |
-| `timeoutMs`                                             | 10000                                         | per attempt                                                                                                               |
-| `retry`                                                 | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries    |
-| `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                 |
-| `logger`                                                |                                               | `{ debug, warn, error }`                                                                                                  |
-| `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, flag and config refresh                                                                         |
-| `onRequest(r)`                                          | none                                          | before each attempt: `{ client, op, method, url, path, attempt, requestId, bytes?, idempotencyKey? }` |
-| `onResponse(r)`                                         | none                                          | after each attempt: the same plus `status` (0 on a network error), `durationMs`, `ok`, `willRetry`, `error?` |
+| Option                                                  | Default                                       |                                                                                                                                             |
+| ------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrl` / `region`                                    | `https://edge.bivrotha.com`                   | `region`: `us`, `eu`, `uk`, `apac`                                                                                                          |
+| `apiKey` + `propertyId`, or `clientId` + `clientSecret` |                                               | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT)                   |
+| `consent`                                               | none (sends nothing)                          |                                                                                                                                             |
+| `flushAt`                                               | 20                                            | events per batch; `1` sends each on its own                                                                                                 |
+| `flushIntervalMs`                                       | 5000                                          |                                                                                                                                             |
+| `maxQueueSize`                                          | 1000                                          | beyond it events are dropped and reported to `onError`                                                                                      |
+| `queueStore`                                            | none (memory only)                            | where a batch goes when the edge is unreachable, replayed later: [Durable queue](#durable-queue)                                            |
+| `onDrop(events, reason, err?)`                          | none                                          | events the client gives up on: `queue_full`, `send_failed`, `shutdown`                                                                      |
+| `timeoutMs`                                             | 10000                                         | per attempt                                                                                                                                 |
+| `retry`                                                 | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries                      |
+| `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                                   |
+| `logger`                                                |                                               | `{ debug, warn, error }`                                                                                                                    |
+| `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, flag and config refresh                                                                                           |
+| `onRequest(r)`                                          | none                                          | before each attempt: `{ client, op, method, url, path, attempt, requestId, bytes?, idempotencyKey? }`                                       |
+| `onResponse(r)`                                         | none                                          | after each attempt: the same plus `status` (0 on a network error), `durationMs`, `ok`, `willRetry`, `error?`                                |
 | `onCall(c)`                                             | none                                          | once per call, after its last attempt: `{ client, op, method, path, attempts, status, durationMs, requestId, idempotencyKey?, ok, error? }` |
-| `requestId()`                                           | a UUIDv7                                      | makes the `X-Request-Id` of each attempt |
-| `tracer`                                                | none                                          | an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent on every attempt |
-| `traceparent()`                                         | none                                          | the `traceparent` to send when there is no `tracer` |
-| `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                            |
-| `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                             |
-| `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                |
-| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                      |
-| `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                       |
-| `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                             |
+| `requestId()`                                           | a UUIDv7                                      | makes the `X-Request-Id` of each attempt                                                                                                    |
+| `tracer`                                                | none                                          | an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent on every attempt                                  |
+| `traceparent()`                                         | none                                          | the `traceparent` to send when there is no `tracer`                                                                                         |
+| `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                                              |
+| `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                                               |
+| `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                                  |
+| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                                        |
+| `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                                         |
+| `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                                               |
 
 ## Calls
 
@@ -411,7 +411,8 @@ const page = await admin.aspects.list({ domain: "demographics", limit: 50 }); //
 for await (const a of admin.aspects.all({ search: "age" })) console.log(a.key);
 await admin.aspects.get("demographics.age_band", 2); // + relations, graph
 await admin.aspects.version(); // release number of the standard map
-for await (const c of admin.aspects.allChanges({ since: 3, affected: true })) console.log(c.key, c.change);
+for await (const c of admin.aspects.allChanges({ since: 3, affected: true }))
+  console.log(c.key, c.change);
 await admin.aspects.domains();
 await admin.aspects.setOverride("demographics.age_band", { label: "Age group" });
 await admin.aspects.clearOverride("demographics.age_band");
@@ -475,111 +476,111 @@ takes the same names.
 
 <!-- admin-api:start (generated by scripts/gen-admin.mjs) -->
 
-| `admin.api.` group | Methods |
-|---|---|
-| `account` | `createExports`, `createImports`, `deleteExports`, `deleteImports`, `export`, `exportSchema`, `exports`, `getExports`, `getImports`, `imports` |
-| `agents` | `consent`, `events`, `me`, `preview`, `sandbox`, `sandboxReset`, `tokens` |
-| `analytics` | `attribution`, `breakdown`, `content`, `createDashboards`, `createMonitors`, `createReports`, `dashboards`, `dashboardsShare`, `deleteDashboards`, `deleteDashboardsShare`, `deleteMonitors`, `deleteReports`, `deleteReportsShare`, `deleteShares`, `events`, `funnel`, `getDashboards`, `getMonitors`, `getReports`, `jobs`, `ltv`, `monitors`, `monitorsAlerts`, `mrr`, `paths`, `query`, `reports`, `reportsRun`, `reportsShare`, `retention`, `series`, `shared`, `shares`, `timeToConvert`, `updateDashboards`, `updateMonitors`, `updateReports` |
-| `analyticsDashboards` | `run` |
-| `analyticsJobs` | `get`, `remove`, `result` |
-| `analyticsReports` | `deliveryCsv` |
-| `aspects` | `changes`, `collisions`, `createCustom`, `createProposals`, `custom`, `deleteCustom`, `deleteDomainsOverride`, `deleteMappings`, `deleteOverride`, `deleteProposals`, `domains`, `folds`, `get`, `getCustom`, `getMap`, `getProposals`, `index`, `list`, `map`, `mappings`, `proposals`, `question`, `questions`, `replaceCustom`, `replaceDomainsOverride`, `replaceMappings`, `replaceOverride`, `search`, `sizeConversions`, `suggest`, `types`, `updateCustom`, `usage`, `usageScan` |
-| `aspectsNdjson` | `list` |
-| `assistant` | `createDrafts`, `createDraftsById`, `drafts`, `getDrafts` |
-| `audiences` | `catalog`, `cohort`, `create`, `createDestinations`, `createMembers`, `createTemplates`, `delete`, `deleteDestinations`, `deleteMembers`, `destinations`, `destinationsDeliveries`, `destinationsRotateSecret`, `destinationsSync`, `destinationsTest`, `export`, `funnel`, `get`, `getMembers`, `getVersions`, `groups`, `list`, `listVersions`, `lookalike`, `members`, `membersImport`, `membersImports`, `membersImportsUnresolved`, `overlap`, `patch`, `preview`, `recommend`, `replaceCatalog`, `replaceMembers`, `schema`, `similarInterests`, `templates`, `update`, `versionsActivate` |
-| `audit` | `actions`, `list`, `revert` |
-| `auditExport` | `create`, `list` |
-| `auth` | `device`, `deviceToken` |
-| `batch` | `run` |
-| `billing` | `create`, `deleteIdentity`, `entitlements`, `identity`, `invoices`, `limits`, `list`, `replaceIdentity`, `replaceLimits`, `sla`, `slaClaims`, `usage` |
-| `catalogs` | `createFeeds`, `createItemsImport`, `createSensitivity`, `delete`, `deleteFeeds`, `deleteItems`, `deleteItemsImport`, `deleteItemsReplace`, `deleteSlots`, `deleteVectors`, `feeds`, `feedsColumns`, `feedsHook`, `feedsRotateToken`, `feedsRun`, `fold`, `items`, `itemsImport`, `itemsImportRejects`, `itemsReplace`, `itemsReplaceCommit`, `itemsScore`, `list`, `replaceFeeds`, `replaceItems`, `replaceSettings`, `replaceSlots`, `sensitivity`, `settings`, `slots`, `stats`, `update`, `updateFeeds`, `updateItems` |
-| `changelog` | `diff`, `feed`, `list`, `publish` |
-| `collaborations` | `create`, `createRuns`, `createWorkspaces`, `decision`, `get`, `getWorkspaces`, `inputs`, `invitesAccept`, `list`, `runs`, `workspaces`, `workspacesInvites` |
-| `computedTraits` | `delete`, `list`, `update` |
-| `config` | `approvals`, `createApprovals`, `createApprovalsById`, `drift`, `getApprovals`, `policy`, `policyKinds`, `replacePolicy`, `replaceState`, `state` |
-| `connectors` | `backfill`, `catalog`, `create`, `createBackfill`, `delete`, `get`, `getByConnectorBySourceKey`, `list`, `secretRotate`, `stats`, `test`, `update` |
-| `consent` | `analytics`, `changes`, `cmpKeys`, `cmpKeysTest`, `coverage`, `deleteRegionGroups`, `deleteTombstones`, `getSettingsVersions`, `memberPolicy`, `noticesImpact`, `preferenceCentre`, `purposes`, `regionGroups`, `regionGroupsBuiltin`, `replaceCmpKeys`, `replaceMemberPolicy`, `replacePreferenceCentre`, `replaceRegionGroups`, `replaceRightsPolicy`, `replaceSettings`, `rightsPolicy`, `sensitiveTerms`, `settings`, `settingsResolve`, `settingsVersions`, `settingsVersionsActivate`, `subject`, `subjects`, `tombstones`, `updateSettings` |
-| `dataHealth` | `list`, `sensitivity` |
-| `debug` | `explain`, `fixture`, `traces` |
-| `deletionRecords` | `list` |
-| `deprecations` | `list` |
-| `destinations` | `bindings`, `bindingsSync`, `catalog`, `connectSessions`, `create`, `createBindings`, `createConnectSessions`, `dataFlow`, `delete`, `deleteBindings`, `deleteOauth`, `deliveries`, `functionsPreview`, `get`, `getDeliveries`, `getReplays`, `jobs`, `list`, `listDataFlow`, `oauthStart`, `preview`, `replace`, `replay`, `replays`, `resume`, `rotateSecret`, `stats`, `sync`, `test`, `update`, `versions` |
-| `docs` | `changes`, `feedback`, `getFeedback`, `search` |
-| `dsr` | `bulk`, `create`, `createBulk`, `decision`, `export`, `exportDownload`, `get`, `getBulk`, `jurisdictions`, `list`, `update` |
-| `events` | `create`, `createRefunds`, `delete`, `deletions`, `discard`, `fate`, `get`, `getDeletions`, `heldCounts`, `list`, `policy`, `quarantineRelease`, `refunds`, `replace`, `replacePolicy`, `replay`, `restore`, `revenue`, `sensitiveTerms`, `sensitivityCheck`, `tail`, `update`, `updateByEventId`, `vocabulary` |
-| `experiments` | `assignments`, `create`, `delete`, `get`, `list`, `results`, `start`, `stop`, `update` |
-| `explainTemplates` | `delete`, `list`, `preview`, `update` |
-| `flags` | `copy`, `createKill`, `delete`, `deleteByKey`, `exclusionGroups`, `get`, `history`, `kill`, `list`, `replace`, `stats`, `update`, `versions` |
-| `groupTokens` | `policy`, `replacePolicy` |
-| `handoff` | `list`, `update` |
-| `hostnames` | `create`, `delete`, `get`, `list` |
-| `identity` | `alias`, `aliasBatch`, `conflicts`, `contacts`, `create`, `createRules`, `debug`, `deleteContacts`, `deleteExternal`, `deleteKinds`, `deleteRules`, `external`, `frozen`, `getRules`, `kinds`, `list`, `merges`, `rekey`, `replaceExternal`, `replaceKinds`, `replaceRules`, `review`, `rules`, `unmerge` |
-| `imports` | `cancel`, `create`, `get`, `list`, `rejected`, `resume` |
-| `integrations` | `catalog`, `create`, `createCatalog`, `deleteCatalog`, `deleteSources`, `getCatalog`, `list`, `replaceCatalog`, `updateSources`, `verify` |
-| `interests` | `aliases`, `aliasesApply`, `deleteAliases`, `getAliasesApply`, `normalize`, `replaceAliases` |
-| `invitations` | `accept`, `create`, `delete`, `get`, `list` |
-| `jobs` | `cancel`, `get`, `list` |
-| `journeys` | `create`, `createById`, `delete`, `dryRun`, `get`, `list`, `publish`, `replaceSettings`, `schema`, `settings`, `stats`, `status`, `update`, `versions` |
-| `keys` | `create`, `delete`, `get`, `list`, `rotate`, `update` |
-| `knownIssues` | `list` |
-| `labels` | `get`, `list`, `update` |
-| `learn` | `create`, `list` |
-| `legal` | `assurance`, `createDpa`, `dpa`, `subprocessors`, `transferImpact` |
-| `licenses` | `create`, `get`, `list` |
-| `limits` | `createIncreaseRequests`, `increaseRequests`, `list` |
-| `listings` | `create`, `get`, `list`, `update` |
-| `logDrains` | `create`, `delete`, `get`, `list`, `replay`, `test`, `update` |
-| `lookalike` | `backtests`, `backtestsSeries`, `budget`, `config`, `createBacktests`, `createSeeds`, `deleteSeeds`, `getBacktests`, `index`, `itemAudience`, `list`, `query`, `rebuild`, `replaceConfig`, `seeds`, `tune` |
-| `mappings` | `coverage`, `delete`, `deleteValues`, `interestContexts`, `list`, `replaceBulk`, `replaceInterestContexts`, `replaceValues`, `suggestions`, `suggestionsApply`, `unmapped`, `update`, `values` |
-| `meta` | `outboundAddresses` |
-| `milestones` | `delete`, `list`, `update` |
-| `network` | `lift`, `list`, `members`, `taxonomy` |
-| `networkInsights` | `benchmarks`, `contribute`, `contribution` |
-| `notices` | `list` |
-| `oauth` | `token` |
-| `observability` | `alerts`, `alertsAck`, `alertsSnooze`, `alertsUnack`, `channels`, `channelsTest`, `createChannels`, `deleteChannels`, `deleteChannelsById`, `deleteRules`, `deliveries`, `deliveriesStats`, `getAlerts`, `getChannels`, `metrics`, `replaceRules`, `rules`, `tail`, `updateChannels` |
-| `openapi` | `get`, `getByDate`, `versions` |
-| `operatorAccess` | `approve`, `deny`, `list`, `revoke` |
-| `orgs` | `contactsConfirm`, `create`, `createRegionMigration`, `delete`, `get`, `list`, `regionMigration`, `replaceSettings`, `restore`, `settings`, `update`, `verification` |
-| `predictions` | `create`, `delete`, `deleteByName`, `get`, `list`, `listScores`, `scores`, `scoresHistory`, `scoresLookup`, `update` |
-| `preferences` | `definitions`, `deleteDefinitions`, `replaceDefinitions`, `replaceTopics`, `topics` |
-| `profiles` | `changeSettings`, `changes`, `changesSettings`, `createGroupsProposals`, `deleteGroups`, `deletePreferences`, `deletePushTokens`, `deleteStateRules`, `deleteTraits`, `deleteWearers`, `export`, `groups`, `groupsList`, `groupsProposals`, `groupsRelationship`, `groupsRelationshipConfig`, `list`, `lookup`, `nextQuestions`, `panel`, `panelLayout`, `preferences`, `pushTokens`, `replaceChangeSettings`, `replaceChangesSettings`, `replaceGroups`, `replaceGroupsRelationship`, `replaceGroupsRelationshipConfig`, `replacePanelLayout`, `replacePreferences`, `replacePreferencesBatch`, `replaceStateRules`, `replaceSubscriptions`, `replaceWearers`, `stateRules`, `subscriptions`, `traitsHistory`, `updatePreferences`, `wearers`, `whyNot` |
-| `profilesFixtures` | `get`, `put`, `remove` |
-| `properties` | `appClients`, `create`, `createMove`, `createOriginsDelegated`, `createRegionMove`, `createReset`, `createSeed`, `createVerify`, `debugLinks`, `delete`, `deleteMoves`, `deleteOriginsDelegated`, `deleteTestData`, `deletionRecord`, `get`, `getMoves`, `list`, `move`, `moves`, `movesAccept`, `movesReject`, `network`, `origins`, `originsDelegated`, `publicKeyRotate`, `readiness`, `regionMove`, `replace`, `replaceAppClients`, `replaceNetwork`, `replaceOrigins`, `reset`, `restore`, `seed`, `update`, `verify` |
-| `propertyGroups` | `create`, `delete`, `get`, `list`, `properties`, `update` |
-| `recommend` | `batch`, `bulk`, `bulkResults`, `create`, `createBulk`, `createEvaluations`, `createMonitors`, `deleteBulk`, `evaluations`, `getBulk`, `getEvaluations`, `monitors`, `replaceSettings`, `report`, `settings`, `strategies` |
-| `reference` | `get` |
-| `requests` | `list`, `stats` |
-| `retention` | `delete`, `list`, `replaceStores`, `stores`, `update` |
-| `rights` | `create`, `createPortal`, `createPreferencesHiddenItems`, `decision`, `deletePreferences`, `get`, `getPortal`, `list`, `portal`, `preferences`, `preferencesBranding`, `preferencesHiddenItems`, `preferencesMessages`, `preferencesMessagesOptOut`, `preferencesOptOut`, `preferencesUnsubscribe`, `replacePreferences`, `replacePreferencesConsent`, `replacePreferencesMessages`, `verify`, `viewToken` |
-| `roles` | `create`, `delete`, `get`, `list` |
-| `schemas` | `compatibility`, `createCompatibility`, `delete`, `deleteByEvent`, `get`, `getReinterpret`, `impact`, `list`, `reinterpret`, `replaceSettings`, `settings`, `update`, `versions`, `violations`, `vocabulary` |
-| `scim` | `createGroups`, `createTokens`, `createUsers`, `deleteGroups`, `deleteTokens`, `deleteUsers`, `getGroups`, `getUsers`, `groupMappings`, `groups`, `replaceGroupMappings`, `replaceGroups`, `replaceUsers`, `serviceProviderConfig`, `tokens`, `updateGroups`, `updateUsers`, `users` |
-| `sdk` | `conformance` |
-| `sdkConfig` | `list`, `update` |
-| `sdkVersions` | `list` |
-| `sdks` | `list` |
-| `security` | `deleteVaultKey`, `leakReports`, `replaceVaultKey`, `vaultKey` |
-| `securityPolicy` | `list`, `report`, `update` |
-| `segments` | `create`, `get`, `list` |
-| `serviceAccounts` | `create`, `createFederations`, `createTokens`, `delete`, `deleteFederations`, `deleteTokens`, `federations`, `get`, `list`, `tokens`, `updateById` |
-| `sources` | `create`, `delete`, `get`, `list`, `replace`, `rotate`, `stats`, `update` |
-| `sso` | `delete`, `list`, `update` |
-| `status` | `createProbes`, `createRestoreTests`, `createSubscriptions`, `createSubscriptionsUnsubscribe`, `deleteSubscriptions`, `feed`, `freshness`, `getIncidents`, `incidents`, `incidentsImpact`, `list`, `maintenance`, `maintenanceIcs`, `probes`, `restoreTests`, `slosHistory`, `subscriptions`, `subscriptionsConfirm`, `subscriptionsDeliveries`, `subscriptionsTest`, `subscriptionsUnsubscribe`, `updateSubscriptions` |
-| `suite` | `create`, `list` |
-| `support` | `createTickets`, `getTickets`, `list`, `replaceAccount`, `tickets` |
-| `taxonomy` | `create`, `createProposals`, `getProposals`, `list`, `proposals` |
-| `teams` | `create`, `createGrants`, `createMembers`, `delete`, `deleteGrants`, `deleteMembers`, `get`, `grants`, `list`, `members`, `update` |
-| `tokens` | `create`, `delete`, `get`, `list`, `update` |
-| `transformationSecrets` | `delete`, `list`, `update` |
-| `transformations` | `create`, `createVersionsShadow`, `delete`, `deleteVersionsShadow`, `failures`, `failuresReplay`, `get`, `list`, `stats`, `test`, `update`, `versions`, `versionsActivate`, `versionsShadow` |
-| `trash` | `delete`, `get`, `list` |
-| `types` | `get` |
-| `usage` | `list` |
-| `users` | `create`, `delete`, `deleteMfa`, `deleteSessions`, `deleteSessionsByIdBySessionId`, `deleteTokens`, `get`, `list`, `mfaReset`, `sessions`, `tokens`, `update` |
-| `versions` | `get`, `getByKindByNameByN`, `revert` |
-| `warehouse` | `checks`, `connections`, `connectionsTest`, `createConnections`, `createConnectionsTest`, `createExports`, `createModels`, `deleteConnections`, `deleteExports`, `deleteModels`, `deleteModelsById`, `exports`, `exportsContracts`, `exportsSchemas`, `getConnections`, `getExports`, `getModels`, `getRuns`, `models`, `modelsPreview`, `modelsRun`, `replaceConnections`, `replaceModels`, `runs`, `updateExports`, `updateModels` |
-| `webhooks` | `create`, `createRelay`, `createRelayByToken`, `delete`, `deleteRelay`, `deliveries`, `deliveriesRedeliver`, `eventTypes`, `events`, `get`, `getDeliveries`, `list`, `redeliverMany`, `relay`, `replaceEventNames`, `replay`, `rotate`, `secretRotate`, `test`, `update` |
+| `admin.api.` group      | Methods                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account`               | `createExports`, `createImports`, `deleteExports`, `deleteImports`, `export`, `exportSchema`, `exports`, `getExports`, `getImports`, `imports`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `agents`                | `consent`, `events`, `me`, `preview`, `sandbox`, `sandboxReset`, `tokens`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `analytics`             | `attribution`, `breakdown`, `content`, `createDashboards`, `createMonitors`, `createReports`, `dashboards`, `dashboardsShare`, `deleteDashboards`, `deleteDashboardsShare`, `deleteMonitors`, `deleteReports`, `deleteReportsShare`, `deleteShares`, `events`, `funnel`, `getDashboards`, `getMonitors`, `getReports`, `jobs`, `ltv`, `monitors`, `monitorsAlerts`, `mrr`, `paths`, `query`, `reports`, `reportsRun`, `reportsShare`, `retention`, `series`, `shared`, `shares`, `timeToConvert`, `updateDashboards`, `updateMonitors`, `updateReports`                                                                                                                                                                                                  |
+| `analyticsDashboards`   | `run`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `analyticsJobs`         | `get`, `remove`, `result`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `analyticsReports`      | `deliveryCsv`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `aspects`               | `changes`, `collisions`, `createCustom`, `createProposals`, `custom`, `deleteCustom`, `deleteDomainsOverride`, `deleteMappings`, `deleteOverride`, `deleteProposals`, `domains`, `folds`, `get`, `getCustom`, `getMap`, `getProposals`, `index`, `list`, `map`, `mappings`, `proposals`, `question`, `questions`, `replaceCustom`, `replaceDomainsOverride`, `replaceMappings`, `replaceOverride`, `search`, `sizeConversions`, `suggest`, `types`, `updateCustom`, `usage`, `usageScan`                                                                                                                                                                                                                                                                 |
+| `aspectsNdjson`         | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `assistant`             | `createDrafts`, `createDraftsById`, `drafts`, `getDrafts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `audiences`             | `catalog`, `cohort`, `create`, `createDestinations`, `createMembers`, `createTemplates`, `delete`, `deleteDestinations`, `deleteMembers`, `destinations`, `destinationsDeliveries`, `destinationsRotateSecret`, `destinationsSync`, `destinationsTest`, `export`, `funnel`, `get`, `getMembers`, `getVersions`, `groups`, `list`, `listVersions`, `lookalike`, `members`, `membersImport`, `membersImports`, `membersImportsUnresolved`, `overlap`, `patch`, `preview`, `recommend`, `replaceCatalog`, `replaceMembers`, `schema`, `similarInterests`, `templates`, `update`, `versionsActivate`                                                                                                                                                         |
+| `audit`                 | `actions`, `list`, `revert`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `auditExport`           | `create`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `auth`                  | `device`, `deviceToken`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `batch`                 | `run`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `billing`               | `create`, `deleteIdentity`, `entitlements`, `identity`, `invoices`, `limits`, `list`, `replaceIdentity`, `replaceLimits`, `sla`, `slaClaims`, `usage`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `catalogs`              | `createFeeds`, `createItemsImport`, `createSensitivity`, `delete`, `deleteFeeds`, `deleteItems`, `deleteItemsImport`, `deleteItemsReplace`, `deleteSlots`, `deleteVectors`, `feeds`, `feedsColumns`, `feedsHook`, `feedsRotateToken`, `feedsRun`, `fold`, `items`, `itemsImport`, `itemsImportRejects`, `itemsReplace`, `itemsReplaceCommit`, `itemsScore`, `list`, `replaceFeeds`, `replaceItems`, `replaceSettings`, `replaceSlots`, `sensitivity`, `settings`, `slots`, `stats`, `update`, `updateFeeds`, `updateItems`                                                                                                                                                                                                                               |
+| `changelog`             | `diff`, `feed`, `list`, `publish`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `collaborations`        | `create`, `createRuns`, `createWorkspaces`, `decision`, `get`, `getWorkspaces`, `inputs`, `invitesAccept`, `list`, `runs`, `workspaces`, `workspacesInvites`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `computedTraits`        | `delete`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `config`                | `approvals`, `createApprovals`, `createApprovalsById`, `drift`, `getApprovals`, `policy`, `policyKinds`, `replacePolicy`, `replaceState`, `state`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `connectors`            | `backfill`, `catalog`, `create`, `createBackfill`, `delete`, `get`, `getByConnectorBySourceKey`, `list`, `secretRotate`, `stats`, `test`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `consent`               | `analytics`, `changes`, `cmpKeys`, `cmpKeysTest`, `coverage`, `deleteRegionGroups`, `deleteTombstones`, `getSettingsVersions`, `memberPolicy`, `noticesImpact`, `preferenceCentre`, `purposes`, `regionGroups`, `regionGroupsBuiltin`, `replaceCmpKeys`, `replaceMemberPolicy`, `replacePreferenceCentre`, `replaceRegionGroups`, `replaceRightsPolicy`, `replaceSettings`, `rightsPolicy`, `sensitiveTerms`, `settings`, `settingsResolve`, `settingsVersions`, `settingsVersionsActivate`, `subject`, `subjects`, `tombstones`, `updateSettings`                                                                                                                                                                                                       |
+| `dataHealth`            | `list`, `sensitivity`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `debug`                 | `explain`, `fixture`, `traces`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `deletionRecords`       | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `deprecations`          | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `destinations`          | `bindings`, `bindingsSync`, `catalog`, `connectSessions`, `create`, `createBindings`, `createConnectSessions`, `dataFlow`, `delete`, `deleteBindings`, `deleteOauth`, `deliveries`, `functionsPreview`, `get`, `getDeliveries`, `getReplays`, `jobs`, `list`, `listDataFlow`, `oauthStart`, `preview`, `replace`, `replay`, `replays`, `resume`, `rotateSecret`, `stats`, `sync`, `test`, `update`, `versions`                                                                                                                                                                                                                                                                                                                                           |
+| `docs`                  | `changes`, `feedback`, `getFeedback`, `search`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `dsr`                   | `bulk`, `create`, `createBulk`, `decision`, `export`, `exportDownload`, `get`, `getBulk`, `jurisdictions`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `events`                | `create`, `createRefunds`, `delete`, `deletions`, `discard`, `fate`, `get`, `getDeletions`, `heldCounts`, `list`, `policy`, `quarantineRelease`, `refunds`, `replace`, `replacePolicy`, `replay`, `restore`, `revenue`, `sensitiveTerms`, `sensitivityCheck`, `tail`, `update`, `updateByEventId`, `vocabulary`                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `experiments`           | `assignments`, `create`, `delete`, `get`, `list`, `results`, `start`, `stop`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `explainTemplates`      | `delete`, `list`, `preview`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `flags`                 | `copy`, `createKill`, `delete`, `deleteByKey`, `exclusionGroups`, `get`, `history`, `kill`, `list`, `replace`, `stats`, `update`, `versions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `groupTokens`           | `policy`, `replacePolicy`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `handoff`               | `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `hostnames`             | `create`, `delete`, `get`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `identity`              | `alias`, `aliasBatch`, `conflicts`, `contacts`, `create`, `createRules`, `debug`, `deleteContacts`, `deleteExternal`, `deleteKinds`, `deleteRules`, `external`, `frozen`, `getRules`, `kinds`, `list`, `merges`, `rekey`, `replaceExternal`, `replaceKinds`, `replaceRules`, `review`, `rules`, `unmerge`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `imports`               | `cancel`, `create`, `get`, `list`, `rejected`, `resume`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `integrations`          | `catalog`, `create`, `createCatalog`, `deleteCatalog`, `deleteSources`, `getCatalog`, `list`, `replaceCatalog`, `updateSources`, `verify`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `interests`             | `aliases`, `aliasesApply`, `deleteAliases`, `getAliasesApply`, `normalize`, `replaceAliases`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `invitations`           | `accept`, `create`, `delete`, `get`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `jobs`                  | `cancel`, `get`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `journeys`              | `create`, `createById`, `delete`, `dryRun`, `get`, `list`, `publish`, `replaceSettings`, `schema`, `settings`, `stats`, `status`, `update`, `versions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `keys`                  | `create`, `delete`, `get`, `list`, `rotate`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `knownIssues`           | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `labels`                | `get`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `learn`                 | `create`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `legal`                 | `assurance`, `createDpa`, `dpa`, `subprocessors`, `transferImpact`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `licenses`              | `create`, `get`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `limits`                | `createIncreaseRequests`, `increaseRequests`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `listings`              | `create`, `get`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `logDrains`             | `create`, `delete`, `get`, `list`, `replay`, `test`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `lookalike`             | `backtests`, `backtestsSeries`, `budget`, `config`, `createBacktests`, `createSeeds`, `deleteSeeds`, `getBacktests`, `index`, `itemAudience`, `list`, `query`, `rebuild`, `replaceConfig`, `seeds`, `tune`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `mappings`              | `coverage`, `delete`, `deleteValues`, `interestContexts`, `list`, `replaceBulk`, `replaceInterestContexts`, `replaceValues`, `suggestions`, `suggestionsApply`, `unmapped`, `update`, `values`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `meta`                  | `outboundAddresses`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `milestones`            | `delete`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `network`               | `lift`, `list`, `members`, `taxonomy`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `networkInsights`       | `benchmarks`, `contribute`, `contribution`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `notices`               | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `oauth`                 | `token`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `observability`         | `alerts`, `alertsAck`, `alertsSnooze`, `alertsUnack`, `channels`, `channelsTest`, `createChannels`, `deleteChannels`, `deleteChannelsById`, `deleteRules`, `deliveries`, `deliveriesStats`, `getAlerts`, `getChannels`, `metrics`, `replaceRules`, `rules`, `tail`, `updateChannels`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `openapi`               | `get`, `getByDate`, `versions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `operatorAccess`        | `approve`, `deny`, `list`, `revoke`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `orgs`                  | `contactsConfirm`, `create`, `createRegionMigration`, `delete`, `get`, `list`, `regionMigration`, `replaceSettings`, `restore`, `settings`, `update`, `verification`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `predictions`           | `create`, `delete`, `deleteByName`, `get`, `list`, `listScores`, `scores`, `scoresHistory`, `scoresLookup`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `preferences`           | `definitions`, `deleteDefinitions`, `replaceDefinitions`, `replaceTopics`, `topics`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `profiles`              | `changeSettings`, `changes`, `changesSettings`, `createGroupsProposals`, `deleteGroups`, `deletePreferences`, `deletePushTokens`, `deleteStateRules`, `deleteTraits`, `deleteWearers`, `export`, `groups`, `groupsList`, `groupsProposals`, `groupsRelationship`, `groupsRelationshipConfig`, `list`, `lookup`, `nextQuestions`, `panel`, `panelLayout`, `preferences`, `pushTokens`, `replaceChangeSettings`, `replaceChangesSettings`, `replaceGroups`, `replaceGroupsRelationship`, `replaceGroupsRelationshipConfig`, `replacePanelLayout`, `replacePreferences`, `replacePreferencesBatch`, `replaceStateRules`, `replaceSubscriptions`, `replaceWearers`, `stateRules`, `subscriptions`, `traitsHistory`, `updatePreferences`, `wearers`, `whyNot` |
+| `profilesFixtures`      | `get`, `put`, `remove`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `properties`            | `appClients`, `create`, `createMove`, `createOriginsDelegated`, `createRegionMove`, `createReset`, `createSeed`, `createVerify`, `debugLinks`, `delete`, `deleteMoves`, `deleteOriginsDelegated`, `deleteTestData`, `deletionRecord`, `get`, `getMoves`, `list`, `move`, `moves`, `movesAccept`, `movesReject`, `network`, `origins`, `originsDelegated`, `publicKeyRotate`, `readiness`, `regionMove`, `replace`, `replaceAppClients`, `replaceNetwork`, `replaceOrigins`, `reset`, `restore`, `seed`, `update`, `verify`                                                                                                                                                                                                                               |
+| `propertyGroups`        | `create`, `delete`, `get`, `list`, `properties`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `recommend`             | `batch`, `bulk`, `bulkResults`, `create`, `createBulk`, `createEvaluations`, `createMonitors`, `deleteBulk`, `evaluations`, `getBulk`, `getEvaluations`, `monitors`, `replaceSettings`, `report`, `settings`, `strategies`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `reference`             | `get`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `requests`              | `list`, `stats`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `retention`             | `delete`, `list`, `replaceStores`, `stores`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `rights`                | `create`, `createPortal`, `createPreferencesHiddenItems`, `decision`, `deletePreferences`, `get`, `getPortal`, `list`, `portal`, `preferences`, `preferencesBranding`, `preferencesHiddenItems`, `preferencesMessages`, `preferencesMessagesOptOut`, `preferencesOptOut`, `preferencesUnsubscribe`, `replacePreferences`, `replacePreferencesConsent`, `replacePreferencesMessages`, `verify`, `viewToken`                                                                                                                                                                                                                                                                                                                                               |
+| `roles`                 | `create`, `delete`, `get`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `schemas`               | `compatibility`, `createCompatibility`, `delete`, `deleteByEvent`, `get`, `getReinterpret`, `impact`, `list`, `reinterpret`, `replaceSettings`, `settings`, `update`, `versions`, `violations`, `vocabulary`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `scim`                  | `createGroups`, `createTokens`, `createUsers`, `deleteGroups`, `deleteTokens`, `deleteUsers`, `getGroups`, `getUsers`, `groupMappings`, `groups`, `replaceGroupMappings`, `replaceGroups`, `replaceUsers`, `serviceProviderConfig`, `tokens`, `updateGroups`, `updateUsers`, `users`                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `sdk`                   | `conformance`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `sdkConfig`             | `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `sdkVersions`           | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `sdks`                  | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `security`              | `deleteVaultKey`, `leakReports`, `replaceVaultKey`, `vaultKey`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `securityPolicy`        | `list`, `report`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `segments`              | `create`, `get`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `serviceAccounts`       | `create`, `createFederations`, `createTokens`, `delete`, `deleteFederations`, `deleteTokens`, `federations`, `get`, `list`, `tokens`, `updateById`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `sources`               | `create`, `delete`, `get`, `list`, `replace`, `rotate`, `stats`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `sso`                   | `delete`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `status`                | `createProbes`, `createRestoreTests`, `createSubscriptions`, `createSubscriptionsUnsubscribe`, `deleteSubscriptions`, `feed`, `freshness`, `getIncidents`, `incidents`, `incidentsImpact`, `list`, `maintenance`, `maintenanceIcs`, `probes`, `restoreTests`, `slosHistory`, `subscriptions`, `subscriptionsConfirm`, `subscriptionsDeliveries`, `subscriptionsTest`, `subscriptionsUnsubscribe`, `updateSubscriptions`                                                                                                                                                                                                                                                                                                                                  |
+| `suite`                 | `create`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `support`               | `createTickets`, `getTickets`, `list`, `replaceAccount`, `tickets`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `taxonomy`              | `create`, `createProposals`, `getProposals`, `list`, `proposals`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `teams`                 | `create`, `createGrants`, `createMembers`, `delete`, `deleteGrants`, `deleteMembers`, `get`, `grants`, `list`, `members`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `tokens`                | `create`, `delete`, `get`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `transformationSecrets` | `delete`, `list`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `transformations`       | `create`, `createVersionsShadow`, `delete`, `deleteVersionsShadow`, `failures`, `failuresReplay`, `get`, `list`, `stats`, `test`, `update`, `versions`, `versionsActivate`, `versionsShadow`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `trash`                 | `delete`, `get`, `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `types`                 | `get`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `usage`                 | `list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `users`                 | `create`, `delete`, `deleteMfa`, `deleteSessions`, `deleteSessionsByIdBySessionId`, `deleteTokens`, `get`, `list`, `mfaReset`, `sessions`, `tokens`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `versions`              | `get`, `getByKindByNameByN`, `revert`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `warehouse`             | `checks`, `connections`, `connectionsTest`, `createConnections`, `createConnectionsTest`, `createExports`, `createModels`, `deleteConnections`, `deleteExports`, `deleteModels`, `deleteModelsById`, `exports`, `exportsContracts`, `exportsSchemas`, `getConnections`, `getExports`, `getModels`, `getRuns`, `models`, `modelsPreview`, `modelsRun`, `replaceConnections`, `replaceModels`, `runs`, `updateExports`, `updateModels`                                                                                                                                                                                                                                                                                                                     |
+| `webhooks`              | `create`, `createRelay`, `createRelayByToken`, `delete`, `deleteRelay`, `deliveries`, `deliveriesRedeliver`, `eventTypes`, `events`, `get`, `getDeliveries`, `list`, `redeliverMany`, `relay`, `replaceEventNames`, `replay`, `rotate`, `secretRotate`, `test`, `update`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 <!-- admin-api:end -->
 
@@ -601,13 +602,14 @@ t.edge.failNext(503);                                  // inject a failure
 Every edge route has a fixture, a plain field or a function of the parsed request:
 
 ```ts
-t.edge.recommendations = { items: [{ id: "sku_1", score: 0.9 }] };       // or (req) => ({ items: [...] })
+t.edge.recommendations = { items: [{ id: "sku_1", score: 0.9 }] }; // or (req) => ({ items: [...] })
 t.edge.lookalike = { status: "no_consent" };
 t.edge.features.u1 = { ltv: 120 };
-t.edge.preferences.u1 = { color: "red" };                                 // a PUT updates it, history keeps the change
-t.edge.consent.u1 = { purposes: ["analytics"] };                          // consent.set / revoke change it
-t.edge.eventFates["evt_1"] = { id: "evt_1", status: "quarantined" };      // default: stored
-t.edge.changes = [change];  t.edge.emitChange(change2);                   // feed paging and the live stream
+t.edge.preferences.u1 = { color: "red" }; // a PUT updates it, history keeps the change
+t.edge.consent.u1 = { purposes: ["analytics"] }; // consent.set / revoke change it
+t.edge.eventFates["evt_1"] = { id: "evt_1", status: "quarantined" }; // default: stored
+t.edge.changes = [change];
+t.edge.emitChange(change2); // feed paging and the live stream
 ```
 
 The management API has a double. An operation with no answer gets `404 no_fixture`:
@@ -616,7 +618,7 @@ The management API has a double. An operation with no answer gets `404 no_fixtur
 import { memoryAdmin, matchers, webhookDelivery } from "@bivrotha/node/testing";
 
 const m = memoryAdmin();
-m.on("GET /flags/{key}", { key: "nav", enabled: true });   // by operationId, template or exact path
+m.on("GET /flags/{key}", { key: "nav", enabled: true }); // by operationId, template or exact path
 await myService(m.admin);
 ```
 
@@ -636,7 +638,6 @@ const d = await webhookDelivery("audience_entered", undefined, { secret });
 (await constructEvent(secret, d.body, d.headers)).type; // "audience_entered"
 ```
 
-
 ### Recorded fixtures
 
 Record a real person once, replay them in every test (the server scrubs ids, contact details, free text and times unless you pass `--no-scrub`):
@@ -650,8 +651,8 @@ import { createTestClient, loadFixture, replay } from "@bivrotha/node/testing";
 
 const fixture = loadFixture("fixtures.json");
 const { client, edge } = createTestClient<Events>();
-edge.load(fixture);              // flags, profile, audiences and recommendations of the person
-await replay(client, fixture);   // their events, oldest first, with the recorded ids and times
+edge.load(fixture); // flags, profile, audiences and recommendations of the person
+await replay(client, fixture); // their events, oldest first, with the recorded ids and times
 ```
 
 `edge.load` serves the profile under `fixture.subject` (`subject_1` in a scrubbed file), puts the subject in each recorded audience and answers `recommend` per slot from `edge.recommendations`. `bivrotha dev --fixtures fixtures.json` serves the same file from the local edge.
@@ -739,176 +740,176 @@ Generated by `node tools/sdk-since.mjs`; `node tools/sdk-surface.mjs --check` fa
 exported symbol has no release.
 
 <!-- since:options:start -->
-| Type | Option | Since |
-|---|---|---|
-| `AdminOptions` | `baseUrl` | 0.2.0 |
-| `AdminOptions` | `statusUrl` | ? |
-| `AdminOptions` | `token` | 0.2.0 |
-| `AdminOptions` | `orgId` | 0.2.0 |
-| `AdminOptions` | `fetch` | 0.2.0 |
-| `AdminOptions` | `timeoutMs` | 0.2.0 |
-| `AdminOptions` | `apiVersion` | 0.4.0 |
-| `BatchOptions` | `stopOnError` | 0.4.0 |
-| `BatchOptions` | `atomic` | 0.4.0 |
-| `BatchOptions` | `dryRun` | unreleased |
-| `BatchOptions` | `idempotencyKey` | unreleased |
-| `CatalogImportOptions` | `url` | 0.4.0 |
-| `CatalogImportOptions` | `catalog` | 0.4.0 |
-| `CatalogImportOptions` | `format` | 0.4.0 |
-| `CatalogImportOptions` | `compression` | 0.4.0 |
-| `CatalogImportOptions` | `mode` | 0.4.0 |
-| `CatalogImportOptions` | `replaceId` | 0.4.0 |
-| `CatalogImportOptions` | `maxRejects` | 0.4.0 |
-| `ClientOptions` | `schemaVersions` | 0.4.0 |
-| `ClientOptions` | `baseUrl` | 0.2.0 |
-| `ClientOptions` | `region` | 0.2.0 |
-| `ClientOptions` | `apiKey` | 0.2.0 |
-| `ClientOptions` | `propertyId` | 0.2.0 |
-| `ClientOptions` | `clientId` | 0.2.0 |
-| `ClientOptions` | `clientSecret` | 0.2.0 |
-| `ClientOptions` | `tokenUrl` | 0.3.0 |
-| `ClientOptions` | `managementUrl` | 0.3.0 |
-| `ClientOptions` | `consent` | 0.2.0 |
-| `ClientOptions` | `actor` | 0.4.0 |
-| `ClientOptions` | `timeoutMs` | 0.2.0 |
-| `ClientOptions` | `apiVersion` | 0.4.0 |
-| `ClientOptions` | `flushAt` | 0.2.0 |
-| `ClientOptions` | `compress` | 0.4.0 |
-| `ClientOptions` | `flushIntervalMs` | 0.2.0 |
-| `ClientOptions` | `maxQueueSize` | 0.2.0 |
-| `ClientOptions` | `queueStore` | unreleased |
-| `ClientOptions` | `onDrop` | unreleased |
-| `ClientOptions` | `retry` | 0.2.0 |
-| `ClientOptions` | `maxRetries` | 0.2.0 |
-| `ClientOptions` | `dispatcher` | 0.2.0 |
-| `ClientOptions` | `logger` | 0.2.0 |
-| `ClientOptions` | `onError` | 0.2.0 |
-| `ClientOptions` | `beforeSend` | 0.2.0 |
-| `ClientOptions` | `disabled` | 0.2.0 |
-| `ClientOptions` | `test` | 0.4.0 |
-| `ClientOptions` | `trackingPlan` | 0.2.0 |
-| `ClientOptions` | `validate` | 0.2.0 |
-| `ClientOptions` | `remoteConfig` | 0.2.0 |
-| `ClientOptions` | `flags` | 0.2.0 |
-| `ClientOptions` | `recommendCache` | unreleased |
-| `ClientOptions` | `recommendTimeoutMs` | unreleased |
-| `ClientOptions` | `throwOnError` | unreleased |
-| `ClientOptions` | `fetch` | 0.2.0 |
-| `ClientOptions` | `sleep` | 0.2.0 |
-| `ConstructEventOptions` | `toleranceSec` | 0.4.0 |
-| `ConstructEventOptions` | `now` | 0.4.0 |
-| `ConstructEventOptions` | `event` | 0.4.0 |
-| `ConstructEventOptions` | `deliveryId` | 0.4.0 |
-| `ConstructEventOptions` | `strict` | 0.4.0 |
-| `ExportProfilesOptions` | `updatedAfter` | unreleased |
-| `ExportProfilesOptions` | `audience` | unreleased |
-| `ExportProfilesOptions` | `include` | unreleased |
-| `ExportProfilesOptions` | `keys` | unreleased |
-| `ExportProfilesOptions` | `purpose` | unreleased |
-| `ExportProfilesOptions` | `property` | unreleased |
-| `ExportProfilesOptions` | `source` | unreleased |
-| `ExportProfilesOptions` | `class` | unreleased |
-| `ExportProfilesOptions` | `pageSize` | unreleased |
-| `ExportProfilesOptions` | `cursor` | unreleased |
-| `FileQueueOptions` | `dir` | unreleased |
-| `FileQueueOptions` | `maxBytes` | unreleased |
-| `FlagStoreOptions` | `load` | 0.3.0 |
-| `FlagStoreOptions` | `stream` | 0.3.0 |
-| `FlagStoreOptions` | `pollMs` | 0.3.0 |
-| `FlagStoreOptions` | `onError` | 0.3.0 |
-| `FlagStoreOptions` | `onChange` | 0.3.0 |
-| `InstrumentOptions` | `onRequest` | unreleased |
-| `InstrumentOptions` | `onResponse` | unreleased |
-| `InstrumentOptions` | `onCall` | unreleased |
-| `InstrumentOptions` | `requestId` | 0.2.0 |
-| `InstrumentOptions` | `tracer` | 0.4.0 |
-| `InstrumentOptions` | `traceparent` | 0.4.0 |
-| `InterestOptions` | `limit` | 0.4.0 |
-| `InterestOptions` | `minScore` | 0.4.0 |
-| `InterestOptions` | `prefix` | 0.4.0 |
-| `LastEventsOptions` | `limit` | 0.4.0 |
-| `LocalFlagsOptions` | `mode` | 0.3.0 |
-| `LocalFlagsOptions` | `pollMs` | 0.3.0 |
-| `LocalFlagsOptions` | `environment` | 0.3.0 |
-| `LocalFlagsOptions` | `exposures` | 0.3.0 |
-| `LocalFlagsOptions` | `usage` | unreleased |
-| `LocalFlagsOptions` | `lookup` | 0.4.0 |
-| `LocalFlagsOptions` | `onChange` | 0.3.0 |
-| `LocalFlagsOptions` | `onError` | 0.3.0 |
-| `MiddlewareOptions` | `consentCookie` | 0.2.0 |
-| `MiddlewareOptions` | `anonymousIdCookie` | 0.2.0 |
-| `MiddlewareOptions` | `trustProxy` | 0.2.0 |
-| `MiddlewareOptions` | `consent` | 0.2.0 |
-| `MiddlewareOptions` | `accountId` | 0.2.0 |
-| `NextQuestionsOptions` | `domain` | ? |
-| `NextQuestionsOptions` | `set` | ? |
-| `NextQuestionsOptions` | `exclude` | ? |
-| `NextQuestionsOptions` | `limit` | ? |
-| `NextQuestionsOptions` | `purposes` | ? |
-| `ProfileAtOptions` | `purpose` | 0.4.0 |
-| `ProfileAtOptions` | `include` | 0.4.0 |
-| `ProfileAtOptions` | `keys` | 0.4.0 |
-| `ProfileAtOptions` | `property` | 0.4.0 |
-| `ProfileChangeSettings` | `interestThreshold` | 0.4.0 |
-| `ProfileChangeSettings` | `scoreDelta` | 0.4.0 |
-| `ProfileChangeSettings` | `updatedAt` | 0.4.0 |
-| `RedisQueueOptions` | `key` | unreleased |
-| `RedisQueueOptions` | `maxLen` | unreleased |
-| `RekeyOptions` | `merge` | unreleased |
-| `RekeyOptions` | `dryRun` | unreleased |
-| `RekeyOptions` | `note` | unreleased |
-| `RemoteConfig` | `consent` | unreleased |
-| `RemoteConfig` | `enabled` | 0.3.0 |
-| `RemoteConfig` | `disabledEvents` | 0.3.0 |
-| `RemoteConfig` | `allowEvents` | 0.3.0 |
-| `RemoteConfig` | `denyEvents` | 0.3.0 |
-| `RemoteConfig` | `sampling` | 0.2.0 |
-| `RemoteConfig` | `redact` | 0.2.0 |
-| `RemoteConfig` | `batch` | 0.2.0 |
-| `RemoteConfig` | `sdkVersions` | unreleased |
-| `RevertOptions` | `approval` | 0.4.0 |
-| `RevertOptions` | `confirmEnvironment` | unreleased |
-| `SchemaSettings` | `eventName` | unreleased |
-| `SchemaSettings` | `compatibility` | 0.4.0 |
-| `SchemaSettings` | `sensitive` | 0.4.0 |
-| `SchemaSettings` | `subjectMatter` | 0.4.0 |
-| `SectionOptions` | `scope` | 0.4.0 |
-| `SectionOptions` | `property` | unreleased |
-| `SectionOptions` | `interestContext` | unreleased |
-| `SectionOptions` | `interests` | 0.4.0 |
-| `SectionOptions` | `lastEvents` | 0.4.0 |
-| `SectionOptions` | `minConfidence` | ? |
-| `SendOptions` | `actor` | 0.4.0 |
-| `SendOptions` | `interactive` | 0.4.0 |
-| `SendOptions` | `purpose` | 0.2.0 |
-| `SendOptions` | `context` | 0.2.0 |
-| `SendOptions` | `consentRef` | 0.2.0 |
-| `SendOptions` | `occurredAt` | 0.2.0 |
-| `SendOptions` | `eventId` | 0.2.0 |
-| `SendOptions` | `wait` | 0.4.0 |
-| `SendOptions` | `timeoutMs` | 0.2.0 |
-| `SendOptions` | `seq` | 0.4.0 |
-| `SendOptions` | `replace` | 0.4.0 |
-| `SendOptions` | `traceparent` | 0.4.0 |
-| `SendOptions` | `effects` | 0.4.0 |
-| `SendOptions` | `detection` | 0.4.0 |
-| `SendOptions` | `groupId` | 0.4.0 |
-| `SendOptions` | `groups` | unreleased |
-| `SendOptions` | `excludeFrom` | unreleased |
-| `SendOptions` | `schemaVersion` | 0.4.0 |
-| `SendOptions` | `dedupeKey` | 0.4.0 |
-| `ShareOptions` | `expiresInDays` | unreleased |
-| `ShareOptions` | `expiresAt` | unreleased |
-| `ShareOptions` | `passcode` | unreleased |
-| `ShareOptions` | `frameAncestors` | unreleased |
-| `ShareOptions` | `cacheTtlSeconds` | unreleased |
-| `ShareOptions` | `approval` | unreleased |
-| `SlotConfig` | `catalog` | 0.4.0 |
-| `SlotConfig` | `strategy` | 0.4.0 |
-| `SlotConfig` | `filters` | 0.4.0 |
-| `SlotConfig` | `rules` | 0.4.0 |
-| `SlotConfig` | `limit` | 0.4.0 |
-| `TraitValueOptions` | `source` | unreleased |
-| `TraitValueOptions` | `observedAt` | unreleased |
-| `TraitValueOptions` | `confidence` | unreleased |
+| Type                    | Option               | Since      |
+| ----------------------- | -------------------- | ---------- |
+| `AdminOptions`          | `baseUrl`            | 0.2.0      |
+| `AdminOptions`          | `statusUrl`          | ?          |
+| `AdminOptions`          | `token`              | 0.2.0      |
+| `AdminOptions`          | `orgId`              | 0.2.0      |
+| `AdminOptions`          | `fetch`              | 0.2.0      |
+| `AdminOptions`          | `timeoutMs`          | 0.2.0      |
+| `AdminOptions`          | `apiVersion`         | 0.4.0      |
+| `BatchOptions`          | `stopOnError`        | 0.4.0      |
+| `BatchOptions`          | `atomic`             | 0.4.0      |
+| `BatchOptions`          | `dryRun`             | unreleased |
+| `BatchOptions`          | `idempotencyKey`     | unreleased |
+| `CatalogImportOptions`  | `url`                | 0.4.0      |
+| `CatalogImportOptions`  | `catalog`            | 0.4.0      |
+| `CatalogImportOptions`  | `format`             | 0.4.0      |
+| `CatalogImportOptions`  | `compression`        | 0.4.0      |
+| `CatalogImportOptions`  | `mode`               | 0.4.0      |
+| `CatalogImportOptions`  | `replaceId`          | 0.4.0      |
+| `CatalogImportOptions`  | `maxRejects`         | 0.4.0      |
+| `ClientOptions`         | `schemaVersions`     | 0.4.0      |
+| `ClientOptions`         | `baseUrl`            | 0.2.0      |
+| `ClientOptions`         | `region`             | 0.2.0      |
+| `ClientOptions`         | `apiKey`             | 0.2.0      |
+| `ClientOptions`         | `propertyId`         | 0.2.0      |
+| `ClientOptions`         | `clientId`           | 0.2.0      |
+| `ClientOptions`         | `clientSecret`       | 0.2.0      |
+| `ClientOptions`         | `tokenUrl`           | 0.3.0      |
+| `ClientOptions`         | `managementUrl`      | 0.3.0      |
+| `ClientOptions`         | `consent`            | 0.2.0      |
+| `ClientOptions`         | `actor`              | 0.4.0      |
+| `ClientOptions`         | `timeoutMs`          | 0.2.0      |
+| `ClientOptions`         | `apiVersion`         | 0.4.0      |
+| `ClientOptions`         | `flushAt`            | 0.2.0      |
+| `ClientOptions`         | `compress`           | 0.4.0      |
+| `ClientOptions`         | `flushIntervalMs`    | 0.2.0      |
+| `ClientOptions`         | `maxQueueSize`       | 0.2.0      |
+| `ClientOptions`         | `queueStore`         | unreleased |
+| `ClientOptions`         | `onDrop`             | unreleased |
+| `ClientOptions`         | `retry`              | 0.2.0      |
+| `ClientOptions`         | `maxRetries`         | 0.2.0      |
+| `ClientOptions`         | `dispatcher`         | 0.2.0      |
+| `ClientOptions`         | `logger`             | 0.2.0      |
+| `ClientOptions`         | `onError`            | 0.2.0      |
+| `ClientOptions`         | `beforeSend`         | 0.2.0      |
+| `ClientOptions`         | `disabled`           | 0.2.0      |
+| `ClientOptions`         | `test`               | 0.4.0      |
+| `ClientOptions`         | `trackingPlan`       | 0.2.0      |
+| `ClientOptions`         | `validate`           | 0.2.0      |
+| `ClientOptions`         | `remoteConfig`       | 0.2.0      |
+| `ClientOptions`         | `flags`              | 0.2.0      |
+| `ClientOptions`         | `recommendCache`     | unreleased |
+| `ClientOptions`         | `recommendTimeoutMs` | unreleased |
+| `ClientOptions`         | `throwOnError`       | unreleased |
+| `ClientOptions`         | `fetch`              | 0.2.0      |
+| `ClientOptions`         | `sleep`              | 0.2.0      |
+| `ConstructEventOptions` | `toleranceSec`       | 0.4.0      |
+| `ConstructEventOptions` | `now`                | 0.4.0      |
+| `ConstructEventOptions` | `event`              | 0.4.0      |
+| `ConstructEventOptions` | `deliveryId`         | 0.4.0      |
+| `ConstructEventOptions` | `strict`             | 0.4.0      |
+| `ExportProfilesOptions` | `updatedAfter`       | unreleased |
+| `ExportProfilesOptions` | `audience`           | unreleased |
+| `ExportProfilesOptions` | `include`            | unreleased |
+| `ExportProfilesOptions` | `keys`               | unreleased |
+| `ExportProfilesOptions` | `purpose`            | unreleased |
+| `ExportProfilesOptions` | `property`           | unreleased |
+| `ExportProfilesOptions` | `source`             | unreleased |
+| `ExportProfilesOptions` | `class`              | unreleased |
+| `ExportProfilesOptions` | `pageSize`           | unreleased |
+| `ExportProfilesOptions` | `cursor`             | unreleased |
+| `FileQueueOptions`      | `dir`                | unreleased |
+| `FileQueueOptions`      | `maxBytes`           | unreleased |
+| `FlagStoreOptions`      | `load`               | 0.3.0      |
+| `FlagStoreOptions`      | `stream`             | 0.3.0      |
+| `FlagStoreOptions`      | `pollMs`             | 0.3.0      |
+| `FlagStoreOptions`      | `onError`            | 0.3.0      |
+| `FlagStoreOptions`      | `onChange`           | 0.3.0      |
+| `InstrumentOptions`     | `onRequest`          | unreleased |
+| `InstrumentOptions`     | `onResponse`         | unreleased |
+| `InstrumentOptions`     | `onCall`             | unreleased |
+| `InstrumentOptions`     | `requestId`          | 0.2.0      |
+| `InstrumentOptions`     | `tracer`             | 0.4.0      |
+| `InstrumentOptions`     | `traceparent`        | 0.4.0      |
+| `InterestOptions`       | `limit`              | 0.4.0      |
+| `InterestOptions`       | `minScore`           | 0.4.0      |
+| `InterestOptions`       | `prefix`             | 0.4.0      |
+| `LastEventsOptions`     | `limit`              | 0.4.0      |
+| `LocalFlagsOptions`     | `mode`               | 0.3.0      |
+| `LocalFlagsOptions`     | `pollMs`             | 0.3.0      |
+| `LocalFlagsOptions`     | `environment`        | 0.3.0      |
+| `LocalFlagsOptions`     | `exposures`          | 0.3.0      |
+| `LocalFlagsOptions`     | `usage`              | unreleased |
+| `LocalFlagsOptions`     | `lookup`             | 0.4.0      |
+| `LocalFlagsOptions`     | `onChange`           | 0.3.0      |
+| `LocalFlagsOptions`     | `onError`            | 0.3.0      |
+| `MiddlewareOptions`     | `consentCookie`      | 0.2.0      |
+| `MiddlewareOptions`     | `anonymousIdCookie`  | 0.2.0      |
+| `MiddlewareOptions`     | `trustProxy`         | 0.2.0      |
+| `MiddlewareOptions`     | `consent`            | 0.2.0      |
+| `MiddlewareOptions`     | `accountId`          | 0.2.0      |
+| `NextQuestionsOptions`  | `domain`             | ?          |
+| `NextQuestionsOptions`  | `set`                | ?          |
+| `NextQuestionsOptions`  | `exclude`            | ?          |
+| `NextQuestionsOptions`  | `limit`              | ?          |
+| `NextQuestionsOptions`  | `purposes`           | ?          |
+| `ProfileAtOptions`      | `purpose`            | 0.4.0      |
+| `ProfileAtOptions`      | `include`            | 0.4.0      |
+| `ProfileAtOptions`      | `keys`               | 0.4.0      |
+| `ProfileAtOptions`      | `property`           | 0.4.0      |
+| `ProfileChangeSettings` | `interestThreshold`  | 0.4.0      |
+| `ProfileChangeSettings` | `scoreDelta`         | 0.4.0      |
+| `ProfileChangeSettings` | `updatedAt`          | 0.4.0      |
+| `RedisQueueOptions`     | `key`                | unreleased |
+| `RedisQueueOptions`     | `maxLen`             | unreleased |
+| `RekeyOptions`          | `merge`              | unreleased |
+| `RekeyOptions`          | `dryRun`             | unreleased |
+| `RekeyOptions`          | `note`               | unreleased |
+| `RemoteConfig`          | `consent`            | unreleased |
+| `RemoteConfig`          | `enabled`            | 0.3.0      |
+| `RemoteConfig`          | `disabledEvents`     | 0.3.0      |
+| `RemoteConfig`          | `allowEvents`        | 0.3.0      |
+| `RemoteConfig`          | `denyEvents`         | 0.3.0      |
+| `RemoteConfig`          | `sampling`           | 0.2.0      |
+| `RemoteConfig`          | `redact`             | 0.2.0      |
+| `RemoteConfig`          | `batch`              | 0.2.0      |
+| `RemoteConfig`          | `sdkVersions`        | unreleased |
+| `RevertOptions`         | `approval`           | 0.4.0      |
+| `RevertOptions`         | `confirmEnvironment` | unreleased |
+| `SchemaSettings`        | `eventName`          | unreleased |
+| `SchemaSettings`        | `compatibility`      | 0.4.0      |
+| `SchemaSettings`        | `sensitive`          | 0.4.0      |
+| `SchemaSettings`        | `subjectMatter`      | 0.4.0      |
+| `SectionOptions`        | `scope`              | 0.4.0      |
+| `SectionOptions`        | `property`           | unreleased |
+| `SectionOptions`        | `interestContext`    | unreleased |
+| `SectionOptions`        | `interests`          | 0.4.0      |
+| `SectionOptions`        | `lastEvents`         | 0.4.0      |
+| `SectionOptions`        | `minConfidence`      | ?          |
+| `SendOptions`           | `actor`              | 0.4.0      |
+| `SendOptions`           | `interactive`        | 0.4.0      |
+| `SendOptions`           | `purpose`            | 0.2.0      |
+| `SendOptions`           | `context`            | 0.2.0      |
+| `SendOptions`           | `consentRef`         | 0.2.0      |
+| `SendOptions`           | `occurredAt`         | 0.2.0      |
+| `SendOptions`           | `eventId`            | 0.2.0      |
+| `SendOptions`           | `wait`               | 0.4.0      |
+| `SendOptions`           | `timeoutMs`          | 0.2.0      |
+| `SendOptions`           | `seq`                | 0.4.0      |
+| `SendOptions`           | `replace`            | 0.4.0      |
+| `SendOptions`           | `traceparent`        | 0.4.0      |
+| `SendOptions`           | `effects`            | 0.4.0      |
+| `SendOptions`           | `detection`          | 0.4.0      |
+| `SendOptions`           | `groupId`            | 0.4.0      |
+| `SendOptions`           | `groups`             | unreleased |
+| `SendOptions`           | `excludeFrom`        | unreleased |
+| `SendOptions`           | `schemaVersion`      | 0.4.0      |
+| `SendOptions`           | `dedupeKey`          | 0.4.0      |
+| `ShareOptions`          | `expiresInDays`      | unreleased |
+| `ShareOptions`          | `expiresAt`          | unreleased |
+| `ShareOptions`          | `passcode`           | unreleased |
+| `ShareOptions`          | `frameAncestors`     | unreleased |
+| `ShareOptions`          | `cacheTtlSeconds`    | unreleased |
+| `ShareOptions`          | `approval`           | unreleased |
+| `SlotConfig`            | `catalog`            | 0.4.0      |
+| `SlotConfig`            | `strategy`           | 0.4.0      |
+| `SlotConfig`            | `filters`            | 0.4.0      |
+| `SlotConfig`            | `rules`              | 0.4.0      |
+| `SlotConfig`            | `limit`              | 0.4.0      |
+| `TraitValueOptions`     | `source`             | unreleased |
+| `TraitValueOptions`     | `observedAt`         | unreleased |
+| `TraitValueOptions`     | `confidence`         | unreleased |
 <!-- since:options:end -->

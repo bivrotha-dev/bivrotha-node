@@ -12,10 +12,12 @@ interface RunCase {
 }
 
 describe("shared conformance suite: collaboration runs", () => {
-  for (const c of (whole as unknown as { collaborationRuns: { cases: RunCase[] } }).collaborationRuns
-    .cases) {
+  for (const c of (whole as unknown as { collaborationRuns: { cases: RunCase[] } })
+    .collaborationRuns.cases) {
     it(c.name, async () => {
-      const f = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(c.answer), { status: 200 }));
+      const f = vi.fn<typeof fetch>(
+        async () => new Response(JSON.stringify(c.answer), { status: 200 }),
+      );
       const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
       const out = await a.collaborations[c.call.method]("c1");
       const url = new URL(String(f.mock.calls[0]?.[0]));

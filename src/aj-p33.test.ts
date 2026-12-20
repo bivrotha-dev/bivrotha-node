@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { type Flag, FLAGS_USAGE_MAX_ROWS, FlagUsage, LocalFlags } from "./flags.js";
+import { FLAGS_USAGE_MAX_ROWS, type Flag, FlagUsage, LocalFlags } from "./flags.js";
 import { createTestClient } from "./testing.js";
 
 describe("flag usage counters (AJ-75)", () => {

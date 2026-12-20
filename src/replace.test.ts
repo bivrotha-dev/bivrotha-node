@@ -33,7 +33,8 @@ describe("shared conformance suite: replace", () => {
   const cases = (whole as unknown as { replace?: { cases: ReplaceCase[] } }).replace?.cases ?? [];
   for (const c of cases) {
     it(c.name, async () => {
-      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] = [];
+      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] =
+        [];
       const bodies: { eventId: string; eventName: string; subject: Record<string, string> }[] = [];
       const queue = [...c.exchanges];
       const f: typeof fetch = async (u, init) => {
@@ -72,10 +73,15 @@ describe("replace", () => {
     const f = vi.fn<typeof fetch>(
       async () => new Response(JSON.stringify({ events: [{ index: 0, status: "replaced" }] })),
     );
-    const ok = await client(f).track("purchase", {}, { accountId: "a" }, {
-      replace: true,
-      eventId: "0192f0a0-0000-7000-8000-0000000000aa",
-    });
+    const ok = await client(f).track(
+      "purchase",
+      {},
+      { accountId: "a" },
+      {
+        replace: true,
+        eventId: "0192f0a0-0000-7000-8000-0000000000aa",
+      },
+    );
     expect(ok).toBe(true);
     expect(String(f.mock.calls[0]?.[0])).toContain("/v1/events?replace=1");
   });

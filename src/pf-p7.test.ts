@@ -5,7 +5,12 @@ import { Bivrotha } from "./index.js";
 
 interface Case {
   name: string;
-  call: { op: "whyNot" | "profile"; subject: string; key?: string; options?: Record<string, unknown> };
+  call: {
+    op: "whyNot" | "profile";
+    subject: string;
+    key?: string;
+    options?: Record<string, unknown>;
+  };
   request?: { method: string; path: string; query: Record<string, string> };
   response?: unknown;
   result?: unknown;

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { Admin } from "./admin.js";
 import { adminOpOf } from "./admin.gen.js";
+import { Admin } from "./admin.js";
 import { Bivrotha } from "./index.js";
 import {
   type CallInfo,
@@ -214,10 +214,14 @@ it("the management client reports the operationId, once, with attempt 0", async 
 it("a failed management call hands the BivrothaError to the hooks and still throws it", async () => {
   const calls: CallInfo[] = [];
   const f = vi.fn<typeof fetch>(
-    async () => new Response('{"error":"forbidden","requestId":"req-from-body-1"}', { status: 403 }),
+    async () =>
+      new Response('{"error":"forbidden","requestId":"req-from-body-1"}', { status: 403 }),
   );
   const a = new Admin({ token: "t", fetch: f, onCall: (c) => calls.push(c) });
-  await expect(a.billing.get()).rejects.toMatchObject({ status: 403, requestId: "req-from-body-1" });
+  await expect(a.billing.get()).rejects.toMatchObject({
+    status: 403,
+    requestId: "req-from-body-1",
+  });
   expect(calls[0]).toMatchObject({ ok: false, status: 403, requestId: "req-from-body-1" });
   expect(calls[0]?.error?.code).toBe("forbidden");
 });

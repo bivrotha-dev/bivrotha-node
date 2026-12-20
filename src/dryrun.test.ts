@@ -17,7 +17,8 @@ interface DryRunCase {
 describe("shared conformance suite: dry run", () => {
   for (const c of (whole as unknown as { dryRun: { cases: DryRunCase[] } }).dryRun.cases) {
     it(c.name, async () => {
-      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] = [];
+      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] =
+        [];
       const bodies: { eventName: string; subject: Record<string, string> }[] = [];
       const queue = [...c.exchanges];
       const f: typeof fetch = async (u, init) => {

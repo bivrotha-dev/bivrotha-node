@@ -4,7 +4,25 @@
 
 /** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
 export type ProfileSection =
-  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "milestones" | "automation" | "aspects" | "affinities" | "state" | "freshness" | "completeness";
+  | "traits"
+  | "preferences"
+  | "interests"
+  | "segments"
+  | "predictions"
+  | "flags"
+  | "consent"
+  | "activity"
+  | "identities"
+  | "computed"
+  | "groups"
+  | "behavior"
+  | "milestones"
+  | "automation"
+  | "aspects"
+  | "affinities"
+  | "state"
+  | "freshness"
+  | "completeness";
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
   "preferences",
@@ -329,7 +347,8 @@ export function nextQuestionsParams(o: NextQuestionsOptions = {}): [string, stri
   const out: [string, string][] = [];
   const list = (name: string, v: string | string[], max: number) => {
     const a = Array.isArray(v) ? v : [v];
-    if (a.length > max || a.some((x) => !x || x.includes(","))) fail(`${name} takes 1..${max} names, no comma`);
+    if (a.length > max || a.some((x) => !x || x.includes(",")))
+      fail(`${name} takes 1..${max} names, no comma`);
     out.push([name, a.join(",")]);
   };
   if (o.domain !== undefined) list("domain", o.domain, 50);

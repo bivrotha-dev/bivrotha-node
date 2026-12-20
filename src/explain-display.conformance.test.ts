@@ -11,7 +11,8 @@ interface Case {
 }
 
 describe("shared conformance suite: display explanations", () => {
-  for (const c of (whole as unknown as { explainDisplay: { cases: Case[] } }).explainDisplay.cases) {
+  for (const c of (whole as unknown as { explainDisplay: { cases: Case[] } }).explainDisplay
+    .cases) {
     it(c.name, async () => {
       const seen: URL[] = [];
       const methods: string[] = [];
@@ -38,7 +39,8 @@ describe("shared conformance suite: display explanations", () => {
       const e = c.expect!;
       expect(methods[0]).toBe(e.method);
       expect(seen[0]!.pathname).toBe(e.path);
-      for (const [q, v] of Object.entries(e.query ?? {})) expect(seen[0]!.searchParams.get(q)).toBe(v);
+      for (const [q, v] of Object.entries(e.query ?? {}))
+        expect(seen[0]!.searchParams.get(q)).toBe(v);
       for (const q of e.queryAbsent ?? []) expect(seen[0]!.searchParams.has(q)).toBe(false);
     });
   }

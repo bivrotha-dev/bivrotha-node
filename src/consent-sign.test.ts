@@ -37,13 +37,11 @@ describe("signed consent writes (CS-23)", () => {
 
   it("consent.set with sign sends the four fields and a signature that verifies", async () => {
     const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-    const f = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ status: "accepted", changeId: "c", verified: "pending" }), {
-          status: 202,
-        }),
-      );
+    const f = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ status: "accepted", changeId: "c", verified: "pending" }), {
+        status: 202,
+      }),
+    );
     const bv = new Bivrotha({
       baseUrl: "https://e/",
       apiKey: "k",

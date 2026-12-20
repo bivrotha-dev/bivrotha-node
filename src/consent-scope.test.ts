@@ -22,7 +22,10 @@ const suite = (
   whole as unknown as {
     consentScope: {
       cases: Case[];
-      stateGolden: { answer: { state: Record<string, { value: string }> }; expect: Record<string, string[]> };
+      stateGolden: {
+        answer: { state: Record<string, { value: string }> };
+        expect: Record<string, string[]>;
+      };
     };
   }
 ).consentScope;
@@ -70,7 +73,8 @@ describe("shared conformance suite: consent scope, wait and state", () => {
         );
         expect(e).toBeInstanceOf(ConsentWaitTimeoutError);
         expect((e as Error).name).toBe(c.throws.name);
-        if (c.throws.changeId) expect((e as ConsentWaitTimeoutError).changeId).toBe(c.throws.changeId);
+        if (c.throws.changeId)
+          expect((e as ConsentWaitTimeoutError).changeId).toBe(c.throws.changeId);
       } else {
         const r = await run();
         if (c.expect.result) expect(r).toMatchObject(c.expect.result);

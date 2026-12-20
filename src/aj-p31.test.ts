@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import vectors from "../../flags-v2-vectors.json" with { type: "json" };
-import {
-  type Decision,
-  type EvalContext,
-  evaluateIn,
-  evaluateWith,
-  type Flag,
-} from "./flags.js";
+import { type Decision, type EvalContext, evaluateIn, evaluateWith, type Flag } from "./flags.js";
 
 type Case = { name: string; flag: string; ctx: EvalContext; expect: Decision };
 const v5 = (vectors as unknown as { v5: { flags: Flag[]; cases: Case[] } }).v5;

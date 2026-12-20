@@ -5,7 +5,13 @@ import { Admin } from "./admin.js";
 
 interface Case {
   name: string;
-  call: { op: string; name?: string; subject?: string; query?: Record<string, unknown>; patch?: object };
+  call: {
+    op: string;
+    name?: string;
+    subject?: string;
+    query?: Record<string, unknown>;
+    patch?: object;
+  };
   exchanges: { request: Record<string, unknown>; status: number; response: unknown }[];
   result: unknown;
 }
@@ -22,7 +28,9 @@ describe("shared conformance suite: adminScores", () => {
         seen.push({
           method: init?.method,
           path: url.pathname,
-          ...(init?.body ? { body: JSON.parse(String(init.body)) } : { query: Object.fromEntries(url.searchParams) }),
+          ...(init?.body
+            ? { body: JSON.parse(String(init.body)) }
+            : { query: Object.fromEntries(url.searchParams) }),
         });
         return new Response(JSON.stringify(ex?.response ?? {}), { status: ex?.status ?? 500 });
       };

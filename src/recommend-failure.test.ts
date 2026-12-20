@@ -88,12 +88,12 @@ describe("recommend failure rule (RC-79)", () => {
 
   it("throwOnError restores throwing, per client and per call", async () => {
     const f = vi.fn<typeof fetch>(async () => errorBody(503, "recommend_unavailable"));
-    await expect(mk(f, { throwOnError: true }).bv.recommend({ subject: "u1" })).rejects.toMatchObject(
-      { status: 503 },
-    );
     await expect(
-      mk(f).bv.recommend({ subject: "u1", throwOnError: true }),
+      mk(f, { throwOnError: true }).bv.recommend({ subject: "u1" }),
     ).rejects.toMatchObject({ status: 503 });
+    await expect(mk(f).bv.recommend({ subject: "u1", throwOnError: true })).rejects.toMatchObject({
+      status: 503,
+    });
     const r = await mk(f, { throwOnError: true }).bv.recommend({
       subject: "u1",
       throwOnError: false,

@@ -324,7 +324,10 @@ it("aspects.search asks GET /aspects/search with q, domains and limit (PF-51)", 
     ok({ query: { text: "reseller", terms: ["reseller"] }, items: [hit] }),
   );
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
-  const r = await a.aspects.search("reseller", { domain: ["marketplace_seller", "resale_secondhand"], limit: 5 });
+  const r = await a.aspects.search("reseller", {
+    domain: ["marketplace_seller", "resale_secondhand"],
+    limit: 5,
+  });
   expect(r.items[0]?.score).toBe(0.71);
   const u = new URL(String(f.mock.calls[0]?.[0]));
   expect(u.pathname).toBe("/api/v1/aspects/search");
@@ -338,7 +341,9 @@ it("aspects.search asks GET /aspects/search with q, domains and limit (PF-51)", 
 });
 
 it("aspects.list sends the named filters, fields and relations (PF-55, PF-Q13)", async () => {
-  const f = vi.fn<typeof fetch>(async () => ok({ version: 4, items: [], total: 0, nextCursor: null }));
+  const f = vi.fn<typeof fetch>(async () =>
+    ok({ version: 4, items: [], total: 0, nextCursor: null }),
+  );
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await a.aspects.list({
     purposes: "advertising",
@@ -615,7 +620,9 @@ it("admin.api.<group>.<method> is the whole typed surface under stable names (DX
   await a.api.keys.rotate({ path: { id: "k1" }, query: { overlapHours: 2 } });
   expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/sources?orgId=o1");
   expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/sources/s%2F1/stats?orgId=o1");
-  expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/keys/k1/rotate?orgId=o1&overlapHours=2");
+  expect(String(f.mock.calls[2]?.[0])).toBe(
+    "https://app/api/v1/keys/k1/rotate?orgId=o1&overlapHours=2",
+  );
   expect(f.mock.calls[2]?.[1]?.method).toBe("POST");
   // the same object every time, and the same call as the flat form
   expect(a.api).toBe(a.api);

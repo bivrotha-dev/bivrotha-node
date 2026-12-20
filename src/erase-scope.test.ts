@@ -67,7 +67,8 @@ describe("shared conformance suite: erase scoped to one property", () => {
         );
         expect(e).toBeInstanceOf(ConsentWaitTimeoutError);
         expect((e as Error).name).toBe(c.throws.name);
-        if (c.throws.changeId) expect((e as ConsentWaitTimeoutError).changeId).toBe(c.throws.changeId);
+        if (c.throws.changeId)
+          expect((e as ConsentWaitTimeoutError).changeId).toBe(c.throws.changeId);
       } else {
         const r = await run();
         if (c.expect.result) expect(r).toMatchObject(c.expect.result);

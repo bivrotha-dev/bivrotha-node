@@ -5,7 +5,12 @@ import { Bivrotha, type GroupSection } from "./index.js";
 
 interface Case {
   name: string;
-  call: { op: "getGroup" | "setGroup"; group: string; options?: Record<string, unknown>; body?: Record<string, unknown> };
+  call: {
+    op: "getGroup" | "setGroup";
+    group: string;
+    options?: Record<string, unknown>;
+    body?: Record<string, unknown>;
+  };
   request: { method: string; path: string; query?: Record<string, string>; body?: unknown };
   response: Record<string, unknown>;
 }

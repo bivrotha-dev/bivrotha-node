@@ -76,7 +76,10 @@ describe("Admin.predictions.scores", () => {
       "GET https://app/api/v1/predictions/scores?orgId=o1&name=m&subject=s&history=1&limit=5",
       "POST https://app/api/v1/predictions/scores/lookup?orgId=o1",
     ]);
-    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ name: "m", subjects: ["a", "b"] });
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({
+      name: "m",
+      subjects: ["a", "b"],
+    });
   });
 });
 
@@ -90,7 +93,11 @@ describe("Admin.predictions.scores.list and history (AJ-65)", () => {
       .mockResolvedValueOnce(page([{ subject: "b" }], null));
     const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
     const rows: unknown[] = [];
-    for await (const r of a.predictions.scores.list("m", { sort: "-score", minScore: 0.5, limit: 1 }))
+    for await (const r of a.predictions.scores.list("m", {
+      sort: "-score",
+      minScore: 0.5,
+      limit: 1,
+    }))
       rows.push(r);
     expect(rows).toEqual([{ subject: "a" }, { subject: "b" }]);
     expect(f.mock.calls.map(([u]) => String(u))).toEqual([
@@ -118,4 +125,3 @@ describe("Admin.predictions.scores.list and history (AJ-65)", () => {
     });
   });
 });
-

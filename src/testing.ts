@@ -21,9 +21,9 @@ import {
   type LookalikeScoreResponse,
   type ProfileChange,
   type Props,
-  type Subject,
   type RecommendRequest,
   type RecommendResponse,
+  type Subject,
 } from "./index.js";
 import { purposeName } from "./purposes.js";
 import { ROUTES } from "./routes.gen.js";
@@ -87,8 +87,7 @@ export interface RecordedFixture {
 
 /** Reads a recorded fixture from a file, or checks one you already parsed. */
 export function loadFixture(source: string | RecordedFixture): RecordedFixture {
-  const f: unknown =
-    typeof source === "string" ? JSON.parse(readFileSync(source, "utf8")) : source;
+  const f: unknown = typeof source === "string" ? JSON.parse(readFileSync(source, "utf8")) : source;
   const o = f as Partial<RecordedFixture> | null;
   if (!o || o.version !== 1 || typeof o.recordedAt !== "string" || !Array.isArray(o.events))
     throw new Error("not a recorded fixture: version 1, recordedAt and events are required");

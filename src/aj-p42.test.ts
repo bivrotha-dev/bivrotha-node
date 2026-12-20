@@ -51,9 +51,9 @@ describe("analytics jobs, pages and share options (AJ-102, AJ-105)", () => {
         await a.shares.create("report", String(c.args?.id), c.args?.options as never);
         got = null;
       }
-      expect(seen.map((r) => ({ method: r.method, path: r.url.pathname.replace("/api/v1", "") }))).toEqual(
-        c.requests.map((r) => ({ method: r.method, path: r.path })),
-      );
+      expect(
+        seen.map((r) => ({ method: r.method, path: r.url.pathname.replace("/api/v1", "") })),
+      ).toEqual(c.requests.map((r) => ({ method: r.method, path: r.path })));
       c.requests.forEach((r, i) => {
         for (const [k, v] of Object.entries(r.query ?? {}))
           expect(seen[i]?.url.searchParams.get(k)).toBe(v);
