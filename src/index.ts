@@ -1050,6 +1050,33 @@ export interface CatalogItemInput {
   productKey?: string;
 }
 
+/** One row of the demand report (RC-112): consented interest in a value against the items for sale. */
+export interface CatalogDemandRow {
+  dimension: "taxonomy" | "brand" | "size";
+  /** A taxonomy node id, or a brand or a size as the catalog's items spell it (lower case). */
+  value: string;
+  /** Consented subjects interested in the value; never under 50. */
+  interested: number;
+  /** Views in the last 30 days of items carrying the value. */
+  views30d: number;
+  /** Items of the catalog carrying the value that are available and in stock. */
+  liveItems: number;
+  /** interested / max(liveItems, 1): the order of the report, highest first. */
+  interestedPerItem: number;
+  /** unmet: no live item. scarce: above the 90th percentile of the catalog's rows of this dimension. served: the rest. */
+  level: "unmet" | "scarce" | "served";
+}
+
+/** The demand report of one catalog (RC-112). `computedAt` is null before the daily job first ran. */
+export interface CatalogDemand {
+  catalog: string;
+  computedAt: string | null;
+  /** The floor: no row has fewer interested subjects. */
+  kMin: number;
+  rows: CatalogDemandRow[];
+  nextCursor: string | null;
+}
+
 /** What `catalog.preview` says of one item (RC-41). */
 export interface CatalogMapPreview {
   id: string;
@@ -5894,6 +5921,29 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         cursor = r.nextCursor;
       } while (cursor);
       return { catalog, remapped, changed };
+    },
+    /**
+     * What consented people are interested in against what a catalog has for sale (RC-112), per
+     * taxonomy node, brand and size, highest interest per live item first. A daily aggregate; a
+     * value with fewer than 50 subjects behind it is never in it. `dimension` limits the answer to
+     * one; page with `cursor` (the `nextCursor` of the page before).
+     */
+    demand: (
+      o: {
+        catalog?: string;
+        dimension?: "taxonomy" | "brand" | "size";
+        minInterested?: number;
+        limit?: number;
+        cursor?: string;
+      } = {},
+    ): Promise<CatalogDemand> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      const q = new URLSearchParams({ catalog: o.catalog ?? "default" });
+      if (o.dimension) q.set("dimension", o.dimension);
+      if (o.minInterested !== undefined) q.set("minInterested", String(o.minInterested));
+      if (o.limit !== undefined) q.set("limit", String(o.limit));
+      if (o.cursor) q.set("cursor", o.cursor);
+      return this.#c.send("GET", `${base}/api/v1/recommend/demand?${q}`);
     },
     /**
      * Queues an import of a file at an https url into a catalog (RC-27) and answers the job at
