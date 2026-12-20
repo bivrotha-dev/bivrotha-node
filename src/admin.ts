@@ -2563,7 +2563,12 @@ export class Admin {
     const dry = o.dryRun ? { dryRun: "1" } : {};
     const own = o.publicBase === undefined;
     for (const [k, v] of Object.entries({
-      ...(own ? { orgId: this.#o.orgId, environment: this.#o.environment } : {}),
+      ...(own
+        ? {
+            orgId: this.#o.orgId,
+            environment: this.#o.environment === "prod" ? undefined : this.#o.environment,
+          }
+        : {}),
       ...o.query,
       ...dry,
     })) {
@@ -2625,7 +2630,7 @@ export class Admin {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({
       orgId: this.#o.orgId,
-      environment: this.#o.environment,
+      environment: this.#o.environment === "prod" ? undefined : this.#o.environment,
       ...query,
     })) {
       if (v !== undefined && v !== "") q.set(k, String(v));
