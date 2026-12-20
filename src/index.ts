@@ -7298,6 +7298,7 @@ export type RecommendStrategy =
   | "upcoming"
   | "upcoming_for_you"
   | "visually_similar"
+  | "complements"
   | "for_query";
 
 /**
@@ -7333,7 +7334,8 @@ export type RecommendReasonCode =
   | "bundle_with"
   | "good_price"
   | "visually_similar"
-  | "session";
+  | "session"
+  | "complements";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -7811,6 +7813,8 @@ export interface RecommendRequest {
     vectorBlend?: number;
     /** RC-67: for_you, new_for_you and re-rank: how much the events of the current visit (`context.events`) add to the stored taste, 0 to 1 (default 0.6; 0 turns the visit off). */
     sessionBlend?: number;
+    /** RC-63, `complements`: the weights (0 to 1; 0 turns a term off) of the score: price 0.2, style 0.2, owner 0.1, coBuy 0.15. */
+    complements?: { weights?: { price?: number; style?: number; owner?: number; coBuy?: number } };
     /**
      * RC-68: demote (score x (1 - weight), default weight 0.8), or with `exclude` leave out, an item the
      * subject was shown `after` (1 to 50) times within `withinDays` (1 to 30) days and never clicked.
