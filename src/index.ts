@@ -8077,7 +8077,7 @@ export interface RecommendedItem {
   displayPrice?: number;
   /** The currency of `displayPrice`. */
   displayCurrency?: string;
-  /** When the price last fell (the start of a drop streak). With `price`. */
+  /** When the price last fell (the latest drop; a second drop inside 30 days keeps `previousPrice` at the original price). With `price`. */
   priceDroppedAt?: string;
   /** Percent under `previousPrice`, one decimal (30 = 30% off). With `price`, whenever `previousPrice` is above `price`. */
   dropPercent?: number;
