@@ -14,7 +14,7 @@ export type AddressKind = "chat_handle";
  */
 export interface Address {
   kind: AddressKind;
-  /** The chat network (`telegram`, `discord`, your own name); a person has one handle per network. */
+  /** The chat network (`telegram`, your own name); a person has one handle per network. */
   network: string;
   hint: string;
   createdAt: string;

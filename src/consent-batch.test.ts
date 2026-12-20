@@ -52,7 +52,7 @@ for (const c of cases.consentBatch.cases) {
       const out = await bv.consent.setConsentBatch(rows);
       expect(seen).toHaveLength(c.requests);
       expect(seen[0]).toMatchObject({ method: c.request.method, path: c.request.path });
-      expect((seen[0]?.body.rows as unknown[]).length).toBe(c.request.rows);
+      expect((seen[0]?.body.rows as unknown[])?.length).toBe(c.request.rows);
       expect(out.accepted).toBe(c.result.accepted);
       expect(out.rejected).toBe(c.result.rejected);
       if ("rejectedIndexes" in c.result)
