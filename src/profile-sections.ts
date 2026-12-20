@@ -158,6 +158,8 @@ export interface ProfileAffinity {
 export interface GroupListFilter {
   /** Only groups of these kinds. */
   kind?: string | string[];
+  /** Only the groups directly under this group (EV-93). */
+  parent?: string;
   /** Only the groups this person is in, under any of their ids. */
   member?: string;
   /** With `member`: only memberships in this role. */
@@ -250,6 +252,7 @@ export function sectionSelection(
 export function groupListQuery(f: GroupListFilter & { limit?: number; cursor?: string } = {}) {
   const q = new URLSearchParams();
   if (f.kind !== undefined) q.set("kind", Array.isArray(f.kind) ? f.kind.join(",") : f.kind);
+  if (f.parent) q.set("parent", f.parent);
   if (f.member) q.set("member", f.member);
   if (f.role) {
     if (!f.member) fail("role needs member");
