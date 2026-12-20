@@ -53,9 +53,9 @@ for (const c of file.boundShares.cases)
     expect(orgId).toBe("o1");
     // a repeated parameter is checked below with all its values, not as its first one
     const repeated = Object.keys(c.request.repeated ?? {});
-    expect(Object.fromEntries(Object.entries(all).filter(([k2]) => !repeated.includes(k2)))).toEqual(
-      c.request.query,
-    );
+    expect(
+      Object.fromEntries(Object.entries(all).filter(([k2]) => !repeated.includes(k2))),
+    ).toEqual(c.request.query);
     for (const [k2, v] of Object.entries(c.request.repeated ?? {}))
       expect(u.searchParams.getAll(k2)).toEqual(v);
     if (c.request.body !== undefined)
