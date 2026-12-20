@@ -684,6 +684,8 @@ export function createTestClient<E extends EventMap = EventMap>(
     sleep: async () => {},
     validate: "throw",
     ...o,
+    // usage counters are telemetry: a test's request list stays what the test caused (opt in with usage: true)
+    flags: { usage: false, ...o.flags },
     fetch: edge.fetch,
   });
   const tracked = async (event: string, props?: Props) => {

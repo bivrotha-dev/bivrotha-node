@@ -49,9 +49,43 @@ export interface Flag {
    * operator or the flag buckets by group. An SDK below it serves the default; see `FLAGS_SDK_LEVEL`.
    */
   min_sdk?: number;
+  /**
+   * Flags that must serve the listed variant to the same subject before this flag's rules run
+   * (AJ-74); otherwise the default, no exposure. Needs the whole flag set: see `evaluateIn`.
+   */
+  prerequisites?: Prerequisite[];
+  /** The slice of an exclusion group this flag owns (AJ-74). */
+  exclusion?: Exclusion;
 }
-/** The flags SDK level of this evaluator: 3 = group bucketing, `semver_*`, `before` and `after`. */
-export const FLAGS_SDK_LEVEL = 3;
+/** A flag a prerequisite names (AJ-74): `prerequisites: [{ flag, variant }]`, at most 5. */
+export interface Prerequisite {
+  flag: string;
+  variant: string;
+}
+/**
+ * The slice of an exclusion group the flag owns (AJ-74): a subject whose
+ * `bucket("layer", group, bucket id) * 100` is outside [lo, hi) gets the default, no exposure.
+ */
+export interface Exclusion {
+  group: string;
+  lo: number;
+  hi: number;
+}
+/** How many flags deep a chain of prerequisites is followed; a longer chain counts as not met. */
+export const MAX_PREREQUISITE_DEPTH = 5;
+/** The flags a prerequisite can name: a document's map, a Map or the list of the document. */
+export type FlagSet = Record<string, Flag> | ReadonlyMap<string, Flag> | readonly Flag[];
+const findFlag = (flags: FlagSet | undefined, key: string): Flag | undefined => {
+  if (!flags) return undefined;
+  if (flags instanceof Map) return flags.get(key);
+  if (Array.isArray(flags)) return (flags as readonly Flag[]).find((f) => f.key === key);
+  return (flags as Record<string, Flag>)[key];
+};
+/**
+ * The flags SDK level of this evaluator: 3 = group bucketing, `semver_*`, `before` and `after`;
+ * 4 = `prerequisites` and `exclusion`.
+ */
+export const FLAGS_SDK_LEVEL = 4;
 export interface Decision {
   variant: string;
   value?: unknown;
@@ -229,8 +263,27 @@ export function bucketIdOf(flag: Flag, ctx: EvalContext): string | undefined {
   return ctx.bucket_id || ctx.subject;
 }
 
-/** Pure local evaluation of ruleset v2; mirrors the engine so server and SDK agree. */
-export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
+/**
+ * Pure local evaluation of ruleset v2; mirrors the engine so server and SDK agree. A flag with
+ * `prerequisites` needs `flags` (the document's flags) to find them: without it, or when one is
+ * missing, the prerequisite is not met and the flag serves its default (AJ-74).
+ */
+export function evaluateWith(flag: Flag, ctx: EvalContext, flags?: FlagSet): Decision {
+  return evaluateAt(flag, ctx, flags, 0);
+}
+
+/** `evaluateWith` for the flag `key` of `flags`; undefined when it is not there (AJ-74). */
+export function evaluateIn(flags: FlagSet, key: string, ctx: EvalContext): Decision | undefined {
+  const flag = findFlag(flags, key);
+  return flag ? evaluateAt(flag, ctx, flags, 0) : undefined;
+}
+
+function evaluateAt(
+  flag: Flag,
+  ctx: EvalContext,
+  flags: FlagSet | undefined,
+  depth: number,
+): Decision {
   const decide = (variant: string, exposure: boolean, rule_id?: string): Decision => ({
     variant,
     value: variantValue(flag, variant),
@@ -250,6 +303,16 @@ export function evaluateWith(flag: Flag, ctx: EvalContext): Decision {
     const start = flag.start_at ? Date.parse(flag.start_at) : Number.NaN;
     const end = flag.end_at ? Date.parse(flag.end_at) : Number.NaN;
     if (ctx.now < start || ctx.now >= end) return def; // NaN compares false: no bound
+  }
+  const met = (p: Prerequisite): boolean => {
+    const other = depth < MAX_PREREQUISITE_DEPTH ? findFlag(flags, p.flag) : undefined;
+    // the prerequisite is evaluated for the same context; its own exposure is not recorded
+    return !!other && evaluateAt(other, ctx, flags, depth + 1).variant === p.variant;
+  };
+  if (!(flag.prerequisites ?? []).every(met)) return def;
+  if (flag.exclusion) {
+    const at = hashId ? bucket("layer", flag.exclusion.group, hashId) * 100 : Number.NaN;
+    if (!(at >= flag.exclusion.lo && at < flag.exclusion.hi)) return def;
   }
   const split = (pct: number, rule: string): Decision => {
     if (!hashId || bucket("rollout", flag.key, hashId) * 100 >= Math.min(100, Math.max(0, pct)))
@@ -381,6 +444,74 @@ export interface FlagUser {
 }
 
 /** @deprecated BV-DEP-0010: use the Bivrotha client methods flag, flagValue, flagDecision and flags. Removed in 0.7.0. */
+/**
+ * How often the usage counters are sent at most (AJ-75).
+ * @since unreleased
+ */
+export const FLAGS_USAGE_FLUSH_MS = 60_000;
+/**
+ * The most counters one usage request carries.
+ * @since unreleased
+ */
+export const FLAGS_USAGE_MAX_ROWS = 500;
+
+/** @since unreleased */
+export interface FlagUsageRow {
+  key: string;
+  variant: string;
+  n: number;
+}
+
+/**
+ * Counts served decisions per flag and variant, in memory, and sends them to `POST /v1/flags/usage`
+ * at most once a minute (AJ-75). The rows hold no subject and no attribute. The first count of a
+ * minute starts the timer; a failed send drops that batch (telemetry never throws).
+ * @since unreleased
+ */
+export class FlagUsage {
+  #counts = new Map<string, number>();
+  #timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    private readonly send: (rows: FlagUsageRow[]) => Promise<unknown>,
+    private readonly onError?: (e: unknown) => void,
+    private readonly everyMs = FLAGS_USAGE_FLUSH_MS,
+  ) {}
+
+  count(key: string, variant: string): void {
+    const k = `${key}\u0000${variant}`;
+    this.#counts.set(k, (this.#counts.get(k) ?? 0) + 1);
+    if (!this.#timer) {
+      this.#timer = setTimeout(() => void this.flush(), this.everyMs);
+      (this.#timer as { unref?: () => void }).unref?.();
+    }
+  }
+
+  /** Sends what was counted now, FLAGS_USAGE_MAX_ROWS rows a request. */
+  async flush(): Promise<void> {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = undefined;
+    const rows = [...this.#counts].map(([k, n]): FlagUsageRow => {
+      const [key = "", variant = ""] = k.split("\u0000");
+      return { key, variant, n };
+    });
+    this.#counts.clear();
+    for (let i = 0; i < rows.length; i += FLAGS_USAGE_MAX_ROWS) {
+      try {
+        await this.send(rows.slice(i, i + FLAGS_USAGE_MAX_ROWS));
+      } catch (e) {
+        this.onError?.(e);
+      }
+    }
+  }
+
+  /** Stops the timer; the counts are kept for a last `flush()`. */
+  close(): void {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = undefined;
+  }
+}
+
 export interface LocalFlagsOptions {
   /** stream (default): SSE updates within seconds; poll: GET every `pollMs`; manual: refresh(). */
   mode?: "stream" | "poll" | "manual";
@@ -394,6 +525,12 @@ export interface LocalFlagsOptions {
    * `{ exposure: false }` and call `exposed(key, user)` where the variant is shown.
    */
   exposures?: boolean;
+  /**
+   * Report how often each variant was served (default true; AJ-75): counts per flag and variant, no
+   * subject, sent at most once a minute. `false` turns it off.
+   * @since unreleased
+   */
+  usage?: boolean;
   /**
    * The subject lookup behind `resolve(user)` (AJ-69): answers are cached `ttlMs` (default 60 000)
    * and at most `maxEntries` people are kept (default 10 000, the oldest dropped first).
@@ -454,11 +591,26 @@ export class LocalFlags {
   #warned = new Set<string>();
   #lookups = new Map<string, { at: number; doc: SubjectDoc }>();
   #inflight = new Map<string, Promise<SubjectDoc | undefined>>();
+  readonly #usage: FlagUsage | undefined;
   readonly #ready: Promise<void>;
 
   constructor(t: FlagsTransport, o: LocalFlagsOptions = {}) {
     this.#t = t;
     this.#o = o;
+    this.#usage =
+      o.usage === false
+        ? undefined
+        : new FlagUsage(
+            async (counts) => {
+              const res = await t.fetch(`${t.baseUrl}${ROUTES.flagsUsage}`, {
+                method: "POST",
+                headers: { ...t.headers, "content-type": "application/json" },
+                body: JSON.stringify({ counts }),
+              });
+              if (!res.ok) throw new Error(`flags usage: status ${res.status}`);
+            },
+            (e) => this.#o.onError?.(e),
+          );
     this.#ready = this.refresh();
     this.#ready.catch((e) => this.#o.onError?.(e));
     const mode = o.mode ?? "stream";
@@ -536,6 +688,7 @@ export class LocalFlags {
     const flag = this.#flags.get(key);
     if (!flag) return { variant: fallback, value: fallback, exposure: false };
     const d = this.#decide(flag, user);
+    this.#usage?.count(key, d.variant);
     if (o.exposure !== false) this.#expose(flag, d, user);
     return d;
   }
@@ -555,18 +708,22 @@ export class LocalFlags {
 
   #decide(flag: Flag, user: FlagUser): Decision {
     const subject = user.bucketId ?? user.accountId ?? user.anonymousId;
-    const d = evaluateWith(flag, {
-      subject,
-      // a `necessary` flag is served without it (AJ-67)
-      personalization: this.#t.consented("personalization", user),
-      segments: user.segments,
-      traits: user.traits,
-      preferences: user.preferences,
-      bucket_id: user.bucketId ?? user.firstSeenId,
-      groups: user.groups,
-      environment: this.#o.environment ?? this.#env,
-      now: Date.now(),
-    });
+    const d = evaluateWith(
+      flag,
+      {
+        subject,
+        // a `necessary` flag is served without it (AJ-67)
+        personalization: this.#t.consented("personalization", user),
+        segments: user.segments,
+        traits: user.traits,
+        preferences: user.preferences,
+        bucket_id: user.bucketId ?? user.firstSeenId,
+        groups: user.groups,
+        environment: this.#o.environment ?? this.#env,
+        now: Date.now(),
+      },
+      this.#flags, // prerequisites name other flags of the document (AJ-74)
+    );
     if ((flag.min_sdk ?? 0) > FLAGS_SDK_LEVEL && !this.#warned.has(flag.key)) {
       this.#warned.add(flag.key);
       this.#o.onError?.(
@@ -715,9 +872,15 @@ export class LocalFlags {
     return [...this.#flags.values()];
   }
 
+  /** Sends the counted decisions now (tests, a process that is going away). */
+  flushUsage(): Promise<void> {
+    return this.#usage?.flush() ?? Promise.resolve();
+  }
+
   close(): void {
     this.#closed = true;
     this.#abort.abort();
+    this.#usage?.close();
     if (this.#timer) clearInterval(this.#timer);
   }
 }
