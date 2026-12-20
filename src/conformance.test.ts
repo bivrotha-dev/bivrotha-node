@@ -462,6 +462,10 @@ describe("shared conformance suite: management", () => {
             return admin.interests.aliases.apply();
           case "interests.aliases.applyState":
             return admin.interests.aliases.applyState(String(a.jobId));
+          case "interests.settings.get":
+            return admin.interests.settings.get();
+          case "interests.settings.set":
+            return admin.interests.settings.set(a as never);
           case "interests.normalize":
             return admin.interests.normalize(String(a.kind), a.values as string[]);
           case "profileChangeSettings.get":

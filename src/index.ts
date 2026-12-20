@@ -2018,8 +2018,18 @@ export interface Profile extends DocumentMeta {
         source?: string;
         nodeKind?: "network" | "private";
         context?: "buy" | "sell" | "source";
+        /** The newest signal of a first-party interest; null for a network interest (use `recency`). */
+        lastSignalAt?: string | null;
+        /** How long ago the newest signal was: `7d`, `30d`, `90d` or `older` (PF-36). */
+        recency?: "7d" | "30d" | "90d" | "older" | null;
+        /** The half-life the interest decays with, in days (PF-33). */
+        halfLifeDays?: number;
+        /** When decay alone takes it under the org's threshold; null when it already is (PF-35). */
+        belowThresholdAt?: string | null;
       }
   >;
+  /** Interests a purchase set aside (PF-34): the node and when it comes back. */
+  suppressedInterests?: { node: string; until: string; reason: "purchase"; eventId?: string | null }[];
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
@@ -3832,6 +3842,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       locale?: string;
       /** With `explain: true`: also `reasonText` and `reasonKind` on each explained value, in this locale (PF-103). */
       explainLocale?: string;
+      /** With the interests section: drop network interests whose newest signal is older than this bucket (PF-36). */
+      networkRecency?: "7d" | "30d" | "90d";
       /**
        * With `explain: true` and `keys: ["interest.<node>"]`: a page of that interest's evidence. Pass
        * `explainMath.next` of the last page as `explainAfter`; `explainLimit` is 1..100 (default 20) (PF-101).
@@ -3854,6 +3866,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (opts.explain) q.set("explain", opts.explain === "display" ? "display" : "1");
     if (opts.locale) q.set("locale", opts.locale);
     if (opts.explainLocale) q.set("explainLocale", opts.explainLocale);
+    if (opts.networkRecency) {
+      if (!["7d", "30d", "90d"].includes(opts.networkRecency))
+        throw new RangeError('profile: networkRecency is "7d", "30d" or "90d"');
+      q.set("networkRecency", opts.networkRecency);
+    }
     if (opts.explainAfter) q.set("explainAfter", opts.explainAfter);
     if (opts.explainLimit !== undefined) {
       if (!Number.isInteger(opts.explainLimit) || opts.explainLimit < 1 || opts.explainLimit > 100)
@@ -5918,6 +5935,11 @@ export interface ProfileOptions extends SectionOptions {
   locale?: string;
   /** With `explain: true`: also `reasonText` and `reasonKind` on each explained value, in this locale (PF-103). */
   explainLocale?: string;
+  /**
+   * With the interests section: drop network interests whose newest signal is older than this bucket (PF-36).
+   * @since unreleased
+   */
+  networkRecency?: "7d" | "30d" | "90d";
   /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
   afterEvent?: string;
   /** With `afterEvent`: the longest wait in ms (default 500, at most 2000). */
