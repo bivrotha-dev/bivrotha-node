@@ -3778,7 +3778,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       // scope "group:<id>" revokes that group's opt-in receipts only (no purposes, no erase)
       o: {
         erase?: boolean;
-        /** `property` revokes on this key's property only; `org` on every property (CS-13). */
+        /**
+         * `property` revokes on this key's property only; `org` on every property (CS-13). With
+         * `erase: true`, `property` erases the person from this key's property alone (events,
+         * identifiers, receipts, trait contributions) and keeps the profile for the org's other
+         * properties; `org` or none erases from every property (CS-38).
+         */
         scope?: ConsentScope | `group:${string}`;
         /** Revokes on every property of the org, whatever the default scope (CS-Q16). */
         allProperties?: boolean;
