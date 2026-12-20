@@ -2597,6 +2597,46 @@ type PendingCheck = { checkId: string; status: "pending" | "running" };
 const isPending = (v: unknown): v is PendingCheck =>
   typeof v === "object" && v !== null && "checkId" in v && !("checks" in v) && !("columns" in v);
 
+/** The Network Participation Agreement signature (POST /legal/network-agreement). */
+export interface NetworkAgreementSign {
+  version: string;
+  signerName?: string;
+  signerTitle?: string;
+  company?: string;
+}
+export interface NetworkAgreementSignature {
+  version: string;
+  signerName: string;
+  signerTitle: string;
+  company: string;
+  signedBy: string;
+  signedAt: string;
+  auditSeq: number;
+  auditHash: string;
+}
+export interface NetworkAgreementStatus {
+  currentVersion: string;
+  signed: boolean;
+  graceUntil: string | null;
+  signatures: NetworkAgreementSignature[];
+}
+/** One report about a member: name exactly one of `domain` and `orgId`. */
+export interface NetworkReportInput {
+  subject: { domain: string; orgId?: never } | { orgId: string; domain?: never };
+  reason: "poisoning" | "scraping" | "consent" | "content" | "other";
+  details?: string;
+}
+export interface NetworkReportRow {
+  id: string;
+  subject: { domain?: string; orgId?: string };
+  reason: NetworkReportInput["reason"];
+  details: string;
+  status: "received" | "reviewing" | "closed";
+  outcome: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class Admin {
   readonly #o: AdminOptions & { baseUrl: string; token: string };
   readonly #ins: Instrument;
@@ -2789,6 +2829,28 @@ export class Admin {
     if (!id) throw new Error("orgId required (pass it here or in AdminOptions)");
     return id;
   }
+
+  /** The Network Participation Agreement (IN-93): needed before a property shares in network or collab mode. */
+  readonly legal = {
+    /** The org's signatures, the current version and, while unsigned and a property shares, the end of the grace period. */
+    networkAgreement: () => this.request<NetworkAgreementStatus>("GET", "/legal/network-agreement"),
+    /** Signs the version `version` (owners; it must be the current one, else 409 agreement_version_mismatch). */
+    signNetworkAgreement: (b: NetworkAgreementSign) =>
+      this.request<NetworkAgreementSignature>("POST", "/legal/network-agreement", {
+        body: { orgId: this.#o.orgId, ...b },
+      }),
+  };
+
+  /** The org's standing in the network and the reports it makes about other members (IN-93). */
+  readonly network = {
+    /** `status`, `statusReason`, `statusUntil`, `statusMeaning`, `assessment` and `agreement` ride on the answer. */
+    get: () => this.request<Record<string, unknown>>("GET", "/network"),
+    /** Reports another member (a `domain` or an `orgId`); reviewed by us, shown by `reports`. */
+    report: (r: NetworkReportInput) =>
+      this.request<{ id: string; status: "received" }>("POST", "/network/reports", { body: r }),
+    /** The reports the org made, newest first. */
+    reports: () => this.request<{ items: NetworkReportRow[] }>("GET", "/network/reports"),
+  };
 
   /** Property moves between orgs (OP-21); `orgId` is the target for accept and reject. */
   readonly moves = {
