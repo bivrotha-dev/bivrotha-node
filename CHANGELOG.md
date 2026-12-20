@@ -7,6 +7,13 @@
 - Late events (EV-25): `Receipt` and `EventFate` carry `ageSeconds`, `late` and `skipped` (what the
   property's late-event rule kept the event out of: `journeys`, `destinations`). The admin event
   policy takes `lateEvents.journeysMaxAgeSeconds` and `lateEvents.destinationsMaxAgeSeconds`.
+- `admin.api.<group>.<method>(args)` (DX-42): the whole management API, typed from the OpenAPI document,
+  by stable names (`admin.api.sources.stats({ path: { id } })`). The names are the document's
+  `x-sdk-name`, pinned in `scripts/admin-names.json` so a tidied path never renames a method; `adminApi`,
+  `ADMIN_API_NAMES` and `AdminApi` come from `@bivrotha/node/admin-gen`. The hand-written groups
+  (`admin.keys`, ...) keep their signatures. `gen-admin.mjs --check` fails, printing both names, when a
+  pinned name would change.
+
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
   events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.

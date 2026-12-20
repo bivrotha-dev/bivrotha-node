@@ -7,6 +7,8 @@
  */
 
 import {
+  type AdminApi,
+  adminApi,
   adminOpOf,
   type DryRun,
   type GetAspectsByKeyResponse,
@@ -1337,6 +1339,16 @@ export class Admin {
     const baseUrl = o.baseUrl ?? envDefault("API_URL") ?? "https://app.bivrotha.com";
     this.#o = { ...o, token, ...(orgId ? { orgId } : {}), baseUrl: baseUrl.replace(/\/+$/, "") };
     this.#ins = new Instrument(o, () => crypto.randomUUID(), "admin");
+  }
+
+  #api: AdminApi | undefined;
+  /**
+   * The complete management API, typed from the OpenAPI document: `admin.api.<group>.<method>(args)`
+   * (`admin.api.sources.stats({ path: { id } })`). The groups below are shortcuts with their own
+   * signatures; this is every operation, under the stable names of `x-sdk-name`.
+   */
+  get api(): AdminApi {
+    return (this.#api ??= adminApi(this));
   }
 
   /**

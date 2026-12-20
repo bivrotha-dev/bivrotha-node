@@ -512,3 +512,29 @@ it("reads a destination's data-flow record and opens a connect session", async (
   expect(f.mock.calls[3]?.[1]?.method).toBe("POST");
   expect(urls[3]).toBe("https://app/api/v1/destinations/connect-sessions?orgId=o1");
 });
+
+it("admin.api.<group>.<method> is the whole typed surface under stable names (DX-42)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ items: [] }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
+  await a.api.sources.list({});
+  await a.api.sources.stats({ path: { id: "s/1" } });
+  await a.api.keys.rotate({ path: { id: "k1" }, query: { overlapHours: 2 } });
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/sources?orgId=o1");
+  expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/sources/s%2F1/stats?orgId=o1");
+  expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/keys/k1/rotate?orgId=o1&overlapHours=2");
+  expect(f.mock.calls[2]?.[1]?.method).toBe("POST");
+  // the same object every time, and the same call as the flat form
+  expect(a.api).toBe(a.api);
+  const { callAdmin } = await import("./admin.gen.js");
+  await callAdmin(a, "getSourcesByIdStats", { path: { id: "s/1" } });
+  expect(String(f.mock.calls[3]?.[0])).toBe(String(f.mock.calls[1]?.[0]));
+});
+
+it("a missing path parameter is an error, not a request", () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f });
+  expect(() =>
+    (a.api.sources.stats as unknown as (x: unknown) => Promise<unknown>)({ path: {} }),
+  ).toThrow(/path parameter id required/);
+  expect(f).not.toHaveBeenCalled();
+});
