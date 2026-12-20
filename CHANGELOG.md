@@ -39,6 +39,7 @@
 - Admin: `sensitiveTerms` (`GET /consent/sensitive-terms`), `checkSensitivity` (`POST /events/sensitivity-check`, nothing stored) and `schemaSettings.put` with `subjectMatter` (fields that describe an item, not the person).
 - Admin: `aspects.custom.all`, `get`, `create`, `put`, `update` and `delete` for the org's own aspects `x.<name>` (`/aspects/custom`); `aspects.list` takes `origin` (`standard` or `org`). New types `CustomAspect` and `CustomAspectInput`.
 - `Admin.aspects.search(q, { domain, sensitivity, limit })`: ranked search over the standard aspect map, each hit with `score` and `reason` (types `AspectSearchResult`, `AspectSearchHit`, `AspectSearchQuery`). `AspectQuery` gains `type`, `sources`, `purposes`, `pii`, `explicitConsent`, `overridden`, `enabled`, `fields`, `relations` and `sort`; `domain` and `sensitivity` take a list.
+- `preferences.add(subject, key, entries, {ttlDays})`, `preferences.remove` and `preferences.hiddenItems(subject, {cursor, limit})` (PF-73, PF-75); `Profile.preferences[key].entries` carries each list entry's weight, expiry and note. Types `PreferenceEntry`, `TruncatedWarning`, `HiddenItemsPage`.
 - Admin: `orgs.get`, `orgs.update` (with `contacts`), `orgs.confirmContacts` and `notices.list`; types `Org`, `OrgContacts` and `OrgNotice`.
 - `Admin.versions.list`, `get` and `revert` and `Admin.audit.revert`: the version history of
   configurable resources (`GET /versions/{kind}/{name}[/{n}]`, `POST .../revert`,

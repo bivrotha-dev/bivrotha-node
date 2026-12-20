@@ -1502,6 +1502,29 @@ export interface GroupListResult {
   nextCursor?: string | null;
 }
 
+/** A list was longer than its cap: `dropped` entries went (the oldest of a PATCH, the tail of a PUT). */
+export type TruncatedWarning = { code: "truncated"; key: string; cap: number; dropped: number };
+/**
+ * One element of a list preference (PF-75): a plain value, or the value with its own strength
+ * (`weight` 0..1, default 1), an `expiresAt` in the future, a `note` (200 characters) and the
+ * `addedAt` it was added.
+ */
+export type PreferenceEntry =
+  | string
+  | {
+      value: string;
+      weight?: number;
+      expiresAt?: string | Date;
+      addedAt?: string | Date;
+      note?: string;
+    };
+/** One page of a subject's hide list (`hidden_items`). */
+export interface HiddenItemsPage {
+  count: number;
+  items: Array<{ itemId: string; addedAt: string; expiresAt: string | null }>;
+  nextCursor: string | null;
+}
+
 export interface Profile {
   known?: boolean;
   asOf?: string;
@@ -1509,7 +1532,20 @@ export interface Profile {
   traits?: Props;
   preferences?: Record<
     string,
-    { value: unknown; source?: string; confidence?: number; updatedAt?: string }
+    {
+      value: unknown;
+      source?: string;
+      confidence?: number;
+      updatedAt?: string;
+      /** PF-75: per-entry detail of a list (weight, expiry, note). */
+      entries?: Array<{
+        value: string;
+        weight?: number;
+        expiresAt?: string | null;
+        addedAt?: string;
+        note?: string;
+      }>;
+    }
   >;
   interests?: Record<
     string,
@@ -2980,6 +3016,82 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
           (opts.source ? `?source=${encodeURIComponent(opts.source)}` : ""),
       ),
+    /**
+     * Adds entries to a list preference without sending the whole list (PF-73). An entry is a
+     * value or `{value, weight?, expiresAt?, addedAt?, note?}`; `ttlDays` is how long a
+     * `hidden_items` entry without `expiresAt` lasts (default 90). A list past its cap loses its
+     * oldest entries, and `warnings` says so (`code: "truncated"`). Needs the personalization purpose
+     * (`ok: false` and nothing sent without it).
+     */
+    add: (
+      subject: string,
+      key: string,
+      entries: PreferenceEntry | PreferenceEntry[],
+      opts: { ttlDays?: number; actor?: string } = {},
+    ): Promise<
+      { warnings?: Array<PreferenceWarning | TruncatedWarning> } & Record<string, unknown>
+    > =>
+      !this.allowed("personalization")
+        ? Promise.resolve({ ok: false })
+        : this.#c.o.disabled
+        ? Promise.resolve({})
+        : this.#c.send(
+            "PATCH",
+            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+            {
+              add: {
+                [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
+                  typeof e === "string"
+                    ? e
+                    : {
+                        ...e,
+                        ...(e.expiresAt instanceof Date
+                          ? { expiresAt: e.expiresAt.toISOString() }
+                          : {}),
+                        ...(e.addedAt instanceof Date
+                          ? { addedAt: e.addedAt.toISOString() }
+                          : {}),
+                      },
+                ),
+              },
+              ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
+            },
+            uuid(),
+          ),
+    /** Removes values from a list preference. Needs the personalization purpose (`ok: false` without it). */
+    remove: (
+      subject: string,
+      key: string,
+      values: string | string[],
+      opts: { actor?: string } = {},
+    ): Promise<Record<string, unknown>> =>
+      !this.allowed("personalization")
+        ? Promise.resolve({ ok: false })
+        : this.#c.o.disabled
+        ? Promise.resolve({})
+        : this.#c.send(
+            "PATCH",
+            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+            { remove: { [key]: Array.isArray(values) ? values : [values] } },
+            uuid(),
+          ),
+    /** A page of the subject's hide list (`hidden_items`), newest first. */
+    hiddenItems: (
+      subject: string,
+      opts: { cursor?: string; limit?: number } = {},
+    ): Promise<HiddenItemsPage> => {
+      if (this.#c.o.disabled) return Promise.resolve({ count: 0, items: [], nextCursor: null });
+      const q = new URLSearchParams();
+      if (opts.cursor) q.set("cursor", opts.cursor);
+      if (opts.limit) q.set("limit", String(opts.limit));
+      const qs = q.size ? `?${q}` : "";
+      return this.#c.send(
+        "GET",
+        `${ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject))}/hidden-items${qs}`,
+      );
+    },
     history: (subject: string, limit = 100): Promise<{ subject: string; history: unknown[] }> =>
       this.#c.send(
         "GET",

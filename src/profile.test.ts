@@ -175,3 +175,30 @@ describe("read cost and consistency (PF-9, PF-7, PF-113)", () => {
     expect(sizes()).toEqual([25, 25, 10]);
   });
 });
+
+describe("list preference entries (PF-73, PF-75)", () => {
+  it("add and remove PATCH the preferences path; hiddenItems pages the hide list", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    const c = client(f);
+    await c.preferences.add(
+      "anon-1",
+      "hidden_items",
+      ["a", { value: "b", expiresAt: new Date("2031-01-31T00:00:00Z") }],
+      { ttlDays: 30 },
+    );
+    await c.preferences.remove("anon-1", "hidden_items", "a");
+    await c.preferences.hiddenItems("anon-1", { cursor: "c1", limit: 50 });
+    expect(f.mock.calls[0]?.[1]?.method).toBe("PATCH");
+    expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/profiles/anon-1/preferences");
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
+      add: { hidden_items: ["a", { value: "b", expiresAt: "2031-01-31T00:00:00.000Z" }] },
+      ttlDays: 30,
+    });
+    expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({
+      remove: { hidden_items: ["a"] },
+    });
+    expect(String(f.mock.calls[2]?.[0])).toBe(
+      "https://e/v1/profiles/anon-1/preferences/hidden-items?cursor=c1&limit=50",
+    );
+  });
+});
