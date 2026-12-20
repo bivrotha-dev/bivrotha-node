@@ -982,7 +982,6 @@ export interface CatalogOwner {
   updatedAt: string;
 }
 
-/** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
 /** MK-20: the lift of an action on its goal (POST /v1/recommend, strategy `next_best`). */
 export interface ExpectedLift {
   ratio: number;
@@ -997,6 +996,25 @@ export interface ActionItem extends CatalogItemInput {
   title: string;
 }
 
+/** MK-20: one action of `catalog.listActions`, with what the daily lift job measured (null until it ran). */
+export interface ActionListed {
+  id: string;
+  title: string;
+  goal: string | null;
+  eligibleWhen: Record<string, unknown> | null;
+  doneWhen: Record<string, unknown> | null;
+  /** `ratio`, `lo`, `hi` and the counts are null below 50 people who took the action. */
+  lift: {
+    takers: number | null;
+    takersConverted: number | null;
+    ratio: number | null;
+    lo: number | null;
+    hi: number | null;
+    computedAt: string | null;
+  } | null;
+}
+
+/** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
 export interface CatalogItemInput {
   id: string;
   /** MK-20, a catalog of kind `actions`: who the action is for, an audience-definition node. Written whole: leaving it out clears it. */
@@ -5747,6 +5765,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       o: {
         catalog?: string;
         mode?: "upsert" | "replace";
+        /** MK-20: `actions` makes the catalog one of actions (the first write decides; it never changes after). Needed to write eligibleWhen, doneWhen or goal. */
+        kind?: "items" | "actions";
         /** replace only: replace one owner's items, leaving every other owner's alone (RC-37) */
         owner?: string;
         /** replace only: accept a replace that would delete too much, or an empty one (RC-38) */
@@ -5795,6 +5815,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           const body = {
             catalog,
             mode: o.mode ?? "upsert",
+            ...(o.kind ? { kind: o.kind } : {}),
             items: items.slice(i, i + step),
             ...(replaceId ? { replaceId } : { ...scope, ...force }),
             ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
@@ -5837,6 +5858,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         ...(purged ? { purged } : {}),
         ...(skipped.length ? { skipped } : {}),
       };
+    },
+    /** MK-20: the actions of a catalog of kind `actions` with the lift the daily job measured (GET /catalogs/actions). */
+    listActions: async (
+      catalog = "default",
+    ): Promise<{ catalog: string; kind: "items" | "actions"; actions: ActionListed[] }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      return this.#c.send<{ catalog: string; kind: "items" | "actions"; actions: ActionListed[] }>(
+        "GET",
+        `${base}/api/v1/catalogs/actions?catalog=${encodeURIComponent(catalog)}`,
+      );
     },
     /**
      * Changes catalog items in place (RC-24), in chunks of 1000: a field you send is set, `null`
