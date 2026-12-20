@@ -155,6 +155,13 @@ export type LookalikeOk = {
     /** Laplace scale of `support`: mechanisms / epsilon. Null when exact. */
     supportScale: number | null;
   };
+  /** Site scope, when the org's lookalike config names outcomeEvents and the request asks for event_rates (or for every outcome): the share of the similar visitors that sent each event in the horizon, with its 95% interval. An event sent by fewer than 10 of them is left out. */
+  eventRates?: {
+    event: string;
+    rate: number;
+    low: number;
+    high: number;
+  }[];
   capacity?: LookalikeCapacity;
   /** Present and true when the answer repeats one given in the last 15 minutes for a near-identical visitor: the same numbers, and nothing was spent. */
   cached?: true;
@@ -568,6 +575,11 @@ export type Profile = {
     /** share30d is at least 0.5 and there were at least 20 events. */
     mostlyAutomated?: boolean;
   };
+  /** Section `follows` (only when `include` names it): what the person follows, oldest first. Empty without the personalization purpose or when they follow nothing. A `followed` event adds one, an `unfollowed` event removes it. */
+  follows?: ({
+    targetType: "seller" | "store" | "owner" | "brand" | "category";
+    targetId: string;
+  })[];
   /** Present when the read asked for an interest context other than buy. */
   interestContext?: "sell" | "source" | "all";
   /** Present, with `personalized` false, when the call carried timeoutMs and the engine did not answer in time. The answer is the empty shape of the route, not a result; header X-Bivrotha-Fallback: deadline says the same. */

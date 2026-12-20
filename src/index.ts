@@ -6196,6 +6196,7 @@ export type RecommendStrategy =
   | "recently_updated"
   | "lookalike"
   | "from_followed"
+  | "bundle_with"
   | "for_query";
 
 /**
@@ -6222,7 +6223,8 @@ export type RecommendReasonCode =
   | "candidate"
   | "stated_preference"
   | "interest"
-  | "followed_owner";
+  | "followed_owner"
+  | "bundle_with";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -6333,6 +6335,8 @@ export interface RecommendFilters {
   departments?: string[];
   genders?: CatalogItemGender[];
   inStock?: boolean;
+  /** `bundle_with`: how many items the bundle needs (1 to 100); the answer's `bundle.missing` says how many the owner is short, and the default limit rises to it. */
+  minItems?: number;
   excludeSeen?: boolean;
   excludePurchased?: boolean;
   excludeIds?: string[];
@@ -6521,6 +6525,8 @@ export interface RecommendRequest {
   strategy?: RecommendStrategy;
   /** Anchor item for similar, viewed_together and bought_together. */
   itemId?: string;
+  /** `bundle_with`: the items in the cart, besides or instead of `itemId` (at most 100). The bundle is of the owner of `itemId`, else the owner most of them share. They are left out of the answer. */
+  cartItemIds?: string[];
   segmentId?: string;
   /** Where the answer is shown (MK-86): the word of `context.surface`, for example `email`. */
   surface?: string;
@@ -6759,6 +6765,8 @@ export interface RecommendedItem {
     itemId?: string;
     signal?: "vector" | "catalog";
     matched?: string[];
+    /** `followed_owner`: what the person follows that this item came from. */
+    target?: { type: "seller" | "store" | "owner" | "brand" | "category"; id: string };
     /** `followed_owner`: the owner of this item that the subject follows. */
     owner?: string;
     /** `back_in_stock` and `price_dropped`: how the person touched the item (the strongest wins). */
@@ -6884,6 +6892,8 @@ export interface RecommendResponse {
   toppedUp?: number;
   /** `fallback: "below_min"`: how many items were found. */
   available?: number;
+  /** `bundle_with`: the owner every item is from and how full the bundle is. */
+  bundle?: { owner: string; anchorCount: number; minItems: number; missing: number; available: number };
   /** `"spend_cap"`: the org's spend cap is reached with `onCap: "non_personal"`: the answer read no profile and was not counted (OP-38). */
   reason?: "spend_cap";
   /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */
