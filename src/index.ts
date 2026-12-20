@@ -1105,6 +1105,30 @@ export interface CatalogOwnerInput {
   /** Merged by key (a key sent as `null` is removed); rules read them as `owner.<key>`. */
   attributes?: Record<string, string | number | boolean | string[] | null>;
 }
+/** One live listing of a catalog item on a channel (MK-72): its own link, price and availability. */
+export interface CatalogOffer {
+  /** A slug you choose (own-shop, a marketplace, a live stream); lower case, at most 64 characters. */
+  channel: string;
+  url?: string;
+  price?: number;
+  /** ISO 4217. */
+  currency?: string;
+  /** Default true; false when this listing is sold out or closed. The item stays available while any offer is. */
+  available?: boolean;
+  /** When the item was listed on this channel (ISO 8601). */
+  listedAt?: string;
+  /** The listing's own id on the channel. Not the item id: events carry the catalog id as `item_id`. */
+  externalId?: string;
+}
+/** An item's offers with its availability, as `catalog.offers.get` and `put` return them. */
+export interface CatalogItemOffers {
+  catalog: string;
+  id: string;
+  /** True while any offer is available and the item is active. */
+  available: boolean;
+  status: CatalogItemStatus;
+  offers: CatalogOffer[];
+}
 /** An owner record as `catalog.owners.list` returns it. */
 export interface CatalogOwner {
   catalog: string;
@@ -1167,6 +1191,8 @@ export interface CatalogItemInput {
   visibleFrom?: Record<string, string> | null;
   /** Per BCP 47 tag (at most 50), the `title`, `url` and `image` to show in that locale; a recommend request with `locale` picks the exact tag, else the language. Sending it replaces the whole object. */
   translations?: Record<string, { title?: string; url?: string; image?: string }>;
+  /** The item's live listings on its channels, at most 32 (MK-72): replaces the item's set when sent, left alone when not (`null` on a patch, or `[]`, removes them). While an item has offers its `available` is true when any offer is. Filter recommend with `filters.channels`. */
+  offers?: CatalogOffer[] | null;
   available?: boolean;
   stock?: number;
   /** Default `active`: a PUT that leaves it out puts a sold item back on sale; `catalog.patch` is the safe way to change it. */
@@ -6386,6 +6412,54 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
     },
     /**
+     * The live listings of one item on its channels (MK-72). `put` replaces the item's offers (the same
+     * set can be sent as `offers` on `catalog.upsert`); while an item has offers it is available when any
+     * offer is. `channels` lists the channels a catalog's offers are on, for a picker.
+     */
+    offers: {
+      /** The offers of one item with its availability (404 when the item does not exist). */
+      get: (id: string, o: { catalog?: string } = {}): Promise<CatalogItemOffers> => {
+        const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+        const q = new URLSearchParams({ catalog: o.catalog ?? "default", id });
+        return this.#c.send("GET", `${base}/api/v1/catalogs/offers?${q}`);
+      },
+      /** Replaces the item's offers (at most 32; `[]` removes them) and returns the item's offers and availability. */
+      put: (
+        id: string,
+        offers: readonly CatalogOffer[],
+        o: { catalog?: string } = {},
+      ): Promise<CatalogItemOffers> => {
+        const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+        return this.#c.send(
+          "PUT",
+          `${base}/api/v1/catalogs/offers`,
+          { catalog: o.catalog ?? "default", id, offers },
+          uuid(),
+        );
+      },
+      /** Removes the item's offers on one channel, or only the one with `externalId`; 404 when there are none. */
+      delete: (
+        id: string,
+        channel: string,
+        o: { catalog?: string; externalId?: string } = {},
+      ): Promise<{ catalog: string; id: string; channel: string; removed: number }> => {
+        const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+        const q = new URLSearchParams({ catalog: o.catalog ?? "default", id, channel });
+        if (o.externalId) q.set("externalId", o.externalId);
+        return this.#c.send("DELETE", `${base}/api/v1/catalogs/offers?${q}`, undefined, uuid());
+      },
+      /** The channels a catalog's offers are on, with how many offers each holds and how many are available. */
+      channels: (
+        o: { catalog?: string } = {},
+      ): Promise<{ catalog: string; channels: { channel: string; offers: number; available: number }[] }> => {
+        const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+        return this.#c.send(
+          "GET",
+          `${base}/api/v1/catalogs/offers?${new URLSearchParams({ catalog: o.catalog ?? "default" })}`,
+        );
+      },
+    },
+    /**
      * Owner (seller) records of a catalog (MK-106): status, rating and attributes. A paused or
      * suspended owner's items stay in the catalog and are left out of every recommend answer from the
      * next call; `active` serves them again. Rules read the record as `owner.status`, `ownerRating` and
@@ -7723,7 +7797,9 @@ export type RecommendField =
   | "ownerStatus"
   | "ownerRating"
   | "referencePrice"
-  | "priceVsReference";
+  | "priceVsReference"
+  | "offers"
+  | "offer";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -7821,6 +7897,8 @@ export type RecommendAttributeMatch =
 
 /** The filters of a recommend request (docs/recommendations.md, "Every filter, and how it matches"). */
 export interface RecommendFilters {
+  /** Keep items with a listing (offer) on one of these channels, at most 20, and with `inStock` (the default) an available one; an item with no offers never matches. Each item then carries `offer`, the matching listing. */
+  channels?: string[];
   priceMin?: number;
   priceMax?: number;
   /** Keep items priced at least this share of their `referencePrice` (0.8 = at most 20% under). An item with no reference price does not pass. */
@@ -8555,6 +8633,10 @@ export interface RecommendedItem {
   referencePrice?: number;
   /** With `fields: ["priceVsReference"]`: price / referencePrice (below 1 is under the usual price). */
   priceVsReference?: number;
+  /** With `filters.channels` (and, when `fields` is set, `fields: ["offer"]`): the listing that matched, the first channel of your list the item is on, then the lowest price. Read it for the price and link of that channel: the item's own `price` and `url` may be another channel's. */
+  offer?: CatalogOffer;
+  /** With `fields: ["offers"]`: every listing of the item. */
+  offers?: CatalogOffer[];
   brand?: string;
   category?: string;
   attributes?: Record<string, unknown>;
