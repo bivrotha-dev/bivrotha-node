@@ -3513,7 +3513,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       purpose?: Purpose;
       include?: string[];
       keys?: string[];
-      explain?: boolean;
+      /** `"display"`: one sentence per value (`reasonText`) and no evidence, safe to show to the person (MK-98). */
+      explain?: boolean | "display";
+      /** With `explain: "display"`: the language of `reasonText` (BCP 47; en, es, fr, de, it, pt, nl, ja; default en). */
+      locale?: string;
       /** Edge deadline in ms (20..3000): past it the answer is `{known: false, fallback: "deadline"}`. */
       timeoutMs?: number;
       afterEvent?: string;
@@ -3527,7 +3530,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const sel = sectionSelection(opts.include, opts.keys);
     if (sel.include) q.set("include", sel.include);
     if (sel.keys) q.set("keys", sel.keys);
-    if (opts.explain) q.set("explain", "1");
+    if (opts.explain) q.set("explain", opts.explain === "display" ? "display" : "1");
+    if (opts.locale) q.set("locale", opts.locale);
     for (const [k, v] of sectionOptionParams(opts)) q.set(k, v);
     const path = ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`;
     // a wait for an event is never conditional: the point is to see what changed
@@ -5129,8 +5133,13 @@ export interface ProfileOptions extends SectionOptions {
   include?: string[];
   /** Globs over `<section>.<key>`, e.g. `["interest.fashion/*", "trait.plan"]`. */
   keys?: string[];
-  /** Attach the events behind each interest and the definition behind each segment. */
-  explain?: boolean;
+  /**
+   * Attach the events behind each interest and the definition behind each segment. `"display"`
+   * returns one sentence per value (`reasonText`, `reasonCode`) instead, safe to show to the person (MK-98).
+   */
+  explain?: boolean | "display";
+  /** With `explain: "display"`: the language of `reasonText` (BCP 47; en, es, fr, de, it, pt, nl, ja; default en). */
+  locale?: string;
   /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
   afterEvent?: string;
   /** With `afterEvent`: the longest wait in ms (default 500, at most 2000). */
@@ -5278,7 +5287,8 @@ export function profileQuery(o: ProfileOptions): URLSearchParams {
   const q = new URLSearchParams({ purpose: o.purpose ?? "personalization" });
   if (o.include?.length) q.set("include", o.include.join(","));
   if (o.keys?.length) q.set("keys", o.keys.join(","));
-  if (o.explain) q.set("explain", "1");
+  if (o.explain) q.set("explain", o.explain === "display" ? "display" : "1");
+  if (o.locale) q.set("locale", o.locale);
   if (o.afterEvent) q.set("afterEvent", o.afterEvent);
   if (o.afterEvent && o.waitMs !== undefined) q.set("waitMs", String(o.waitMs));
   for (const [k, v] of sectionOptionParams(o)) q.set(k, v);
@@ -5490,6 +5500,12 @@ export interface RecommendRequest {
   context?: LookalikeContext & { country?: string; subdivision?: string; device?: string };
   /** Rank for one of the person's wearers (PF-20): its sizes stand in for the person's own. 422 `wearer` when the person has none with this id. */
   wearer?: string;
+  /**
+   * The language of `reason.text`: a BCP 47 tag (en, es, fr, de, it, pt, nl, ja ship; `pt-BR` reads as
+   * `pt`, anything else as `en`). The texts are the org's explanation templates (MK-98). Without it
+   * the default English texts are returned. Not the item `filters.locale`.
+   */
+  locale?: string;
   /**
    * Lookalike strategy only: the banner state for this visitor. `personalization_site` lets the
    * lookalike use the visitor's personal dimensions. It never grants network use and never grants

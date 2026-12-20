@@ -30,6 +30,14 @@ describe("profile calls", () => {
     expect(q.get("explain")).toBe("1");
   });
 
+  it("profile() asks for display explanations in a locale (MK-98)", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ known: false }));
+    await client(f).profile("u7", { explain: "display", locale: "es" });
+    const q = new URL(String(f.mock.calls[0]?.[0])).searchParams;
+    expect(q.get("explain")).toBe("display");
+    expect(q.get("locale")).toBe("es");
+  });
+
   it("preferences use PUT and DELETE on the same path", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = client(f).withConsent(["personalization"]); // stated preferences need the purpose
