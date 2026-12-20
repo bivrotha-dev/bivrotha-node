@@ -7221,8 +7221,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7241,8 +7241,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7261,8 +7261,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7281,8 +7281,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7301,8 +7301,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7321,8 +7321,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7341,8 +7341,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7361,8 +7361,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7384,8 +7384,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7404,8 +7404,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7424,8 +7424,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7444,8 +7444,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7464,8 +7464,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7484,8 +7484,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7504,8 +7504,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */
@@ -7524,8 +7524,8 @@ export type GetConsentSubjectResponse = {
       receiptId: string | null;
       /** The ledger change the answer came from. */
       changeId: string | null;
-      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). */
-      basis: "consent" | "region_default" | "strictly_necessary" | null;
+      /** What the data is collected on: the person's answer, the region default, or strictly necessary (security). `legitimate_interest` or `contract`: the person's region row names that basis for the purpose and the person has not denied it. */
+      basis: "consent" | "region_default" | "strictly_necessary" | "legitimate_interest" | "contract" | null;
       /** Where the answer was recorded. */
       source: "api" | "webhook" | "preference_centre" | "import" | null;
       /** The id the answer was recorded on. */

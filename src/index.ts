@@ -2354,7 +2354,13 @@ export interface ConsentPurposeState {
   at: string | null;
   receiptId: string | null;
   changeId: string | null;
-  basis: "consent" | "region_default" | "strictly_necessary" | null;
+  basis:
+    | "consent"
+    | "region_default"
+    | "strictly_necessary"
+    | "legitimate_interest"
+    | "contract"
+    | null;
   source: "api" | "webhook" | "preference_centre" | "import" | null;
   subjectRef: string | null;
   scope: ConsentScope | null;
