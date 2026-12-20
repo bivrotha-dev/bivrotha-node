@@ -5620,6 +5620,8 @@ export interface ScoreLookup {
 export interface LookalikeScoreOptions {
   subject?: { anonymousId?: string; accountId?: string } | null;
   context?: LookalikeContext | null;
+  /** Also answer which dimensions of the subject or context sit closest to the seed (`explain`) and the shared values (`explainValues`); site seeds only. */
+  explain?: boolean;
 }
 
 /** The answer of POST /v1/lookalike: one type per `status`; any status but `ok` carries no numbers. */
