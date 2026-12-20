@@ -25,6 +25,7 @@ import {
   type RecommendResponse,
   type Subject,
 } from "./index.js";
+import { type Plan, type PlanIssue, type PlanSource, toPlan, validateEvent } from "./plan.js";
 import { purposeName } from "./purposes.js";
 import { ROUTES } from "./routes.gen.js";
 import {
@@ -34,6 +35,16 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
 } from "./webhook.js";
 import { SAMPLE_WEBHOOKS, type WebhookEvents, type WebhookType } from "./webhooks.gen.js";
+
+export {
+  loadPlan,
+  type Plan,
+  type PlanField,
+  type PlanIssue,
+  type PlanSource,
+  validateEvent,
+  validateFields,
+} from "./plan.js";
 
 /**
  * A fixture is a value, or a function of the parsed request.
@@ -117,9 +128,50 @@ export async function replay(
   );
 }
 
+/**
+ * One event that broke the tracking plan: its name, id and every issue (`path`, `rule`, as the
+ * edge words them).
+ * @since unreleased
+ */
+export interface PlanViolation {
+  eventName: string;
+  eventId?: string;
+  issues: PlanIssue[];
+}
+
+/**
+ * Thrown by a test client built with `plan` and `onViolation: "throw"` when code tracks an event the
+ * plan does not allow, before any request is made, and by `expectNoPlanViolations`. `rule` is the
+ * first issue's rule (`unknown_event`, `required`, `type:enum`, ...), `issues` lists them all with
+ * their paths.
+ * @since unreleased
+ */
+export class PlanViolationError extends Error {
+  readonly eventName: string;
+  readonly issues: PlanIssue[];
+  readonly rule: string;
+  constructor(readonly violations: PlanViolation[]) {
+    super(
+      violations
+        .map(
+          (v) =>
+            `event "${v.eventName}" breaks the tracking plan: ` +
+            v.issues.map((i) => `${i.path} (${i.rule})`).join(", "),
+        )
+        .join("; "),
+    );
+    this.name = "PlanViolationError";
+    this.eventName = violations[0]?.eventName ?? "";
+    this.issues = violations[0]?.issues ?? [];
+    this.rule = this.issues[0]?.rule ?? "";
+  }
+}
+
 export interface MemoryEdge {
   /** Every event envelope received, in order (events, batch, identify, traits). */
   readonly events: Envelope[];
+  /** Events that broke the plan the edge was given (`plan`); always empty without one. */
+  readonly violations: PlanViolation[];
   /** Every request: method, path, parsed body and headers (names lower-cased). */
   readonly requests: RecordedRequest[];
   /** Serve these from GET /v1/flags and /v1/flags/stream. */
@@ -202,7 +254,8 @@ const glob = (pattern: string, s: string) =>
 const sse = (event: string, id: string | number, data: unknown) =>
   `event: ${event}\nid: ${id}\ndata: ${JSON.stringify(data)}\n\n`;
 
-export function memoryEdge(): MemoryEdge {
+export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
+  const plan = o.plan === undefined ? undefined : toPlan(o.plan);
   const failures: number[] = [];
   let minted = 0;
   const enc = new TextEncoder();
@@ -213,6 +266,7 @@ export function memoryEdge(): MemoryEdge {
   };
   const edge: MemoryEdge = {
     events: [],
+    violations: [],
     requests: [],
     flags: [],
     profiles: {},
@@ -265,6 +319,7 @@ export function memoryEdge(): MemoryEdge {
     },
     reset() {
       edge.events.length = 0;
+      edge.violations.length = 0;
       edge.requests.length = 0;
       failures.length = 0;
     },
@@ -319,8 +374,16 @@ export function memoryEdge(): MemoryEdge {
     return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
   };
 
+  /** Records the event, and with a plan the issues the edge would report for it (EV-64). */
+  const receive = (e: Envelope) => {
+    edge.events.push(e);
+    if (!plan) return;
+    const issues = validateEvent(plan, e.eventName, e.attributes ?? {});
+    if (issues.length)
+      edge.violations.push({ eventName: e.eventName, eventId: e.eventId, issues });
+  };
   const store = (r: Req) => {
-    if (r.body) edge.events.push(r.body as Envelope);
+    if (r.body) receive(r.body as Envelope);
     return json({ accepted: 1 }, 202);
   };
   const subjectOf = (r: Req) => r.params.subject ?? "";
@@ -360,7 +423,7 @@ export function memoryEdge(): MemoryEdge {
     },
     batch: (r) => {
       const evs = (asObj(r.body).events ?? []) as Envelope[];
-      edge.events.push(...evs);
+      for (const e of evs) receive(e);
       return json({ accepted: evs.length }, 202);
     },
     identify: store,
@@ -720,11 +783,47 @@ export interface TestClient<E extends EventMap> {
 const includes = (a: Props, b: Props): boolean =>
   Object.entries(b).every(([k, v]) => JSON.stringify(a[k]) === JSON.stringify(v));
 
+/**
+ * Options of `createTestClient` beyond the client's own (EV-64).
+ * @since unreleased
+ */
+export interface TestClientPlan {
+  /**
+   * The tracking plan to hold the code to: the document of `GET /api/v1/schemas/bundle`, the file
+   * `bivrotha generate --api --format json-schema` saved, or a saved `GET /schemas` list. Checked
+   * offline: no request is made for it.
+   */
+  plan?: Plan | PlanSource;
+  /**
+   * What an event that breaks the plan does. `throw` (the default with a plan): `track`, `batch`,
+   * `identify` and `traits` reject with a PlanViolationError before anything is queued. `record`:
+   * the event is sent and listed in `edge.violations`; `expectNoPlanViolations(edge)` throws.
+   */
+  onViolation?: "throw" | "record";
+}
+
+/** Rejects with a PlanViolationError when `props` break `plan` for `event`. */
+function holdTo(plan: Plan, event: string, props: Props | undefined) {
+  const issues = validateEvent(plan, event, props ?? {});
+  if (issues.length) throw new PlanViolationError([{ eventName: event, issues }]);
+}
+
+/**
+ * Throws a PlanViolationError naming every event the edge received that broke its plan. Passes when
+ * the edge has no plan.
+ * @since unreleased
+ */
+export function expectNoPlanViolations(edge: Pick<MemoryEdge, "violations">): void {
+  if (edge.violations.length) throw new PlanViolationError([...edge.violations]);
+}
+
 /** A client wired to an in-memory edge, consented to every purpose unless `consent` says otherwise. */
 export function createTestClient<E extends EventMap = EventMap>(
-  o: Partial<ClientOptions> = {},
+  all: Partial<ClientOptions> & TestClientPlan = {},
 ): TestClient<E> {
-  const edge = memoryEdge();
+  const { plan, onViolation = "throw", ...o } = all;
+  const compiled = plan === undefined ? undefined : toPlan(plan);
+  const edge = memoryEdge(compiled ? { plan: compiled } : {});
   const client = new Bivrotha<E>({
     baseUrl: "https://edge.test",
     apiKey: "test",
@@ -737,6 +836,28 @@ export function createTestClient<E extends EventMap = EventMap>(
     flags: { usage: false, ...o.flags },
     fetch: edge.fetch,
   });
+  if (compiled && onViolation === "throw") {
+    // held to the plan at the call, so the test fails where the code sends the event
+    type Send = (...a: unknown[]) => Promise<unknown>;
+    const hold = (
+      name: "track" | "batch" | "identify" | "traits",
+      check: (a: unknown[]) => void,
+    ) => {
+      const send = (client[name] as unknown as Send).bind(client);
+      const value: Send = async (...a) => {
+        check(a);
+        return send(...a);
+      };
+      Object.defineProperty(client, name, { value, configurable: true, writable: true });
+    };
+    hold("track", ([event, props]) => holdTo(compiled, String(event), props as Props));
+    hold("batch", ([events]) => {
+      for (const e of events as { event: string; props?: Props }[])
+        holdTo(compiled, e.event, e.props);
+    });
+    hold("identify", ([who]) => holdTo(compiled, "identify", (who as { traits?: Props }).traits));
+    hold("traits", ([, props]) => holdTo(compiled, "traits", props as Props));
+  }
   const tracked = async (event: string, props?: Props) => {
     await client.flush();
     return edge.events.filter(
