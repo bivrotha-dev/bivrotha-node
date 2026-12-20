@@ -609,20 +609,8 @@ export interface OrgRegionReport {
   from: string;
   to: string;
   cellLive: boolean;
-  properties: {
-    id: string;
-    name: string | null;
-    dataRegion: string | null;
-    events: number;
-    wouldMove: boolean;
-  }[];
-  totals: {
-    events: number;
-    profiles: number;
-    consentReceipts: number;
-    auditRows: number;
-    bytesEstimate: number;
-  };
+  properties: { id: string; name: string | null; dataRegion: string | null; events: number; wouldMove: boolean }[];
+  totals: { events: number; profiles: number; consentReceipts: number; auditRows: number; bytesEstimate: number };
   blockers: string[];
 }
 
