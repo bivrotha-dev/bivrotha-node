@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
+    "@types/node": "^24.0.0",
     "esbuild": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
