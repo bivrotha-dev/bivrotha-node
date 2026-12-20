@@ -24,28 +24,37 @@ export type HiddenItemsSummary = {
   source?: "stated";
 };
 
-/** status deadline: the call carried timeoutMs and the engine did not answer in time. No numbers; the header X-Bivrotha-Fallback says the same. */
-export type LookalikeDeadline = {
-  status: "deadline";
-  scope?: "site" | "network" | "auto";
-  fallback: "deadline";
-  personalized: false;
+/** Today's privacy budget for this property is spent (100,000 epsilon or 1,000,000 answers a day, see limits): no numbers are returned. The HTTP status is 200, like the other statuses; `retryAfter` (and the Retry-After header) say when answers resume. */
+export type LookalikeBudgetExhausted = {
+  status: "budget_exhausted";
+  scope: "site" | "network";
+  /** Seconds until the daily budget resets (00:00 UTC). */
+  retryAfter: number;
+  /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
+  indexBuiltAt?: string;
 };
 
 /** The org's lookalike index is still being built: no numbers are returned; retry later. */
 export type LookalikeIndexBuilding = {
   status: "index_building";
+  scope?: "site" | "network";
+  /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
+  indexBuiltAt?: string;
 };
 
 /** Fewer than 50 similar past visitors: no numbers are returned. */
 export type LookalikeInsufficientSupport = {
   status: "insufficient_support";
   scope?: "site" | "network";
+  /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
+  indexBuiltAt?: string;
 };
 
 /** The visitor has not granted the purpose the scope needs: no numbers are returned. */
 export type LookalikeNoConsent = {
   status: "no_consent";
+  /** The scope the refusal is about: `network` when the visitor has no stored network consent. */
+  scope?: "site" | "network";
 };
 
 /** status ok: aggregates over at least 50 similar past visitors; no ids, vectors or per-visitor data. */
@@ -106,15 +115,35 @@ export type LookalikeOk = {
   }[];
   noise?: {
     epsilon?: number | null;
+    /** False when the numbers are exact. An edge answer is always noised; a management call is exact unless the org sets dpEpsilon. */
+    applied: boolean;
+    /** Present when applied. */
+    mechanism?: "laplace";
+    /** Laplace scale of a rate: its average move, in rate units (a rate of 0.07 with rateScale 0.012 is typically 0.058 to 0.082). mechanisms / (nEff x epsilon), where mechanisms is the number of outcomes asked for plus support. Null when exact. */
+    rateScale: number | null;
+    /** Laplace scale of `support`: mechanisms / epsilon. Null when exact. */
+    supportScale: number | null;
   };
+  /** Present and true when the answer repeats one given in the last 15 minutes for a near-identical visitor: the same numbers, and nothing was spent. */
+  cached?: true;
+  /** A scope `auto` answer that stayed on the site because the visitor's network budget for today is spent. */
+  fallbackReason?: "network_budget_exhausted";
+  /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
+  indexBuiltAt?: string;
+  /** When the visitor's stored vector last changed; only with vectorSource `profile`. */
+  vectorAsOf?: string;
+  /** `profile`: the stored vector of the named subject answered. `context`: the vector was built from the request (session events count only with consent). */
+  vectorSource?: "profile" | "context";
 };
 
 /** The answer of POST /v1/lookalike: one schema per status. Any status but ok carries no numbers. */
-export type LookalikeResponse = LookalikeOk | LookalikeInsufficientSupport | LookalikeNoConsent | LookalikeIndexBuilding | LookalikeDeadline;
+export type LookalikeResponse = LookalikeOk | LookalikeInsufficientSupport | LookalikeNoConsent | LookalikeIndexBuilding | LookalikeBudgetExhausted;
 
 /** The org's lookalike index is still being built: no score; retry later. */
 export type LookalikeScoreIndexBuilding = {
   status: "index_building";
+  /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
+  indexBuiltAt?: string;
 };
 
 /** Fewer than 50 similar past visitors, or no percentile could be computed: no score. */
@@ -132,6 +161,15 @@ export type LookalikeScoreOk = {
   status: "ok";
   score: number;
   percentile: number;
+  /** A score is exact: always applied false, epsilon null. */
+  noise?: {
+    applied?: false;
+    epsilon?: null;
+  };
+  /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
+  indexBuiltAt?: string;
+  vectorAsOf?: string;
+  vectorSource?: "profile" | "context";
 };
 
 /** The answer of POST /v1/lookalike/score: one schema per status. */
@@ -282,6 +320,10 @@ export type Profile = {
       /** true when the signal came from an anonymous event of a device that carried more than one account; `weight` is then scaled by `sharedDeviceWeight`. */
       sharedDevice?: boolean;
     }[];
+    /** true: a synthetic network interest of a dev or staging property that turned `networkSample` on (source is `network`). Generated at read time from the subject id; never stored and never on a production property. Absent for a real interest. */
+    sample?: boolean;
+    /** Whose interest this is: the person's taste (buy), what they sell or what they source. */
+    context?: "buy" | "sell" | "source";
     /** network: a dotted node of the network taxonomy. private: private/<kind>/<value>, built from this org's events (item brand, category, size; a category path yields one node per prefix). */
     nodeKind?: "network" | "private";
     /** The properties whose own events fed this interest, sorted. Absent for a network interest and for signals stored before property scope. */
@@ -341,6 +383,7 @@ export type Profile = {
     gpc?: boolean;
     withdrawn?: boolean;
     receiptRef?: string | null;
+    denied?: string[];
   };
   activity?: {
     firstSeen?: string | null;
@@ -427,6 +470,8 @@ export type Profile = {
     /** share30d is at least 0.5 and there were at least 20 events. */
     mostlyAutomated?: boolean;
   };
+  /** Present when the read asked for an interest context other than buy. */
+  interestContext?: "sell" | "source" | "all";
   /** Present, with `personalized` false, when the call carried timeoutMs and the engine did not answer in time. The answer is the empty shape of the route, not a result; header X-Bivrotha-Fallback: deadline says the same. */
   fallback?: "deadline";
   /** False on a deadline answer. */
