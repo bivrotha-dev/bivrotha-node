@@ -4464,17 +4464,23 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   readonly segments = {
-    /** Whether a subject is in a segment, and since when. */
+    /**
+     * Whether a subject is in a segment, and since when. An audience evaluated per group
+     * (`definition.parameter: "group"`) needs `group`: the answer is about that group, and a call
+     * without it rejects with 400 `group_required` (400 `not_parameterised` for any other audience
+     * given a group).
+     */
     isMember: async (
       segmentId: string,
       subject: string,
-      where: { country?: string; subdivision?: string; timeoutMs?: number } = {},
-    ): Promise<{ member: boolean; since?: string } & ReadMeta> => {
+      where: { country?: string; subdivision?: string; group?: string; timeoutMs?: number } = {},
+    ): Promise<{ member: boolean; since?: string; group?: string } & ReadMeta> => {
       if (this.#c.o.disabled) return { member: false };
       const q = new URLSearchParams();
+      if (where.group) q.set("group", where.group);
       if (where.country) q.set("country", where.country);
       if (where.country && where.subdivision) q.set("subdivision", where.subdivision);
-      const r = await this.#c.read<{ member?: boolean; since?: string }>(
+      const r = await this.#c.read<{ member?: boolean; since?: string; group?: string }>(
         "GET",
         ROUTES.segmentMembership
           .replace("{segment}", encodeURIComponent(segmentId))
@@ -4485,6 +4491,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       return {
         member: !!r?.member,
         ...(r?.since ? { since: r.since } : {}),
+        ...(r?.group ? { group: r.group } : {}),
         ...(r?.fallback ? { fallback: r.fallback } : {}),
         ...(r?.serverTiming ? { serverTiming: r.serverTiming } : {}),
       };
