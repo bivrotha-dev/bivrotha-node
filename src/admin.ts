@@ -26,6 +26,7 @@ import {
   type PutAspectsByKeyOverrideResponse,
 } from "./admin.gen.js";
 import { envDefault } from "./env.js";
+import type { ConsentProof } from "./evidence.js";
 import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js";
 import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
@@ -56,6 +57,16 @@ export interface AdminOptions extends InstrumentOptions {
   token?: string;
   /** Sent as ?orgId (and ?org on audience routes) on every call. Default BIVROTHA_ORG. */
   orgId?: string;
+  /**
+   * The environment data space every call reads and writes (OP-12), sent as `?environment=`: `prod`
+   * (the default), `staging` or `dev`. An organization with environment isolation keeps the profiles,
+   * audiences, schemas, models, lookalike index and analytics of its staging and dev properties apart
+   * from production; this picks which of them a call sees. A property id in the call finds its space
+   * without it. Give another value for one call as `query: { environment }`.
+   *
+   * @since unreleased
+   */
+  environment?: "prod" | "staging" | "dev";
   fetch?: typeof fetch;
   timeoutMs?: number;
   /**
@@ -283,6 +294,28 @@ export interface OrgMetrics {
   [k: string]: unknown;
 }
 
+/** One alert kind of `alertKinds.list()` (OP-81). */
+export interface AlertKindInfo {
+  kind: string;
+  severity: "info" | "warning" | "critical";
+  /** `org`: raised once for the org (property_id null). */
+  scope: "property" | "org";
+  category: "pipeline" | "privacy" | "security" | "delivery" | "quota" | "api";
+  description: string;
+  /** false: fires on any occurrence; a rule can mute it or change its severity only. */
+  configurable: boolean;
+  /** false: an org created before the kind existed has it off until a rule switches it on. */
+  enabledForExistingOrgs: boolean;
+  defaultRule: {
+    threshold: number;
+    windowMinutes: number | null;
+    thresholdMeaning: string;
+    severity: "info" | "warning" | "critical";
+  };
+  /** The generic webhook body of a firing alert of this kind, with fixed ids. */
+  payloadExample: Record<string, unknown>;
+}
+
 /** A change to a gate, quota, limit, default or price that is announced and not in force yet (OP-91). */
 export interface UpcomingChange {
   kind: "gating" | "limits" | "pricing" | "default";
@@ -432,6 +465,8 @@ export type SizeSystem =
 export interface Property {
   id: string;
   orgId: string;
+  /** The environment data space that holds the property; absent for a property of the org itself (OP-12). */
+  spaceId?: string | null;
   environment: Environment;
   sharingMode: SharingMode;
   nicheNode?: string | null;
@@ -509,7 +544,32 @@ export interface Org {
   supportAccess?: SupportAccess;
   /** When an owner last confirmed the contacts; null = never. */
   contactsConfirmedAt?: string | null;
+  /** True when staging and dev properties live in data spaces of their own, apart from production (OP-12). */
+  environmentIsolation?: boolean;
+  /** The environment data spaces made so far (OP-12); reach one with the `environment` option. */
+  spaces?: { environment: "staging" | "dev"; id: string }[];
   [k: string]: unknown;
+}
+/** What compliance evidence exists (GET /legal/compliance): audits, penetration tests, questionnaires. */
+export interface ComplianceFeed {
+  version: string;
+  updatedAt: string;
+  audits: {
+    name: string;
+    status: "none" | "planned" | "in_progress" | "completed";
+    plannedFor: string | null;
+    completedAt: string | null;
+    reportUrl: string | null;
+  }[];
+  penetrationTests: {
+    vendor: string | null;
+    status: "none" | "planned" | "in_progress" | "completed";
+    plannedFor: string | null;
+    completedAt: string | null;
+    summaryUrl: string | null;
+  }[];
+  questionnaires: { name: string; format: "markdown" | "csv"; url: string; updatedAt: string }[];
+  contact: string;
 }
 /** A notice Bivrotha sent the org (GET /notices). */
 export interface OrgNotice {
@@ -580,15 +640,64 @@ export interface RegionMove {
     | "cutover"
     | "erasing"
     | "done"
-    | "failed";
+    | "failed"
+    | "cancelled";
   requestedBy: string;
   window: { from: string; to: string | null } | null;
   counts: Record<string, unknown>;
   report: Record<string, unknown>;
   jobId: string | null;
+  /** The earliest time the move pins the data to the target (`cutOverAt` of the request); null: as soon as verified. */
+  cutOverAfter: string | null;
+  /** When the data was pinned to the target; null before. */
+  cutOverAt: string | null;
   error: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * `POST /region-moves` with `dryRun: true`: rows per store, an estimate and what blocks the move (CS-58).
+ *
+ * @since unreleased
+ */
+export interface RegionMovePlan {
+  dryRun: true;
+  orgId: string;
+  propertyId: string | null;
+  from: string;
+  to: string;
+  stores: { name: string; rows: number }[];
+  skipped: { table: string; reason: string }[];
+  totalRows: number;
+  estimatedSeconds: number;
+  /** `code` is region_not_live, dsr_open, wrong_region, move_pending, same_region, pinned_elsewhere or collab_active. */
+  blockers: { code: string; message: string }[];
+}
+
+/**
+ * What a finished region move proves (CS-58): rows copied, verified and erased per table, the times,
+ * and the signed deletion record of the erase.
+ *
+ * @since unreleased
+ */
+export interface RegionMoveEvidence {
+  moveId: string;
+  tables: { name: string; copied: number; verified: number; deletedInSource: number }[];
+  cutOverAt: string | null;
+  sourceDeletedAt: string | null;
+  sourceBackupsExpireAt: string | null;
+  deletionRecord: {
+    id: string;
+    signature: string | null;
+    keyId: string | null;
+    signed: string | null;
+  } | null;
+}
+
+/** A region move with its evidence once it is done. */
+export interface RegionMoveDetail extends RegionMove {
+  evidence: RegionMoveEvidence | null;
 }
 
 /**
@@ -635,6 +744,25 @@ export interface PropertyJobState {
   error: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+}
+
+/** One agent sandbox org (`GET /agents/sandboxes`). */
+export interface Sandbox {
+  /** The sandbox org id (the same as `orgId`). */
+  id: string;
+  orgId: string;
+  name: string;
+  createdBy: string | null;
+  createdAt: string;
+  /** When it is deleted: its token's expiry. */
+  expiresAt: string | null;
+  parentOrgId: string | null;
+  propertyId: string | null;
+  tokenId: string | null;
+  /** Made before sandboxes had a lifecycle: no expiry of its own; remove it with `sandboxes.delete`. */
+  legacy: boolean;
+  /** This sandbox's own non-production lookups this month; they do not count toward the parent org. */
+  devLookups: { used: number; limit: number };
 }
 
 /** A purged property or org, signed by the engine (verify with `verifyDeletionRecord`). */
@@ -754,6 +882,35 @@ export interface ApiKey {
 export interface IssuedKey extends ApiKey {
   /** Shown once. */
   secret: string;
+}
+/** One access token as GET /tokens and GET /service-accounts/{id}/tokens list it: never the secret (OP-31). */
+export interface AccessToken {
+  id: string;
+  name: string;
+  readOnly: boolean;
+  scopes: string[];
+  allowedIps: string[];
+  createdAt: string;
+  expiresAt: string;
+  /** Written at most once a minute; null = never used. */
+  lastUsedAt: string | null;
+  lastUsedIp: string | null;
+  /** Id of the token that replaced this one; it still works until `expiresAt`. */
+  rotatedTo: string | null;
+  [k: string]: unknown;
+}
+/** A rotated token: the new one, shown once, and what became of the old one. */
+export interface RotatedToken {
+  id: string;
+  name: string;
+  /** The new token; shown once. */
+  token: string;
+  scopes: string[];
+  readOnly: boolean;
+  allowedIps: string[];
+  expiresAt: string;
+  previous: { id: string; expiresAt: string };
+  [k: string]: unknown;
 }
 export interface EventSchema {
   eventName: string;
@@ -2768,7 +2925,12 @@ export class Admin {
     const dry = o.dryRun ? { dryRun: "1" } : {};
     const own = o.publicBase === undefined;
     for (const [k, v] of Object.entries({
-      ...(own ? { orgId: this.#o.orgId } : {}),
+      ...(own
+        ? {
+            orgId: this.#o.orgId,
+            environment: this.#o.environment === "prod" ? undefined : this.#o.environment,
+          }
+        : {}),
       ...o.query,
       ...dry,
     })) {
@@ -2830,7 +2992,11 @@ export class Admin {
   /** A route that answers text (a CSV, a markdown file) rather than JSON. */
   async #text(path: string, query: Query): Promise<string> {
     const q = new URLSearchParams();
-    for (const [k, v] of Object.entries({ orgId: this.#o.orgId, ...query })) {
+    for (const [k, v] of Object.entries({
+      orgId: this.#o.orgId,
+      environment: this.#o.environment === "prod" ? undefined : this.#o.environment,
+      ...query,
+    })) {
       if (v !== undefined && v !== "") q.set(k, String(v));
     }
     const res = await (this.#o.fetch ?? fetch)(`${this.#o.baseUrl}/api/v1${path}?${q}`, {
@@ -2940,8 +3106,9 @@ export class Admin {
     get: (orgId?: string) =>
       this.request<Org>("GET", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
     /**
-     * Change names, jurisdictions, notice contacts or `supportAccess` (whether Bivrotha staff may
-     * ask for access: `allowed`, `on_approval` or `never`); a contacts key sent replaces that category.
+     * Change names, jurisdictions, notice contacts, `supportAccess` (whether Bivrotha staff may
+     * ask for access: `allowed`, `on_approval` or `never`) or `environmentIsolation`; a contacts key
+     * sent replaces that category.
      */
     update: (
       b: {
@@ -2950,6 +3117,11 @@ export class Admin {
         jurisdictions?: string[];
         contacts?: Partial<OrgContacts>;
         supportAccess?: SupportAccess;
+        /**
+         * true gives the org staging and dev data spaces and moves its existing staging and dev
+         * properties into them (OP-12); it cannot be switched off again.
+         */
+        environmentIsolation?: boolean;
       },
       orgId?: string,
     ) => this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
@@ -2964,10 +3136,50 @@ export class Admin {
       this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/restore`),
   };
 
+  /**
+   * Agent sandbox orgs (OP-105): at most 25 live per parent org, each deleted when its token expires
+   * (mint one with `POST /agents/tokens {sandbox: true, ttlHours, orgId}`).
+   */
+  readonly sandboxes = {
+    /** The sandboxes under `orgId` (default: the client's org; needs keys.manage there) and your own. */
+    list: (q: { orgId?: string; limit?: number; cursor?: string } = {}) =>
+      this.#items<Sandbox>("/agents/sandboxes", q),
+    /** Delete one sandbox now: its token stops working and its data is wiped. */
+    delete: (orgId: string) =>
+      this.request<{ orgId: string; deleted: true }>(
+        "DELETE",
+        `/agents/sandboxes/${encodeURIComponent(orgId)}`,
+      ),
+  };
+
   /** The signed records of purged properties and orgs (OP-20). */
   readonly deletionRecords = {
     list: (q: { orgId?: string; limit?: number; cursor?: string } = {}) =>
       this.request<DeletionRecord[]>("GET", "/deletion-records", { query: q }),
+  };
+
+  /** Compliance evidence and the signed DPA (OP-95, OP-96). */
+  readonly legal = {
+    /** Which audits and penetration tests exist or are planned, and the questionnaire files (public). */
+    compliance: () => this.request<ComplianceFeed>("GET", "/legal/compliance"),
+    /**
+     * The org's signed DPA of one version (`2026-12-17`) as PDF bytes, with both signatures. Rejects
+     * with 404 `dpa_not_signed` when the org has not signed that version.
+     */
+    dpaPdf: async (version: string, o: { orgId?: string } = {}): Promise<Uint8Array> => {
+      const q = new URLSearchParams();
+      const org = o.orgId ?? this.#o.orgId;
+      if (org) q.set("orgId", org);
+      const res = await (this.#o.fetch ?? fetch)(
+        `${this.#o.baseUrl}/api/v1/legal/dpa/${encodeURIComponent(version)}.pdf?${q}`,
+        {
+          headers: { authorization: `Bearer ${this.#o.token}`, accept: "application/pdf" },
+          signal: AbortSignal.timeout(this.#o.timeoutMs ?? 30_000),
+        },
+      );
+      if (!res.ok) throw await BivrothaError.from(res);
+      return new Uint8Array(await res.arrayBuffer());
+    },
   };
 
   /** The deprecation, security and legal notices Bivrotha sent the org, newest first. */
@@ -3144,6 +3356,44 @@ export class Admin {
       this.request<DeleteUsersByIdResponse>("DELETE", `/users/${encodeURIComponent(id)}`, {
         query: { orgId: this.#org(orgId) },
       }),
+  };
+
+  /**
+   * Access tokens (OP-31): your own, with last use and expiry, and the service accounts' of the org.
+   * `rotate` makes a new token with the same scopes; the old one works for `overlapHours` more
+   * (default 24, 0 to 168; 0 ends it now). A token may rotate itself.
+   */
+  readonly tokens = {
+    list: () => this.request<AccessToken[]>("GET", "/tokens"),
+    get: (id: string) => this.request<AccessToken>("GET", `/tokens/${encodeURIComponent(id)}`),
+    rotate: (id: string, o: { overlapHours?: number } = {}) =>
+      this.request<RotatedToken>("POST", `/tokens/${encodeURIComponent(id)}/rotate`, { query: o }),
+    revoke: (id: string) => this.request<void>("DELETE", `/tokens/${encodeURIComponent(id)}`),
+    /** The tokens of a service account (needs members.manage). */
+    serviceAccount: {
+      list: (serviceAccountId: string, o: { orgId?: string } = {}) =>
+        this.request<AccessToken[]>(
+          "GET",
+          `/service-accounts/${encodeURIComponent(serviceAccountId)}/tokens`,
+          { query: o },
+        ),
+      rotate: (
+        serviceAccountId: string,
+        tokenId: string,
+        o: { orgId?: string; overlapHours?: number } = {},
+      ) =>
+        this.request<RotatedToken>(
+          "POST",
+          `/service-accounts/${encodeURIComponent(serviceAccountId)}/tokens/${encodeURIComponent(tokenId)}/rotate`,
+          { query: o },
+        ),
+      revoke: (serviceAccountId: string, tokenId: string, o: { orgId?: string } = {}) =>
+        this.request<void>(
+          "DELETE",
+          `/service-accounts/${encodeURIComponent(serviceAccountId)}/tokens/${encodeURIComponent(tokenId)}`,
+          { query: o },
+        ),
+    },
   };
 
   readonly audit = {
@@ -4901,6 +5151,24 @@ export class Admin {
   };
 
   /**
+   * The signed proof of one person's consent history (CS-17, `GET /consent/subject/proof`; needs the
+   * `data.export` right): every stored change with its time, region, method, locale, notice hash and
+   * version, credential, device class and the change before it, and the answer that wins for each
+   * scope, signed with the organisation's evidence key. `subject` is the id events carry
+   * (`account:<id>` for an account id); `propertyId` limits it to one property. Check it offline
+   * with `verifyConsentProof(proof, jwks)`. The call is audited (the person by hash). Throws
+   * `signing_unavailable` (503) when the engine has no signing key: nothing is ever returned unsigned.
+   */
+  proofConsentSubject(
+    subject: string,
+    o: { propertyId?: string } = {},
+  ): Promise<ConsentProof> {
+    return this.request<ConsentProof>("GET", "/consent/subject/proof", {
+      query: { subject, propertyId: o.propertyId },
+    });
+  }
+
+  /**
    * A subject's tombstone: whether it was erased, by what, and whether that still applies. The
    * subject is the id as it was erased (the property-scoped id or the account id). Tombstones
    * cannot be listed: only a keyed hash of each subject is stored.
@@ -5247,6 +5515,11 @@ export class Admin {
       }),
   };
 
+  /** The catalog of alert kinds (OP-81): severity, scope, category, default rule and an example body. */
+  readonly alertKinds = {
+    list: () => this.request<{ kinds: AlertKindInfo[] }>("GET", "/observability/alert-kinds"),
+  };
+
   /** Support (OP-89): how to reach it, its targets, and tickets with the request context attached. */
   readonly support = {
     /** Email, hours, severities and every plan's targets; with an org also its plan and Enterprise contact. */
@@ -5316,6 +5589,43 @@ export class Admin {
         durationMs: number;
         error: string | null;
       }>("POST", `/status/subscriptions/${enc(id)}/test`, { body: {} }),
+  };
+
+  /** Moving a property's data, or the whole org's, to another region as a planned job (CS-58). */
+  readonly regionMoves = {
+    /** Dry run: rows per store, the stores that stay, an estimate and the blockers. Changes nothing. */
+    plan: (
+      b: { propertyId?: string; to: "us" | "eu" | "uk" | "apac"; cutOverAt?: string },
+      orgId?: string,
+    ) =>
+      this.request<RegionMovePlan>("POST", "/region-moves", {
+        body: { ...b, orgId: this.#org(orgId), dryRun: true },
+      }),
+    /**
+     * Start the move: copy, verify, pin at `cutOverAt`, keep the old copy 7 days, erase. Without
+     * `propertyId` the whole org moves. 409 `region_not_live`, `dsr_open`, `wrong_region`, `move_pending`.
+     */
+    start: (
+      b: { propertyId?: string; to: "us" | "eu" | "uk" | "apac"; cutOverAt?: string },
+      orgId?: string,
+    ) =>
+      this.request<RegionMove>("POST", "/region-moves", {
+        body: { ...b, orgId: this.#org(orgId) },
+      }),
+    /** The moves of the org, newest first. */
+    list: (orgId?: string) =>
+      this.#items<RegionMove>("/region-moves", { orgId: this.#org(orgId) }),
+    /** One move; `evidence` is set once it is done. */
+    get: (id: string, orgId?: string) =>
+      this.request<RegionMoveDetail>("GET", `/region-moves/${encodeURIComponent(id)}`, {
+        query: { orgId: this.#org(orgId) },
+      }),
+    /** Cancel before the cut-over (409 `move_past_cutover` after it). */
+    cancel: (id: string, orgId?: string) =>
+      this.request<RegionMoveDetail>("POST", `/region-moves/${encodeURIComponent(id)}/cancel`, {
+        query: { orgId: this.#org(orgId) },
+        body: {},
+      }),
   };
 
   /**

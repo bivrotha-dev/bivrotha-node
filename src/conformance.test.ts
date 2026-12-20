@@ -305,11 +305,26 @@ describe("shared conformance suite: management", () => {
         const body = ex?.response == null ? null : JSON.stringify(ex.response);
         return new Response(body, { status: ex?.status ?? 500 });
       };
-      const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
+      // OP-12: a case may build the client with the environment option (and the org it is sent next to)
+      const admin = new Admin({
+        baseUrl: "https://app",
+        token: "t",
+        fetch: f,
+        ...(c.call.adminEnvironment
+          ? {
+              environment: c.call.adminEnvironment as "dev",
+              orgId: String(c.call.orgId),
+            }
+          : {}),
+      });
       const { op, ...a } = c.call;
       const q = a as Record<string, string | number>;
       const run = (): Promise<unknown> => {
         switch (op) {
+          case "orgs.get":
+            return admin.orgs.get(String(a.orgId));
+          case "orgs.update":
+            return admin.orgs.update(a.body as never, String(a.orgId));
           case "aspects.list":
             return admin.aspects.list(q);
           case "aspects.all":
@@ -412,6 +427,8 @@ describe("shared conformance suite: management", () => {
               afterSeq: a.afterSeq,
               limit: a.limit,
             } as never);
+          case "alertKinds.list":
+            return admin.alertKinds.list();
           case "requests.list":
             return admin.requests.list(a as never);
           case "requests.deprecated":
@@ -543,6 +560,13 @@ describe("shared conformance suite: management", () => {
               { toRegion: a.toRegion as "apac" },
               { orgId: String(a.orgId) },
             );
+          case "regionMoves.plan":
+            return admin.regionMoves.plan(
+              { propertyId: String(a.propertyId), to: a.to as "eu" },
+              String(a.orgId),
+            );
+          case "regionMoves.cancel":
+            return admin.regionMoves.cancel(String(a.id), String(a.orgId));
           case "orgs.regionMigrationReport":
             return admin.orgs.regionMigrationReport(a.to as "eu", String(a.orgId));
           case "limits.get":
