@@ -333,6 +333,12 @@ describe("shared conformance suite: management", () => {
             return admin.taxonomy.propose(a.nodes as never);
           case "taxonomy.proposals":
             return admin.taxonomy.proposals(q as never);
+          case "aspects.setDomain":
+            return admin.aspects.setDomain(String(a.domain), { disabled: Boolean(a.disabled) });
+          case "aspects.clearDomain":
+            return admin.aspects.clearDomain(String(a.domain));
+          case "aspects.collisions":
+            return admin.aspects.collisions();
           case "aspects.clearOverride":
             return admin.aspects.clearOverride(String(a.key));
           case "paginate": {
@@ -423,6 +429,12 @@ describe("shared conformance suite: management", () => {
             return admin.sensitiveTerms(a as { version?: number });
           case "sensitivity.check":
             return admin.checkSensitivity(a as never);
+          case "eventSensitiveTerms.get":
+            return admin.eventSensitiveTerms(a as { version?: number });
+          case "sensitivity.checkBatch":
+            return admin.checkSensitivityBatch(a as never);
+          case "catalogSensitivity.get":
+            return admin.catalogSensitivity(a as { catalog?: string });
           case "schemaSettings.put":
             return admin.schemaSettings.put(a as never);
           case "integration.verify":
@@ -1273,7 +1285,8 @@ describe("shared conformance suite: eventSeq", () => {
       expect(seen).toHaveLength(1);
       expect(seen[0]?.path).toBe(c.path);
       // a batch body holds the envelope under `events`
-      const sent = (seen[0]?.body.events as Record<string, unknown>[] | undefined)?.[0] ?? seen[0]?.body;
+      const sent =
+        (seen[0]?.body.events as Record<string, unknown>[] | undefined)?.[0] ?? seen[0]?.body;
       if (c.body) expect(sent).toMatchObject(c.body);
       for (const k of c.absent ?? []) expect(sent).not.toHaveProperty(k);
     });

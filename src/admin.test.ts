@@ -412,6 +412,28 @@ it("reads the sensitive-term list, checks a payload and saves item fields", asyn
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body)).subjectMatter).toEqual({ title: "item" });
 });
 
+it("reads the descriptor-field rule: terms, batch check, catalog counts and health (MK-51)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.eventSensitiveTerms({ version: 3 });
+  await a.checkSensitivityBatch({ items: [{ id: "i1", title: "Kids rain jacket" }], texts: ["x"] });
+  await a.catalogSensitivity({ catalog: "shop" });
+  await a.rescanCatalogSensitivity({ catalog: "shop" });
+  await a.sensitivityHealth({ days: 7, propertyId: "p1" });
+  expect(f.mock.calls.map(([u, i]) => `${i?.method ?? "GET"} ${String(u)}`)).toEqual([
+    "GET https://app/api/v1/events/sensitive-terms?orgId=o1&version=3",
+    "POST https://app/api/v1/events/sensitivity-check?orgId=o1",
+    "GET https://app/api/v1/catalogs/sensitivity?orgId=o1&catalog=shop",
+    "POST https://app/api/v1/catalogs/sensitivity?orgId=o1",
+    "GET https://app/api/v1/data-health/sensitivity?orgId=o1&days=7&propertyId=p1",
+  ]);
+  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({
+    items: [{ id: "i1", title: "Kids rain jacket" }],
+    texts: ["x"],
+  });
+  expect(JSON.parse(String(f.mock.calls[3]?.[1]?.body))).toEqual({ catalog: "shop" });
+});
+
 it("proposes taxonomy nodes and maps values (PF-29)", async () => {
   const f = vi.fn<typeof fetch>(async () =>
     ok({ items: [], reviewTargetDays: 5, nextCursor: null }),

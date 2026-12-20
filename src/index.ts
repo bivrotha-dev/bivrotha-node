@@ -402,16 +402,11 @@ export interface Wearer {
 /** What `wearers.set` takes. */
 export type WearerInput = Pick<Wearer, "label" | "relation" | "sizes" | "halfLifeDays">;
 
-/** Where an event came from (context.surface). */
-export type Surface =
-  | "web"
-  | "ios"
-  | "android"
-  | "extension"
-  | "desktop"
-  | "server"
-  | "tv"
-  | "other";
+/**
+ * Where an event came from (context.surface): 1 to 32 characters of a-z, 0-9, _ and -. Usual
+ * values: web, app, ios, android, embed, extension, desktop, world, email, server, tv.
+ */
+export type Surface = string;
 export type DeviceType = "mobile" | "tablet" | "desktop" | "tv" | "wearable" | "console" | "other";
 export type NetworkType = "wifi" | "cellular" | "ethernet" | "offline" | "other";
 
@@ -753,6 +748,10 @@ export interface CatalogItemInput {
   soldAt?: string;
   owner?: string;
   locale?: string;
+  /** When the item was first offered; newest and new_for_you rank on it. Defaults to first seen; an update that leaves it out never moves it. */
+  listedAt?: string;
+  /** Alias of `listedAt` on write (PUT only). On read, `createdAt` is when the server first saw the item. */
+  createdAt?: string;
   updatedAt?: string;
   /** Your own change counter: a write with a lower version than the stored one is skipped. */
   version?: number;
@@ -765,7 +764,7 @@ export interface CatalogItemInput {
  * is removed); `taxonomy: null` returns the item to automatic mapping.
  */
 export type CatalogPatchInput = { id: string } & {
-  [K in Exclude<keyof CatalogItemInput, "id">]?: K extends "available"
+  [K in Exclude<keyof CatalogItemInput, "id" | "createdAt">]?: K extends "available"
     ? CatalogItemInput[K]
     : CatalogItemInput[K] | null;
 };
@@ -1816,7 +1815,7 @@ export interface Profile {
   >;
   interests?: Record<
     string,
-    number | { score: number; source?: string; nodeKind?: "network" | "private" }
+    number | { score: number; source?: string; nodeKind?: "network" | "private"; context?: "buy" | "sell" | "source" }
   >;
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
@@ -3699,6 +3698,34 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   };
 
   /**
+   * First-party handoff (MK-80): a token that carries a person's anonymous id on one of your
+   * properties to another property of your organisation, so a link in an email or a message can join
+   * the two ids when it is opened. `issue(subject, audienceProperty, ttlSeconds)`: `subject` is the
+   * anonymous id on this property, `audienceProperty` the property id the link opens, `ttlSeconds`
+   * 60 to 2592000 (default 60). Put `token` on the link as the query parameter `bv_h`; the
+   * destination's SDK redeems it. It needs no TCF purposes; the destination joins the ids only when
+   * the person has agreed to personalization there. A property of another organisation rejects
+   * with a 403 BivrothaError (`not_same_org`). Resolves null when the SDK is disabled.
+   */
+  readonly handoff = {
+    issue: (
+      subject: string,
+      audienceProperty: string,
+      ttlSeconds?: number,
+    ): Promise<{ token: string; expiresAt: string } | null> =>
+      this.#c.o.disabled
+        ? Promise.resolve(null)
+        : this.#c
+            .send<{ token: string; expires_at: string }>("POST", ROUTES.handoffIssue, {
+              kind: "first_party",
+              subject,
+              audienceProperty,
+              ...(ttlSeconds ? { ttlSeconds } : {}),
+            })
+            .then((r) => ({ token: r.token, expiresAt: r.expires_at })),
+  };
+
+  /**
    * A subject's emails and phone numbers, masked (server only). `list` answers the contacts your
    * own events sent; `remove` takes one off the subject by the id `list` returned and rejects with
    * a 404 BivrothaError when it is not the subject's. To swap one for another send `replaces`
@@ -4081,8 +4108,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /**
    * Ranks catalog items for a subject (docs/recommendations.md). The body is the same on the edge,
-   * the management API and every SDK. Never empty for a non-empty catalog: an unknown or
-   * unconsented subject gets trending, then popular, then newest, and `fallback` says why.
+   * the management API and every SDK. Not empty for a non-empty catalog unless you ask for it: an
+   * unknown or unconsented subject gets trending, then popular, then newest (or your `fallbacks`),
+   * and `fallback` says why. `fallbacks: []` and `minItems` can make the answer empty.
    * Report `recommendation_shown` / `recommendation_clicked` / `recommendation_converted` with
    * the returned `recId` to get the per-strategy report.
    *
@@ -4099,6 +4127,23 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const query = req.timeoutMs === undefined ? recommendQuery(req) : undefined;
     if (query !== undefined) return this.#c.recommendGet(query);
     return this.#c.read<RecommendResponse>("POST", ROUTES.recommend, req, req.timeoutMs, true);
+  }
+
+  /**
+   * Several rails in one call (RC-48, POST /v1/recommend/batch): the person is stated once, each
+   * of one to ten `requests` is a recommend body. `results` has one entry per rail, in order: the
+   * rail's answer, or `{ error, message, fields }` when that rail alone was refused (an unknown
+   * slot, a bad `limit`), so one bad rail does not fail the page. The call is one lookup however
+   * many rails it holds. `dedupe: true` runs the rails in order and keeps an item in the first
+   * rail that picks it.
+   */
+  recommendBatch(req: RecommendBatchRequest): Promise<RecommendBatchResponse> {
+    if (this.#c.o.disabled)
+      return Promise.resolve({
+        personalized: false,
+        results: req.requests.map(() => ({ items: [] })),
+      } as unknown as RecommendBatchResponse);
+    return this.#c.send("POST", ROUTES.recommendBatch, req);
   }
 
   /**
@@ -5141,6 +5186,7 @@ export type RecommendStrategy =
   | "price_dropped"
   | "popular"
   | "newest"
+  | "recently_updated"
   | "lookalike"
   | "for_query";
 
@@ -5162,6 +5208,7 @@ export type RecommendReasonCode =
   | "back_in_stock"
   | "price_dropped"
   | "newest"
+  | "recently_updated"
   | "lookalike"
   | "pinned"
   | "candidate"
@@ -5184,7 +5231,8 @@ export type RecommendField =
   | "owner"
   | "locale"
   | "status"
-  | "updatedAt";
+  | "updatedAt"
+  | "listedAt";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -5219,6 +5267,7 @@ export interface LookalikeOptions {
   subject?: { anonymousId?: string; accountId?: string } | null;
   /** The site's consent banner state; without it only non-personal context is used. */
   consent?: { purposes: string[] } | null;
+  /** `site` (default): this site only. `network` needs sharing and the visitor's stored consent. `auto`: site first, network when the site has too little support (counts toward the 10 network queries per property and client address per day). A spent daily budget answers `budget_exhausted` with `retryAfter`. */
   scope?: "site" | "network" | "auto";
   outcomes?: string[];
   explain?: boolean;
@@ -5347,6 +5396,8 @@ export interface RecommendRequest {
   /** Anchor item for similar, viewed_together and bought_together. */
   itemId?: string;
   segmentId?: string;
+  /** Where the answer is shown (MK-86): the word of `context.surface`, for example `email`. */
+  surface?: string;
   /** Re-rank mode: rank only these ids (search results, an email's candidates). */
   candidateIds?: string[];
   /** Re-rank with attributes: brand, size, category, price (number or {amount, currency}) and any other attribute. */
@@ -5372,7 +5423,7 @@ export interface RecommendRequest {
     brands?: string[];
     owners?: string[];
     locale?: string;
-    attributes?: Record<string, string>;
+    attributes?: Record<string, string | string[]>;
     inStock?: boolean;
     excludeSeen?: boolean;
     excludePurchased?: boolean;
@@ -5410,6 +5461,11 @@ export interface RecommendRequest {
   /** Skip this many ranked items before `limit` (0 to 900); with `query`, `candidateIds` or `candidates`. */
   offset?: number;
   /**
+   * Whose interests from the profile the ranking reads (MK-6): `"buy"` (default, the person's
+   * taste), `"sell"` or `"source"`. What a seller lists never raises a buyer's brand affinity.
+   */
+  interestContext?: "buy" | "sell" | "source";
+  /**
    * Item-vector blend (MK-40; needs a declared vector space on the catalog). `vector` (0..1) is the
    * weight of vector similarity: `similar` scores `w * similarity + (1 - w) * catalog score`
    * (default 0.7), `for_you` adds `w * similarity` to the taste score (default 0.3). 0 ignores the
@@ -5424,6 +5480,17 @@ export interface RecommendRequest {
   session?: RecommendSession;
   /** 1 to 100; up to 1000 in re-rank mode (`candidateIds` or `candidates`). */
   limit?: number;
+  /**
+   * The non-personal strategies tried, in order, when the requested one finds nothing (RC-51):
+   * `trending`, `popular`, `newest`, `popular_in_segment` (needs `segmentId`), `back_in_stock`,
+   * `price_dropped`; at most 5. Absent: the slot's `fallbacks`, else trending, popular, newest.
+   * `[]`: none; the answer is then empty and `fallback` says why.
+   */
+  fallbacks?: RecommendFallback[];
+  /** Fewer items than this (0 to `limit`) answers an empty list with `fallback: "below_min"` and `available`. A slot can store a default. */
+  minItems?: number;
+  /** `true` fills a list shorter than `limit` from `fallbacks`; each added item has `fallback: true`. The answer's `toppedUp` counts them. */
+  topUp?: boolean;
   purpose?: Purpose;
   /**
    * Catalog fields to return per item (at most 32; an unknown name answers 400 naming `fields[n]`).
@@ -5436,6 +5503,50 @@ export interface RecommendRequest {
    * with `fallback: "deadline"` and `personalized: false`. The client gives up 50 ms after it.
    */
   timeoutMs?: number;
+}
+
+/** A strategy `fallbacks` may name: none reads the person's own data. */
+export type RecommendFallback =
+  | "trending"
+  | "popular"
+  | "newest"
+  | "popular_in_segment"
+  | "back_in_stock"
+  | "price_dropped";
+
+/**
+ * The body of `recommendBatch` (RC-48): the person stated once, one to ten rails. A rail is a
+ * recommend body without `subject`, `purpose`, `seenIds`, `context` and `consent`, which the
+ * batch states once; a rail that sends one is refused by name.
+ */
+export interface RecommendBatchRequest {
+  subject?: string;
+  purpose?: Purpose;
+  /** Item ids left out of every rail. */
+  seenIds?: string[];
+  context?: RecommendRequest["context"];
+  consent?: RecommendRequest["consent"];
+  /** `true`: the rails run in order and an item appears only in the first rail that picks it. */
+  dedupe?: boolean;
+  requests: Array<
+    Omit<RecommendRequest, "subject" | "purpose" | "seenIds" | "context" | "consent">
+  >;
+}
+
+/** A rail that failed on its own; the other rails answered. */
+export interface RecommendBatchError {
+  error: string;
+  message: string;
+  fields: Array<{ path: string; rule: string }>;
+  docs?: string;
+  retryable?: boolean;
+}
+
+/** The answer of `recommendBatch`: one entry per rail, in order. */
+export interface RecommendBatchResponse {
+  /** `true` when any rail read the person's own data. */
+  personalized: boolean;
+  results: Array<RecommendResponse | RecommendBatchError>;
 }
 
 export interface RecommendedItem {
@@ -5458,6 +5569,8 @@ export interface RecommendedItem {
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
+  /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
+  fallback?: boolean;
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
   source?: "first_party" | "profile_interests" | "catalog";
   /** When the ranking was computed. */
@@ -5476,6 +5589,7 @@ export interface RecommendedItem {
   owner?: string;
   locale?: string;
   updatedAt?: string;
+  listedAt?: string;
 }
 
 /**
@@ -5540,7 +5654,13 @@ export interface RecommendResponse {
     /** lookalike: the index is still building. popular was served. */
     | "index_building"
     /** lookalike: the property has no lookalike index. popular was served. */
-    | "not_configured";
+    | "not_configured"
+    /** `minItems` was not met: `items` is empty and `available` is how many were found. */
+    | "below_min";
+  /** `topUp`: how many items were added from the fallbacks. */
+  toppedUp?: number;
+  /** `fallback: "below_min"`: how many items were found. */
+  available?: number;
   personalized: boolean;
   /** The request's scope, echoed. */
   scope?: { owner: string };

@@ -40,6 +40,7 @@ export const ROUTES = {
   aliasBatch: "/v1/alias/batch",
   predictionScoresLookup: "/v1/predictions/scores/lookup",
   whoami: "/v1/whoami",
+  recommendBatch: "/v1/recommend/batch",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",
   importStatus: "/v1/import/status",

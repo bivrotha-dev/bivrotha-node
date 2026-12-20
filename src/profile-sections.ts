@@ -65,10 +65,14 @@ export interface SectionOptions {
   /**
    * Read each trait as one property holds it (EV-76): `"self"` for the credential's property, or a
    * property id. A trait that property never wrote shows the org-wide value; each trait says which
-   * property its value came from in `propertyId`.
+   * property its value came from in `propertyId`. Naming another property of the org (a uuid) with a
+   * server credential also reads the person as that property sees it, in place of the credential's
+   * own (MK-5). A browser credential reads only its own property.
    * @since unreleased
    */
   property?: string;
+  /** Which interests `interests` lists: `"buy"` (default), `"sell"`, `"source"` or `"all"` (MK-6). */
+  interestContext?: "buy" | "sell" | "source" | "all";
   interests?: InterestOptions;
   lastEvents?: LastEventsOptions;
 }
@@ -179,9 +183,18 @@ export function sectionOptionParams(o: SectionOptions = {}): [string, string][] 
     out.push(["scope", o.scope]);
   }
   if (o.property !== undefined) {
-    if (typeof o.property !== "string" || !o.property.trim() || /\s/.test(o.property))
-      fail('property is "self" or a property id');
+    if (
+      typeof o.property !== "string" ||
+      (o.property !== "self" &&
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.property))
+    )
+      fail('property is "self" or a property id (uuid)');
     out.push(["property", o.property]);
+  }
+  if (o.interestContext !== undefined) {
+    if (!["buy", "sell", "source", "all"].includes(o.interestContext))
+      fail('interestContext is "buy", "sell", "source" or "all"');
+    out.push(["interestContext", o.interestContext]);
   }
   const i = o.interests;
   if (i?.limit !== undefined) {

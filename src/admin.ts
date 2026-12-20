@@ -543,18 +543,95 @@ export interface SensitivityFinding {
   itemField: boolean;
   where: "key" | "value";
   strength: "strong" | "ambiguous" | null;
-  action: "quarantine" | "no_inference" | "redact";
+  /** A term in a descriptor field (title, name, category, description) of an item (MK-51). */
+  descriptor?: boolean;
+  action: "quarantine" | "no_inference" | "redact" | "sensitive_item";
 }
 export interface SensitivityCheck {
   eventName: string;
   outcome: "accept" | "quarantine";
   itemFields: string[];
   sensitivity: {
-    verdict: "clean" | "redact" | "quarantine";
+    verdict: "clean" | "redact" | "sensitive_item" | "quarantine";
     findings: SensitivityFinding[];
+    /** The categories found in descriptor fields. */
+    categories?: string[];
     termsVersion: number;
     note: string;
   };
+}
+/** GET /events/sensitive-terms (MK-51): the list with the descriptor-field rule. */
+export interface EventSensitiveTerms {
+  version: number;
+  updatedAt: string;
+  /** Fields that describe an item: title, name, category, description. `brand` is never scanned under `keep`. */
+  descriptorFields: string[];
+  rule: string;
+  terms: Record<string, string[]>;
+  entries: Record<
+    string,
+    {
+      term: string;
+      locales: string[];
+      strength: "strong" | "ambiguous";
+      scope: "any" | "free_text";
+      keys: boolean;
+    }[]
+  >;
+  docs: string;
+}
+/** POST /events/sensitivity-check with `events`, `items` or `texts` (MK-51). */
+export interface SensitivityBatchBody {
+  /** The property whose sensitiveItems and sensitiveAllow apply. */
+  propertyId?: string;
+  locale?: string;
+  events?: { eventName?: string; attributes: Record<string, unknown>; locale?: string }[];
+  items?: {
+    id?: string;
+    title?: string;
+    name?: string;
+    category?: string;
+    brand?: string;
+    description?: string;
+    attributes?: Record<string, unknown>;
+  }[];
+  texts?: string[];
+}
+export interface SensitivityBatch {
+  results: {
+    index: number;
+    id?: string;
+    kind: "event" | "item" | "text";
+    verdict: "clean" | "redact" | "sensitive_item" | "quarantine";
+    findings: SensitivityFinding[];
+  }[];
+  summary: {
+    checked: number;
+    clean: number;
+    redact: number;
+    sensitiveItem: number;
+    quarantine: number;
+    byCategory: Record<string, number>;
+    byTerm: Record<string, number>;
+    termsVersion: number;
+  };
+}
+/** GET /catalogs/sensitivity (MK-51). */
+export interface CatalogSensitivity {
+  catalog: string;
+  items: number;
+  sensitive: number;
+  byCategory: Record<string, number>;
+  byTerm: Record<string, number>;
+  termsSampled: boolean;
+  allow: string[];
+}
+/** GET /data-health/sensitivity (MK-51). */
+export interface SensitivityHealth {
+  days: number;
+  propertyId: string | null;
+  rows: { day: string; sensitiveItems: Record<string, number>; quarantinedForTerm: number }[];
+  totals: { sensitiveItems: Record<string, number>; quarantinedForTerm: number };
 }
 /** An event's schema settings row (GET/PUT /schemas/settings). */
 export interface SchemaSettings {
@@ -626,6 +703,17 @@ export type AspectSearchQuery = {
   sensitivity?: OneOrMany;
   /** 1 to 50, default 10. */
   limit?: number;
+};
+/** PUT /aspects/domains/{domain}/override. */
+export type AspectDomainOverride = { domain: string; disabled: boolean; updatedAt: string | null };
+/** One row of GET /aspects/collisions. */
+export type AspectCollision = {
+  name: string;
+  kind: "key" | "domain";
+  aspects: string[];
+  declared: boolean;
+  shielded: boolean;
+  findings: number;
 };
 /** What `aspects.get` walks: the relation graph around the aspect. */
 export type AspectGraphQuery = {
@@ -1923,7 +2011,10 @@ export class Admin {
     allTraitHistory: (subject: string, q: { key?: string; limit?: number } = {}) =>
       this.#history(subject, q),
     /** The support panel; `include`, `traits` and `top` win over the saved layout. */
-    panel: (subject: string, q: { include?: PanelSection[]; traits?: string[]; top?: number } = {}) =>
+    panel: (
+      subject: string,
+      q: { include?: PanelSection[]; traits?: string[]; top?: number } = {},
+    ) =>
       this.request<Json>("GET", "/profiles/panel", {
         query: {
           subject,
@@ -2040,6 +2131,16 @@ export class Admin {
         this.request<CustomAspect>("PATCH", `/aspects/custom/${enc(key)}`, { body: aspect }),
       delete: (key: string) => this.request<void>("DELETE", `/aspects/custom/${enc(key)}`),
     },
+    /** Switch a whole aspect domain off for this org (`disabled: true`) so none of it is read from events. */
+    setDomain: (domain: string, body: { disabled: boolean }) =>
+      this.request<AspectDomainOverride>("PUT", `/aspects/domains/${enc(domain)}/override`, {
+        body,
+      }),
+    /** Read the domain from events again. */
+    clearDomain: (domain: string) =>
+      this.request<void>("DELETE", `/aspects/domains/${enc(domain)}/override`),
+    /** Fields you send that share a name with an aspect key or domain, and whether your schema shields them. */
+    collisions: () => this.request<{ items: AspectCollision[] }>("GET", "/aspects/collisions"),
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
@@ -2999,8 +3100,55 @@ export class Admin {
    * (for example `de-AT`) selects the terms by language. Nothing is stored.
    */
   // prettier-ignore
-  checkSensitivity(b: { attributes: Record<string, unknown>; eventName?: string; locale?: string }): Promise<SensitivityCheck> {
+  checkSensitivity(b: {
+    attributes: Record<string, unknown>;
+    eventName?: string;
+    locale?: string;
+  }): Promise<SensitivityCheck> {
     return this.request<SensitivityCheck>("POST", "/events/sensitivity-check", { body: b });
+  }
+
+  /**
+   * The sensitive-term list with the rule for descriptor fields (MK-51): `terms` per category,
+   * `entries` with each term's languages, strength and scope. Public. `version` fails with
+   * `unknown_version` (404) when it is not the current one.
+   */
+  eventSensitiveTerms(o?: { version?: number }): Promise<EventSensitiveTerms> {
+    return this.request<EventSensitiveTerms>("GET", "/events/sensitive-terms", {
+      query: { version: o?.version },
+    });
+  }
+
+  /**
+   * The verdict ingest would give each of up to 1,000 events, catalog items and free-text strings
+   * (`clean`, `redact`, `sensitive_item` or `quarantine`) under the property's `sensitiveItems`
+   * and `sensitiveAllow`, with the findings and a summary by category and term. Nothing is stored.
+   */
+  checkSensitivityBatch(b: SensitivityBatchBody): Promise<SensitivityBatch> {
+    return this.request<SensitivityBatch>("POST", "/events/sensitivity-check", { body: b });
+  }
+
+  /** How many stored catalog items hold a sensitive term in title, category or description, by category and term. */
+  catalogSensitivity(o?: { catalog?: string }): Promise<CatalogSensitivity> {
+    return this.request<CatalogSensitivity>("GET", "/catalogs/sensitivity", {
+      query: { catalog: o?.catalog },
+    });
+  }
+
+  /** Scans a catalog's stored items for sensitive terms again (items written before the rule, a changed allow list). */
+  rescanCatalogSensitivity(
+    o?: { catalog?: string },
+  ): Promise<{ catalog: string; scanned: number; changed: number; sensitive: number }> {
+    return this.request("POST", "/catalogs/sensitivity", {
+      body: { catalog: o?.catalog ?? "default" },
+    });
+  }
+
+  /** Per day: events kept as `sensitive_item` by category and events quarantined for a sensitive term. */
+  sensitivityHealth(o?: { days?: number; propertyId?: string }): Promise<SensitivityHealth> {
+    return this.request<SensitivityHealth>("GET", "/data-health/sensitivity", {
+      query: { days: o?.days, propertyId: o?.propertyId },
+    });
   }
 
   /**
@@ -3012,7 +3160,12 @@ export class Admin {
   readonly schemaSettings = {
     list: (event?: string) => this.#items<SchemaSettings>("/schemas/settings", { event }),
     // prettier-ignore
-    put: (b: { eventName: string; subjectMatter?: Record<string, "item">; compatibility?: SchemaSettings["compatibility"]; sensitive?: SchemaSettings["sensitive"] }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
+    put: (b: {
+      eventName: string;
+      subjectMatter?: Record<string, "item">;
+      compatibility?: SchemaSettings["compatibility"];
+      sensitive?: SchemaSettings["sensitive"];
+    }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
   };
 
   /**
