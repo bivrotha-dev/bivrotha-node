@@ -6,10 +6,10 @@
  */
 
 /** The level of the signal behind a recommendation: the item itself, its productKey, or its cluster. */
-export type SignalLevel = "item" | "product" | "cluster";
+export type SignalLevel = "item" | "product" | "cluster" | "group";
 
-/** The three levels, nearest first. */
-export const SIGNAL_LEVELS: readonly SignalLevel[] = ["item", "product", "cluster"];
+/** The levels, nearest first. `group`: the anchor is known only from the `group_id` its events named. */
+export const SIGNAL_LEVELS: readonly SignalLevel[] = ["item", "product", "cluster", "group"];
 
 /** An item write that carries a product key (a GTIN, an MPN or a style code, 1 to 256 characters). */
 export interface ProductKeyed {
@@ -23,7 +23,7 @@ export interface LeveledAnswer {
   items?: { id?: string; itemId?: string; reason?: { level?: SignalLevel } }[];
 }
 
-/** Whether a value is one of the three levels. */
+/** Whether a value is one of the levels. */
 export const isSignalLevel = (v: unknown): v is SignalLevel =>
   typeof v === "string" && (SIGNAL_LEVELS as readonly string[]).includes(v);
 

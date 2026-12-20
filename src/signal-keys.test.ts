@@ -12,7 +12,8 @@ const answer = {
 
 describe("signal levels (RC-60)", () => {
   it("lists the three levels nearest first", () => {
-    expect(SIGNAL_LEVELS).toEqual(["item", "product", "cluster"]);
+    expect(SIGNAL_LEVELS).toEqual(["item", "product", "cluster", "group"]);
+    expect(isSignalLevel("group")).toBe(true);
     expect(isSignalLevel("cluster")).toBe(true);
     expect(isSignalLevel("group")).toBe(false);
   });
