@@ -3158,6 +3158,62 @@ export interface NetworkReportRow {
   updatedAt: string;
 }
 
+/** One way a marketplace license is delivered (IN-Q13, preview). */
+export interface MarketDelivery {
+  id: string;
+  licenseId: string;
+  kind: "audience_sync" | "export" | "insight";
+  targetRef: string | null;
+  units: number;
+  status: "active" | "held" | "ended" | "removed";
+  lastSyncedAt: string | null;
+  createdAt: string;
+}
+/** A license on one of your listings, as the provider sees it. */
+export interface MarketListingLicense {
+  id: string;
+  listingId: string;
+  buyerOrgId: string;
+  buyerName: string;
+  status: "active" | "expired" | "revoked";
+  expiresAt: string;
+  priceCents: number;
+  units: number;
+  createdAt: string;
+}
+/** One row of the payout ledger: `feeCents + payoutCents === chargeCents`. */
+export interface MarketLedgerItem {
+  id: string;
+  listingId: string;
+  licenseId: string;
+  period: string;
+  kind: "sale" | "usage";
+  chargeCents: number;
+  feeCents: number;
+  payoutCents: number;
+  createdAt: string;
+  settledAt: string | null;
+  invoiceRef: string | null;
+}
+export interface MarketStatement {
+  period: string;
+  saleCents: number;
+  usageCents: number;
+  chargeCents: number;
+  feeCents: number;
+  payoutCents: number;
+  rows: number;
+}
+export interface MarketInsight {
+  licenseId: string;
+  audienceId: string;
+  minCohort: number;
+  /** null while the audience has fewer than `minCohort` members. */
+  size: number | null;
+  lastChangedAt: string | null;
+  history: Record<string, unknown>[] | null;
+}
+
 export class Admin {
   readonly #o: AdminOptions & { baseUrl: string; token: string };
   readonly #ins: Instrument;
@@ -3382,6 +3438,43 @@ export class Admin {
       this.request<{ id: string; status: "received" }>("POST", "/network/reports", { body: r }),
     /** The reports the org made, newest first. */
     reports: () => this.request<{ items: NetworkReportRow[] }>("GET", "/network/reports"),
+  };
+
+  /**
+   * The data marketplace (IN-Q13, preview): deliver a license you bought and read what you earn as a
+   * provider. Delivery is consent-gated per permitted purpose and metered per person, row or read.
+   */
+  readonly market = {
+    /** Syncs a licensed audience (`audience_product`) to one of your destinations. */
+    activate: (licenseId: string, destinationId: string) =>
+      this.request<MarketDelivery>("POST", `/licenses/${encodeURIComponent(licenseId)}/activate`, {
+        body: { destinationId },
+      }),
+    /** Writes a licensed dataset (`licensed_dataset`) into one of your warehouse exports. */
+    exportLicense: (licenseId: string, exportId: string) =>
+      this.request<MarketDelivery>("POST", `/licenses/${encodeURIComponent(licenseId)}/exports`, {
+        body: { exportId },
+      }),
+    /** Reads the aggregates of a licensed insight (`aggregate_insight`); one read is one metered unit. */
+    insight: (licenseId: string) =>
+      this.request<MarketInsight>("GET", `/licenses/${encodeURIComponent(licenseId)}/insight`),
+    /** How a license is delivered and the units sent. */
+    deliveries: (licenseId: string) =>
+      this.request<{ items: MarketDelivery[] }>(
+        "GET",
+        `/licenses/${encodeURIComponent(licenseId)}/deliveries`,
+      ),
+    /** Provider: who licensed one of your listings. */
+    listingLicenses: (listingId: string) =>
+      this.request<{ items: MarketListingLicense[] }>(
+        "GET",
+        `/listings/${encodeURIComponent(listingId)}/licenses`,
+      ),
+    /** Provider: the payout ledger of your listings; `period` is `YYYY-MM`. */
+    ledger: (o: { period?: string } = {}) =>
+      this.request<{ items: MarketLedgerItem[] }>("GET", "/market/ledger", { query: o }),
+    /** Provider: the payout statement, totals per month. */
+    statements: () => this.request<{ items: MarketStatement[] }>("GET", "/market/statements"),
   };
 
   /** Property moves between orgs (OP-21); `orgId` is the target for accept and reject. */
