@@ -689,6 +689,72 @@ export interface SubjectContact {
   networkLinked: boolean;
 }
 
+/**
+ * What a change of account id moved (POST /identity/rekey, EV-81).
+ *
+ * @since unreleased
+ */
+export interface RekeyMoved {
+  preferences: number;
+  consent: number;
+  groups: number;
+  externalIds: number;
+}
+
+/**
+ * The answer to one account id change; `retired` holds the old id, bare.
+ *
+ * @since unreleased
+ */
+export interface RekeyResult {
+  profileId: string;
+  from: string;
+  to: string;
+  merged: boolean;
+  /** Give it to `unmerge` to undo a merge; null for a rename and for a dry run. */
+  mergeId: number | null;
+  retired: string[];
+  moved: RekeyMoved;
+  eventsMoved: number;
+  dryRun: boolean;
+}
+
+/**
+ * Options of `identity.rekey`.
+ *
+ * @since unreleased
+ */
+export interface RekeyOptions {
+  /**
+   * Merge the two accounts when `to` belongs to another profile; false (default): 409 target_exists.
+   *
+   * @since unreleased
+   */
+  merge?: boolean;
+  /**
+   * Report what would move and change nothing.
+   *
+   * @since unreleased
+   */
+  dryRun?: boolean;
+  /**
+   * Why; kept in the audit log (500 characters).
+   *
+   * @since unreleased
+   */
+  note?: string;
+}
+
+/**
+ * One pair of `identity.rekeyMany`, as `account:<id>` subjects.
+ *
+ * @since unreleased
+ */
+export interface RekeyPair {
+  from: string;
+  to: string;
+}
+
 /** The contacts your events sent for one subject. */
 export interface SubjectContactList {
   subject: string;
@@ -3640,6 +3706,20 @@ export class Admin {
    * not the subject's). Replace one by sending `replaces` with an identify.
    */
   readonly identity = {
+    /**
+     * Changes an account id, or merges two accounts (EV-81): the profile keeps its history,
+     * preferences, groups and consent state under `to`, and `from` stays a retired id that still
+     * reaches it. Both are `account:<id>` subjects. A `to` that belongs to another profile is a 409
+     * target_exists unless `merge` is true; `unmerge(mergeId)` reverses a merge. 404 not_found when
+     * `from` is unknown. Needs the property.manage permission.
+     */
+    rekey: (from: string, to: string, opts: RekeyOptions = {}): Promise<RekeyResult> =>
+      this.request<RekeyResult>("POST", "/identity/rekey", {
+        body: { from, to, ...opts },
+      }),
+    /** Up to 1000 pairs in one call (a sign-in migration); each pair has its own result. */
+    rekeyMany: (pairs: RekeyPair[], opts: Omit<RekeyOptions, "note"> = {}): Promise<Json> =>
+      this.request<Json>("POST", "/identity/rekey", { body: { pairs, ...opts } }),
     contacts: {
       list: (subject: string): Promise<SubjectContactList> =>
         this.request<SubjectContactList>("GET", "/identity/contacts", { query: { subject } }),
