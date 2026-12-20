@@ -33993,6 +33993,16 @@ export type GetComputedTraitsResponse = Array<{
   property?: string;
   agg: "count" | "sum" | "avg" | "min" | "max" | "first" | "last" | "unique_count" | "last_at" | "most_frequent";
   windowDays: number;
+  /** Net of refunds: a purchase counts for its amount less what refunds took off it. */
+  net?: boolean;
+  /** Count only the events of these properties (1 to 20). */
+  propertyIds?: Array<string>;
+  /** Count only the events these sources sent (1 to 20 names). */
+  sourceNames?: Array<string>;
+  /** The standard aspect key this trait fills. */
+  aspect?: string;
+  /** Only on a trait that names an `aspect`: how many profiles had a result the aspect's type check refused. Such a result is not written; the trait keeps its value. */
+  aspectErrors?: number;
 }>;
 
 export type GetComputedTraitsListEnvelope = ListEnvelope & {
@@ -34007,6 +34017,16 @@ export type GetComputedTraitsListEnvelope = ListEnvelope & {
     property?: string;
     agg: "count" | "sum" | "avg" | "min" | "max" | "first" | "last" | "unique_count" | "last_at" | "most_frequent";
     windowDays: number;
+    /** Net of refunds: a purchase counts for its amount less what refunds took off it. */
+    net?: boolean;
+    /** Count only the events of these properties (1 to 20). */
+    propertyIds?: Array<string>;
+    /** Count only the events these sources sent (1 to 20 names). */
+    sourceNames?: Array<string>;
+    /** The standard aspect key this trait fills. */
+    aspect?: string;
+    /** Only on a trait that names an `aspect`: how many profiles had a result the aspect's type check refused. */
+    aspectErrors?: number;
   }>;
 };
 
@@ -34029,6 +34049,14 @@ export type PutComputedTraitsRequest = {
   groupKind?: string;
   /** completeness only: the aspect keys the set counts, each once (an alias counts as its aspect). An unknown key is a 422 naming it. Read the score in the profile's `completeness` section; an audience tests it with a `computed` leaf. */
   aspects?: Array<string>;
+  /** Net of refunds: a purchase counts for its amount less what refunds took off it. Only with `agg` sum, avg, min, max, first or last over a property. A refund recounts the day of its purchase. */
+  net?: boolean;
+  /** Count only the events of these properties (1 to 20; each must be a property of the org: 400 `unknown_property`). Not with `propertyId`, which names one. Not the `property` field, which is the event attribute that is aggregated. */
+  propertyIds?: Array<string>;
+  /** Count only the events these sources sent (1 to 20 names): the source name the edge stamps on an event from the credential that sent it (`provenance.source`). An event with no source name is counted by no source filter. Backfill replays the stored events of the same names. */
+  sourceNames?: Array<string>;
+  /** The standard aspect key this trait fills. The engine writes the result onto the profile under that key as a derived value, through the aspect's own type check and the person's consent. One trait per aspect. */
+  aspect?: string;
 };
 
 export type PutComputedTraitsResponse = {
@@ -34047,6 +34075,14 @@ export type PutComputedTraitsResponse = {
   /** The kind of group (the kind of its record, e.g. store or team). Required when unit is group, absent otherwise. */
   groupKind?: string;
   aspects?: Array<string>;
+  /** Net of refunds: a purchase counts for its amount less what refunds took off it. */
+  net?: boolean;
+  /** Count only the events of these properties (1 to 20). */
+  propertyIds?: Array<string>;
+  /** Count only the events these sources sent (1 to 20 names). */
+  sourceNames?: Array<string>;
+  /** The standard aspect key this trait fills. */
+  aspect?: string;
 };
 
 export type DeleteComputedTraitsResponse = {
