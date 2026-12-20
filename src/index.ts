@@ -4565,11 +4565,6 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         });
       }
       total.payloadMismatches += r?.payloadMismatches ?? 0;
-      // the first chunk opens the run when no importId was given; the others join it
-      if (r?.importId && !opts.dryRun) {
-        total.importId = r.importId;
-        opts = { ...opts, importId: r.importId };
-      }
       chunks++;
       if (r?.replayed) replayedChunks++;
     }
