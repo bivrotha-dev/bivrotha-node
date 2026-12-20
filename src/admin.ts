@@ -2331,6 +2331,81 @@ export interface AssistantDraft {
   /** The saved report an approved report draft created. */
   reportId: string | null;
 }
+/**
+ * One period of the subscription metrics (GET /analytics/subscriptions); amounts are decimals in the currency's major unit.
+ *
+ * @since unreleased
+ */
+export interface SubscriptionPeriod {
+  /** The first day of the month or week (YYYY-MM-DD). */
+  period: string;
+  mrrStart: string;
+  new: string;
+  reactivated: string;
+  expansion: string;
+  contraction: string;
+  churned: string;
+  mrrEnd: string;
+  activeSubscriptions: number;
+}
+/**
+ * The answer of GET /analytics/subscriptions (AJ-99).
+ *
+ * @since unreleased
+ */
+export interface SubscriptionMetrics {
+  currencies: {
+    currency: string;
+    periods: SubscriptionPeriod[];
+    groups?: { key: string; periods: SubscriptionPeriod[] }[];
+  }[];
+  trials: { cohort: string; started: number; converted: number; rate: number | null }[];
+  churn: {
+    cohort: string;
+    plan?: string;
+    channel?: string;
+    subscribers: number;
+    churned: number[];
+  }[];
+}
+/**
+ * The report and the cell of it that POST /analytics/subjects and POST /audiences/from-report name (AJ-101).
+ *
+ * @since unreleased
+ */
+export interface ReportCell {
+  /** funnel, retention, ltv, breakdown, paths, attribution (with `params`), or query (with `query`). */
+  kind: "funnel" | "retention" | "ltv" | "breakdown" | "paths" | "attribution" | "query";
+  /** The route's query string as an object, as a saved report stores it. */
+  params?: Record<string, string>;
+  /** Kind `query`: the body of POST /analytics/query. */
+  query?: Record<string, unknown>;
+  /** funnel `{reached}`, retention `{day, offset, retained}`, ltv `{day}`, breakdown/query `{group}`, paths `{path, group?}`, attribution `{channel, campaign}`. */
+  cell: Record<string, unknown>;
+}
+/**
+ * The answer of POST /analytics/subjects: a rounded count and a sample, both withheld under `kMin`.
+ *
+ * @since unreleased
+ */
+export interface ReportSubjects {
+  count: number | null;
+  belowKMin: boolean;
+  kMin: number;
+  sample: string[];
+}
+/**
+ * The answer of POST /audiences/from-report.
+ *
+ * @since unreleased
+ */
+export interface AudienceFromReport {
+  id: string;
+  name: string;
+  /** Rounded; null for mode live. */
+  size: number | null;
+  source: ReportCell & { mode: "snapshot" | "live" };
+}
 /** One event name of the catalogue (GET /analytics/events). */
 export interface AnalyticsEventRow {
   name: string;
@@ -4534,6 +4609,47 @@ export class Admin {
    */
   analyticsExplain(b: AnalyticsExplainRequest) {
     return this.request<AnalyticsExplanation>("POST", "/analytics/explain", { body: b });
+  }
+
+  /**
+   * Subscription metrics (AJ-99): recurring revenue and its movements per month or week, trial
+   * conversion and paid churn, per currency, from the subscription events.
+   */
+  analyticsSubscriptions(
+    q: {
+      from?: string;
+      to?: string;
+      grain?: "month" | "week";
+      by?: "plan" | "channel";
+      currency?: string;
+      propertyId?: string;
+    } = {},
+  ) {
+    return this.request<SubscriptionMetrics>("GET", "/analytics/subscriptions", { query: q });
+  }
+
+  /**
+   * Who is in one cell of a report (AJ-101): a rounded count and a sample of identifiers, both
+   * withheld when fewer than `kMin` (default 50) people are in it.
+   */
+  analyticsSubjects(b: ReportCell & { limit?: number; kMin?: number }) {
+    return this.request<ReportSubjects>("POST", "/analytics/subjects", { body: b });
+  }
+
+  /**
+   * Saves the people in one cell of a report as an audience (AJ-101): a static audience of the
+   * people who granted `purpose` (`mode: "snapshot"`), or a funnel step as a rule (`"live"`).
+   */
+  audiencesFromReport(
+    b: ReportCell & {
+      name: string;
+      purpose?: string;
+      usage?: "first_party" | "export" | "advertising" | "network";
+      kMin?: number;
+      mode?: "snapshot" | "live";
+    },
+  ) {
+    return this.request<AudienceFromReport>("POST", "/audiences/from-report", { body: b });
   }
 
   /**
