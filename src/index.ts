@@ -531,6 +531,13 @@ export interface SendOptions {
    * add the person to the group; membership comes from group() and PUT /v1/groups.
    */
   groupId?: string;
+  /**
+   * Every group the event is about, one per kind: `{ store: "981", business: "12" }` (at most 8
+   * kinds; a kind is a lower-case word, an id 1 to 256 characters). Analytics group by
+   * `group:<kind>`, and group-unit computed traits fold the event once per group it names. Like
+   * `groupId` it is a label and adds no membership.
+   */
+  groups?: Record<string, string>;
   /** Keep the event out of these aggregates (MK-104), for example a seller's view of their own item. */
   excludeFrom?: ExcludeFrom[];
   /**
@@ -722,6 +729,8 @@ export interface Envelope {
   effects?: Effects;
   /** The group the event is about (SendOptions.groupId). */
   groupId?: string;
+  /** The groups the event is about, by kind (SendOptions.groups). */
+  groups?: Record<string, string>;
   attributes: Props;
   provenance: { sdk: string; sdkVersion: string };
   /** Who caused the event; absent means a person. */
@@ -3131,6 +3140,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.consentRef ? { consentRef: o.consentRef } : {}),
       ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
       ...(o.groupId ? { groupId: o.groupId } : {}),
+      ...(o.groups && Object.keys(o.groups).length ? { groups: o.groups } : {}),
       ...(o.excludeFrom?.length ? { excludeFrom: o.excludeFrom } : {}),
       ...(o.seq !== undefined ? { seq: o.seq } : {}),
       ...traitOpFields(o),
@@ -3455,7 +3465,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return total;
   }
 
-  /** Associates a subject with a group (store, team) and sets the group's traits (POST /v1/group, EV-11). */
+  /**
+   * Associates a subject with a group (store, team) and sets the group's traits (POST /v1/group,
+   * EV-11). The traits are stored on the group only because this is a server credential (a browser
+   * key records the membership alone). `group_type` in the traits names the kind; a later call
+   * without it keeps the kind; a null trait value removes the trait.
+   */
   group(
     groupId: string,
     traits: Props | undefined,
