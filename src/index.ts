@@ -3709,6 +3709,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
          * of advertising, research or clean_room in the same call.
          */
         saleShareOptIn?: boolean;
+        /**
          * Where the answer holds (CS-13): `property` (the property of this key) or `org` (every
          * property of the org). Without it the org's default scope applies.
          */
