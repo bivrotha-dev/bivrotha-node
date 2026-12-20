@@ -61,6 +61,12 @@ import {
 import { eventIdFrom, importEventId } from "./event-id.js";
 import { preferenceKeysParam } from "./preference-keys.js";
 import { type RefundInput, refundAttrs } from "./refund.js";
+import {
+  RISK_FLAG_EVENTS,
+  type RiskFlagAction,
+  type RiskFlagInput,
+  riskFlagAttrs,
+} from "./risk-flag.js";
 import { type TouchInput, touchAttrs } from "./touch.js";
 import {
   type Decision,
@@ -252,6 +258,12 @@ export {
   type RefundMoney,
   refundAttrs,
 } from "./refund.js";
+export {
+  RISK_FLAG_EVENTS,
+  type RiskFlagAction,
+  type RiskFlagInput,
+  riskFlagAttrs,
+} from "./risk-flag.js";
 export { TOUCH_ID_MAX, type TouchInput, touchAttrs } from "./touch.js";
 export * from "./flags.js";
 export { dedupeAttrs } from "./dedupe.js";
@@ -4053,6 +4065,28 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const send: SendOptions = typeof opts === "string" ? { purpose: opts } : (opts ?? {});
     const attrs = touchAttrs(type, id, input) as E[keyof E & string];
     return this.track("touch" as keyof E & string, attrs, who, send);
+  }
+
+  /**
+   * Moves a risk flag of a person (MK-102): `set` records an observed entry of `key`, `corroborate`
+   * confirms the newest observed entry (`all: true`: every one), `clear` clears the key. The event
+   * carries the purpose security (the edge keeps it for security only, so no consent receipt is
+   * needed) and is sent from a server. A key is inert until corroborated unless the organization
+   * says otherwise (`PUT /profiles/flag-keys`). Throws a TypeError on a bad key. Resolves false
+   * (nothing queued) when this client may not send for the purpose.
+   */
+  async riskFlag(
+    action: RiskFlagAction,
+    key: string,
+    who: Subject = {},
+    input: RiskFlagInput = {},
+    opts?: SendOptions,
+  ): Promise<boolean> {
+    const attrs = riskFlagAttrs(action, key, input) as E[keyof E & string];
+    return this.track(RISK_FLAG_EVENTS[action] as keyof E & string, attrs, who, {
+      purpose: "security",
+      ...(opts ?? {}),
+    });
   }
 
   /**
