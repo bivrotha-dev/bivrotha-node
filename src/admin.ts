@@ -2432,6 +2432,74 @@ export interface BillingProfile {
   /** Printed on every invoice issued after it is saved. */
   poNumber: string | null;
 }
+/** One row of the usage split of an invoice (OP-104): `GET /billing/usage-export`. */
+export interface UsageExportRow {
+  period: string;
+  /** The property, property group, label value or org id; `unallocated` for what no group used. */
+  group: string;
+  groupName: string | null;
+  meter: string;
+  quantity: number;
+  unit: string;
+  includedQuantity: number | null;
+  billableQuantity: number;
+  unitPriceUsd: number;
+  amountUsd: number;
+}
+
+/** The usage split of an invoice; the `amountUsd` of all rows add up to `totalUsd`. */
+export interface UsageExport {
+  orgId: string;
+  period: string;
+  groupBy: string;
+  invoiceNumber: string;
+  currency: string;
+  totalUsd: number | null;
+  rows: UsageExportRow[];
+}
+
+/** A domain the org's privacy mail and invitations are sent from (OP-103). */
+export interface SenderDomain {
+  domain: string;
+  fromLocal: string;
+  from: string;
+  status: "pending" | "verified" | "failed";
+  /** The DNS records to publish, as the mail provider asked. */
+  dnsRecords: { purpose: string; type: string; name: string; value: string; verified: boolean }[];
+  errors: string[];
+  createdAt: string;
+  checkedAt: string | null;
+  verifiedAt: string | null;
+}
+
+/** A scoped, read-only embed of a dashboard (OP-103); never lists the token. */
+export interface DashboardEmbed {
+  embedId: string;
+  dashboardId: string;
+  propertyId: string | null;
+  propertyGroupId: string | null;
+  allowedOrigins: string[];
+  label: string | null;
+  kMin: number;
+  cacheTtlSeconds: number;
+  createdBy: string | null;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+  expired: boolean;
+}
+
+/** What `embeds.create` takes: exactly one of `propertyId` and `propertyGroupId`. */
+export interface EmbedOptions {
+  dashboardId: string;
+  propertyId?: string;
+  propertyGroupId?: string;
+  allowedOrigins: string[];
+  expiresInDays?: number;
+  label?: string;
+  kMin?: number;
+  cacheTtlSeconds?: number;
+}
 /** A window of the external prober's results (GET /status/probes). */
 export interface ProbeWindow {
   component: string;
@@ -6192,6 +6260,55 @@ export class Admin {
      * plan and `billed_by_linked_org` (409) for an org that pays through another.
      */
     portal: () => this.request<{ url: string }>("GET", "/billing/portal"),
+    /**
+     * The usage and cost of an invoice split for rebilling (OP-104; data.read). `groupBy` is
+     * `property` (default), `propertyGroup`, `org` or `label:<key>`; `period` is YYYY-MM (default the
+     * last closed month). The amounts of all rows add up to the invoice total; what no group used is
+     * the row `unallocated`. Throws `no_invoice` (404) and `billed_by_linked_org` (409).
+     */
+    usageExport: (q: { period?: string; groupBy?: string } = {}) =>
+      this.request<UsageExport>("GET", "/billing/usage-export", {
+        query: { ...q, format: "json" },
+      }),
+    /** The same split as CSV text (header and one line per row). */
+    usageExportCsv: (q: { period?: string; groupBy?: string } = {}) =>
+      this.#text("/billing/usage-export", { ...q, format: "csv" }),
+  };
+
+  /** Domains the org's privacy mail and invitations are sent from (OP-103). */
+  readonly senderDomains = {
+    list: () => this.request<{ senderDomains: SenderDomain[] }>("GET", "/sender-domains"),
+    /**
+     * Adds a domain and returns the DNS records to publish (consent.manage, verified org). Throws
+     * `mail_domain_unavailable` (503), `sender_domain_limit` (409) and `conflict` (409).
+     */
+    add: (domain: string, o: { fromLocal?: string } = {}) =>
+      this.request<SenderDomain>("POST", "/sender-domains", {
+        body: { orgId: this.#o.orgId, domain, ...o },
+      }),
+    get: (domain: string) => this.request<SenderDomain>("GET", `/sender-domains/${enc(domain)}`),
+    /** Asks the mail provider to check the records now; `status` becomes `verified` when all are in DNS. */
+    verify: (domain: string) =>
+      this.request<SenderDomain>("POST", `/sender-domains/${enc(domain)}/verify`),
+    remove: (domain: string) =>
+      this.request<{ deleted: string }>("DELETE", `/sender-domains/${enc(domain)}`),
+  };
+
+  /** Scoped, read-only dashboard embeds for an iframe on a customer's site (OP-103). */
+  readonly embeds = {
+    /** Makes an embed held to one property or property group; the token is shown once. */
+    create: (o: EmbedOptions) =>
+      this.request<DashboardEmbed & { token: string; embedUrl: string }>(
+        "POST",
+        "/analytics/embeds",
+        { body: o },
+      ),
+    list: (dashboardId?: string) =>
+      this.request<{ embeds: DashboardEmbed[] }>("GET", "/analytics/embeds", {
+        query: { dashboardId },
+      }),
+    revoke: (id: string) =>
+      this.request<{ revoked: string }>("DELETE", `/analytics/embeds/${enc(id)}`),
   };
 
   /**

@@ -493,6 +493,8 @@ describe("shared conformance suite: management", () => {
             return admin.billing.setProfile(a as never);
           case "billing.portal":
             return admin.billing.portal();
+          case "billing.usageExport":
+            return admin.billing.usageExport(a as { period?: string; groupBy?: string });
           case "support.report":
             return admin.support.report(a as never);
           case "support.get":
