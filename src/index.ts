@@ -6798,6 +6798,10 @@ export interface RecommendedItem {
   price?: number;
   previousPrice?: number;
   currency?: string;
+  /** With `fields: ["referencePrice"]`: the item's usual price in its currency, as sent or computed. */
+  referencePrice?: number;
+  /** With `fields: ["priceVsReference"]`: price / referencePrice (below 1 is under the usual price). */
+  priceVsReference?: number;
   brand?: string;
   category?: string;
   attributes?: Record<string, unknown>;
