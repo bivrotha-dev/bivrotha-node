@@ -1179,6 +1179,38 @@ export interface DestinationTest {
   subject?: string;
 }
 
+/** One deletion that can still be undone: GET /events/deletions. */
+export interface EventDeletion {
+  deletionId: string;
+  deletedAt: string;
+  /** When the 7-day undo copy ends. */
+  restorableUntil: string;
+  events: number;
+  subjects: number;
+  selector: Record<string, unknown>;
+  actor: string;
+}
+/** Answer of POST /events/restore. */
+export interface EventRestore {
+  dryRun: boolean;
+  restored: number;
+  skipped: number;
+  subjects: number;
+}
+/** One deleted configuration resource in the 7-day trash: GET /trash. */
+export interface TrashEntry {
+  id: string;
+  /** The config-as-code kind (audiences, flags, schemas, ...). */
+  kind: string;
+  name: string;
+  deletedAt: string;
+  restorableUntil: string;
+  deletedBy: string | null;
+}
+/** A trash entry with the resource as the config file writes it. */
+export interface TrashDocument extends TrashEntry {
+  body: Record<string, unknown>;
+}
 /** How far a catalog driver has been proven against the live vendor (`maturity` of the destination and connector catalogs). */
 export type Maturity = "fixture" | "verified" | "ga";
 /** Answer of POST /integrations/{id}/verify. */
@@ -2400,6 +2432,32 @@ export class Admin {
         await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 5000, left)));
       }
     },
+  };
+
+  /** Undo for deleted events (kept 7 days). */
+  readonly eventDeletions = {
+    /** The deletions that can still be undone, newest first. */
+    list: (q: { limit?: number } = {}) =>
+      this.request<{ items: EventDeletion[] }>("GET", "/events/deletions", { query: q }),
+    /** Puts the events of one deletion (`deletionId` of DELETE /events) back; `dryRun` only counts. */
+    restore: (deletionId: string, o: { dryRun?: boolean } = {}) =>
+      this.request<EventRestore>("POST", "/events/restore", {
+        body: { deletionId, ...(o.dryRun === undefined ? {} : { dryRun: o.dryRun }) },
+      }),
+  };
+
+  /** The 7-day trash of deleted configuration. */
+  readonly trash = {
+    list: (q: { kind?: string; limit?: number } = {}) =>
+      this.request<{ items: TrashEntry[] }>("GET", "/trash", { query: q }),
+    /** One entry with the resource as the config file writes it. */
+    get: (id: string) => this.request<TrashDocument>("GET", `/trash/${enc(id)}`),
+    /** Takes an entry out of the trash (after a restore, or to drop it early). */
+    clear: (id: string) =>
+      this.request<{ id: string; kind: string; name: string; cleared: true }>(
+        "DELETE",
+        `/trash/${enc(id)}`,
+      ),
   };
 
   readonly vocabulary = {
