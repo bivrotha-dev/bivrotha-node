@@ -395,6 +395,8 @@ describe("shared conformance suite: management", () => {
             return admin.liftTombstone(String(a.subject), { reason: String(a.reason) });
           case "profiles.at":
             return admin.profiles.at(String(a.subject), String(a.at), a as never);
+          case "profiles.export":
+            return collect(admin.profiles.exportProfiles(a as never));
           case "profiles.lookupAt":
             return admin.profiles.lookupAt(a.subjects as string[], String(a.at), a as never);
           case "preferences.setBatch":

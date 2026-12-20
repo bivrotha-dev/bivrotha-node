@@ -4,6 +4,7 @@
 
 ### Added
 
+- `Admin.profiles.exportProfiles({updatedAfter, audience, include, source, class, pageSize})` (PF-110, PF-109): an async iterator over `GET /profiles/export` that follows the cursors; read `asOf` after the loop and pass it as the next run's `updatedAfter` (types `ExportProfilesOptions`, `ExportedProfile`, `ProfileExport`).
 - Late events (EV-25): `Receipt` and `EventFate` carry `ageSeconds`, `late` and `skipped` (what the
   property's late-event rule kept the event out of: `journeys`, `destinations`). The admin event
   policy takes `lateEvents.journeysMaxAgeSeconds` and `lateEvents.destinationsMaxAgeSeconds`.
