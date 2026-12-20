@@ -544,6 +544,12 @@ describe("shared conformance suite: management", () => {
               { toOrgId: String(a.toOrgId), history: a.history as "none" },
               { orgId: String(a.orgId) },
             );
+          case "properties.promote":
+            return admin.properties.promote(
+              String(a.id),
+              { to: String(a.to), dryRun: true },
+              { orgId: String(a.orgId) },
+            );
           case "moves.accept":
             return admin.moves.accept(String(a.moveId), { orgId: String(a.orgId) });
           case "properties.regionMove":
