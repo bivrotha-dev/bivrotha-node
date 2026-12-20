@@ -672,6 +672,129 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
       const member = !!edge.segments[r.params.segment ?? ""]?.includes(r.params.subject ?? "");
       return json({ member });
     },
+    audienceMember: (r) => {
+      const member = !!edge.segments[r.params.id ?? ""]?.includes(r.params.subject ?? "");
+      return json({ member });
+    },
+    audienceMembersCheck: (r) => {
+      const asked = ((asObj(r.body).subjects ?? []) as string[]).map(String);
+      const members = asked
+        .filter((s) => edge.segments[r.params.id ?? ""]?.includes(s))
+        .map((subject) => ({ subject, enteredAt: now() }));
+      return json({
+        audienceId: r.params.id,
+        checked: asked.length,
+        members,
+        denied: 0,
+      });
+    },
+    // the kit stores no consent from a batch; it answers every row as accepted, in order
+    consentBatch: (r) => {
+      const rows = (asObj(r.body).rows ?? []) as unknown[];
+      return json({
+        accepted: rows.length,
+        rejected: 0,
+        rows: rows.map((_, index) => ({ index, status: "accepted" })),
+      });
+    },
+    consentLookup: (r) =>
+      json({
+        results: ((asObj(r.body).subjects ?? []) as string[]).map((s) => consentOf(String(s))),
+      }),
+    eventDelete: (r) => {
+      const dryRun = r.url.searchParams.get("dryRun") === "1";
+      const at = edge.events.findIndex((e) => e.eventId === r.params.id);
+      if (!dryRun && at >= 0) edge.events.splice(at, 1);
+      const n = at >= 0 ? 1 : 0;
+      return json({ dryRun, matched: n, deleted: dryRun ? 0 : n });
+    },
+    eventsDeleteMany: (r) => {
+      const b = asObj(r.body);
+      const dryRun = b.dryRun === true;
+      const ids = new Set(Array.isArray(b.eventIds) ? b.eventIds.map(String) : []);
+      const hit = (e: Envelope) =>
+        ids.has(e.eventId) ||
+        (typeof b.orderId === "string" && (e.attributes as Props)?.order_id === b.orderId);
+      const matched = edge.events.filter(hit).length;
+      if (!dryRun)
+        for (let i = edge.events.length - 1; i >= 0; i--)
+          if (hit(edge.events[i] as Envelope)) edge.events.splice(i, 1);
+      return json({ dryRun, matched, deleted: dryRun ? 0 : matched });
+    },
+    refunds: (r) => {
+      if (r.method !== "POST") return json({ items: [] });
+      const b = asObj(r.body);
+      return json(
+        {
+          id: `refund_${edge.requests.length}`,
+          eventId: typeof b.eventId === "string" ? b.eventId : null,
+          orderId: typeof b.orderId === "string" ? b.orderId : null,
+          refundId: typeof b.refundId === "string" ? b.refundId : null,
+          status: "applied",
+          amount: typeof b.amount === "string" ? b.amount : null,
+          currency: typeof b.currency === "string" ? b.currency : null,
+          kind: typeof b.kind === "string" ? b.kind : "refund",
+          reason: typeof b.reason === "string" ? b.reason : "",
+        },
+        201,
+      );
+    },
+    refund: (r) => json({ deleted: true, refund: { id: r.params.id } }),
+    catalogAvailability: (r) => {
+      const b = asObj(r.body);
+      return json({
+        catalog: b.catalog ?? "default",
+        updated: ((b.items ?? []) as unknown[]).length,
+        unknown: [],
+        appliedAt: now(),
+      });
+    },
+    catalogSignals: (r) => {
+      const b = asObj(r.body);
+      return json({
+        catalog: b.catalog ?? "default",
+        stored: ((b.signals ?? []) as unknown[]).length,
+        unknown: [],
+      });
+    },
+    embedTokens: (r) => {
+      const b = asObj(r.body);
+      return json(
+        {
+          token: "bvet_test",
+          header: "x-bivrotha-embed-token",
+          origin: b.origin,
+          group: b.group,
+          slots: b.slots ?? [],
+          expiresAt: new Date(Date.now() + Number(b.ttlSeconds ?? 86_400) * 1000).toISOString(),
+        },
+        201,
+      );
+    },
+    profileNextQuestions: (r) =>
+      json({
+        subject: subjectOf(r),
+        known: !!edge.profiles[subjectOf(r)],
+        consent: "ok",
+        questions: [],
+      }),
+    profileFixtures: (r) => {
+      if (r.method === "PUT") {
+        const b = asObj(r.body);
+        const list = (Array.isArray(b.fixtures) ? b.fixtures : [b]) as { subject?: string }[];
+        return json({ written: list.length, subjects: list.map((f) => String(f.subject ?? "")) });
+      }
+      if (r.method === "DELETE") return json({ deleted: 0 });
+      return json({ fixtures: [], nextCursor: null });
+    },
+    profileWhyNot: (r) =>
+      json({
+        subject: subjectOf(r),
+        key: r.url.searchParams.get("key") ?? "",
+        present: false,
+        reasons: [],
+        checkedAt: now(),
+      }),
     consent: (r) => {
       const subject = subjectOf(r);
       if (r.method === "PUT" || r.method === "POST") {
