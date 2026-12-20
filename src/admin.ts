@@ -4124,6 +4124,36 @@ export class Admin {
       this.request<NetworkAgreementSignature>("POST", "/legal/network-agreement", {
         body: { orgId: this.#o.orgId, ...b },
       }),
+    /** Which audits and penetration tests exist or are planned, and the questionnaire files (public) (OP-95, OP-96). */
+    compliance: () => this.request<ComplianceFeed>("GET", "/legal/compliance"),
+    /**
+     * The org's record of processing, generated from its live settings (CS-86; needs `data.read`).
+     * `digest` compares two exports. Each call is audited as `legal.processing_record_export`.
+     * Use `processingRecordText` for the Article 30 style Markdown.
+     */
+    processingRecord: (o: { orgId?: string } = {}) =>
+      this.request<Json>("GET", "/legal/processing-record", { query: o }),
+    /** The same record as Article 30 style Markdown (`format=md`), as a string. */
+    processingRecordText: (o: { orgId?: string } = {}) =>
+      this.#text("/legal/processing-record", { ...o, format: "md" }),
+    /**
+     * The org's signed DPA of one version (`2026-12-17`) as PDF bytes, with both signatures. Rejects
+     * with 404 `dpa_not_signed` when the org has not signed that version.
+     */
+    dpaPdf: async (version: string, o: { orgId?: string } = {}): Promise<Uint8Array> => {
+      const q = new URLSearchParams();
+      const org = o.orgId ?? this.#o.orgId;
+      if (org) q.set("orgId", org);
+      const res = await (this.#o.fetch ?? fetch)(
+        `${this.#o.baseUrl}/api/v1/legal/dpa/${encodeURIComponent(version)}.pdf?${q}`,
+        {
+          headers: { authorization: `Bearer ${this.#o.token}`, accept: "application/pdf" },
+          signal: AbortSignal.timeout(this.#o.timeoutMs ?? 30_000),
+        },
+      );
+      if (!res.ok) throw await BivrothaError.from(res);
+      return new Uint8Array(await res.arrayBuffer());
+    },
   };
 
   /** The org's standing in the network and the reports it makes about other members (IN-93). */
@@ -4135,6 +4165,25 @@ export class Admin {
       this.request<{ id: string; status: "received" }>("POST", "/network/reports", { body: r }),
     /** The reports the org made, newest first. */
     reports: () => this.request<{ items: NetworkReportRow[] }>("GET", "/network/reports"),
+    /**
+     * What the org contributes to the network and what was taken back (IN-84, IN-85). Per UTC day
+     * and property: people who contributed, interests written per node (people are null under 10)
+     * and events held back by gate. `from` and `to` are inclusive UTC dates (default the last 7
+     * days, at most 92).
+     */
+    ledger: (q: { from?: string; to?: string; propertyId?: string; orgId?: string } = {}) =>
+      this.#items<NetworkLedgerDay>("/network/ledger", q),
+    /** What the org put in the network view of one person (the access export carries the same list). */
+    contributions: (subject: string, o: { orgId?: string } = {}) =>
+      this.request<NetworkContributions>("GET", "/network/contributions", {
+        query: { ...o, subject },
+      }),
+    /** The privacy parameters of what the network publishes; with an org, its `spent30d`. */
+    privacy: (o: { orgId?: string } = {}) =>
+      this.request<NetworkPrivacy>("GET", "/network/privacy", { query: o }),
+    /** Retractions, newest first: a property that went private, the org leaving, a person withdrawing. */
+    retractions: (o: { orgId?: string } = {}) =>
+      this.#items<NetworkRetraction>("/network/retractions", o),
   };
 
   /**
@@ -4281,40 +4330,6 @@ export class Admin {
   readonly deletionRecords = {
     list: (q: { orgId?: string; limit?: number; cursor?: string } = {}) =>
       this.request<DeletionRecord[]>("GET", "/deletion-records", { query: q }),
-  };
-
-  /** Compliance evidence and the signed DPA (OP-95, OP-96). */
-  readonly legal = {
-    /** Which audits and penetration tests exist or are planned, and the questionnaire files (public). */
-    compliance: () => this.request<ComplianceFeed>("GET", "/legal/compliance"),
-    /**
-     * The org's record of processing, generated from its live settings (CS-86; needs `data.read`).
-     * `digest` compares two exports. Each call is audited as `legal.processing_record_export`.
-     * Use `processingRecordText` for the Article 30 style Markdown.
-     */
-    processingRecord: (o: { orgId?: string } = {}) =>
-      this.request<Json>("GET", "/legal/processing-record", { query: o }),
-    /** The same record as Article 30 style Markdown (`format=md`), as a string. */
-    processingRecordText: (o: { orgId?: string } = {}) =>
-      this.#text("/legal/processing-record", { ...o, format: "md" }),
-    /**
-     * The org's signed DPA of one version (`2026-12-17`) as PDF bytes, with both signatures. Rejects
-     * with 404 `dpa_not_signed` when the org has not signed that version.
-     */
-    dpaPdf: async (version: string, o: { orgId?: string } = {}): Promise<Uint8Array> => {
-      const q = new URLSearchParams();
-      const org = o.orgId ?? this.#o.orgId;
-      if (org) q.set("orgId", org);
-      const res = await (this.#o.fetch ?? fetch)(
-        `${this.#o.baseUrl}/api/v1/legal/dpa/${encodeURIComponent(version)}.pdf?${q}`,
-        {
-          headers: { authorization: `Bearer ${this.#o.token}`, accept: "application/pdf" },
-          signal: AbortSignal.timeout(this.#o.timeoutMs ?? 30_000),
-        },
-      );
-      if (!res.ok) throw await BivrothaError.from(res);
-      return new Uint8Array(await res.arrayBuffer());
-    },
   };
 
   /** The deprecation, security and legal notices Bivrotha sent the org, newest first. */
@@ -5321,28 +5336,6 @@ export class Admin {
       this.request<{ scannedDays: number; rows: number }>("POST", "/aspects/usage/scan", {
         body: { days },
       }),
-  };
-
-  /** What the org contributes to the network and what was taken back (IN-84, IN-85). */
-  readonly network = {
-    /**
-     * Per UTC day and property: people who contributed, interests written per node (people are
-     * null under 10) and events held back by gate. `from` and `to` are inclusive UTC dates
-     * (default the last 7 days, at most 92).
-     */
-    ledger: (q: { from?: string; to?: string; propertyId?: string; orgId?: string } = {}) =>
-      this.#items<NetworkLedgerDay>("/network/ledger", q),
-    /** What the org put in the network view of one person (the access export carries the same list). */
-    contributions: (subject: string, o: { orgId?: string } = {}) =>
-      this.request<NetworkContributions>("GET", "/network/contributions", {
-        query: { ...o, subject },
-      }),
-    /** The privacy parameters of what the network publishes; with an org, its `spent30d`. */
-    privacy: (o: { orgId?: string } = {}) =>
-      this.request<NetworkPrivacy>("GET", "/network/privacy", { query: o }),
-    /** Retractions, newest first: a property that went private, the org leaving, a person withdrawing. */
-    retractions: (o: { orgId?: string } = {}) =>
-      this.#items<NetworkRetraction>("/network/retractions", o),
   };
 
   /** Network benchmarks: the org's niche choice, the series and the metrics it proposes (IN-87, IN-88). */
