@@ -729,6 +729,22 @@ function typedContext(c: Context): Partial<NonNullable<Envelope["context"]>> {
  */
 export type CatalogItemStatus = "active" | "reserved" | "sold" | "ended";
 
+/** The condition of a catalog item (RC-17). */
+export type CatalogItemCondition =
+  | "new"
+  | "new_with_tags"
+  | "new_without_tags"
+  | "like_new"
+  | "very_good"
+  | "good"
+  | "fair"
+  | "poor"
+  | "for_parts"
+  | "refurbished";
+
+/** Who a catalog item is for (RC-17). */
+export type CatalogItemGender = "women" | "men" | "unisex" | "girls" | "boys" | "kids" | "baby";
+
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
 export interface CatalogItemInput {
   id: string;
@@ -740,6 +756,21 @@ export interface CatalogItemInput {
   brand?: string;
   category?: string;
   attributes?: Record<string, unknown>;
+  /** Free text, at most 5000 characters. */
+  description?: string;
+  condition?: CatalogItemCondition;
+  /** Free text about the condition, at most 1000 characters. */
+  conditionNote?: string;
+  /** The size as the seller labels it, at most 64 characters. */
+  size?: string;
+  /** The system the size is in (US, EU, UK, INT, waist_inseam, ...), at most 32 characters; compared without case. */
+  sizeSystem?: string;
+  /** 1 to 32 values of at most 64 characters; one string is stored as a one-element list. */
+  color?: string | string[];
+  /** As `color`. */
+  material?: string | string[];
+  department?: string;
+  gender?: CatalogItemGender;
   available?: boolean;
   stock?: number;
   /** Default `active`: a PUT that leaves it out puts a sold item back on sale; `catalog.patch` is the safe way to change it. */
@@ -5232,7 +5263,16 @@ export type RecommendField =
   | "locale"
   | "status"
   | "updatedAt"
-  | "listedAt";
+  | "listedAt"
+  | "description"
+  | "condition"
+  | "conditionNote"
+  | "size"
+  | "sizeSystem"
+  | "color"
+  | "material"
+  | "department"
+  | "gender";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -5246,7 +5286,7 @@ export type RecommendAlwaysField =
   | "asOf";
 
 export interface RecommendRule {
-  /** id, brand, category, owner, locale, currency or attributes.<key> */
+  /** id, brand, category, owner, locale, currency, condition, size, sizeSystem, color, material, department, gender or attributes.<key> */
   field: string;
   value: string;
   weight?: number;
@@ -5424,6 +5464,15 @@ export interface RecommendRequest {
     owners?: string[];
     locale?: string;
     attributes?: Record<string, string | string[]>;
+    /** Item conditions; any-of (RC-17). */
+    conditions?: CatalogItemCondition[];
+    /** Sizes, any-of; with `sizeSystem` an item that names another size system does not pass. */
+    sizes?: string[];
+    sizeSystem?: string;
+    colors?: string[];
+    materials?: string[];
+    departments?: string[];
+    genders?: CatalogItemGender[];
     inStock?: boolean;
     excludeSeen?: boolean;
     excludePurchased?: boolean;
@@ -5590,6 +5639,15 @@ export interface RecommendedItem {
   locale?: string;
   updatedAt?: string;
   listedAt?: string;
+  description?: string;
+  condition?: CatalogItemCondition;
+  conditionNote?: string;
+  size?: string;
+  sizeSystem?: string;
+  color?: string[];
+  material?: string[];
+  department?: string;
+  gender?: CatalogItemGender;
 }
 
 /**
