@@ -199,6 +199,8 @@ export { eventIdFrom } from "./event-id.js";
 export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
+export * from "./signal-keys.js";
+import type { SignalLevel } from "./signal-keys.js";
 export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
 export {
   ambiguousPurpose,
@@ -865,6 +867,8 @@ export interface CatalogItemInput {
   /** Your own change counter: a write with a lower version than the stored one is skipped. */
   version?: number;
   taxonomy?: Record<string, number>;
+  /** Items that share it are the same product (a GTIN, an MPN or a style code, 1 to 256 characters); co-signals survive a sale (RC-60). */
+  productKey?: string;
 }
 
 /**
@@ -6608,6 +6612,8 @@ export interface RecommendedItem {
     owner?: string;
     /** `back_in_stock` and `price_dropped`: how the person touched the item (the strongest wins). */
     interaction?: "offered" | "saved" | "viewed";
+    /** `viewed_together`, `bought_together`, `for_you` co-visits: the level of the signal behind this item (RC-60). */
+    level?: SignalLevel;
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
@@ -6647,6 +6653,8 @@ export interface RecommendedItem {
   material?: string[];
   department?: string;
   gender?: CatalogItemGender;
+  /** With `fields=productKey`. */
+  productKey?: string;
 }
 
 /**
@@ -6666,6 +6674,8 @@ export interface RecommendationShownProps {
   viewedItemIds?: string[];
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
+  /** The answer's `signalLevel` (RC-60). */
+  level?: SignalLevel;
 }
 
 /**
@@ -6681,10 +6691,14 @@ export interface RecommendationClickedProps {
   position?: number;
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
+  /** The `reason.level` of the item (RC-60). */
+  level?: SignalLevel;
 }
 
 export interface RecommendResponse {
   recId: string;
+  /** The level of the signal behind the first item (RC-60); absent for strategies with no co-signals. */
+  signalLevel?: SignalLevel;
   slot?: string;
   catalog: string;
   /**
