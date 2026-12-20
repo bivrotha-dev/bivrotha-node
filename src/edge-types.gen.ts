@@ -495,6 +495,8 @@ export type Profile = {
   fallback?: "deadline";
   /** False on a deadline answer. */
   personalized?: boolean;
+  /** Present, with `personalized` false, when the organization's spend cap is reached and its `onCap` is `non_personal`: the call read no profile, answers the empty or non-personal shape of the route and is not counted as a lookup. Absent otherwise. With `block_reads` the same call is `429 quota_exceeded` with `scope: spend_cap`. */
+  reason?: "spend_cap";
   /** Section `groups` (server credentials only, at most 100): the groups the person belongs to under any of its ids. */
   groups?: ({
     groupId: string;
