@@ -28,9 +28,16 @@ import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js
 import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
 import { type ExportProfilesOptions, exportProfiles } from "./profile-export.js";
+import { propertyGroups } from "./property-groups.js";
 
 export type { DryRun };
 export type { ExportedProfile, ExportProfilesOptions, ProfileExport } from "./profile-export.js";
+export type {
+  PropertyGroup,
+  PropertyGroupInput,
+  PropertyGroupMember,
+  PropertyGroupPatch,
+} from "./property-groups.js";
 export { BatchNotAtomicError, type BatchRoute };
 
 export interface AdminOptions extends InstrumentOptions {
@@ -3937,6 +3944,9 @@ export class Admin {
       }),
   };
 
+  /** Property groups (OP-102): label selectors over properties, a grant scope, a usage dimension, an alert filter and, isolated, an identity space. */
+  readonly propertyGroups = propertyGroups(this);
+
   /** The org's metrics (OP-83): OpenMetrics text by default, the same numbers as JSON with `format: "json"`. */
   readonly metrics = {
     get: (orgId?: string) => this.#text("/observability/metrics", orgId ? { orgId } : {}),
@@ -3998,8 +4008,18 @@ export class Admin {
       }>("POST", `/status/subscriptions/${enc(id)}/test`, { body: {} }),
   };
 
-  /** Usage per property and event name. */
-  usage(q: { propertyId?: string; days?: number } = {}) {
+  /**
+   * Usage per property and event name. `propertyGroupId` limits it to one property group's
+   * properties and `groupBy: "propertyGroup"` answers one row per group instead (OP-102).
+   */
+  usage(
+    q: {
+      propertyId?: string;
+      days?: number;
+      propertyGroupId?: string;
+      groupBy?: "propertyGroup";
+    } = {},
+  ) {
     return this.request<{ from: string; to: string; rows: unknown[] }>("GET", "/usage", {
       query: q,
     });

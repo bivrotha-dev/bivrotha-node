@@ -398,6 +398,14 @@ describe("shared conformance suite: management", () => {
           }
           case "logDrains.test":
             return admin.logDrains.test(String(a.id), String(a.orgId));
+          case "propertyGroups.create":
+            return admin.propertyGroups.create(a as never);
+          case "propertyGroups.update": {
+            const { id, orgId, ...b } = a;
+            return admin.propertyGroups.update(String(id), b as never, String(orgId));
+          }
+          case "propertyGroups.properties":
+            return admin.propertyGroups.properties(String(a.id), String(a.orgId));
           case "billing.sla":
             return admin.billing.sla(a as { period?: string });
           case "billing.claimSla":
