@@ -674,6 +674,8 @@ export type AspectQuery = {
   overridden?: boolean;
   /** Only the aspects this org has not disabled (`true`) or has disabled (`false`). */
   enabled?: boolean;
+  /** `interest` keeps the affinity aspects that are read-only projections of the person's interests (`fedBy` on each item says which). */
+  fedBy?: "interest";
   /** Keep only these fields of each item (an unknown name is a 400). */
   fields?: string[];
   /** Add each item's relations (`relations: { out, in }`). */
