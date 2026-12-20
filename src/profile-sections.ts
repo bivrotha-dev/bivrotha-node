@@ -26,7 +26,8 @@ export type ProfileSection =
   | "risk_flags"
   | "relations"
   | "completeness"
-  | "value";
+  | "value"
+  | "referral";
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
   "preferences",
@@ -51,6 +52,7 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "risk_flags",
   "relations",
   "value",
+  "referral",
 ];
 
 /** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
