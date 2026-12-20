@@ -6,6 +6,14 @@ import {
   sdkStatusOf,
   sdkVersionNotice,
 } from "./config.js";
+import {
+  type ConsentBatchOptions,
+  type ConsentBatchResult,
+  type ConsentBatchRow,
+  type ConsentLookupResult,
+  lookupConsentChunked,
+  sendConsentBatch,
+} from "./consent-batch.js";
 import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import type {
   LookalikeResponse,
@@ -181,9 +189,21 @@ export type PreferenceWarning = {
 export type { BivrothaClient } from "./client.gen.js";
 export type { RemoteConfig, SdkStatus } from "./config.js";
 export type { ReadMeta, ServerTiming } from "./deadline.js";
+export {
+  CONSENT_CHUNK,
+  type ConsentBatchOptions,
+  type ConsentBatchResult,
+  type ConsentBatchRow,
+  type ConsentBatchRowResult,
+  type ConsentLookupResult,
+  chunks as consentChunks,
+} from "./consent-batch.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
+  CONSENT_PROOF_FORMAT,
+  type ConsentProof,
+  type ConsentProofCheck,
   DELETION_RECORD_FORMAT,
   DSR_EVIDENCE_FORMAT,
   type DeletionEnvelope,
@@ -192,6 +212,7 @@ export {
   type DsrRecipient,
   type EvidenceCheck,
   type EvidenceJwks,
+  verifyConsentProof,
   verifyDeletionRecord,
   verifyDsrEvidence,
 } from "./evidence.js";
@@ -2962,6 +2983,8 @@ type ImportChunkAnswer = Partial<ReceiptCounters> & {
 
 /** Times one import chunk is sent again after a 429 before the error is thrown. */
 const IMPORT_RETRIES = 10;
+/** The same for one bulk consent request (CS-20). */
+const CONSENT_RETRIES = 10;
 
 /** The events bucket from an import answer's headers; undefined when the edge counts requests only. */
 function importPace(h: Headers): ImportPace | undefined {
@@ -4604,6 +4627,24 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
+   * One bulk consent request. A 429 (the import limiter) is waited out for its Retry-After and the
+   * same request is sent again with the same idempotency key, up to CONSENT_RETRIES times, then the
+   * error is thrown.
+   */
+  async #postConsentBulk<T>(path: string, body: unknown): Promise<T> {
+    const key = uuid();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return (await this.#c.send<T>("POST", path, body, key)) as T;
+      } catch (e) {
+        if (!(e instanceof RateLimitError) || attempt >= CONSENT_RETRIES) throw e;
+        const secs = e.retryAfter ?? Math.ceil((e.retryAfterMs ?? 0) / 1000);
+        await (this.#c.o.sleep ?? defaultSleep)(Math.max(1, secs) * 1000);
+      }
+    }
+  }
+
+  /**
    * The imported events that have not been processed yet (GET /v1/import/status; property secret
    * or bearer only): how many wait, since when, how many were processed in the last minute and when
    * the queue would be empty at that pace. A backfill that sends faster than the engine drains is
@@ -4967,6 +5008,57 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         wait,
       );
     },
+    /**
+     * Records many people's answers at once (CS-20, `POST /v1/consent/batch`; needs scope
+     * consent:write): a backfill of what people agreed to before you used Bivrotha. `rows` is any
+     * iterable (or async iterable); it is sent in requests of at most 1,000 rows. A row is judged on
+     * its own: a bad one comes back in `rows` with its `index` in your iterable, the `code` and the
+     * `fields` that refused it, and never fails the others. A row refused because the queue was down
+     * or the rate limit applied is sent again (`retries`, default 3); a whole request answered 429 is
+     * waited out for its Retry-After. Sending a row again is safe: the same `id` is the same change.
+     * Put `collectedAt` (RFC 3339 or a Date) on each row to keep when the person really answered.
+     * Rows take the purposes as `grant` / `deny` lists or a `purposes` map.
+     */
+    setBatch: (
+      rows: Iterable<ConsentBatchRow> | AsyncIterable<ConsentBatchRow>,
+      o: ConsentBatchOptions = {},
+    ): Promise<ConsentBatchResult> => {
+      if (this.#c.o.disabled) return Promise.resolve({ accepted: 0, rejected: 0, rows: [] });
+      return sendConsentBatch(
+        rows,
+        (chunk) => this.#postConsentBulk<ConsentBatchResult>(ROUTES.consentBatch, { rows: chunk }),
+        (ms) => (this.#c.o.sleep ?? defaultSleep)(ms),
+        o,
+      );
+    },
+    /** The plan's name for `setBatch`: every server SDK exposes it as `setConsentBatch(rows)`. */
+    setConsentBatch: (
+      rows: Iterable<ConsentBatchRow> | AsyncIterable<ConsentBatchRow>,
+      o: ConsentBatchOptions = {},
+    ): Promise<ConsentBatchResult> => this.consent.setBatch(rows, o),
+    /**
+     * What many people have agreed to (CS-20, `POST /v1/consent/lookup`; needs scope consent:read),
+     * in the order you asked, 1,000 to a request. A person nothing is known about comes back as
+     * `found: false`, never as an error. `region` judges the region defaults.
+     */
+    lookup: (
+      subjects: Iterable<string> | AsyncIterable<string>,
+      o: { region?: string } = {},
+    ): Promise<ConsentLookupResult[]> =>
+      this.#c.o.disabled
+        ? Promise.resolve([])
+        : lookupConsentChunked(subjects, async (chunk) => {
+            const r = await this.#postConsentBulk<{ results: ConsentLookupResult[] }>(
+              ROUTES.consentLookup,
+              { subjects: chunk, ...(o.region ? { region: o.region } : {}) },
+            );
+            return r.results;
+          }),
+    /** The plan's name for `lookup`: every server SDK exposes it as `lookupConsent(subjects)`. */
+    lookupConsent: (
+      subjects: Iterable<string> | AsyncIterable<string>,
+      o: { region?: string } = {},
+    ): Promise<ConsentLookupResult[]> => this.consent.lookup(subjects, o),
     /** Where a change stands (CS-34): the `changeId` a revoke, a consent write or a webhook returned. Needs scope consent:read. */
     change: (changeId: string): Promise<ConsentChange> =>
       this.#c.send("GET", ROUTES.consentChange.replace("{changeId}", encodeURIComponent(changeId))),

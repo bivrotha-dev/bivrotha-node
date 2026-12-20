@@ -115,6 +115,96 @@ export function verifyDsrEvidence(envelope: unknown, jwks: EvidenceJwks): Eviden
   };
 }
 
+/** The format string of a signed consent proof (CS-17). */
+export const CONSENT_PROOF_FORMAT = "bivrotha.consent-proof.v1";
+
+/**
+ * `GET /consent/subject/proof`: the signed evidence of one person's consent history. `body.history`
+ * holds every stored change, oldest first (the answer, when, where, how, the notice hash and
+ * version, the credential, the device class and the previous receipt); `body.state` the answer that
+ * wins for each scope when the proof was made. The person is named by `subjectHash`.
+ */
+export interface ConsentProof {
+  format: typeof CONSENT_PROOF_FORMAT;
+  kid: string;
+  keyId: string;
+  alg: "ed25519";
+  /** base64 of the exact bytes that were signed (the JSON of `body`). */
+  signed: string;
+  /** base64 Ed25519 signature over `signed`. */
+  signature: string;
+  body: {
+    kind: "consent_proof";
+    version: 1;
+    orgId: string;
+    subjectHash: string;
+    propertyId: string | null;
+    generatedAt: string;
+    state: Record<string, unknown>[];
+    history: Record<string, unknown>[];
+    auditHead: { seq: number; hash: string } | null;
+    [k: string]: unknown;
+  };
+}
+
+export type ConsentProofCheck =
+  | {
+      ok: true;
+      kid: string;
+      generatedAt: string;
+      changes: number;
+      subjectHash: string;
+      auditHead: unknown;
+    }
+  | { ok: false; kid: string | null; reason: string };
+
+/**
+ * Checks a consent proof offline, like verifyDsrEvidence: the Ed25519 signature over the exact
+ * `signed` bytes with the key `kid` of the published key set, and that `body` is the parsed copy of
+ * those bytes (so a document edited after signing fails). Never throws for a bad envelope.
+ */
+export function verifyConsentProof(envelope: unknown, jwks: EvidenceJwks): ConsentProofCheck {
+  const e = envelope as Partial<ConsentProof> | null;
+  const kid = typeof e?.kid === "string" ? e.kid : null;
+  const bad = (reason: string): ConsentProofCheck => ({ ok: false, kid, reason });
+  if (!e || typeof e !== "object") return bad("not a consent proof");
+  if (e.format !== CONSENT_PROOF_FORMAT) return bad("unsupported format");
+  if (e.alg !== "ed25519") return bad("unsupported algorithm");
+  if (typeof e.signed !== "string" || typeof e.signature !== "string" || !e.body)
+    return bad("not a consent proof");
+  const jwk = jwks.keys?.find((k) => k.kid === kid);
+  if (!jwk) return bad("unknown key");
+  const bytes = (v: string) => Buffer.from(v.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  let ok = false;
+  try {
+    ok = verify(
+      null,
+      bytes(e.signed),
+      createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: jwk.x }, format: "jwk" }),
+      bytes(e.signature),
+    );
+  } catch {
+    return bad("signature mismatch");
+  }
+  if (!ok) return bad("signature mismatch");
+  let signed: unknown;
+  try {
+    signed = JSON.parse(bytes(e.signed).toString("utf8"));
+  } catch {
+    return bad("signed bytes are not JSON");
+  }
+  if (!same(signed, e.body)) return bad("body differs from the signed bytes");
+  const body = signed as ConsentProof["body"];
+  return {
+    ok: true,
+    kid: kid as string,
+    generatedAt: body.generatedAt,
+    changes: Array.isArray(body.history) ? body.history.length : 0,
+    subjectHash: body.subjectHash,
+    auditHead: body.auditHead,
+  };
+}
+
 /** The format string of a signed deletion record (a purged property or org, OP-20). */
 export const DELETION_RECORD_FORMAT = "bivrotha.deletion-record.v1";
 
