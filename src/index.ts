@@ -434,10 +434,30 @@ export interface PartyFate {
 export interface Subject {
   accountId?: string;
   anonymousId?: string;
+  /**
+   * A person known only by an id of another system, not a user of yours (a marketplace's buyer): the
+   * profile is `ext:<namespace>:<id>` (`ext:<namespace>:<group>:<id>` with a scope), kept apart from every
+   * person by that id alone. Alone in the subject (no `accountId` or `anonymousId`); a server credential
+   * only. Metered as `external_profiles`, not billed, never shared or looked alike. `identifiers` link
+   * it to another profile only when `verified: true`, and only inside its scope.
+   */
+  external?: ExternalSubject;
   /** The person's age band (CS-62), stored for them; a server credential only. Below `adult` makes them a minor. */
   ageBand?: AgeBand;
   /** Extra identifiers to link (raw values over TLS; the edge tokenises). */
   identifiers?: Identifier[];
+}
+
+/**
+ * An external subject: `namespace` names the other system (lower-case, 1 to 64 characters of
+ * `a-z 0-9 _ . -`), `id` is the person's id there (1 to 256 characters), `scope` is empty or
+ * `group:<groupId>`: the same id in two groups is two profiles, and the group becomes the event's groupId.
+ * @since unreleased
+ */
+export interface ExternalSubject {
+  namespace: string;
+  id: string;
+  scope?: string;
 }
 
 /** Per-request context of the end user (NODE-6, EV-7). The IP is used for geo and bot scoring, then dropped. */
@@ -926,6 +946,8 @@ export interface Envelope {
     identifiers?: Identifier[];
     /** An event about a group and no person (EV-92): server credentials only, and alone in the subject. */
     groupId?: string;
+    /** A person known only by an id of another system (MK-65): server credentials only. */
+    external?: ExternalSubject;
   };
   /** The send option dedupeKey (EV-18); the edge reads and removes it. */
   dedupeKey?: string;
@@ -3860,7 +3882,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   ): Envelope {
     const id = o.eventId ?? uuid7();
     const s = groupSubject ? {} : { ...this.#s.subject, ...who };
-    if (!groupSubject && !o.parties?.length && !s.anonymousId && !s.accountId)
+    if (s.external) {
+      if (s.accountId || s.anonymousId)
+        throw new RangeError("subject.external stands alone: drop accountId and anonymousId");
+      const { namespace, id } = s.external;
+      if (!namespace || !id) throw new RangeError("subject.external needs a namespace and an id");
+    }
+    if (!groupSubject && !o.parties?.length && !s.anonymousId && !s.accountId && !s.external)
       this.#c.warnNoSubject(event);
     const identifiers = [...(s.identifiers ?? []), ...ids];
     const c = o.context ?? this.#s.context;
@@ -3894,6 +3922,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         : {
             ...(s.anonymousId ? { propertyIdScoped: s.anonymousId } : {}),
             ...(s.accountId ? { accountId: s.accountId } : {}),
+            ...(s.external ? { external: s.external } : {}),
             ...(s.ageBand ? { ageBand: s.ageBand } : {}),
             ...(identifiers.length ? { identifiers } : {}),
           },
