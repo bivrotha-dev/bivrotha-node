@@ -4,6 +4,7 @@
 
 ### Added
 
+- Audience membership causes (AJ-30): `MembershipCause`, `MembershipEvent` and `AudienceMembershipEvent` type the body of audience_entered / audience_exited webhooks (`cause`, `event_id`, `event`, `profile.traits`), and a change of the feed carries `detail.cause` and `detail.eventId`.
 - Bulk traits (EV-75): `traitsBatch(rows, opts)` writes traits for many accounts through `POST /v1/traits/batch`, 1000 rows per request with its own Idempotency-Key, and adds up the counters (`TraitRow`, `TraitsBatchOptions`). Property scope (EV-76): the trait options take `scope: "property"` (`TraitScope`), and `profile(subject, { property: "self" | id })` reads each trait as that property holds it; every trait in the document names the property its value came from in `propertyId`.
 - `Surface` is any word of 1 to 32 characters (a-z, 0-9, `_`, `-`); `RecommendRequest.surface` names where the answer is shown (MK-86).
 - Late events (EV-25): `Receipt` and `EventFate` carry `ageSeconds`, `late` and `skipped` (what the

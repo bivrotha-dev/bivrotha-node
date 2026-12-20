@@ -5099,6 +5099,67 @@ export interface ConsentChange {
   verified: boolean;
 }
 
+/**
+ * Why an audience membership changed (`cause` of audience_entered / audience_exited).
+ *
+ * @since unreleased
+ */
+export type MembershipCause =
+  | "event"
+  | "sweep"
+  | "scores"
+  | "preferences"
+  | "manual"
+  | "definition_change"
+  | "merge"
+  | "consent_withdrawn"
+  | "events_deleted"
+  | "expired"
+  | "backfill"
+  | "audience_deleted";
+
+/**
+ * The event behind a membership change, as the webhook carries it when the audience asks for it.
+ *
+ * @since unreleased
+ */
+export interface MembershipEvent {
+  id: string;
+  name: string;
+  occurred_at: string;
+  property_id: string | null;
+  /** The event's attributes; at most 8 KB, else `attributes_truncated` is true and they are cut. */
+  attributes: Record<string, unknown>;
+  attributes_truncated?: boolean;
+}
+
+/**
+ * The body of an audience_entered / audience_exited webhook. `event` is present when an event
+ * caused the change and the audience's `webhook.event` is not false; `profile.traits` holds the
+ * trait paths the audience's `webhook.traits` names.
+ *
+ * @since unreleased
+ */
+export interface AudienceMembershipEvent {
+  audience_id: string;
+  audience_name?: string;
+  /** Deprecated copy of audience_id. */
+  segment_id: string;
+  profile_id: string | null;
+  subject_ref: string | null;
+  at: string;
+  seq?: number;
+  /** Why the membership changed. */
+  cause: MembershipCause;
+  /** The id of the event that caused it (cause `event`, `backfill`). */
+  event_id?: string;
+  event?: MembershipEvent;
+  reason?: string;
+  merged_into?: string;
+  merged_from?: string[];
+  profile: { features: Record<string, unknown>; traits?: Record<string, unknown> };
+}
+
 /** One change of the profile feed, stream or a webhook, discriminated on `kind`. */
 export type ProfileChange = ChangeBase &
   (
@@ -5108,6 +5169,10 @@ export type ProfileChange = ChangeBase &
           audienceId: string;
           /** @deprecated BV-DEP-0013: use audienceId */
           segmentId?: string;
+          /** Why the membership changed (AJ-30); absent on changes recorded before it existed. */
+          cause?: MembershipCause;
+          /** The id of the event that caused it, when one did. */
+          eventId?: string;
         };
         /** Deprecated name of an audience kind. */
         legacyKind?: "segment_entered" | "segment_exited";
