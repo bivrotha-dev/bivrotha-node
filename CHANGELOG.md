@@ -4,6 +4,7 @@
 
 ### Added
 
+- Prediction names (PF-90): an entry of `profile.predictions` carries `trait` (`predicted.<model>`, what audiences and flag rules read) and `aspect` (the standard aspect the model fills, or null).
 - Computed traits (PF-84, PF-87, PF-88): `Admin.computedTraits.update` takes `net`, `propertyIds`, `sourceNames` and `aspect` (a trait limited to properties and sources, net of refunds, filling a standard aspect); `PutComputedTraitsRequest` types them.
 - Referral section (MK-58): `ProfileSection` and the list of section names take `referral`, so `include: ["referral"]` returns who referred the person and what the people they referred did (server credentials only).
 - Profile relations (IN-78): `client.relations.set(subject, name, target, { source, expiresAt })` records a directed relation between two people (`referred_by`) with `PUT /v1/profiles/{subject}/relations/{name}` (server credentials; the first relation of a name stays). The signed-envelope field `attribution_id` replaces the envelope's `network_id`, which is still read.
