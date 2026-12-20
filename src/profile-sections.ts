@@ -267,7 +267,11 @@ export function sectionSelection(
   const out: { include?: string; keys?: string } = {};
   if (include?.length) {
     for (const s of include) {
-      const known = (PROFILE_SECTIONS as readonly string[]).includes(s) || /^audiences?$/.test(s);
+      // `computed.meta` (PF-89) is `computed` plus `computedMeta`, a token beside the sections
+      const known =
+        (PROFILE_SECTIONS as readonly string[]).includes(s) ||
+        /^audiences?$/.test(s) ||
+        s === "computed.meta";
       if (!known) fail(`unknown section "${s}"; valid sections: ${PROFILE_SECTIONS.join(", ")}`);
     }
     out.include = include.join(",");
