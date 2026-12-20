@@ -297,6 +297,24 @@ export interface LimitIncreaseRequest {
 
 export type Environment = "dev" | "staging" | "prod";
 export type SharingMode = "private" | "network" | "collab";
+/** The sizing systems of the `size` aspect type. */
+export type SizeSystem =
+  | "us"
+  | "uk"
+  | "eu"
+  | "fr"
+  | "it"
+  | "de"
+  | "jp"
+  | "cn"
+  | "kr"
+  | "au"
+  | "br"
+  | "mx"
+  | "alpha"
+  | "cm"
+  | "in"
+  | "mondopoint";
 
 export interface Property {
   id: string;
@@ -304,6 +322,8 @@ export interface Property {
   environment: Environment;
   sharingMode: SharingMode;
   nicheNode?: string | null;
+  /** The system a size without one is read in on this property; null = none. */
+  defaultSizeSystem?: SizeSystem | null;
   /** Absolute dashboard URL of the property (read-only). */
   dashboardUrl?: string;
   /** Sample network data on (dev and staging only): interests, lift and benchmarks marked `sample: true` (IN-92). */
@@ -861,6 +881,8 @@ export type AspectQuery = {
   computed?: OneOrMany;
   /** `auto`: only the aspects a standard event fills with no set-up (same as `computed: "event"`). */
   filled?: "auto";
+  /** `interest` keeps the affinity aspects that are read-only projections of the person's interests (`fedBy` on each item says which). */
+  fedBy?: "interest";
   /** Keep only these fields of each item (an unknown name is a 400). */
   fields?: string[];
   /** Add each item's relations (`relations: { out, in }`). */
@@ -912,6 +934,53 @@ export type AspectFold = {
   windowDays: number | null;
 };
 export type AspectFolds = { version: number; count: number; items: AspectFold[] };
+/** What GET /aspects/usage takes (PF-38). */
+export type AspectUsageQuery = {
+  propertyId?: string;
+  /** Only this event name. */
+  event?: string;
+  /** Only fields mapped to this aspect key. */
+  key?: string;
+  /** Only fields at least one event of which ended this way. */
+  outcome?: AspectUsageOutcome;
+  /** The window in days, ending today: 1 to 90, default 30. */
+  days?: number;
+  /** 1 to 200, default 50. */
+  limit?: number;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string;
+};
+/** What became of the values of a field read as an aspect (GET /aspects/usage). */
+export type AspectUsageOutcome =
+  | "accepted"
+  | "coerced"
+  | "consent_dropped"
+  | "explicit_consent_dropped"
+  | "type_rejected"
+  | "disabled"
+  | "ignored_mode"
+  | "ignored_schema_field"
+  | "matched_history";
+/** One field of your events that was read as an aspect, with how many events ended each way. */
+export type AspectUsageRow = {
+  /** `$.<key>` or `$.<domain>.<field>`. */
+  path: string;
+  aspectKey: string;
+  via: "key" | "alias" | "domain_object" | "annotation";
+  eventName: string;
+  propertyId: string;
+  outcomes: Record<AspectUsageOutcome, number>;
+  events: number;
+  firstSeen: string;
+  lastSeen: string;
+};
+/** One page of GET /aspects/usage. */
+export type AspectUsagePage = {
+  items: AspectUsageRow[];
+  total: number;
+  nextCursor: string | null;
+  since: string;
+};
 /** What `aspects.get` walks: the relation graph around the aspect. */
 export type AspectGraphQuery = {
   /** Relation hops: 1 (default) or 2; anything else is a 400. */
@@ -930,6 +999,60 @@ export type AspectTypeInfo = {
   jsonSchema: Record<string, unknown>;
   example: unknown;
 };
+
+/** A field of the sender's events to find aspects for (POST /aspects/suggest). */
+export type AspectSuggestField = {
+  name: string;
+  sampleValues?: unknown[];
+  description?: string;
+  /** The declared type, e.g. `string`, `integer`, `boolean`, `timestamp`. */
+  type?: string;
+};
+/** What `aspects.suggest` asks for: exactly one of `fields` and `event`. */
+export type AspectSuggestRequest = {
+  fields?: AspectSuggestField[];
+  /** A registered event name: its schema's fields are used. */
+  event?: string;
+  /** Candidates per field, 1 to 10 (default 3). */
+  limit?: number;
+};
+/** One standard aspect a field may be, with how sure the match is and the value map to store. */
+export type AspectCandidate = {
+  aspect: string;
+  label: string;
+  domain: string;
+  type: string;
+  values: string[] | null;
+  unit: string | null;
+  /** 0 to 1; 1 for a field named like the aspect. */
+  confidence: number;
+  reason: string;
+  exact: boolean;
+  /** The field's values -> the aspect's enum values, only where they differ. */
+  valueMap: Record<string, string> | null;
+  unmappedValues: unknown[];
+  sensitivity: string;
+  purposes: string[];
+  explicitConsent: boolean;
+  enabled: boolean;
+};
+export type AspectSuggestion = {
+  items: { field: string; sourcePath: string; candidates: AspectCandidate[] }[];
+};
+/** A stored field-to-aspect mapping (PUT /aspects/mappings). */
+export type AspectMappingInput = {
+  /** An event name, or `*` for every event. */
+  event: string;
+  /** JSON pointer of the field in the event's attributes, like `/shipMode`. */
+  sourcePath: string;
+  /** An aspect key (a retired alias is stored as its current key). */
+  aspect: string;
+  /** Your value -> the aspect's enum value; enum and multi_enum aspects only. */
+  valueMap?: Record<string, string> | null;
+  /** The unit of your numbers (`inch`, `lb`, `currency_minor`, `percent`, ...), converted to the aspect's. */
+  unit?: string | null;
+};
+export type AspectMapping = Required<AspectMappingInput> & { updatedAt: string };
 
 /** An aspect the org defines for itself, `x.<name>` (PUT /aspects/custom/{key}). */
 export type CustomAspectInput = {
@@ -2285,6 +2408,7 @@ export class Admin {
         sharingMode?: SharingMode;
         nicheNode?: string | null;
         networkSample?: boolean;
+        defaultSizeSystem?: SizeSystem | null;
       },
     ) => this.request<Property>("PUT", `/properties/${encodeURIComponent(id)}`, { body: b }),
     create: (b: {
@@ -2292,6 +2416,7 @@ export class Admin {
       environment?: Environment;
       sharingMode?: SharingMode;
       nicheNode?: string;
+      defaultSizeSystem?: SizeSystem;
     }) =>
       this.request<Property>("POST", "/properties", { body: { ...b, orgId: this.#org(b.orgId) } }),
     verificationChallenge: (id: string, domain: string) =>
@@ -2684,6 +2809,25 @@ export class Admin {
         this.request<CustomAspect>("PATCH", `/aspects/custom/${enc(key)}`, { body: aspect }),
       delete: (key: string) => this.request<void>("DELETE", `/aspects/custom/${enc(key)}`),
     },
+    /**
+     * The standard aspects each of your own fields most likely is (POST /aspects/suggest): send
+     * `fields` or the name of a registered `event`. Deterministic; nothing is saved.
+     */
+    suggest: (req: AspectSuggestRequest) =>
+      this.request<AspectSuggestion>("POST", "/aspects/suggest", { body: req }),
+    /** One page of the stored field-to-aspect mappings; pass `nextCursor` back as `cursor`. */
+    mappings: (q: { event?: string; aspect?: string; cursor?: string; limit?: number } = {}) =>
+      this.request<{ items: AspectMapping[]; total: number; nextCursor: string | null }>(
+        "GET",
+        "/aspects/mappings",
+        { query: q },
+      ),
+    /** Stores (or replaces) a mapping: the engine reads your field as the aspect and your event keeps the field. */
+    setMapping: (mapping: AspectMappingInput) =>
+      this.request<AspectMapping>("PUT", "/aspects/mappings", { body: mapping }),
+    /** Removes the mapping named by event, source path and aspect. */
+    deleteMapping: (m: { event: string; sourcePath: string; aspect: string }) =>
+      this.request<void>("DELETE", "/aspects/mappings", { query: m }),
     /** Switch a whole aspect domain off for this org (`disabled: true`) so none of it is read from events. */
     setDomain: (domain: string, body: { disabled: boolean }) =>
       this.request<AspectDomainOverride>("PUT", `/aspects/domains/${enc(domain)}/override`, {
@@ -2719,6 +2863,14 @@ export class Admin {
         "/aspects/questions",
         { query: { keys: many(keys), locale } },
       ),
+    /** Which fields of your events were read as which aspects, and what became of their values (PF-38). */
+    usage: (q: AspectUsageQuery = {}) =>
+      this.request<AspectUsagePage>("GET", "/aspects/usage", { query: q }),
+    /** Counts the aspect fields of the events stored over the last `days` days (1 to 90) into the usage report. */
+    scanUsage: (days = 30) =>
+      this.request<{ scannedDays: number; rows: number }>("POST", "/aspects/usage/scan", {
+        body: { days },
+      }),
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
