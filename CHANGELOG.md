@@ -4,6 +4,7 @@
 
 ### Added
 
+- Large analytics queries and public link options (AJ-102, AJ-105): `Admin.analyticsJobs.start(body, { format })` queues a query as a job, `.get`, `.list`, `.remove`, `.wait(id)` and `.download(job)` follow it to the gzip file; `Admin.analyticsQuery.page(body)` and `.pages(body)` follow `nextCursor`; `ShareOptions` takes `expiresAt`, `frameAncestors` and `cacheTtlSeconds`. Types `AnalyticsJob`, `AnalyticsPage`.
 - Bulk traits (EV-75): `traitsBatch(rows, opts)` writes traits for many accounts through `POST /v1/traits/batch`, 1000 rows per request with its own Idempotency-Key, and adds up the counters (`TraitRow`, `TraitsBatchOptions`). Property scope (EV-76): the trait options take `scope: "property"` (`TraitScope`), and `profile(subject, { property: "self" | id })` reads each trait as that property holds it; every trait in the document names the property its value came from in `propertyId`.
 - `Surface` is any word of 1 to 32 characters (a-z, 0-9, `_`, `-`); `RecommendRequest.surface` names where the answer is shown (MK-86).
 - Late events (EV-25): `Receipt` and `EventFate` carry `ageSeconds`, `late` and `skipped` (what the

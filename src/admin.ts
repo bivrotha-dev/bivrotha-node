@@ -931,10 +931,53 @@ export interface CreatedPublicLink {
 export interface ShareOptions {
   /** 1..365 days, and at most the org's `publicLinkMaxDays`; default 90. */
   expiresInDays?: number;
+  /**
+   * A fixed end (ISO 8601, in the future, at most 365 days away) instead of `expiresInDays`.
+   * @since unreleased
+   */
+  expiresAt?: string;
   /** 8..128 characters; the reader needs it (header `x-share-passcode`) to see the report. */
   passcode?: string;
+  /**
+   * https origins that may frame `/shared/<token>?embed=1` (at most 20); none by default.
+   * @since unreleased
+   */
+  frameAncestors?: string[];
+  /**
+   * Seconds one computed result is served to readers of the link, 60 to 86400 (default 300).
+   * @since unreleased
+   */
+  cacheTtlSeconds?: number;
   /** Id of an approved config approval when the org gates `reports.share` (x-config-approval). */
   approval?: string;
+}
+/**
+ * An asynchronous analytics query (AJ-102): GET /analytics/jobs/{id}.
+ * @since unreleased
+ */
+export interface AnalyticsJob {
+  id: string;
+  status: "queued" | "running" | "done" | "failed" | "cancelled" | "expired";
+  format: "csv" | "ndjson";
+  rows: number | null;
+  bytes: number | null;
+  error: string | null;
+  /** When the file is deleted: 24 hours after the job finished. */
+  expiresAt: string | null;
+  /** Signed link to the gzip file (no Authorization header needed); set when `status` is `done`. */
+  resultUrl: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+/**
+ * A page of an events query (POST /analytics/query, kind `events`).
+ * @since unreleased
+ */
+export interface AnalyticsPage {
+  rows: unknown[];
+  /** Send as `cursor` for the next page; null on the last. */
+  nextCursor: string | null;
 }
 /** Selector of `events.delete`: an event id, a subject, or a from/to range of at most 31 days. */
 export interface DeleteEventsQuery {
@@ -1870,7 +1913,10 @@ export class Admin {
         {
           body: {
             ...(o.expiresInDays !== undefined ? { expiresInDays: o.expiresInDays } : {}),
+            ...(o.expiresAt !== undefined ? { expiresAt: o.expiresAt } : {}),
             ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
+            ...(o.frameAncestors !== undefined ? { frameAncestors: o.frameAncestors } : {}),
+            ...(o.cacheTtlSeconds !== undefined ? { cacheTtlSeconds: o.cacheTtlSeconds } : {}),
           },
           headers: o.approval ? { "x-config-approval": o.approval } : {},
         },
@@ -1881,6 +1927,70 @@ export class Admin {
         "DELETE",
         `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share`,
       ),
+  };
+
+  /**
+   * Large analytics queries (AJ-102). `start` queues a query as a job (range up to the org's
+   * retention, up to 1,000,000 rows, 120 s of database time; 429 `quota_exceeded` past 2 open jobs or
+   * 20 a day); `wait` polls until it is done; `download` returns the gzip file of the result.
+   */
+  readonly analyticsJobs = {
+    start: (body: Record<string, unknown>, o: { format?: "csv" | "ndjson" } = {}) =>
+      this.request<{ jobId: string; status: "queued"; statusUrl: string }>(
+        "POST",
+        "/analytics/query",
+        { body, query: { async: "1", ...(o.format ? { format: o.format } : {}) } },
+      ),
+    get: (id: string) => this.request<AnalyticsJob>("GET", `/analytics/jobs/${enc(id)}`),
+    list: () => this.request<AnalyticsJob[]>("GET", "/analytics/jobs"),
+    /** Cancels a queued or running job, or deletes a finished one with its file. */
+    remove: (id: string) => this.request<void>("DELETE", `/analytics/jobs/${enc(id)}`),
+    /**
+     * Polls the job (every `intervalMs`, default 2000) until it is done and returns it; throws when it
+     * failed, was cancelled or expired, or is still running after `timeoutMs` (default 10 minutes).
+     */
+    wait: async (
+      id: string,
+      o: { intervalMs?: number; timeoutMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+    ): Promise<AnalyticsJob> => {
+      const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+      const until = Date.now() + (o.timeoutMs ?? 600_000);
+      for (;;) {
+        const j = await this.analyticsJobs.get(id);
+        if (j.status === "done") return j;
+        if (j.status !== "queued" && j.status !== "running")
+          throw new Error(`analytics job ${id} ${j.status}${j.error ? `: ${j.error}` : ""}`);
+        if (Date.now() >= until) throw new Error(`analytics job ${id} is still ${j.status}`);
+        await sleep(o.intervalMs ?? 2000);
+      }
+    },
+    /** The gzip file of a done job, as stored (decompress it for the CSV or NDJSON). */
+    download: async (job: Pick<AnalyticsJob, "id" | "resultUrl">): Promise<Uint8Array> => {
+      if (!job.resultUrl) throw new Error(`analytics job ${job.id} has no result to download`);
+      const res = await (this.#o.fetch ?? fetch)(job.resultUrl, {
+        headers: { "accept-encoding": "identity" },
+      });
+      if (!res.ok) throw await BivrothaError.from(res);
+      return new Uint8Array(await res.arrayBuffer());
+    },
+  };
+
+  /** Pages of an events query (AJ-102): follows `nextCursor` with the same body until it is null. */
+  readonly analyticsQuery = {
+    pages: (body: Record<string, unknown>): AsyncGenerator<unknown[]> => {
+      const page = (b: Record<string, unknown>) => this.analyticsQuery.page(b);
+      return (async function* () {
+        let cursor: string | undefined;
+        do {
+          const p = await page(cursor ? { ...body, cursor } : body);
+          yield p.rows;
+          cursor = p.nextCursor ?? undefined;
+        } while (cursor);
+      })();
+    },
+    /** One page: POST /analytics/query with `cursor` from the previous answer. */
+    page: (body: Record<string, unknown>) =>
+      this.request<AnalyticsPage>("POST", "/analytics/query", { body }),
   };
 
   /** Stored events (CS-73). */
