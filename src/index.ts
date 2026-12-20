@@ -7522,6 +7522,20 @@ export interface RecommendRequest {
     max?: number;
   };
   /**
+   * RC-61: tunes the `similar` strategy. `weights` are -1 to 5 per field (taxonomy, category, brand,
+   * owner, price, attributes, department, gender, size, condition, color, material, or
+   * `attributes.<key>`; a negative weight is a penalty); a field you leave out keeps its default.
+   * `mustMatch` lists fields a candidate must share with the anchor (a size is compared through the size
+   * conversion table: a US 10.5 and an EU 44.5 are one size); a field the anchor lacks is void and comes
+   * back in `similarityIgnored`. `priceScale` (default 2) is the price ratio at which the price match
+   * reaches 0. A slot may store it; `reason.matched` names the fields that matched.
+   */
+  similarity?: {
+    weights?: Record<string, number>;
+    mustMatch?: string[];
+    priceScale?: number;
+  };
+  /**
    * Re-rank mode (needs `candidateIds` or `candidates`): blend your order with the personal ranking,
    * `(1 - w) * caller + w * personal`. 0 keeps your order (by `candidates[].score`, else by position),
    * 1 is the personal order with candidates that have no signal after it. The answer's strategy is
@@ -8067,6 +8081,8 @@ export interface RecommendResponse {
   };
   /** What the slot's exposure rule did (RC-55): the owners or brands held back for their share, and how many items exploration added. Absent when the slot has no rule. */
   exposure?: { field: "owner" | "brand"; capped: string[]; explored: number };
+  /** `similar` with `similarity.mustMatch`: the fields the anchor lacks, which filtered nothing (RC-61). */
+  similarityIgnored?: string[];
   /** `fatigue_inactive`: `rules.fatigue` did nothing (no impression memory, no subject or no consent). */
   warnings?: Array<"fatigue_inactive">;
   flagKey?: string;
