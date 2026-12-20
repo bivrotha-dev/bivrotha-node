@@ -612,6 +612,25 @@ export interface PropertyJobState {
   finishedAt: string | null;
 }
 
+/** One agent sandbox org (`GET /agents/sandboxes`). */
+export interface Sandbox {
+  /** The sandbox org id (the same as `orgId`). */
+  id: string;
+  orgId: string;
+  name: string;
+  createdBy: string | null;
+  createdAt: string;
+  /** When it is deleted: its token's expiry. */
+  expiresAt: string | null;
+  parentOrgId: string | null;
+  propertyId: string | null;
+  tokenId: string | null;
+  /** Made before sandboxes had a lifecycle: no expiry of its own; remove it with `sandboxes.delete`. */
+  legacy: boolean;
+  /** This sandbox's own non-production lookups this month; they do not count toward the parent org. */
+  devLookups: { used: number; limit: number };
+}
+
 /** A purged property or org, signed by the engine (verify with `verifyDeletionRecord`). */
 export interface DeletionRecord {
   id: string;
@@ -2739,6 +2758,22 @@ export class Admin {
     /** Bring a deleted org back inside its 30 days (owners); its properties stay deleted. */
     restore: (orgId?: string) =>
       this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/restore`),
+  };
+
+  /**
+   * Agent sandbox orgs (OP-105): at most 25 live per parent org, each deleted when its token expires
+   * (mint one with `POST /agents/tokens {sandbox: true, ttlHours, orgId}`).
+   */
+  readonly sandboxes = {
+    /** The sandboxes under `orgId` (default: the client's org; needs keys.manage there) and your own. */
+    list: (q: { orgId?: string; limit?: number; cursor?: string } = {}) =>
+      this.#items<Sandbox>("/agents/sandboxes", q),
+    /** Delete one sandbox now: its token stops working and its data is wiped. */
+    delete: (orgId: string) =>
+      this.request<{ orgId: string; deleted: true }>(
+        "DELETE",
+        `/agents/sandboxes/${encodeURIComponent(orgId)}`,
+      ),
   };
 
   /** The signed records of purged properties and orgs (OP-20). */
