@@ -2472,7 +2472,7 @@ export type PostAudiencesRecommendRequest = {
   /** Default recommendations; short or PURPOSE_ form. */
   purpose?: string;
   /** Catalog fields to return per item; default all. id, itemId, score, relevance, scores, reason, source and asOf are always returned and naming one changes nothing. price brings previousPrice and currency with it; currency or previousPrice alone select just that field. available is returned when named or with price or stock. An unknown name answers 400 naming fields[n]. */
-  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "updatedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
+  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "sellScore" | "updatedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
   /** Management API only: the slot flag's property; its network site lists apply. */
   propertyId?: string;
 } | {
@@ -2496,7 +2496,7 @@ export type PostAudiencesRecommendResponse = {
   /** Query and re-rank modes: candidates kept after the filters, before offset and limit. */
   total?: number;
   /** Why the requested strategy did not produce the list. vector_unavailable: the catalog's item vectors could not be used (index too large or engine unavailable); the catalog-only score ranked the items and the strategy is unchanged. For lookalike also insufficient_support (too few similar visitors), index_building and not_configured. empty_scope: the catalog has items but none in scope (filters, scope, exclusions, stated hides); empty_catalog: the catalog has no items. */
-  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured";
+  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured" | "deadline" | "empty_scope";
   personalized: boolean;
   flagKey?: string;
   variant?: string;
@@ -2524,10 +2524,20 @@ export type PostAudiencesRecommendResponse = {
     locale?: string;
     /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
     updatedAt?: string;
-    /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-    version?: number;
     itemId: string;
     score: number;
+    /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
+    sellScore?: {
+      probability: number;
+      horizonDays: number;
+      scoredAt?: string;
+      factors?: Array<{
+        feature: string;
+        value: number;
+        effect: number;
+        text: string;
+      }>;
+    };
     /** The strategy's own score on a 0..1 scale before any rule; comparable across requests for the same strategy, not across strategies; not a probability. score only orders items within one answer; use relevance for thresholds. */
     relevance: number;
     /** Re-rank mode with personalWeight or candidates[].score: the two sides of the blend. */
@@ -23222,7 +23232,7 @@ export type PostRecommendRequest = {
   /** Default recommendations; short or PURPOSE_ form. */
   purpose?: string;
   /** Catalog fields to return per item; default all. id, itemId, score, relevance, scores, reason, source and asOf are always returned and naming one changes nothing. price brings previousPrice and currency with it; currency or previousPrice alone select just that field. available is returned when named or with price or stock. An unknown name answers 400 naming fields[n]. */
-  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "updatedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
+  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "sellScore" | "updatedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
   /** Management API only: the slot flag's property; its network site lists apply. */
   propertyId?: string;
   /** Who is asking. An agent is answered without the subject's recently viewed items, and its views never feed what the next caller sees. */
@@ -23290,7 +23300,7 @@ export type PostRecommendResponse = {
   /** Query and re-rank modes: candidates kept after the filters, before offset and limit. */
   total?: number;
   /** Why the requested strategy did not produce the list. vector_unavailable: the catalog's item vectors could not be used (index too large or engine unavailable); the catalog-only score ranked the items and the strategy is unchanged. For lookalike also insufficient_support (too few similar visitors), index_building and not_configured. empty_scope: the catalog has items but none in scope (filters, scope, exclusions, stated hides); empty_catalog: the catalog has no items. */
-  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured" | "empty_scope";
+  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured" | "deadline" | "empty_scope";
   personalized: boolean;
   flagKey?: string;
   variant?: string;
@@ -23318,10 +23328,20 @@ export type PostRecommendResponse = {
     locale?: string;
     /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
     updatedAt?: string;
-    /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-    version?: number;
     itemId: string;
     score: number;
+    /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
+    sellScore?: {
+      probability: number;
+      horizonDays: number;
+      scoredAt?: string;
+      factors?: Array<{
+        feature: string;
+        value: number;
+        effect: number;
+        text: string;
+      }>;
+    };
     /** The strategy's own score on a 0..1 scale before any rule; comparable across requests for the same strategy, not across strategies; not a probability. score only orders items within one answer; use relevance for thresholds. */
     relevance: number;
     /** Re-rank mode with personalWeight or candidates[].score: the two sides of the blend. */
