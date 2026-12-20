@@ -9,6 +9,12 @@
   policy takes `lateEvents.journeysMaxAgeSeconds` and `lateEvents.destinationsMaxAgeSeconds`.
 
 - Consent notice versions and consent age (CS-18, CS-19): `ConsentState.reconsent` and `pendingNotice`, and `expired`, `expiredAt`, `expiresAt`, `expiresInDays`, `reconsent` and `pendingNotice` on `ConsentPurposeState`.
+- Erasure forwarding (CS-48): the webhook types `subject_erased` and `subject_suppressed` (body
+  `{request_id, subject_ref, erased_at}`; an endpoint that keeps legacy names receives them as
+  `rights.deleted`), and `DsrEvidence.body.evidence.recipients` typed as `DsrRecipient[]`: every
+  destination, warehouse export, webhook endpoint and partner the person's data went to, the action
+  taken for it (`vendor_delete_api`, `subject_erased_event`, `tombstone_row`, `signed_tombstone`,
+  `none`) and its status.
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
   events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.
