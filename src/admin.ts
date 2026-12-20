@@ -1065,6 +1065,8 @@ export type AudiencePredicate =
       first_ever?: boolean;
       /** AJ-12: count the events of this property only (a property id). */
       property_id?: string;
+      /** AJ-12: count the events of these properties only (1 to 20 property ids). Not with `property_id`. */
+      properties?: string[];
       /** The month so far, or since a date trait, in place of `window_days` / `window_secs`. */
       window?: AudienceWindow;
     }
@@ -1119,6 +1121,8 @@ export type AudiencePredicate =
       window_secs?: number;
       /** AJ-12: count the events of this property only (a property id). */
       property_id?: string;
+      /** AJ-12: count the events of these properties only (1 to 20 property ids). Not with `property_id`. */
+      properties?: string[];
     }
   | ({ type: "preference"; key: string } & AudienceCond)
   /** MK-18: the person reached the milestone; `exists`, `not_exists` or a time operator on when. */
