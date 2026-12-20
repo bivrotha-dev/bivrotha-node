@@ -2142,8 +2142,8 @@ export interface AnalyticsReadQuery {
   touchId?: string;
   /** IANA zone days and weeks are cut in (AJ-89); default the org's analytics zone. */
   tz?: string;
-  /** `person` counts one per profile, `subject` one per subject_ref (AJ-90). */
-  countBy?: "person" | "subject";
+  /** `person` counts one per profile, `subject` one per subject_ref (AJ-90); a funnel also counts `session` or `group` (AJ-87). */
+  countBy?: "person" | "subject" | "session" | "group";
   /** `event` reads a trait as it was at each event, `latest` as it is now (AJ-91). */
   traitAt?: "event" | "latest";
   /** Same for segment membership. */
@@ -2152,7 +2152,122 @@ export interface AnalyticsReadQuery {
   currency?: string;
   /** Ltv: only revenue in this ISO 4217 currency, no conversion (AJ-97). */
   onlyCurrency?: string;
-  [param: string]: string | number | string[] | undefined;
+  /**
+   * A day series, a breakdown by country or event, or a count: also the events accepted without a
+   * profile, counted per UTC day and never stored (AJ-96). Rows gain `anonymous`.
+   */
+  includeAnonymous?: boolean;
+  /** `false` returns raw counts of the kept events instead of counts weighted by the sample rate (EV-67). */
+  weighted?: boolean;
+  [param: string]: string | number | boolean | string[] | undefined;
+}
+/** One attribute path an org declared as a dimension (GET /analytics/dimensions). */
+export interface AnalyticsDimension {
+  /** An event name, or `*` for every event. */
+  event: string;
+  /** 1 to 4 keys joined by a dot, e.g. `item.category`; read as `attr.<path>`. */
+  path: string;
+  since: string;
+  /** Of recent events stored since the declaration, the share that carry it; null when none yet. */
+  fillRate: number | null;
+  backfill: {
+    state: "none" | "running" | "done";
+    /** Older events that now have the value on their row. */
+    recovered: number;
+    /** Older events with no value left: raw attributes are not stored, so these cannot be recovered. */
+    missing: number;
+    startedAt: string | null;
+    doneAt: string | null;
+  };
+}
+/** GET and PUT /analytics/dimensions. */
+export interface AnalyticsDimensions {
+  dimensions: AnalyticsDimension[];
+  builtIn: string[];
+  kept: { maxKeys: number; order: string };
+}
+/** One value of a dimension that moved a figure (POST /analytics/explain). */
+export interface AnalyticsContributor {
+  dim: string;
+  value: string | null;
+  current: number;
+  previous: number;
+  /** current - previous. */
+  delta: number;
+  /** delta / the change of the whole figure; null when nothing changed. */
+  share: number | null;
+  /** Set for uniques and a funnel step: a person under two values counts under both. */
+  approximate?: true;
+}
+/** The request of POST /analytics/explain (AJ-109): a saved report's id, or a definition; dates as in saved reports (`-7d`, `today`, a day, an instant). */
+export interface AnalyticsExplainRequest {
+  report: string | { definition: { kind: string; params?: Record<string, string>; query?: Record<string, unknown> } };
+  from: string;
+  to: string;
+  /** Default: the equally long period that ends where `from` starts. */
+  compareFrom?: string;
+  compareTo?: string;
+  /** Up to 8, e.g. `country`, `utm_campaign`, `attr.plan`; default the built-in ones and the event's most filled attributes. */
+  dimensions?: string[];
+  /** How many values are listed, 1 to 20 (default 5). */
+  top?: number;
+}
+/** The answer of POST /analytics/explain: the change of a figure, split by the values of each dimension. */
+export interface AnalyticsExplanation {
+  metric: { kind: "series" | "breakdown" | "query" | "funnel"; event: string | null; measure: string };
+  periods: { current: { from: string; to: string }; previous: { from: string; to: string } };
+  current: number;
+  previous: number;
+  change: number;
+  /** change / previous; null when previous is 0. */
+  changePct: number | null;
+  /** The values that moved most across every dimension read, biggest absolute change first. */
+  contributors: AnalyticsContributor[];
+  /** The top two dimensions crossed: one campaign on one device type. */
+  combined: {
+    dims: { a: string; b: string };
+    values: { a: string | null; b: string | null };
+    current: number;
+    previous: number;
+    delta: number;
+    share: number | null;
+    approximate?: true;
+  }[];
+  /** The part of `change` the listed values of the best dimension leave out. */
+  unexplained: number;
+  notes: string[];
+}
+/** A draft of the assistant (POST /assistant/drafts): an audience or, with `kind: report`, a saved report. */
+export interface AssistantDraft {
+  id: string;
+  kind: "audience" | "report";
+  prompt: string;
+  definition: Record<string, unknown>;
+  actor: string;
+  status: "draft" | "approved" | "rejected";
+  segmentId: string | null;
+  /** The saved report an approved report draft created. */
+  reportId: string | null;
+}
+/** One event name of the catalogue (GET /analytics/events). */
+export interface AnalyticsEventRow {
+  name: string;
+  count: number;
+  firstSeen: string | null;
+  lastSeen: string | null;
+  /** Events per day over the last 7 complete UTC days, oldest first. */
+  trend: number[];
+}
+/** One attribute of an event (GET /analytics/events/{name}/attributes). */
+export interface AnalyticsEventAttribute {
+  key: string;
+  type: "string" | "number" | "boolean" | "mixed" | null;
+  fillRate: number;
+  distinctApprox: number;
+  /** Values at least 5 sampled events carry; none for a sensitive key. */
+  topValues: { value: string | number | boolean; count: number }[];
+  sensitive: boolean;
+  declared: boolean;
 }
 export interface ShareOptions {
   /** 1..365 days, and at most the org's `publicLinkMaxDays`; default 90. */
@@ -3254,7 +3369,7 @@ export interface TaxonomyNode {
   sensitive: boolean;
 }
 
-type Query = Record<string, string | number | string[] | undefined>;
+type Query = Record<string, string | number | boolean | string[] | undefined>;
 type RequestOptions = {
   query?: Query;
   body?: unknown;
@@ -4200,9 +4315,75 @@ export class Admin {
       }),
   };
 
+  /** Attribute paths declared as dimensions (AJ-92); `put` needs schemas.manage. */
+  readonly analyticsDimensions = {
+    list: () => this.request<AnalyticsDimensions>("GET", "/analytics/dimensions"),
+    /** Replaces the whole list; what is left out stops being kept on new events. */
+    set: (dimensions: { event?: string; path: string }[]) =>
+      this.request<AnalyticsDimensions>("PUT", "/analytics/dimensions", { body: { dimensions } }),
+    /**
+     * Starts the backfill of one declared dimension: recovers only what older rows still hold and
+     * reports the rest as `missing` in `list()`.
+     */
+    backfill: (b: { event?: string; path: string; from?: string; to?: string }) =>
+      this.request<{ state: "running" }>("POST", "/analytics/dimensions/backfill", { body: b }),
+  };
+
+  /**
+   * Why a report's figure changed between two periods (AJ-109): the change split by the values of
+   * each dimension (`contributors`), the top two dimensions crossed (`combined`) and what is left
+   * `unexplained`. Plain arithmetic over the stored events.
+   */
+  analyticsExplain(b: AnalyticsExplainRequest) {
+    return this.request<AnalyticsExplanation>("POST", "/analytics/explain", { body: b });
+  }
+
+  /**
+   * The assistant's drafts (AJ-109). `draftReport` turns a plain-language description into a draft
+   * saved report: only names reach the model, and `preview.rows` is how many rows it returns now.
+   * `decide` approves (a person with the permission, or an agent with the approver role that did not
+   * draft it: the report is saved and `reportId` set) or rejects it.
+   */
+  readonly assistantDrafts = {
+    list: () => this.request<AssistantDraft[]>("GET", "/assistant/drafts"),
+    draftReport: (description: string) =>
+      this.request<{ draft: AssistantDraft; preview: { state: "ok"; rows: number } | { state: "unavailable" } }>(
+        "POST",
+        "/assistant/drafts",
+        { body: { orgId: this.#o.orgId, kind: "report", description } },
+      ),
+    decide: (id: string, d: { approve: boolean; purpose?: string }) =>
+      this.request<AssistantDraft>("POST", `/assistant/drafts/${enc(id)}`, {
+        body: { orgId: this.#o.orgId, ...d },
+      }),
+  };
+
+  /** The event catalogue (AJ-104): names with count, first and last seen and a 7-day trend. */
+  analyticsEvents(q: { from?: string; to?: string; propertyId?: string; limit?: number } = {}) {
+    return this.request<AnalyticsEventRow[]>("GET", "/analytics/events", { query: q });
+  }
+
+  /** The attributes one event carries, with type, fill rate and most frequent values (AJ-104). */
+  analyticsEventAttributes(
+    event: string,
+    q: { from?: string; to?: string; propertyId?: string; top?: number } = {},
+  ) {
+    return this.request<{
+      event: string;
+      from: string;
+      to: string;
+      sampled: number;
+      total: number;
+      attributes: AnalyticsEventAttribute[];
+    }>("GET", `/analytics/events/${enc(event)}/attributes`, { query: q });
+  }
+
   /**
    * One analytics read (`series`, `funnel`, `retention`, `breakdown`, `paths`, `time-to-convert`,
-   * `ltv`, `content`, `attribution`) with the route's own parameters. `filter` is sent once per
+   * `ltv`, `content`, `attribution`, `active`) with the route's own parameters: a funnel's `order`,
+   * `exclude`, `matchOn`, `interval` and `stepWindows`, a retention's `grain`, `mode`, `startEvent`
+   * and `returnEvent`, a path's `exclude`, `label` and `format: "graph"`, and `active` (daily, weekly
+   * and monthly active people with their ratios, AJ-94). `filter` is sent once per
    * entry; `touchType` and `touchId` bind attribution to a channel or a partner. A scope with fewer
    * people than the minimum cohort answers `{ insufficientData: true, minCohort, result: null }`.
    */
