@@ -2708,6 +2708,75 @@ export interface AccountImportRequest {
   /** `config` loads only what you set up; `all` (default) loads everything. */
   mode?: { scope?: "config" | "all" };
 }
+/** A pull source: a scheduled fetch of a vendor API or a bucket, with its last run (the credential is never returned). */
+export interface PullSource {
+  id: string;
+  orgId: string;
+  propertyId: string;
+  kind: "vendor_api" | "bucket";
+  connector: string | null;
+  name: string;
+  config: Record<string, unknown>;
+  purposes: string[];
+  scheduleMinutes: number;
+  status: "pending" | "running" | "ok" | "error";
+  enabled: boolean;
+  nextRunAt: string;
+  lastRunAt: string | null;
+  lastError: string | null;
+  failures: number;
+  rowsTotal: number;
+  createdAt: string;
+  lastRun: {
+    jobId: string;
+    trigger: "schedule" | "manual";
+    status: string;
+    fetched: number;
+    accepted: number;
+    duplicates: number;
+    rejected: number;
+    stopped: "records" | "seconds" | "quota" | null;
+    createdAt: string;
+  } | null;
+}
+/** Body of `pulls.create`. `secret` is a read-only credential, sealed before it is stored. */
+export interface PullSourceCreate {
+  propertyId: string;
+  kind: "vendor_api" | "bucket";
+  /** A connector id of the catalog that supports pulling; required for `vendor_api`. */
+  connector?: string;
+  name: string;
+  /** Minutes between runs, 15 to 10080. */
+  scheduleMinutes: number;
+  /** vendor_api: where the first run starts reading. */
+  since?: string;
+  secret: string;
+  config?: Record<string, unknown>;
+  purposes?: string[];
+}
+/** Body of `pulls.update`: every field is optional. */
+export interface PullSourcePatch {
+  name?: string;
+  scheduleMinutes?: number;
+  secret?: string;
+  config?: Record<string, unknown>;
+  purposes?: string[];
+  enabled?: boolean;
+}
+/** One run of a pull source. */
+export interface PullRun {
+  jobId: string;
+  trigger: "schedule" | "manual";
+  status: string;
+  fetched: number;
+  accepted: number;
+  duplicates: number;
+  rejected: number;
+  stopped: "records" | "seconds" | "quota" | null;
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
 /** A config value: text, a number for an integer or number key, or a boolean. */
 export type DestinationConfigValue = string | number | boolean;
 
@@ -5046,6 +5115,32 @@ export class Admin {
         await new Promise((r) => setTimeout(r, Math.min(o.intervalMs ?? 5000, left)));
       }
     },
+  };
+
+  /** Pull sources: scheduled fetches of a vendor API or a bucket (IN-40). */
+  readonly pulls = {
+    list: (q: { limit?: number; cursor?: string } = {}) =>
+      this.request<PullSource[]>("GET", "/sources/pulls", { query: q }),
+    /** 201 with the source; a vendor that offers restricted keys needs one (422 `restricted_key_required`). */
+    create: (body: PullSourceCreate) =>
+      this.request<PullSource>("POST", "/sources/pulls", { body }),
+    get: (id: string) => this.request<PullSource>("GET", `/sources/pulls/${enc(id)}`),
+    update: (id: string, body: PullSourcePatch) =>
+      this.request<PullSource>("PATCH", `/sources/pulls/${enc(id)}`, { body }),
+    delete: (id: string) => this.request<{ id: string }>("DELETE", `/sources/pulls/${enc(id)}`),
+    /** Queues a run now: 202 with its job. 409 `conflict` while a run is open. */
+    run: (id: string) =>
+      this.request<{ jobId: string; status: string; createdAt: string }>(
+        "POST",
+        `/sources/pulls/${enc(id)}/run`,
+      ),
+    /** The runs of a source, newest first. */
+    runs: (id: string, q: { limit?: number; cursor?: string } = {}) =>
+      this.request<{ items: PullRun[]; total: number; nextCursor: string | null }>(
+        "GET",
+        `/sources/pulls/${enc(id)}/runs`,
+        { query: q },
+      ),
   };
 
   /** Undo for deleted events (kept 7 days). */
