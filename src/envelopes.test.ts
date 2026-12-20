@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { sendEnvelopes, type SignedEnvelope } from "./envelopes.js";
 import { verifyWebhook } from "./webhook.js";
@@ -30,4 +31,28 @@ describe("sendEnvelopes (IN-41)", () => {
     const [r] = await sendEnvelopes("u", "s", [env("a")], { fetch });
     expect(r).toMatchObject({ lane: "anonymous", reason: "opt_in_no_consent" });
   });
+});
+
+describe("signedEnvelopeBatch conformance (IN-41)", () => {
+  const cases = (
+    JSON.parse(readFileSync(new URL("../../conformance.d/in-p22.json", import.meta.url), "utf8")) as {
+      signedEnvelopeBatch: {
+        cases: { name: string; envelopes: number; status?: number; answer?: unknown; returns?: unknown; error?: string; request?: null }[];
+      };
+    }
+  ).signedEnvelopeBatch.cases;
+  for (const c of cases) {
+    it(c.name, async () => {
+      let called = false;
+      const fetch = (async () => {
+        called = true;
+        return new Response(JSON.stringify(c.answer), { status: c.status });
+      }) as unknown as typeof globalThis.fetch;
+      const sent = Array.from({ length: c.envelopes }, (_, i) => env(`e${i + 1}`));
+      const run = sendEnvelopes("u", "s", sent, { fetch });
+      if (c.error) await expect(run).rejects.toMatchObject({ code: c.error });
+      else expect(await run).toEqual(c.returns);
+      if (c.request === null) expect(called).toBe(false);
+    });
+  }
 });
