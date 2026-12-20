@@ -10294,7 +10294,7 @@ export type GetKnownIssuesResponse = {
   /** YYYY-MM-DD of the newest change in the list */
   updatedAt: string;
   issues: Array<{
-    /** Stable id: L<n> for an open limit, K<n> for the older fixed ones */
+    /** Stable id: L<n> for an open limit, K<n> for the older fixed ones (K19-native-apps is an open limit that keeps its K id) */
     id: string;
     title: string;
     status: "open" | "fixed";
