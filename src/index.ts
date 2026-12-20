@@ -32,8 +32,10 @@ import {
   type FieldError,
   type Fix,
   InvalidCursorError,
+  type NoticeInfo,
   PlanLimitReachedError,
   PlanUpgradeRequiredError,
+  parseNotice,
   parseQuota,
   parseRateLimit,
   type QuotaInfo,
@@ -234,8 +236,10 @@ export {
   type FieldError,
   type Fix,
   InvalidCursorError,
+  type NoticeInfo,
   PlanLimitReachedError,
   PlanUpgradeRequiredError,
+  parseNotice,
   type QuotaInfo,
   RateLimitError,
   type RateLimitInfo,
@@ -1116,6 +1120,8 @@ class Core {
   lastRateLimit: RateLimitInfo | undefined;
   /** The Bivrotha-Quota-* headers of the last edge answer that carried them. */
   lastQuota: QuotaInfo | undefined;
+  /** The Bivrotha-Notice of the last edge answer that carried one: a change announced for a later day (OP-91). */
+  lastNotice: NoticeInfo[] | undefined;
   #pausedOn: RateLimitInfo | undefined;
 
   constructor(readonly o: ClientOptions) {
@@ -1426,6 +1432,7 @@ class Core {
         const res = await f(url, init);
         this.lastRateLimit = parseRateLimit(res.headers) ?? this.lastRateLimit;
         this.lastQuota = parseQuota(res.headers) ?? this.lastQuota;
+        this.lastNotice = parseNotice(res.headers) ?? this.lastNotice;
         if (res.ok || (conditional && res.status === 304)) {
           sent.done({
             status: res.status,
@@ -3014,15 +3021,21 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * Reading takes nothing from a bucket. A `flushAt` above 100 is kept to `serverBatch.maxEvents`.
    *
    * Read as a property it also holds what the edge reported on its last answer: `rateLimit` (the
-   * tightest rate-limit bucket) and, for a server credential, `quota` (the plan's monthly limit, what
-   * is left and when it resets). Each is undefined until an answer carried it. Runs such as
+   * tightest rate-limit bucket), for a server credential `quota` (the plan's monthly limit, what is
+   * left and when it resets) and `notice` (Bivrotha-Notice: a gate, limit or price announced for a
+   * later day that touches the call). Each is undefined until an answer carried it. Runs such as
    * `importEvents` and `aliasBatch` wait for `rateLimit.resetSeconds` when the bucket is empty.
    */
-  get limits(): (() => Promise<EdgeLimits>) & { readonly rateLimit?: RateLimitInfo; readonly quota?: QuotaInfo } {
+  get limits(): (() => Promise<EdgeLimits>) & {
+    readonly rateLimit?: RateLimitInfo;
+    readonly quota?: QuotaInfo;
+    readonly notice?: NoticeInfo[];
+  } {
     const c = this.#c;
     return Object.defineProperties(() => c.limits(), {
       rateLimit: { get: () => c.lastRateLimit, enumerable: true },
       quota: { get: () => c.lastQuota, enumerable: true },
+      notice: { get: () => c.lastNotice, enumerable: true },
     });
   }
 
