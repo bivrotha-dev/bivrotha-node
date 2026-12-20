@@ -6212,6 +6212,7 @@ export type RecommendStrategy =
   | "lookalike"
   | "from_followed"
   | "ending_soon"
+  | "more_from_owner"
   | "for_query";
 
 /**
@@ -6239,7 +6240,9 @@ export type RecommendReasonCode =
   | "stated_preference"
   | "interest"
   | "followed_owner"
-  | "ending_soon";
+  | "ending_soon"
+  | "more_from_owner"
+  | "exploration";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -6357,6 +6360,8 @@ export interface RecommendFilters {
   genders?: CatalogItemGender[];
   inStock?: boolean;
   excludeSeen?: boolean;
+  /** Default true. `false` lets an anchor that also ranks stay in `viewed_together` and `bought_together`. */
+  excludeAnchors?: boolean;
   excludePurchased?: boolean;
   excludeIds?: string[];
   /**
@@ -6544,8 +6549,10 @@ export interface RecommendRequest {
   slot?: string;
   catalog?: string;
   strategy?: RecommendStrategy;
-  /** Anchor item for similar, viewed_together and bought_together. */
+  /** Anchor item for similar, viewed_together, bought_together and more_from_owner. */
   itemId?: string;
+  /** Anchor items (at most 50), each an id or `{id, weight}`; replace `itemId` (sending both is a 400 naming `itemId`) and, as anchors, `seenIds`. `similar` averages over them; the pair strategies multiply each anchor's counts by its weight. */
+  itemIds?: Array<string | { id: string; weight?: number }>;
   segmentId?: string;
   /** Where the answer is shown (MK-86): the word of `context.surface`, for example `email`. */
   surface?: string;
@@ -6579,6 +6586,8 @@ export interface RecommendRequest {
      * reason `collapsed`.
      */
     collapse?: "groupId" | "none";
+    /** Fills `ceil(limit x share)` positions with catalog items the strategy did not rank (reason `exploration`, `exploration: true`). `share` is 0 to 0.5. */
+    explore?: { share: number };
   };
   /**
    * Re-rank mode (needs `candidateIds` or `candidates`): blend your order with the personal ranking,
@@ -6798,6 +6807,8 @@ export interface RecommendedItem {
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
+  /** `true` on an item `rules.explore` added; its `reason.code` is `exploration`. */
+  exploration?: boolean;
   /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
   fallback?: boolean;
   /** Blended answers: the component (strategy) that supplied this item. */
