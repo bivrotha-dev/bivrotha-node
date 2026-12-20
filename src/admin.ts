@@ -549,6 +549,17 @@ export type AspectQuery = {
   sensitivity?: string;
   limit?: number;
 };
+/** PUT /aspects/domains/{domain}/override. */
+export type AspectDomainOverride = { domain: string; disabled: boolean; updatedAt: string | null };
+/** One row of GET /aspects/collisions. */
+export type AspectCollision = {
+  name: string;
+  kind: "key" | "domain";
+  aspects: string[];
+  declared: boolean;
+  shielded: boolean;
+  findings: number;
+};
 /** What `aspects.get` walks: the relation graph around the aspect. */
 export type AspectGraphQuery = {
   /** Relation hops: 1 (default) or 2; anything else is a 400. */
@@ -1472,7 +1483,10 @@ export class Admin {
     allTraitHistory: (subject: string, q: { key?: string; limit?: number } = {}) =>
       this.#history(subject, q),
     /** The support panel; `include`, `traits` and `top` win over the saved layout. */
-    panel: (subject: string, q: { include?: PanelSection[]; traits?: string[]; top?: number } = {}) =>
+    panel: (
+      subject: string,
+      q: { include?: PanelSection[]; traits?: string[]; top?: number } = {},
+    ) =>
       this.request<Json>("GET", "/profiles/panel", {
         query: {
           subject,
@@ -1532,6 +1546,16 @@ export class Admin {
         body: override,
       }),
     clearOverride: (key: string) => this.request<void>("DELETE", `/aspects/${enc(key)}/override`),
+    /** Switch a whole aspect domain off for this org (`disabled: true`) so none of it is read from events. */
+    setDomain: (domain: string, body: { disabled: boolean }) =>
+      this.request<AspectDomainOverride>("PUT", `/aspects/domains/${enc(domain)}/override`, {
+        body,
+      }),
+    /** Read the domain from events again. */
+    clearDomain: (domain: string) =>
+      this.request<void>("DELETE", `/aspects/domains/${enc(domain)}/override`),
+    /** Fields you send that share a name with an aspect key or domain, and whether your schema shields them. */
+    collisions: () => this.request<{ items: AspectCollision[] }>("GET", "/aspects/collisions"),
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
@@ -2352,7 +2376,11 @@ export class Admin {
    * (for example `de-AT`) selects the terms by language. Nothing is stored.
    */
   // prettier-ignore
-  checkSensitivity(b: { attributes: Record<string, unknown>; eventName?: string; locale?: string }): Promise<SensitivityCheck> {
+  checkSensitivity(b: {
+    attributes: Record<string, unknown>;
+    eventName?: string;
+    locale?: string;
+  }): Promise<SensitivityCheck> {
     return this.request<SensitivityCheck>("POST", "/events/sensitivity-check", { body: b });
   }
 
@@ -2366,7 +2394,12 @@ export class Admin {
     list: (event?: string) =>
       this.request<SchemaSettings[]>("GET", "/schemas/settings", { query: { event } }),
     // prettier-ignore
-    put: (b: { eventName: string; subjectMatter?: Record<string, "item">; compatibility?: SchemaSettings["compatibility"]; sensitive?: SchemaSettings["sensitive"] }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
+    put: (b: {
+      eventName: string;
+      subjectMatter?: Record<string, "item">;
+      compatibility?: SchemaSettings["compatibility"];
+      sensitive?: SchemaSettings["sensitive"];
+    }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
   };
 
   /**
