@@ -5604,7 +5604,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     });
     total.skipped = events.length - items.length;
     if (this.#c.o.disabled) return { ...total, accepted: items.length };
-    for (let i = 0; i < items.length; i += step) {
+    for (let i = 0; i < items.length; i += 1000) {
       if (i > 0) await this.#c.pause();
       const at: number[] = []; // events[] position of each envelope of this chunk
       const chunk: Envelope[] = [];
@@ -5643,6 +5643,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         });
       }
       total.payloadMismatches += r?.payloadMismatches ?? 0;
+      // the first chunk opens the run when no importId was given; the others join it (EV-97)
+      if (r?.importId && !opts.dryRun) {
+        total.importId = r.importId;
+        opts = { ...opts, importId: r.importId };
+      }
       chunks++;
       if (r?.replayed) replayedChunks++;
     }

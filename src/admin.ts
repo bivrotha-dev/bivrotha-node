@@ -6583,6 +6583,15 @@ export class Admin {
       }),
   };
 
+  /**
+   * Computed traits (PF-87, PF-88). `update` creates or replaces one by `name`: an aggregate over an
+   * event or a formula, scoped to properties (`propertyIds`) and to sources (`sourceNames`), net of
+   * refunds (`net`), and optionally filling a standard `aspect` with its result.
+   */
+  readonly computedTraits = {
+    update: (body: Json) => this.request<Json>("PUT", "/computed-traits", { body }),
+  };
+
   /** Predictive models, addressed by name. */
   readonly predictions = {
     list: () => this.#items<Json>("/predictions"),
