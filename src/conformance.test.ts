@@ -388,6 +388,8 @@ describe("shared conformance suite: management", () => {
             } as never);
           case "requests.list":
             return admin.requests.list(a as never);
+          case "requests.deprecated":
+            return admin.requests.deprecated(a as never);
           case "requests.stats":
             return admin.requests.stats(a as never);
           case "logDrains.create":
