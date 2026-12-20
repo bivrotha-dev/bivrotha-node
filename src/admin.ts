@@ -4115,28 +4115,6 @@ export class Admin {
     return id;
   }
 
-  /** The Network Participation Agreement (IN-93): needed before a property shares in network or collab mode. */
-  readonly legal = {
-    /** The org's signatures, the current version and, while unsigned and a property shares, the end of the grace period. */
-    networkAgreement: () => this.request<NetworkAgreementStatus>("GET", "/legal/network-agreement"),
-    /** Signs the version `version` (owners; it must be the current one, else 409 agreement_version_mismatch). */
-    signNetworkAgreement: (b: NetworkAgreementSign) =>
-      this.request<NetworkAgreementSignature>("POST", "/legal/network-agreement", {
-        body: { orgId: this.#o.orgId, ...b },
-      }),
-  };
-
-  /** The org's standing in the network and the reports it makes about other members (IN-93). */
-  readonly network = {
-    /** `status`, `statusReason`, `statusUntil`, `statusMeaning`, `assessment` and `agreement` ride on the answer. */
-    get: () => this.request<Record<string, unknown>>("GET", "/network"),
-    /** Reports another member (a `domain` or an `orgId`); reviewed by us, shown by `reports`. */
-    report: (r: NetworkReportInput) =>
-      this.request<{ id: string; status: "received" }>("POST", "/network/reports", { body: r }),
-    /** The reports the org made, newest first. */
-    reports: () => this.request<{ items: NetworkReportRow[] }>("GET", "/network/reports"),
-  };
-
   /**
    * The data marketplace (IN-Q13, preview): deliver a license you bought and read what you earn as a
    * provider. Delivery is consent-gated per permitted purpose and metered per person, row or read.
@@ -4283,8 +4261,18 @@ export class Admin {
       this.request<DeletionRecord[]>("GET", "/deletion-records", { query: q }),
   };
 
-  /** Compliance evidence and the signed DPA (OP-95, OP-96). */
+  /**
+   * The Network Participation Agreement (IN-93: needed before a property shares in network or collab
+   * mode), compliance evidence and the signed DPA (OP-95, OP-96).
+   */
   readonly legal = {
+    /** The org's signatures, the current version and, while unsigned and a property shares, the end of the grace period. */
+    networkAgreement: () => this.request<NetworkAgreementStatus>("GET", "/legal/network-agreement"),
+    /** Signs the version `version` (owners; it must be the current one, else 409 agreement_version_mismatch). */
+    signNetworkAgreement: (b: NetworkAgreementSign) =>
+      this.request<NetworkAgreementSignature>("POST", "/legal/network-agreement", {
+        body: { orgId: this.#o.orgId, ...b },
+      }),
     /** Which audits and penetration tests exist or are planned, and the questionnaire files (public). */
     compliance: () => this.request<ComplianceFeed>("GET", "/legal/compliance"),
     /**
@@ -5323,8 +5311,18 @@ export class Admin {
       }),
   };
 
-  /** What the org contributes to the network and what was taken back (IN-84, IN-85). */
+  /**
+   * The org's standing in the network and the reports it makes about other members (IN-93), and
+   * what it contributes to the network and what was taken back (IN-84, IN-85).
+   */
   readonly network = {
+    /** `status`, `statusReason`, `statusUntil`, `statusMeaning`, `assessment` and `agreement` ride on the answer. */
+    get: () => this.request<Record<string, unknown>>("GET", "/network"),
+    /** Reports another member (a `domain` or an `orgId`); reviewed by us, shown by `reports`. */
+    report: (r: NetworkReportInput) =>
+      this.request<{ id: string; status: "received" }>("POST", "/network/reports", { body: r }),
+    /** The reports the org made, newest first. */
+    reports: () => this.request<{ items: NetworkReportRow[] }>("GET", "/network/reports"),
     /**
      * Per UTC day and property: people who contributed, interests written per node (people are
      * null under 10) and events held back by gate. `from` and `to` are inclusive UTC dates
