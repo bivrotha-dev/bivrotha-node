@@ -170,6 +170,24 @@ export interface LimitIncreaseRequest {
 
 export type Environment = "dev" | "staging" | "prod";
 export type SharingMode = "private" | "network" | "collab";
+/** The sizing systems of the `size` aspect type. */
+export type SizeSystem =
+  | "us"
+  | "uk"
+  | "eu"
+  | "fr"
+  | "it"
+  | "de"
+  | "jp"
+  | "cn"
+  | "kr"
+  | "au"
+  | "br"
+  | "mx"
+  | "alpha"
+  | "cm"
+  | "in"
+  | "mondopoint";
 
 export interface Property {
   id: string;
@@ -177,6 +195,8 @@ export interface Property {
   environment: Environment;
   sharingMode: SharingMode;
   nicheNode?: string | null;
+  /** The system a size without one is read in on this property; null = none. */
+  defaultSizeSystem?: SizeSystem | null;
   /** Absolute dashboard URL of the property (read-only). */
   dashboardUrl?: string;
   [k: string]: unknown;
@@ -1771,13 +1791,19 @@ export class Admin {
     get: (id: string) => this.request<Property>("GET", `/properties/${encodeURIComponent(id)}`),
     update: (
       id: string,
-      b: { environment?: Environment; sharingMode?: SharingMode; nicheNode?: string | null },
+      b: {
+        environment?: Environment;
+        sharingMode?: SharingMode;
+        nicheNode?: string | null;
+        defaultSizeSystem?: SizeSystem | null;
+      },
     ) => this.request<Property>("PUT", `/properties/${encodeURIComponent(id)}`, { body: b }),
     create: (b: {
       orgId?: string;
       environment?: Environment;
       sharingMode?: SharingMode;
       nicheNode?: string;
+      defaultSizeSystem?: SizeSystem;
     }) =>
       this.request<Property>("POST", "/properties", { body: { ...b, orgId: this.#org(b.orgId) } }),
     verificationChallenge: (id: string, domain: string) =>
