@@ -567,15 +567,64 @@ export interface RegionMove {
     | "cutover"
     | "erasing"
     | "done"
-    | "failed";
+    | "failed"
+    | "cancelled";
   requestedBy: string;
   window: { from: string; to: string | null } | null;
   counts: Record<string, unknown>;
   report: Record<string, unknown>;
   jobId: string | null;
+  /** The earliest time the move pins the data to the target (`cutOverAt` of the request); null: as soon as verified. */
+  cutOverAfter: string | null;
+  /** When the data was pinned to the target; null before. */
+  cutOverAt: string | null;
   error: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * `POST /region-moves` with `dryRun: true`: rows per store, an estimate and what blocks the move (CS-58).
+ *
+ * @since unreleased
+ */
+export interface RegionMovePlan {
+  dryRun: true;
+  orgId: string;
+  propertyId: string | null;
+  from: string;
+  to: string;
+  stores: { name: string; rows: number }[];
+  skipped: { table: string; reason: string }[];
+  totalRows: number;
+  estimatedSeconds: number;
+  /** `code` is region_not_live, dsr_open, wrong_region, move_pending, same_region, pinned_elsewhere or collab_active. */
+  blockers: { code: string; message: string }[];
+}
+
+/**
+ * What a finished region move proves (CS-58): rows copied, verified and erased per table, the times,
+ * and the signed deletion record of the erase.
+ *
+ * @since unreleased
+ */
+export interface RegionMoveEvidence {
+  moveId: string;
+  tables: { name: string; copied: number; verified: number; deletedInSource: number }[];
+  cutOverAt: string | null;
+  sourceDeletedAt: string | null;
+  sourceBackupsExpireAt: string | null;
+  deletionRecord: {
+    id: string;
+    signature: string | null;
+    keyId: string | null;
+    signed: string | null;
+  } | null;
+}
+
+/** A region move with its evidence once it is done. */
+export interface RegionMoveDetail extends RegionMove {
+  evidence: RegionMoveEvidence | null;
 }
 
 /**
@@ -4955,6 +5004,43 @@ export class Admin {
         durationMs: number;
         error: string | null;
       }>("POST", `/status/subscriptions/${enc(id)}/test`, { body: {} }),
+  };
+
+  /** Moving a property's data, or the whole org's, to another region as a planned job (CS-58). */
+  readonly regionMoves = {
+    /** Dry run: rows per store, the stores that stay, an estimate and the blockers. Changes nothing. */
+    plan: (
+      b: { propertyId?: string; to: "us" | "eu" | "uk" | "apac"; cutOverAt?: string },
+      orgId?: string,
+    ) =>
+      this.request<RegionMovePlan>("POST", "/region-moves", {
+        body: { ...b, orgId: this.#org(orgId), dryRun: true },
+      }),
+    /**
+     * Start the move: copy, verify, pin at `cutOverAt`, keep the old copy 7 days, erase. Without
+     * `propertyId` the whole org moves. 409 `region_not_live`, `dsr_open`, `wrong_region`, `move_pending`.
+     */
+    start: (
+      b: { propertyId?: string; to: "us" | "eu" | "uk" | "apac"; cutOverAt?: string },
+      orgId?: string,
+    ) =>
+      this.request<RegionMove>("POST", "/region-moves", {
+        body: { ...b, orgId: this.#org(orgId) },
+      }),
+    /** The moves of the org, newest first. */
+    list: (orgId?: string) =>
+      this.#items<RegionMove>("/region-moves", { orgId: this.#org(orgId) }),
+    /** One move; `evidence` is set once it is done. */
+    get: (id: string, orgId?: string) =>
+      this.request<RegionMoveDetail>("GET", `/region-moves/${encodeURIComponent(id)}`, {
+        query: { orgId: this.#org(orgId) },
+      }),
+    /** Cancel before the cut-over (409 `move_past_cutover` after it). */
+    cancel: (id: string, orgId?: string) =>
+      this.request<RegionMoveDetail>("POST", `/region-moves/${encodeURIComponent(id)}/cancel`, {
+        query: { orgId: this.#org(orgId) },
+        body: {},
+      }),
   };
 
   /**
