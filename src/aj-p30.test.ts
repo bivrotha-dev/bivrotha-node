@@ -92,18 +92,16 @@ describe("bucket_by group (AJ-70)", () => {
     expect(exposure).toHaveBeenCalledTimes(2);
   });
   it("resolve() fills the groups from the lookup; what the caller passes wins", async () => {
-    const f = vi
-      .fn<typeof fetch>()
-      .mockImplementation(async (url) =>
-        String(url).includes("subject=")
-          ? json({
-              segments: [],
-              traits: {},
-              preferences: {},
-              groups: { store: "s_9", team: "t_1" },
-            })
-          : json({ version: 2, flags: [inv] }),
-      );
+    const f = vi.fn<typeof fetch>().mockImplementation(async (url) =>
+      String(url).includes("subject=")
+        ? json({
+            segments: [],
+            traits: {},
+            preferences: {},
+            groups: { store: "s_9", team: "t_1" },
+          })
+        : json({ version: 2, flags: [inv] }),
+    );
     const lf = new LocalFlags(
       {
         baseUrl: "https://e",
