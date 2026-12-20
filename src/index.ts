@@ -70,6 +70,17 @@ import { pickTraceparent, validTraceparent } from "./trace.js";
 /** POST /v1/subscriptions (IN-21). */
 const SUBSCRIPTIONS_ROUTE = "/v1/subscriptions";
 
+/** A person's age band (CS-62). Anything below `adult` makes them a minor. */
+export type AgeBand = "under_13" | "13_15" | "16_17" | "adult" | "unknown";
+
+/** A parent or guardian answering for a person below the age of consent (CS-62). */
+export interface Guardian {
+  /** Your reference for the guardian (an id, never an email address). */
+  ref: string;
+  /** How the guardian was verified, for example `email`, `card` or `id_check`. */
+  method: string;
+}
+
 /** What set a preference write (PREF-5); `inferred` and `network` need a server credential. */
 /** The answer to `consent.set` (CS-23). */
 export interface ConsentSetResult {
@@ -94,6 +105,13 @@ export interface ConsentSetResult {
   saleShareOptOut?: boolean;
   /** True when this write cleared it. */
   saleShareOptIn?: boolean;
+  /** The age band this write stored, and whether it makes the person a minor (CS-62). */
+  ageBand?: AgeBand;
+  minor?: boolean;
+  /** The age of consent that applies where the person is. */
+  ageOfConsent?: number;
+  /** `parental` when this write was a guardian's answer. */
+  receiptKind?: "self" | "parental";
   docs?: string;
 }
 
@@ -295,6 +313,8 @@ export interface ProfileContact {
 export interface Subject {
   accountId?: string;
   anonymousId?: string;
+  /** The person's age band (CS-62), stored for them; a server credential only. Below `adult` makes them a minor. */
+  ageBand?: AgeBand;
   /** Extra identifiers to link (raw values over TLS; the edge tokenises). */
   identifiers?: Identifier[];
 }
@@ -635,7 +655,12 @@ export interface Envelope {
    * alone and the edge stores the event under it. Empty: the edge counts the event in the
    * anonymous lane (no_subject).
    */
-  subject: { propertyIdScoped?: string; accountId?: string; identifiers?: Identifier[] };
+  subject: {
+    propertyIdScoped?: string;
+    accountId?: string;
+    ageBand?: AgeBand;
+    identifiers?: Identifier[];
+  };
   /** The send option dedupeKey (EV-18); the edge reads and removes it. */
   dedupeKey?: string;
   /** Absent with the send option purpose: "inherit". */
@@ -1770,6 +1795,17 @@ export interface ConsentState {
   reconsent?: { required: boolean; byVersion?: string; since?: string };
   /** The next material notice that will make a held grant stale. */
   pendingNotice?: { version: string; invalidatesAt: string };
+  /** The age band stated for the person, and what it switches off (CS-62). */
+  ageBand: AgeBand | null;
+  /** True when `ageBand` is below adult: advertising, research and clean_room are off. */
+  minor: boolean;
+  /** The age of consent that applies: the region row's own, else the built-in table (16 if unlisted). */
+  ageOfConsent: number;
+  /** True when every purpose that needs consent also needs a parental receipt. */
+  needsParental: boolean;
+  /** True when a live parental receipt exists. */
+  parentalReceipt: boolean;
+  receiptKind: "self" | "parental" | null;
   /** The answer in force per scope, with the id it was recorded on. */
   answers: {
     scope: string;
@@ -2887,6 +2923,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       subject: {
         ...(s.anonymousId ? { propertyIdScoped: s.anonymousId } : {}),
         ...(s.accountId ? { accountId: s.accountId } : {}),
+        ...(s.ageBand ? { ageBand: s.ageBand } : {}),
         ...(identifiers.length ? { identifiers } : {}),
       },
       ...(o.purpose === "inherit" ? {} : { purposes: [purposeWire(o.purpose ?? "analytics")] }),
@@ -4048,6 +4085,19 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
          * of advertising, research or clean_room in the same call.
          */
         saleShareOptIn?: boolean;
+        /**
+         * The person's age band (CS-62). Below `adult` makes them a minor: advertising, research
+         * and clean_room are refused and the scopes that sell, share or contribute are denied;
+         * below the age of consent every purpose that needs consent needs a `guardian`. A call
+         * with only `ageBand` stores it and sends no grant.
+         */
+        ageBand?: AgeBand;
+        /**
+         * A parent or guardian answering for the person: the grant is recorded as a parental
+         * receipt. Needs a below-adult `ageBand` and a grant of a purpose a minor can have.
+         */
+        guardian?: Guardian;
+        /**
          * Where the answer holds (CS-13): `property` (the property of this key) or `org` (every
          * property of the org). Without it the org's default scope applies.
          */
@@ -4087,7 +4137,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           "PUT",
           ROUTES.consent.replace("{subject}", encodeURIComponent(subject)) + waitQuery(wait),
           {
-            ...(purposes.length || !("gpc" in o || "saleShareOptOut" in o) ? { grant } : {}),
+            ...(purposes.length || !("gpc" in o || "saleShareOptOut" in o || "ageBand" in o) ? { grant } : {}),
             ...(denied ? { deny: denied } : {}),
             ...rest,
             ...proof,

@@ -199,12 +199,38 @@ export interface AuditActionInfo {
   description: string;
 }
 
+/** Whether Bivrotha staff may ask for access to the org (`supportAccess`). */
+export type SupportAccess = "allowed" | "on_approval" | "never";
+/** One request by Bivrotha staff for access to the org (GET /operator-access). */
+export interface OperatorGrant {
+  id: string;
+  orgId: string;
+  /** The operator's email. */
+  operator: string;
+  reason: string;
+  ticket: string;
+  scope: "read" | "write";
+  minutes: number;
+  status: "pending" | "active" | "denied" | "expired" | "revoked" | "ended";
+  requestedAt: string;
+  /** Who approved, denied or revoked it; `policy` when the org setting allowed it. */
+  decidedBy: string | null;
+  decidedAt: string | null;
+  startsAt: string | null;
+  expiresAt: string | null;
+  /** Opened by two operators for an emergency; works whatever the org's setting is. */
+  breakGlass: boolean;
+  secondApprover: string | null;
+}
+
 export interface Org {
   id: string;
   legalName: string;
   displayName?: string | null;
   jurisdictions: string[];
   contacts?: OrgContacts;
+  /** Whether Bivrotha staff may ask for access to this org; the default is `on_approval`. */
+  supportAccess?: SupportAccess;
   /** When an owner last confirmed the contacts; null = never. */
   contactsConfirmedAt?: string | null;
   [k: string]: unknown;
@@ -791,6 +817,53 @@ const revertHeaders = (o: RevertOptions): Record<string, string> => ({
   ...(o.confirmEnvironment ? { "x-confirm-environment": o.confirmEnvironment } : {}),
 });
 
+/** One public link of a report or dashboard (GET /analytics/shares). The token itself is never listed. */
+export interface PublicLink {
+  kind: "report" | "dashboard";
+  id: string;
+  name: string;
+  /** Null for a link made before links were recorded. */
+  sharedBy: string | null;
+  sharedAt: string | null;
+  /** Null = never expires (a link made before links expired). */
+  expiresAt: string | null;
+  passcodeProtected: boolean;
+  expired: boolean;
+}
+/** A newly made public link; the token is shown once. */
+export interface CreatedPublicLink {
+  token: string;
+  url: string;
+  pageUrl: string;
+  expiresAt: string;
+  passcodeProtected: boolean;
+}
+export interface ShareOptions {
+  /** 1..365 days, and at most the org's `publicLinkMaxDays`; default 90. */
+  expiresInDays?: number;
+  /** 8..128 characters; the reader needs it (header `x-share-passcode`) to see the report. */
+  passcode?: string;
+  /** Id of an approved config approval when the org gates `reports.share` (x-config-approval). */
+  approval?: string;
+}
+/** Selector of `events.delete`: an event id, a subject, or a from/to range of at most 31 days. */
+export interface DeleteEventsQuery {
+  eventId?: string;
+  subject?: string;
+  from?: string;
+  to?: string;
+  propertyId?: string;
+  eventName?: string;
+  source?: string;
+  /** Count only; nothing is deleted. */
+  dryRun?: boolean;
+  /**
+   * A range delete names the number of events it will delete (the `matched` of a dry run over the
+   * same selector); 409 `confirm_mismatch` when the count changed.
+   */
+  confirm?: number;
+}
+
 /** One line of the complete subject export (`bivrotha.subject-export.v2`): `type` says which. */
 export type SubjectExportLine = { type: string; [k: string]: unknown };
 export type BulkStatus =
@@ -852,6 +925,37 @@ export interface DsrRequest {
   completedAt: string | null;
 }
 /** One row of the jurisdiction table (GET /dsr/jurisdictions). */
+/** How a request that reaches the platform directly is handled for an org. */
+export type RightsMode = "auto" | "notify_then_auto" | "controller_approves";
+
+export interface RightsPolicy {
+  orgId: string;
+  mode: RightsMode;
+  /** The mode that applies: always `controller_approves` for a `processor`. */
+  effectiveMode: RightsMode;
+  /** `processor`: every property is private; `network_member`: one is shared with the network or a collaboration. */
+  role: "processor" | "network_member";
+  autoAfterDays: number;
+  dueSoonDays: number;
+  contactUrl: string | null;
+}
+
+/** A case routed from a request that reached the platform directly, after a decision. */
+export interface RightsCaseResult {
+  id: string;
+  type: string;
+  channel: string;
+  status: string;
+  parentCaseId: string | null;
+  policy: RightsMode | null;
+  autoAt: string | null;
+  dueAt: string | null;
+  decision: Record<string, unknown> | null;
+  dsrCaseId: string | null;
+  dsrRequestIds: string[];
+  evidence: { step: string; at: string; note?: string }[];
+}
+
 export interface JurisdictionRule {
   code: string;
   name: string;
@@ -1505,13 +1609,17 @@ export class Admin {
     list: () => this.request<{ id: string; name: string }[]>("GET", "/orgs"),
     get: (orgId?: string) =>
       this.request<Org>("GET", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
-    /** Change names, jurisdictions or notice contacts; a contacts key sent replaces that category. */
+    /**
+     * Change names, jurisdictions, notice contacts or `supportAccess` (whether Bivrotha staff may
+     * ask for access: `allowed`, `on_approval` or `never`); a contacts key sent replaces that category.
+     */
     update: (
       b: {
         legalName?: string;
         displayName?: string | null;
         jurisdictions?: string[];
         contacts?: Partial<OrgContacts>;
+        supportAccess?: SupportAccess;
       },
       orgId?: string,
     ) => this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
@@ -1612,6 +1720,71 @@ export class Admin {
     /** Undoes one audit entry of a versioned resource: puts back what the change replaced (409 not_revertible when it has no earlier version). */
     revert: (seq: number, o: RevertOptions = {}) =>
       this.request<Reverted>("POST", `/audit/${seq}/revert`, { headers: revertHeaders(o) }),
+  };
+
+  /** Public links of reports and dashboards (CS-74). */
+  readonly shares = {
+    /** Every public link of the org with who made it, when, its expiry and passcode flag (data.export). */
+    list: () => this.request<PublicLink[]>("GET", "/analytics/shares"),
+    /** Revokes every public link of the org; answers how many reports and dashboards. */
+    revokeAll: () =>
+      this.request<{ reports: number; dashboards: number }>("DELETE", "/analytics/shares"),
+    /**
+     * Makes a link for a report or dashboard (data.export); an earlier link stops working. 403
+     * `public_links_disabled` when the org switched links off, 400 `link_lifetime_exceeds_policy`
+     * past the org's maximum, 409 `approval_required` when the org gates `reports.share`.
+     */
+    create: (kind: "report" | "dashboard", id: string, o: ShareOptions = {}) =>
+      this.request<CreatedPublicLink>(
+        "POST",
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share`,
+        {
+          body: {
+            ...(o.expiresInDays !== undefined ? { expiresInDays: o.expiresInDays } : {}),
+            ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
+          },
+          headers: o.approval ? { "x-config-approval": o.approval } : {},
+        },
+      ),
+    /** Revokes one link. */
+    revoke: (kind: "report" | "dashboard", id: string) =>
+      this.request<void>(
+        "DELETE",
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share`,
+      ),
+  };
+
+  /** Stored events (CS-73). */
+  readonly events = {
+    /**
+     * Deletes stored events by id, subject or a from/to range (at most 31 days; 400 `range_too_wide`).
+     * A range delete needs `confirm` (the count of a dry run) and, when the org gates `events.delete`,
+     * an approved request: 409 `approval_required` names it, then pass its id as `approval`.
+     */
+    delete: (q: DeleteEventsQuery, o: { approval?: string } = {}) =>
+      this.request<{ deleted?: number; matched?: number }>("DELETE", "/events", {
+        query: { ...q, dryRun: q.dryRun ? "1" : undefined },
+        headers: o.approval ? { "x-config-approval": o.approval } : {},
+      }),
+  };
+
+  /**
+   * Staff access to the org (owners decide). Every request, decision and use is also an audit
+   * entry, `operator.*`.
+   */
+  readonly operatorAccess = {
+    /** The requests Bivrotha staff made, newest first; pages with limit, cursor and `filter[status]`. */
+    list: (q: { limit?: number; cursor?: string; "filter[status]"?: string } = {}) =>
+      this.request<OperatorGrant[]>("GET", "/operator-access", { query: q }),
+    /** Approve a pending request: the grant is active for its minutes from now. */
+    approve: (id: string) =>
+      this.request<OperatorGrant>("POST", `/operator-access/${encodeURIComponent(id)}/approve`),
+    /** Deny a pending request. */
+    deny: (id: string) =>
+      this.request<OperatorGrant>("POST", `/operator-access/${encodeURIComponent(id)}/deny`),
+    /** End an active grant at once; the operator's next call answers 401. */
+    revoke: (id: string) =>
+      this.request<OperatorGrant>("POST", `/operator-access/${encodeURIComponent(id)}/revoke`),
   };
 
   /** Webhook endpoints: replay what one missed. */
@@ -1912,6 +2085,70 @@ export class Admin {
   readonly deprecations = {
     list: (q: { days?: number } = {}) =>
       this.request<DeprecationReport>("GET", "/deprecations", { query: q }),
+  };
+
+  /**
+   * Requests that reach the platform directly (the public rights page, the regulator list): the
+   * org's policy for them and the decision on a case routed to it.
+   */
+  readonly rights = {
+    /** How such requests are handled for the org: mode, window, contact page, `effectiveMode` and `role`. */
+    getPolicy: (q: { orgId?: string } = {}) =>
+      this.request<RightsPolicy>("GET", "/consent/rights-policy", {
+        query: { orgId: this.#org(q.orgId) },
+      }),
+    /**
+     * Sets the mode, `autoAfterDays` (1 to 30, 7 when omitted) and `contactUrl` (https; omit to
+     * clear). An org whose properties are all private can only choose `controller_approves`
+     * (409 `private_mode_requires_controller_approval`).
+     */
+    putPolicy: (b: {
+      mode: RightsMode;
+      autoAfterDays?: number;
+      dueSoonDays?: number;
+      contactUrl?: string | null;
+      orgId?: string;
+    }) =>
+      this.request<RightsPolicy>("PUT", "/consent/rights-policy", {
+        body: { ...b, orgId: this.#org(b.orgId) },
+      }),
+    /**
+     * Approve (files the request now), refuse (closes the case, deletes nothing) or hold a case
+     * routed from a request that reached the platform directly. `reasonCode` is required for
+     * refuse and hold; 409 `not_awaiting_decision` once the case is filed or closed.
+     */
+    decide: (
+      id: string,
+      b: {
+        decision: "approve" | "refuse" | "hold";
+        reasonCode?: string;
+        note?: string;
+        holdUntil?: string;
+        orgId?: string;
+      },
+    ) =>
+      this.request<RightsCaseResult>("POST", `/rights/${enc(id)}/decision`, {
+        body: { ...b, orgId: this.#org(b.orgId) },
+      }),
+    /**
+     * A link that opens the preference centre signed in as `subject`, scoped to this org: the token
+     * is in the URL fragment (`#t=`) and reaches this org's site only. Pass `viewToken` to the
+     * `<bv-preference-centre view-token>` widget, or send the person to `url`. Needs `data.export`.
+     */
+    viewToken: (b: {
+      /** Any subject reference: an event id, `account:<id>`, `email:<address>`, `phone:<E.164>`, `ext:<ns>:<id>`. */
+      subject: string;
+      /** 60 to 1800, default 900. */
+      ttlSeconds?: number;
+      /** The language the page opens in (`fr`, `pt-BR`, ...). */
+      locale?: string;
+      orgId?: string;
+    }) =>
+      this.request<{ viewToken: string; expiresAt: string; url: string }>(
+        "POST",
+        "/rights/view-token",
+        { body: { ...b, orgId: this.#org(b.orgId) } },
+      ),
   };
 
   /** Data-subject requests: file, decide, extend, export, and bulk requests. */
