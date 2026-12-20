@@ -4178,6 +4178,39 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
+   * Relations between people (IN-78). `relations.set(subject, name, target)` records that `subject`
+   * has the directed relation `name` to `target` (`referred_by`: the subject was referred by the
+   * target); the first one written for a subject and name stays (`created: false` on a repeat). The
+   * people are named like events name them (`person:<id>`, an account id), never by email address or
+   * phone number. Server credentials only (a public key gets 403 server_only); it never merges the
+   * two profiles and is erased with either person. Throws a TypeError on a bad name.
+   * @since unreleased
+   */
+  get relations(): {
+    set(
+      subject: string,
+      name: string,
+      target: string,
+      opts?: { source?: string; expiresAt?: string },
+    ): Promise<{ created: boolean }>;
+  } {
+    return {
+      set: (subject, name, target, opts = {}) => {
+        if (!/^[a-z][a-z0-9_]{0,31}$/.test(name))
+          throw new TypeError(
+            "a relation name is a-z, 0-9 and _, starting with a letter (32 at most)",
+          );
+        if (!subject || !target) throw new TypeError("subject and target are required");
+        return this.#c.send<{ created: boolean }>(
+          "PUT",
+          `/v1/profiles/${encodeURIComponent(subject)}/relations/${name}`,
+          { target, ...opts },
+        );
+      },
+    };
+  }
+
+  /**
    * Queues an event about a group and no person (EV-92): a store's stock count, a business account's
    * plan change. The group is the subject (`subject.groupId`), so no profile is built and the event
    * never counts as a person; server credentials only (a public key gets 403 group_subject_server_only).
