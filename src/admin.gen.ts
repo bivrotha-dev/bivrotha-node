@@ -16955,7 +16955,7 @@ export type GetEventsVocabularyResponse = {
     required: Array<string>;
     fields: Array<{
       name: string;
-      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or (EV-61) quantity, duration, percent, country, url, item_ref */
+      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or quantity, duration, percent, country, url, item_ref */
       type: string;
       of?: unknown;
       required?: boolean;
@@ -17039,7 +17039,7 @@ export type GetSchemasResponse = Array<{
     description?: string;
     fields: Array<{
       name: string;
-      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or (EV-61) quantity, duration, percent, country, url, item_ref */
+      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or quantity, duration, percent, country, url, item_ref */
       type: string;
       of?: unknown;
       required?: boolean;
@@ -17072,7 +17072,7 @@ export type GetSchemasResponse = Array<{
     description?: string;
     fields: Array<{
       name: string;
-      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or (EV-61) quantity, duration, percent, country, url, item_ref */
+      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or quantity, duration, percent, country, url, item_ref */
       type: string;
       of?: unknown;
       required?: boolean;
@@ -17126,7 +17126,7 @@ export type PutSchemasRequest = {
     description?: string;
     fields: Array<{
       name: string;
-      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or (EV-61) quantity, duration, percent, country, url, item_ref */
+      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or quantity, duration, percent, country, url, item_ref */
       type: string;
       of?: unknown;
       required?: boolean;
@@ -17158,7 +17158,7 @@ export type PutSchemasRequest = {
       description?: string;
       fields: Array<{
         name: string;
-        /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or (EV-61) quantity, duration, percent, country, url, item_ref */
+        /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or quantity, duration, percent, country, url, item_ref */
         type: string;
         of?: unknown;
         required?: boolean;
@@ -17194,7 +17194,7 @@ export type PutSchemasResponse = {
     description?: string;
     fields: Array<{
       name: string;
-      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or (EV-61) quantity, duration, percent, country, url, item_ref */
+      /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or quantity, duration, percent, country, url, item_ref */
       type: string;
       of?: unknown;
       required?: boolean;
@@ -17231,7 +17231,7 @@ export type PutSchemasResponse = {
         description?: string;
         fields: Array<{
           name: string;
-          /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or (EV-61) quantity, duration, percent, country, url, item_ref */
+          /** string, number, integer, boolean, timestamp, enum, array, object, money, decimal, taxonomy_ref, or quantity, duration, percent, country, url, item_ref */
           type: string;
           of?: unknown;
           required?: boolean;
@@ -37687,7 +37687,7 @@ export type GetOrgsByIdResponse = {
   }>;
   demo?: boolean;
   cellMove?: "migrate" | "expire";
-  /** EV-52: the currency money is also stored and reported in; null when none is set (displays as USD). */
+  /** The currency money is also stored and reported in; null when none is set (displays as USD). */
   reportingCurrency?: string | null;
   /** Whether Bivrotha staff may ask for access to this org: `allowed` (a grant is active at once), `on_approval` (an owner approves each grant, the default) or `never`. A break-glass grant approved by two operators works under every setting and is always flagged. Every request, decision and use is in the audit log as `operator.*` */
   supportAccess?: "allowed" | "on_approval" | "never";
@@ -37707,7 +37707,7 @@ export type PatchOrgsByIdRequest = {
   environmentIsolation?: true;
   /** What happens to a property of the org that is pinned to a region when that region gets its own cell and the data is still elsewhere. migrate (default): a region move copies it, then erases the old copy. expire: no copy; the old data is erased. */
   cellMove?: "migrate" | "expire";
-  /** EV-52: the currency money is also stored and reported in (`GET /events/revenue` `total`, analytics, lookalike seeds). A code with no daily rate is refused: 400 `unknown_currency`. null clears it. A change applies to events stored after it; the bases already stored are not restated. */
+  /** The currency money is also stored and reported in (`GET /events/revenue` `total`, analytics, lookalike seeds). A code with no daily rate is refused: 400 `unknown_currency`. null clears it. A change applies to events stored after it; the bases already stored are not restated. */
   reportingCurrency?: string | null;
   region?: "us" | "eu" | "uk" | "apac";
   /** Whether Bivrotha staff may ask for access to this org: `allowed` (a grant is active at once), `on_approval` (an owner approves each grant, the default) or `never`. A break-glass grant approved by two operators works under every setting and is always flagged. Every request, decision and use is in the audit log as `operator.*` */
@@ -52760,7 +52760,7 @@ export type PostCatalogsItemsReplaceCommitRequest = {
   replaceId: string;
   /** RC-38: commit even when the session staged no item or the commit would delete more than the catalog's replaceMaxDeleteShare. */
   force?: boolean;
-  /** RC-Q3: also delete the co-visit and co-buy rows, popularity row and view and purchase rows (rec_interactions) of the items the commit deletes. 409 item_in_other_catalog when another catalog of the org holds one of them. */
+  /** Also delete the co-visit and co-buy rows, popularity row and view and purchase rows (rec_interactions) of the items the commit deletes. 409 item_in_other_catalog when another catalog of the org holds one of them. */
   purgeSignals?: boolean;
 };
 
@@ -52801,7 +52801,7 @@ export type DeleteCatalogsItemsRequest = {
   version?: number;
   /** MK-44: why the listed ids go (ids only; ignored with filter). 'sold' logs each as a sold change (a journey with a sold entry starts); 'removed' logs a removal. Marking an item available:false and keeping it also records a sale and keeps the item as an anchor for similar. */
   reason?: "removed" | "sold";
-  /** RC-Q3: also delete the co-visit and co-buy rows that name the deleted ids, their popularity row and every view or purchase row of them (rec_interactions), in the same transaction. For an id that will be reused for something else. 409 item_in_other_catalog when another catalog of the org holds one of the ids. Not valid with filter. Also delete the viewed-together, bought-together and popularity rows of the ids and their view and purchase rows (rec_interactions). 409 item_in_other_catalog when another catalog of the org holds an id. */
+  /** Also delete the co-visit and co-buy rows that name the deleted ids, their popularity row and every view or purchase row of them (rec_interactions), in the same transaction. For an id that will be reused for something else. 409 item_in_other_catalog when another catalog of the org holds one of the ids. Not valid with filter. Also delete the viewed-together, bought-together and popularity rows of the ids and their view and purchase rows (rec_interactions). 409 item_in_other_catalog when another catalog of the org holds an id. */
   purgeSignals?: boolean;
 };
 
@@ -72948,7 +72948,7 @@ export interface AdminOperations {
       propertyId?: string;
       eventName?: string;
       dryRun?: string;
-      /** EV-97: only the events one import run stored (`provenance.importId`, the run's id). Stands alone: no other selector is needed. A run of more than 50,000 events answers 202 `{status: "deleting", matched, jobId}` and the `events.delete` job finishes it; follow it at `GET /jobs/{id}`. The events of one import run (`provenance.importId`; the `importId` POST /v1/import echoes). */
+      /** Only the events one import run stored (`provenance.importId`, the run's id). Stands alone: no other selector is needed. A run of more than 50,000 events answers 202 `{status: "deleting", matched, jobId}` and the `events.delete` job finishes it; follow it at `GET /jobs/{id}`. The events of one import run (`provenance.importId`; the `importId` POST /v1/import echoes). */
       importId?: string;
       /** Up to 1,000 event ids, comma separated. */
       eventIds?: string;
@@ -74563,7 +74563,7 @@ export interface AdminOperations {
       to?: string;
       /** Only conversions that have a touch through this campaign link, credited to its touches only. */
       link?: string;
-      /** Only conversions that have a touch from this source, credited to those touches only: `url` (a page URL parameter), `attribute`, `event`, `code` (an attribution code) or `link` (a campaign link). EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Only conversions that have a touch from this source, credited to those touches only: `url` (a page URL parameter), `attribute`, `event`, `code` (an attribution code) or `link` (a campaign link). Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "url" | "attribute" | "event" | "code" | "link" | "any" | "live" | "backfill";
       /** `true`: exposure touches (views with no click) share the credit by their weight: `first` and `last` still pick a click when the window holds one, `linear` and `position_based` spread over every touch and are renormalised to what the clicks took alone. Default `false`: click credit is exactly what it is without exposures, and they are only reported in `exposure`. */
       includeExposure?: boolean;
@@ -74710,7 +74710,7 @@ export interface AdminOperations {
       filter?: string;
       /** false returns the raw counts of the events that were kept; the default scales events of a sampled stream by 1/sampleRate. The answer's `sampling` block, header Bivrotha-Weighted and meta.sampling say which was done. */
       weighted?: "true" | "false";
-      /** EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "any" | "live" | "backfill";
     };
     body?: undefined;
@@ -74969,7 +74969,7 @@ export interface AdminOperations {
       filter?: string;
       /** false returns the raw counts of the events that were kept; the default scales events of a sampled stream by 1/sampleRate. The answer's `sampling` block, header Bivrotha-Weighted and meta.sampling say which was done. */
       weighted?: "true" | "false";
-      /** EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "any" | "live" | "backfill";
     };
     body?: undefined;
@@ -75097,9 +75097,9 @@ export interface AdminOperations {
       value?: "revenue" | "gmv";
       /** Repeatable: `<dimension>:<op>:<value>`, op one of eq, neq, in (comma list), contains, exists (no value), gt, lt; e.g. `filter=group:eq:store-1&filter=country:in:DE,NO`. At most 10 together with `filters`. A filter applies to every event the route reads, so a funnel filtered by group counts only the steps that happened in that group. A query scoped to a group (`group=` or a `group` filter) is subject to the minimum cohort (`GET /analytics/settings`). */
       filter?: string;
-      /** EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "any" | "live" | "backfill";
-      /** A revenue stream (EV-51): revenue (default: purchase and subscription revenue), gmv, fees, tax, shipping, payout, refund, platform_revenue or credit. A stream is never added to another. */
+      /** A revenue stream: revenue (default: purchase and subscription revenue), gmv, fees, tax, shipping, payout, refund, platform_revenue or credit. A stream is never added to another. */
       stream?: "revenue" | "gmv" | "fees" | "tax" | "shipping" | "payout" | "refund" | "platform_revenue" | "credit";
     };
     body?: undefined;
@@ -75218,7 +75218,7 @@ export interface AdminOperations {
       group?: string;
       /** Repeatable: `<dimension>:<op>:<value>`, op one of eq, neq, in (comma list), contains, exists (no value), gt, lt; e.g. `filter=group:eq:store-1&filter=country:in:DE,NO`. At most 10 together with `filters`. A filter applies to every event the route reads, so a funnel filtered by group counts only the steps that happened in that group. A query scoped to a group (`group=` or a `group` filter) is subject to the minimum cohort (`GET /analytics/settings`). */
       filter?: string;
-      /** EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "any" | "live" | "backfill";
     };
     body?: undefined;
@@ -75370,7 +75370,7 @@ export interface AdminOperations {
       group?: string;
       /** Repeatable: `<dimension>:<op>:<value>`, op one of eq, neq, in (comma list), contains, exists (no value), gt, lt; e.g. `filter=group:eq:store-1&filter=country:in:DE,NO`. At most 10 together with `filters`. A filter applies to every event the route reads, so a funnel filtered by group counts only the steps that happened in that group. A query scoped to a group (`group=` or a `group` filter) is subject to the minimum cohort (`GET /analytics/settings`). */
       filter?: string;
-      /** EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "any" | "live" | "backfill";
     };
     body?: undefined;
@@ -75469,7 +75469,7 @@ export interface AdminOperations {
       filter?: string;
       /** false returns the raw counts of the events that were kept; the default scales events of a sampled stream by 1/sampleRate. The answer's `sampling` block, header Bivrotha-Weighted and meta.sampling say which was done. */
       weighted?: "true" | "false";
-      /** EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "any" | "live" | "backfill";
     };
     body?: undefined;
@@ -75580,7 +75580,7 @@ export interface AdminOperations {
       within?: string;
       /** Repeatable: `<dimension>:<op>:<value>`, op one of eq, neq, in (comma list), contains, exists (no value), gt, lt; e.g. `filter=group:eq:store-1&filter=country:in:DE,NO`. At most 10 together with `filters`. A filter applies to every event the route reads, so a funnel filtered by group counts only the steps that happened in that group. A query scoped to a group (`group=` or a `group` filter) is subject to the minimum cohort (`GET /analytics/settings`). */
       filter?: string;
-      /** EV-100: whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
+      /** Whether imported history counts. `live` leaves out events stored by an import (`upstream` = `backfill`), `backfill` keeps only those, `any` (default) counts both. A shorthand for a filter on the `upstream` dimension; events of a run can also be told apart with the `import` dimension. */
       source?: "any" | "live" | "backfill";
     };
     body?: undefined;
@@ -78373,9 +78373,9 @@ export interface AdminOperations {
       propertyId?: string;
       /** Any subject key: account id, anonymous id, or a contact identifier such as email:ada@example.com. */
       subject?: string;
-      /** owner, group, channel or payment_method answer per seller, per store, per sales channel or per payment method (EV-50), with `rows` as above. owner and group read an order's lines; orders that carry no channel or payment method are the row `key: null`. stream answers one row per revenue stream and currency (EV-51), not with `stream`. coupon or offer_id: answer per value of that attribute (and per currency) with `rows` in place of `currencies`: orders, gross, refunded and net as above, and, for orders that sent `price_list` (the undiscounted price), discountedOrders and discount = price_list - what was paid, in one currency, never converted. Orders sent without the attribute are the row `value: null`. Events stored before the dimension existed are read through their `coupon` or `offer_id` attribute. */
+      /** owner, group, channel or payment_method answer per seller, per store, per sales channel or per payment method, with `rows` as above. owner and group read an order's lines; orders that carry no channel or payment method are the row `key: null`. stream answers one row per revenue stream and currency, not with `stream`. coupon or offer_id: answer per value of that attribute (and per currency) with `rows` in place of `currencies`: orders, gross, refunded and net as above, and, for orders that sent `price_list` (the undiscounted price), discountedOrders and discount = price_list - what was paid, in one currency, never converted. Orders sent without the attribute are the row `value: null`. Events stored before the dimension existed are read through their `coupon` or `offer_id` attribute. */
       by?: "coupon" | "offer_id" | "channel" | "payment_method" | "owner" | "group" | "stream";
-      /** A revenue stream (EV-51): revenue (default: purchase and subscription revenue), gmv, fees, tax, shipping, payout, refund, platform_revenue or credit. A stream is never added to another. */
+      /** A revenue stream: revenue (default: purchase and subscription revenue), gmv, fees, tax, shipping, payout, refund, platform_revenue or credit. A stream is never added to another. */
       stream?: "revenue" | "gmv" | "fees" | "tax" | "shipping" | "payout" | "refund" | "platform_revenue" | "credit";
       /** `purchase` (default, or the property's `revenueRefundsBy`): a refund is in the period of its purchase; `refund`: in the period of its own date (`occurredAt`). Each is capped per purchase over all time. */
       refundsBy?: "purchase" | "refund";
@@ -78441,7 +78441,7 @@ export interface AdminOperations {
   getEventsVocabulary: {
     path: Record<string, never>;
     query: {
-      /** Only this named pack of the vocabulary (EV-47): `core`, `marketplace`, `app_lifecycle` or `live_commerce`. Absent: every event. An unknown name is 404 unknown_pack, with the list in `packs`. */
+      /** Only this named pack of the vocabulary: `core`, `marketplace`, `app_lifecycle` or `live_commerce`. Absent: every event. An unknown name is 404 unknown_pack, with the list in `packs`. */
       pack?: string;
     };
     body?: undefined;
@@ -87131,7 +87131,7 @@ export interface AdminOperations {
       orgId?: string;
       /** Schema version; 0 or absent = latest. */
       version?: number;
-      /** Only this named pack of the vocabulary (EV-47): `core`, `marketplace`, `app_lifecycle` or `live_commerce`. Absent: every event. An unknown name is 404 unknown_pack, with the list in `packs`. */
+      /** Only this named pack of the vocabulary: `core`, `marketplace`, `app_lifecycle` or `live_commerce`. Absent: every event. An unknown name is 404 unknown_pack, with the list in `packs`. */
       pack?: string;
       /** true: also add the vocabulary's fields missing from events the org registered itself (as optional; status `merged`). */
       merge?: boolean;
