@@ -60,8 +60,12 @@ import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./conse
 import {
   type GroupListFilter,
   groupListQuery,
+  type NextQuestions,
+  type NextQuestionsOptions,
+  nextQuestionsParams,
   type SectionOptions,
   type ProfileFreshness,
+  type ProfileCompleteness,
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
@@ -137,6 +141,10 @@ export type {
   GroupListFilter,
   InterestOptions,
   LastEventsOptions,
+  NextQuestion,
+  NextQuestions,
+  NextQuestionsOptions,
+  ProfileCompleteness,
   ProfileFreshness,
   ProfileGroup,
   ProfileSection,
@@ -2003,6 +2011,10 @@ export interface Profile extends DocumentMeta {
   state?: ProfileDocument["state"];
   /** Only when `include` names `freshness` (PF-8). */
   freshness?: ProfileFreshness;
+  /** Only when `include` names `completeness` (PF-120): the share of each named set the person has answered. */
+  completeness?: ProfileCompleteness;
+  /** Echo of the `minConfidence` read option (PF-121). */
+  minConfidence?: number;
   [k: string]: unknown;
 }
 
@@ -3869,6 +3881,29 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     );
   }
 
+  /**
+   * The aspects worth asking this person next, ranked by what the answer would add to the profile
+   * (PF-119). Skips what is known or marked unknown by the person. `consent: "missing"` answers no
+   * questions; pass `purposes` to ask before consent is stored. Write the answer with
+   * `preferences.set(subject, { aspects: { [key]: value } })`.
+   */
+  async nextQuestions(
+    subject: string,
+    opts: NextQuestionsOptions & { timeoutMs?: number } = {},
+  ): Promise<NextQuestions & ReadMeta> {
+    if (this.#c.o.disabled)
+      return { subject, known: false, consent: "missing", questions: [] };
+    const q = new URLSearchParams();
+    for (const [k, v] of nextQuestionsParams(opts)) q.set(k, v);
+    return this.#c.read<NextQuestions>(
+      "GET",
+      ROUTES.profileNextQuestions.replace("{subject}", encodeURIComponent(subject)) +
+        (q.size ? `?${q}` : ""),
+      undefined,
+      opts.timeoutMs,
+    );
+  }
+
   /** Groups (GET /v1/groups), filtered by kind, trait or member; page with `cursor`. */
   readonly groups = {
     list: async (filter: GroupListFilter & { limit?: number; cursor?: string } = {}) => {
@@ -3997,15 +4032,20 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * Clears the subject's stored preferences: stated values by default, or `source` (`inferred`,
      * `network`, `all`, a list such as `"inferred,network"`). The default leaves inferred and
      * network values in place. Interests and the read-time inferred category are never touched.
+     * `aspect: "<key>"` removes one entry of the `aspects` preference, back to "let the data decide" (PF-122).
      */
     clear: (
       subject: string,
-      opts: { source?: PreferenceClearSource } = {},
+      opts: { source?: PreferenceClearSource; aspect?: string } = {},
     ): Promise<PreferencesCleared> =>
       this.#c.send(
         "DELETE",
         ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-          (opts.source ? `?source=${encodeURIComponent(opts.source)}` : ""),
+          (opts.aspect
+            ? `?aspect=${encodeURIComponent(opts.aspect)}`
+            : opts.source
+              ? `?source=${encodeURIComponent(opts.source)}`
+              : ""),
       ),
     /**
      * Adds entries to a list preference without sending the whole list (PF-73). An entry is a

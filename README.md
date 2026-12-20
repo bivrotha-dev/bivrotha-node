@@ -821,6 +821,11 @@ exported symbol has no release.
 | `MiddlewareOptions` | `trustProxy` | 0.2.0 |
 | `MiddlewareOptions` | `consent` | 0.2.0 |
 | `MiddlewareOptions` | `accountId` | 0.2.0 |
+| `NextQuestionsOptions` | `domain` | ? |
+| `NextQuestionsOptions` | `set` | ? |
+| `NextQuestionsOptions` | `exclude` | ? |
+| `NextQuestionsOptions` | `limit` | ? |
+| `NextQuestionsOptions` | `purposes` | ? |
 | `ProfileAtOptions` | `purpose` | 0.4.0 |
 | `ProfileAtOptions` | `include` | 0.4.0 |
 | `ProfileAtOptions` | `keys` | 0.4.0 |
@@ -853,6 +858,7 @@ exported symbol has no release.
 | `SectionOptions` | `interestContext` | unreleased |
 | `SectionOptions` | `interests` | 0.4.0 |
 | `SectionOptions` | `lastEvents` | 0.4.0 |
+| `SectionOptions` | `minConfidence` | ? |
 | `SendOptions` | `actor` | 0.4.0 |
 | `SendOptions` | `interactive` | 0.4.0 |
 | `SendOptions` | `purpose` | 0.2.0 |
