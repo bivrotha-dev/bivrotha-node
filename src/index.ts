@@ -62,8 +62,9 @@ import {
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
+import type { BivrothaClient } from "./client.gen.js";
 import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
-import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
+import { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { maxAgeOf, RecommendCache, recommendQuery } from "./recommend-get.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
@@ -174,6 +175,7 @@ export type PreferenceWarning = {
   suggestion?: string;
 };
 
+export type { BivrothaClient } from "./client.gen.js";
 export type { RemoteConfig, SdkStatus } from "./config.js";
 export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
@@ -2988,6 +2990,75 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       context: r.context ?? this.#s.context,
       traceparent: validTraceparent(r.traceparent) ?? this.#s.traceparent,
     });
+  }
+
+  /**
+   * The same client contract the browser and React Native clients have (`BivrothaClient`, DX-44),
+   * for one visitor: the subject is bound, so `flag(key)` is `flag(key, subject)`, `track(name,
+   * attrs)` sends for that subject and `consent` is what the visitor granted. `setConsent(purposes)`
+   * rebinds this same object to the new list (events already queued keep theirs). `on` has nothing
+   * to watch on a server and returns an unsubscriber that does nothing. The subject-per-call
+   * methods of this class are unchanged: they are the server shape.
+   */
+  client(r: {
+    subject: Subject;
+    consent: readonly Purpose[];
+    context?: Context;
+  }): BivrothaClient<E> {
+    const subjectId = r.subject.accountId ?? r.subject.anonymousId;
+    let bound = this.forRequest({
+      consent: r.consent,
+      subject: r.subject,
+      ...(r.context ? { context: r.context } : {}),
+    });
+    const track = async (event: string, attrs?: Props, opts?: SendOptions): Promise<void> => {
+      await bound.track(
+        event as keyof E & string,
+        (attrs ?? {}) as E[keyof E & string],
+        r.subject,
+        opts,
+      );
+    };
+    return {
+      track: track as unknown as BivrothaClient<E>["track"],
+      identify: async (ids, traits) => {
+        await bound.identify({
+          ...r.subject,
+          accountId: ids.accountId,
+          ...(traits ? { traits } : {}),
+        });
+      },
+      alias: async (previousId) => {
+        if (!r.subject.accountId) throw new TypeError("client().alias needs subject.accountId");
+        await bound.alias(previousId, r.subject.accountId);
+      },
+      group: async (groupId, traits) => {
+        await bound.group(groupId, traits ?? {}, r.subject);
+      },
+      flag: (key, o) => bound.flag(key, subjectId, { ...o }),
+      flagValue: (key, fallback, o) => bound.flagValue(key, subjectId, fallback, { ...o }),
+      features: async (patterns) =>
+        subjectId ? bound.features(subjectId, patterns, { purpose: "personalization" }) : {},
+      recommend: async (o) => {
+        if (!bound.allowed("personalization")) return [];
+        const res = await bound.recommend({ ...o, ...(subjectId ? { subject: subjectId } : {}) });
+        return res.items as unknown as Array<{ id: string; score?: number }>;
+      },
+      setConsent: (purposes) => {
+        bound = this.forRequest({
+          consent: purposes,
+          subject: r.subject,
+          ...(r.context ? { context: r.context } : {}),
+        });
+      },
+      consentState: () =>
+        Object.fromEntries(
+          PURPOSES.map((p) => [p, bound.allowed(p) ? "granted" : "denied"] as const),
+        ),
+      on: () => () => {},
+      flush: () => bound.flush(),
+      reset: () => {},
+    };
   }
 
   #child(state: ChildState): Bivrotha<E> {
