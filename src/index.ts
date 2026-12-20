@@ -4347,7 +4347,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       wait - ABORT_MARGIN_MS >= 20 ? Math.min(wait - ABORT_MARGIN_MS, 5000) : undefined;
     // no subject: the answer is the same for everyone, so GET it and let the client cache keep it;
     // a call that sets timeoutMs is a POST (the deadline rides in the body)
-    const query = timeoutMs === undefined ? recommendQuery(body) : undefined;
+    // links are one answer's own (a new recId and token set each time): never the shared GET
+    const query =
+      timeoutMs === undefined && req.links === undefined ? recommendQuery(body) : undefined;
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     // One attempt, no retry. The race also ends a fetch that ignores the abort signal.
@@ -5534,6 +5536,7 @@ export type RecommendStrategy =
   | "newest"
   | "recently_updated"
   | "lookalike"
+  | "from_followed"
   | "for_query";
 
 /**
@@ -5559,7 +5562,8 @@ export type RecommendReasonCode =
   | "pinned"
   | "candidate"
   | "stated_preference"
-  | "interest";
+  | "interest"
+  | "followed_owner";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -5605,6 +5609,89 @@ export interface RecommendRule {
   field: string;
   value: string;
   weight?: number;
+}
+
+/**
+ * A rule that names a stated list instead of a value (RC-54): it matches an item whose `field` is in the
+ * subject's list for `preference` (a brand without regard to case, a category with the prefix rule, any
+ * other field exactly), for example `{ preference: "followed_owners", field: "owner", weight: 0.5 }`. It
+ * needs the subject's consent; without it, or with an empty list, it does nothing.
+ */
+export interface RecommendPreferenceListRule {
+  /** A standard or custom string-list preference key, such as `followed_owners`. */
+  preference: string;
+  field: string;
+  weight?: number;
+}
+
+/** A number range for an attribute match: at least one bound. */
+export interface RecommendRange {
+  gte?: number;
+  gt?: number;
+  lte?: number;
+  lt?: number;
+}
+
+/** One value of `filters.attributes` or `filters.excludeAttributes`: a scalar (equal), a list of up to 100 (any of) or a number range. */
+export type RecommendAttributeMatch =
+  | string
+  | number
+  | boolean
+  | Array<string | number | boolean>
+  | RecommendRange;
+
+/** The filters of a recommend request (docs/recommendations.md, "Every filter, and how it matches"). */
+export interface RecommendFilters {
+  priceMin?: number;
+  priceMax?: number;
+  currency?: string;
+  /** A category also covers the ones below it: `Shoes` matches `Shoes > Running` and `Shoes/Running`, not `Shoestring`. */
+  categories?: string[];
+  brands?: string[];
+  owners?: string[];
+  locale?: string;
+  /** Per attribute: a value, a list (any of) or a range `{gte, gt, lte, lt}`. Every key must match. */
+  attributes?: Record<string, RecommendAttributeMatch>;
+  /** Drops an item whose attribute matches any entry (same shapes as `attributes`). */
+  excludeAttributes?: Record<string, RecommendAttributeMatch>;
+  /** At most 1000 owners. */
+  excludeOwners?: string[];
+  /** At most 100 brands. */
+  excludeBrands?: string[];
+  /** At most 100 categories; each also excludes the ones below it. */
+  excludeCategories?: string[];
+  /** RFC 3339: only items listed at or after it. */
+  createdSince?: string;
+  /** `true`: only items with an image; `false`: only items without. */
+  hasImage?: boolean;
+  /** Item conditions; any-of (RC-17). */
+  conditions?: CatalogItemCondition[];
+  /** Sizes, any-of; with `sizeSystem` an item that names another size system does not pass. */
+  sizes?: string[];
+  sizeSystem?: string;
+  colors?: string[];
+  materials?: string[];
+  departments?: string[];
+  genders?: CatalogItemGender[];
+  inStock?: boolean;
+  excludeSeen?: boolean;
+  excludePurchased?: boolean;
+  excludeIds?: string[];
+  /**
+   * Keep only items the person viewed, saved or made an offer on within `seenWithinDays`. Needs
+   * consent: with no subject or no consent the answer is empty (`fallback` `no_subject` or
+   * `no_consent`) and `fallbacks` defaults to `[]`. Allowed with `back_in_stock`, `price_dropped`,
+   * `newest`, `popular` and `trending`.
+   */
+  interactedOnly?: ("viewed" | "saved" | "offered")[];
+  /** How far back a view, save or offer counts (1 to 365, default 30). */
+  seenWithinDays?: number;
+  /** How far back a purchase counts for `excludePurchased` (1 to 400, default 365). */
+  purchasedWithinDays?: number;
+  /** Re-rank mode: drop candidate ids the catalog does not hold (removed reason `unknown`). */
+  knownOnly?: boolean;
+  /** The same switch as `knownOnly`. */
+  strict?: boolean;
 }
 
 /** First request and session of a visitor (POST /v1/lookalike `context`). */
@@ -5662,6 +5749,8 @@ export interface ScoreLookup {
 export interface LookalikeScoreOptions {
   subject?: { anonymousId?: string; accountId?: string } | null;
   context?: LookalikeContext | null;
+  /** Also answer which dimensions of the subject or context sit closest to the seed (`explain`) and the shared values (`explainValues`); site seeds only. */
+  explain?: boolean;
 }
 
 /** The answer of POST /v1/lookalike: one type per `status`; any status but `ok` carries no numbers. */
@@ -5793,37 +5882,11 @@ export interface RecommendRequest {
     [attr: string]: unknown;
   }>;
   seenIds?: string[];
-  filters?: {
-    priceMin?: number;
-    priceMax?: number;
-    currency?: string;
-    categories?: string[];
-    brands?: string[];
-    owners?: string[];
-    locale?: string;
-    attributes?: Record<string, string | string[]>;
-    /** Item conditions; any-of (RC-17). */
-    conditions?: CatalogItemCondition[];
-    /** Sizes, any-of; with `sizeSystem` an item that names another size system does not pass. */
-    sizes?: string[];
-    sizeSystem?: string;
-    colors?: string[];
-    materials?: string[];
-    departments?: string[];
-    genders?: CatalogItemGender[];
-    inStock?: boolean;
-    excludeSeen?: boolean;
-    excludePurchased?: boolean;
-    excludeIds?: string[];
-    /** Re-rank mode: drop candidate ids the catalog does not hold (removed reason `unknown`). */
-    knownOnly?: boolean;
-    /** The same switch as `knownOnly`. */
-    strict?: boolean;
-  };
+  filters?: RecommendFilters;
   rules?: {
     pin?: string[];
-    boost?: RecommendRule[];
-    bury?: RecommendRule[];
+    boost?: Array<RecommendRule | RecommendPreferenceListRule>;
+    bury?: Array<RecommendRule | RecommendPreferenceListRule>;
     diversity?: { field: string; max: number };
   };
   /**
@@ -5907,6 +5970,13 @@ export interface RecommendRequest {
    * `candidates`, `query`, `offset` or `personalWeight`. A slot can store a default.
    */
   mix?: RecommendMixEntry[];
+  /**
+   * Links that resolve when followed (RC-91): every item answers a `clickUrl` (and an `imageUrl`)
+   * that records the click and goes to the item, or to a similar one when it has sold. `true` is the
+   * defaults. For emails and messages; needs the property secret (a public key answers 400
+   * `links_server_only`). At most `limit` 100. A slot may store the setting; `false` turns it off.
+   */
+  links?: boolean | RecommendLinks;
   purpose?: Purpose;
   /**
    * Catalog fields to return per item (at most 32; an unknown name answers 400 naming `fields[n]`).
@@ -5952,6 +6022,21 @@ export interface RecommendMixServed {
   served: number;
   /** Why it supplied nothing: `no_subject`, `no_consent`, `cold_start`, `unknown_item` ... */
   fallback?: string;
+}
+
+/**
+ * The options of `links` (RC-91).
+ * @since unreleased
+ */
+export interface RecommendLinks {
+  /** `similar` (default): a followed link whose item is gone lands on a similar available item; `original`: the item's own url with `bv_unavailable=1&bv_rec=<recId>` added. */
+  onUnavailable?: "similar" | "original";
+  /** Where a link goes when nothing usable is left, and when it has expired. https only. */
+  fallbackUrl?: string;
+  /** Days the links work: 1 to 90, default 30. */
+  ttlDays?: number;
+  /** `false` leaves out `imageUrl`. Default `true`. */
+  image?: boolean;
 }
 
 /** A strategy `fallbacks` may name: none reads the person's own data. */
@@ -6015,6 +6100,10 @@ export interface RecommendedItem {
     itemId?: string;
     signal?: "vector" | "catalog";
     matched?: string[];
+    /** `followed_owner`: the owner of this item that the subject follows. */
+    owner?: string;
+    /** `back_in_stock` and `price_dropped`: how the person touched the item (the strongest wins). */
+    interaction?: "offered" | "saved" | "viewed";
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
@@ -6022,6 +6111,10 @@ export interface RecommendedItem {
   fallback?: boolean;
   /** Blended answers: the component (strategy) that supplied this item. */
   strategy?: RecommendStrategy;
+  /** With `links`: the url to put in the email or message. Followed, it records the click and goes to the item (or a similar one when it is gone). */
+  clickUrl?: string;
+  /** With `links` (and `image` not false): the picture of the item the click would land on; it records nothing. */
+  imageUrl?: string;
   /** Provenance of the reason (NET-6): first_party, profile_interests or catalog. */
   source?: "first_party" | "profile_interests" | "catalog";
   /** When the ranking was computed. */
@@ -6132,6 +6225,8 @@ export interface RecommendResponse {
   available?: number;
   /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */
   error?: { status: number; code: string };
+  /** Present when `links` were asked for: when they stop working. */
+  links?: { expiresAt: string };
   personalized: boolean;
   /** True when the answer was ranked for `request.simulate`: its `recId` starts `sim_`. */
   simulated?: boolean;
