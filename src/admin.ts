@@ -198,10 +198,12 @@ export interface LogDrain {
   signingSecret: string | null;
   enabled: boolean;
   cursorAt: string;
+  /** `audit` streams: the seq of the last audit entry the receiver acknowledged; null for other streams. */
+  lastSeq: number | null;
   lastOkAt: string | null;
   lastError: string | null;
   failures: number;
-  /** `failures` once the worker switched the drain off after 50 failed batches. */
+  /** `failures` once the worker switched the drain off (50 failed batches; an audit stream: 24 hours of failures). */
   disabledReason: string | null;
   createdAt: string;
 }
@@ -4232,6 +4234,16 @@ export class Admin {
       this.request<LogDrainTest>("POST", `/log-drains/${encodeURIComponent(id)}/test`, {
         query: orgId ? { orgId } : {},
       }),
+    /**
+     * Audit streams (OP-99): sends the audit entries after `afterSeq` again, in order, to the same
+     * target (0 = the whole log). Receivers de-duplicate on seq. Needs audit.read and org.manage.
+     */
+    replay: (id: string, b: { afterSeq: number }, orgId?: string) =>
+      this.request<{ id: string; afterSeq: number }>(
+        "POST",
+        `/log-drains/${encodeURIComponent(id)}/replay`,
+        { query: orgId ? { orgId } : {}, body: b },
+      ),
   };
 
   /** The org's metrics (OP-83): OpenMetrics text by default, the same numbers as JSON with `format: "json"`. */
