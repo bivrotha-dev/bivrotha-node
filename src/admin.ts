@@ -3282,10 +3282,13 @@ export class Admin {
   };
 
   readonly vocabulary = {
-    /** Installs the standard event schemas; merge also adds missing optional fields to registered events. */
-    install: (o: { version?: string; merge?: boolean } = {}) =>
+    /**
+     * Installs the standard event schemas; merge also adds missing optional fields to registered
+     * events; pack (marketplace, app_lifecycle, live_commerce, core) installs only that named pack.
+     */
+    install: (o: { version?: string; merge?: boolean; pack?: string } = {}) =>
       this.request<PostSchemasVocabularyResponse>("POST", "/schemas/vocabulary", {
-        query: { version: o.version ?? "v1", merge: o.merge ? "true" : undefined },
+        query: { version: o.version ?? "v1", merge: o.merge ? "true" : undefined, pack: o.pack },
       }),
   };
 
