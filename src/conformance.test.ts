@@ -1753,6 +1753,8 @@ describe("shared conformance suite: catalog writes", () => {
             return bv.catalog.import(a as never);
           case "catalog.importStatus":
             return bv.catalog.importStatus(String(a.id));
+          case "catalog.changes":
+            return bv.catalog.changes(a as never);
           default:
             throw new Error(`unknown op ${op}`);
         }

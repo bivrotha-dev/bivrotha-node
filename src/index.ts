@@ -1034,6 +1034,47 @@ export interface CatalogImportOptions {
   replaceId?: string;
   /** replace without replaceId: the most rejected lines that still allow the commit (default 0). */
   maxRejects?: number;
+  /** What the load may cause (MK-44): `profile_only` or `none` for a history load, see CatalogEffects. */
+  effects?: CatalogEffects;
+}
+
+/**
+ * What a catalog write may cause besides storing the items (MK-44). `all` (default): a price drop,
+ * a restock or a sale in it can start journeys with a catalog entry. `profile_only` and `none`:
+ * the changes are logged with `quiet: true` and no journey enrols anyone for them.
+ */
+export type CatalogEffects = "all" | "profile_only" | "none";
+
+/** One change the catalog log detected (GET /api/v1/catalogs/changes, MK-44). */
+export interface CatalogChange {
+  /** The cursor: pass the last one as `after`. */
+  changeId: number;
+  catalog: string;
+  itemId: string;
+  change:
+    | "created"
+    | "price_dropped"
+    | "price_changed"
+    | "back_in_stock"
+    | "sold"
+    | "ended"
+    | "reserved"
+    | "restored"
+    | "removed";
+  title: string | null;
+  url: string | null;
+  image: string | null;
+  brand: string | null;
+  category: string | null;
+  groupId: string | null;
+  /** The price after the change (before it, for `removed`). */
+  price: number | null;
+  previousPrice: number | null;
+  currency: string | null;
+  availableUntil: string | null;
+  /** True when the write had effects other than `all`: no journey enrolled anyone for it. */
+  quiet: boolean;
+  at: string;
 }
 
 export type {
@@ -5414,6 +5455,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         takeover?: boolean;
         /** replace only (RC-Q3): also delete the signal rows of the deleted items; always uses a replace session */
         purgeSignals?: boolean;
+        /** MK-44: `profile_only` or `none` stores the items without letting their changes start journeys (a history load) */
+        effects?: CatalogEffects;
       } = {},
     ): Promise<{
       upserted: number;
@@ -5453,6 +5496,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             mode: o.mode ?? "upsert",
             items: items.slice(i, i + 1000),
             ...(replaceId ? { replaceId } : { ...scope, ...force }),
+            ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
           };
           const r = await this.#c.send<{
             upserted?: number;
@@ -5533,10 +5577,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * With `purgeSignals` (ids only, RC-Q3) the co-visit, co-buy, popularity and view/purchase rows of
      * the ids are deleted too and the answer carries `purged`; use it for an id that will be reused for
      * something else (409 `item_in_other_catalog` when another catalog holds one of the ids).
+     * With `reason: "sold"` (ids only, MK-44) each delete is logged as a sale, which starts the
+     * journeys whose entry is a sold change; the default `removed` starts none.
      */
     delete: async (
       o:
-        | { catalog?: string; ids: readonly string[]; purgeSignals?: boolean }
+        | {
+            catalog?: string;
+            ids: readonly string[];
+            purgeSignals?: boolean;
+            reason?: "removed" | "sold";
+          }
         | {
             catalog?: string;
             filter: {
@@ -5575,6 +5626,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             catalog,
             ids: o.ids.slice(i, i + 1000),
             ...(o.purgeSignals ? { purgeSignals: true } : {}),
+            ...(o.reason === "sold" ? { reason: "sold" } : {}),
           },
           uuid(),
         );
@@ -5628,6 +5680,22 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     ): Promise<{ id: string; status: "queued"; statusUrl: string }> => {
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       return this.#c.send("POST", `${base}/api/v1/catalogs/items/import`, o, uuid());
+    },
+    /**
+     * What the catalog log detected, oldest first (MK-44): created, price_dropped, back_in_stock,
+     * sold and the rest. Page with `after` (the last `changeId` you read); `nextAfter` is set while
+     * more follow. Journeys with a `catalog` entry read the same log.
+     */
+    changes: (
+      o: { catalog?: string; kind?: CatalogChange["change"]; after?: number; limit?: number } = {},
+    ): Promise<{ items: CatalogChange[]; nextAfter: number | null }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      const q = new URLSearchParams();
+      if (o.catalog) q.set("catalog", o.catalog);
+      if (o.kind) q.set("kind", o.kind);
+      if (o.after !== undefined) q.set("after", String(o.after));
+      if (o.limit !== undefined) q.set("limit", String(o.limit));
+      return this.#c.send("GET", `${base}/api/v1/catalogs/changes?${q}`);
     },
     /** The import's status and counters (`progress`). */
     importStatus: (id: string): Promise<CatalogImport> => {
