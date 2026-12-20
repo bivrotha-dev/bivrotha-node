@@ -204,6 +204,10 @@ export type LookalikeScoreOk = {
   indexBuiltAt?: string;
   vectorAsOf?: string;
   vectorSource?: "profile" | "context";
+  /** The cosine similarity of the subject to the seed's members. */
+  similarity?: number;
+  /** Only for a seed that has an exclude group: the cosine similarity of the subject to the exclude group. `score` is then `similarity - excludeSimilarity`, and `percentile` ranks that difference. */
+  excludeSimilarity?: number;
   /** With `explain`: the dimensions that carry the similarity to the seed, largest share first (at most 10). */
   explain?: {
     dimension: string;

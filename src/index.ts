@@ -6677,6 +6677,18 @@ export interface RecommendRequest {
   /** `true` fills a list shorter than `limit` from `fallbacks`; each added item has `fallback: true`. The answer's `toppedUp` counts them. */
   topUp?: boolean;
   /**
+   * RC-76: `true` adds `explain` to the answer and to every item: the stage counters, the strategies
+   * tried, the consent verdict, and per item its score by term and the rules that moved it. Server
+   * credentials only (a public key gets 403 `server_only`).
+   */
+  explain?: boolean;
+  /**
+   * RC-76: up to 100 item ids to account for. The answer's `whyNot` names, for each, the stage that
+   * left it out or its place in the list. A personal cause (viewed, purchased, hidden) is named only
+   * when the subject's consent allowed it to be read. Server credentials only.
+   */
+  whyNot?: string[];
+  /**
    * `true` stores the whole ranked list (up to 1000 items) under the answer's `recId` for 30 minutes
    * after its last read (RC-50) and answers `nextCursor`; send it as `cursor` for the next page, or
    * use `recommendPages`. Not with `candidateIds`, `candidates` or `query` (those page with `offset`).
@@ -6809,6 +6821,64 @@ export interface RecommendBatchResponse {
   results: Array<RecommendResponse | RecommendBatchError>;
 }
 
+/** The item a reason names, ready to show (RC-74): title, image and url are in the request's locale. */
+export interface RecommendReasonAnchor {
+  id: string;
+  title?: string;
+  image?: string;
+  url?: string;
+}
+
+/** A rule that moved an item's score (RC-76). `multiplier` is the factor applied; a pin has none. */
+export interface RecommendRuleHit {
+  rule: "stated_preference" | "session" | "boost" | "bury" | "pin" | "fatigue";
+  field?: string;
+  value?: string;
+  multiplier?: number;
+}
+
+/** `explain` of an item: `components` (taste, coSignal, popularity, taxonomy, ...) add up to `base`; `final` is the score. */
+export interface RecommendItemExplain {
+  base: number;
+  final: number;
+  components: Record<string, number>;
+  rules?: RecommendRuleHit[];
+}
+
+/** `explain` of an answer (request `explain` or `whyNot`, server credentials). */
+export interface RecommendExplain {
+  /** The funnel: head, signal, afterFilters, scored, afterDiversity, returned. */
+  stages: {
+    head: number;
+    signal: number;
+    afterFilters: number;
+    scored: number;
+    afterDiversity: number;
+    returned: number;
+  };
+  strategiesTried: string[];
+  consent: { personalized: boolean; reason?: string };
+  /** Milliseconds per pipeline stage (catalog, engine, signals, lookalike, rank). */
+  timingsMs?: Record<string, number>;
+}
+
+/** One answer of `whyNot`: the stage that left the item out, or `returned` with its position. */
+export interface RecommendWhyNot {
+  id: string;
+  stage:
+    | "not_in_catalog"
+    | "not_a_candidate"
+    | "filtered"
+    | "excluded"
+    | "sensitive"
+    | "no_signal"
+    | "diversity"
+    | "limit"
+    | "returned";
+  /** The filter, the exclusion, the strategy that scored 0, the rank below the cut or the position. */
+  detail?: string;
+}
+
 export interface RecommendedItem {
   id: string;
   /** Same as id (for clients of the pre-1.0 response). */
@@ -6825,7 +6895,14 @@ export interface RecommendedItem {
     text: string;
     itemId?: string;
     signal?: "vector" | "catalog";
+    /** `session_intent`: what of the session the item satisfied. `similar`: what it shares with the anchor (taxonomy, category, brand, `attributes.<key>`, size, ...). */
     matched?: string[];
+    /** The item `itemId` names, ready to show (RC-74). */
+    anchor?: RecommendReasonAnchor;
+    /** What a stated preference or an interest matched on: `brand`, `size`, `category`. */
+    field?: string;
+    /** The value of `field` (`Nike`, `10.5`). */
+    value?: string;
     /** `followed_owner`: the owner of this item that the subject follows. */
     owner?: string;
     /** `back_in_stock` and `price_dropped`: how the person touched the item (the strongest wins). */
@@ -6833,6 +6910,8 @@ export interface RecommendedItem {
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
+  /** With `explain` or `whyNot`: this item's score by term and the rules that moved it (RC-76). */
+  explain?: RecommendItemExplain;
   /** `true` on an item `rules.explore` added; its `reason.code` is `exploration`. */
   exploration?: boolean;
   /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
@@ -6943,6 +7022,10 @@ export interface RecommendationDismissedProps {
 
 export interface RecommendResponse {
   recId: string;
+  /** Only with request `explain` or `whyNot`. */
+  explain?: RecommendExplain;
+  /** One entry per id of request `whyNot`. */
+  whyNot?: RecommendWhyNot[];
   slot?: string;
   catalog: string;
   /**
