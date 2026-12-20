@@ -383,6 +383,20 @@ describe("shared conformance suite: management", () => {
             return admin.legal.networkAgreement();
           case "legal.signNetworkAgreement":
             return admin.legal.signNetworkAgreement(a as never);
+          case "market.activate":
+            return admin.market.activate(String(a.licenseId), String(a.destinationId));
+          case "market.exportLicense":
+            return admin.market.exportLicense(String(a.licenseId), String(a.exportId));
+          case "market.insight":
+            return admin.market.insight(String(a.licenseId));
+          case "market.deliveries":
+            return admin.market.deliveries(String(a.licenseId));
+          case "market.listingLicenses":
+            return admin.market.listingLicenses(String(a.listingId));
+          case "market.ledger":
+            return admin.market.ledger(a.period ? { period: String(a.period) } : {});
+          case "market.statements":
+            return admin.market.statements();
           case "network.get":
             return admin.network.get();
           case "network.report":
