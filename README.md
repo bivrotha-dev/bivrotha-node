@@ -148,15 +148,15 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 | `onRequest(r)`                                          | none                                          | before each attempt: `{ client, op, method, url, path, attempt, requestId, bytes?, idempotencyKey? }` |
 | `onResponse(r)`                                         | none                                          | after each attempt: the same plus `status` (0 on a network error), `durationMs`, `ok`, `willRetry`, `error?` |
 | `onCall(c)`                                             | none                                          | once per call, after its last attempt: `{ client, op, method, path, attempts, status, durationMs, requestId, idempotencyKey?, ok, error? }` |
-| `requestId()`                                           | a UUIDv7                                      | makes the `X-Request-Id` of each attempt |
-| `tracer`                                                | none                                          | an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent on every attempt |
-| `traceparent()`                                         | none                                          | the `traceparent` to send when there is no `tracer` |
-| `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                            |
-| `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                             |
-| `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                |
-| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                      |
-| `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                       |
-| `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                             |
+| `requestId()`                                           | a UUIDv7                                      | makes the `X-Request-Id` of each attempt                                                                                                    |
+| `tracer`                                                | none                                          | an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent on every attempt                                  |
+| `traceparent()`                                         | none                                          | the `traceparent` to send when there is no `tracer`                                                                                         |
+| `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                                              |
+| `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                                               |
+| `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                                  |
+| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                                        |
+| `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                                         |
+| `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                                               |
 
 ## Calls
 
@@ -411,7 +411,8 @@ const page = await admin.aspects.list({ domain: "demographics", limit: 50 }); //
 for await (const a of admin.aspects.all({ search: "age" })) console.log(a.key);
 await admin.aspects.get("demographics.age_band", 2); // + relations, graph
 await admin.aspects.version(); // release number of the standard map
-for await (const c of admin.aspects.allChanges({ since: 3, affected: true })) console.log(c.key, c.change);
+for await (const c of admin.aspects.allChanges({ since: 3, affected: true }))
+  console.log(c.key, c.change);
 await admin.aspects.domains();
 await admin.aspects.setOverride("demographics.age_band", { label: "Age group" });
 await admin.aspects.clearOverride("demographics.age_band");
