@@ -55,7 +55,11 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /** This SDK's standing against `sdkVersions[name]`; `ok` when the config has no entry for it. */
-export function sdkStatusOf(cfg: RemoteConfig | undefined, name: string, version: string): SdkStatus {
+export function sdkStatusOf(
+  cfg: RemoteConfig | undefined,
+  name: string,
+  version: string,
+): SdkStatus {
   const g = cfg?.sdkVersions?.[name];
   const minSupported = g?.minSupported ?? null;
   const recommended = g?.recommended ?? null;

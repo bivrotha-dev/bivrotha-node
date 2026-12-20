@@ -38,7 +38,8 @@ describe("shared conformance suite: profile scope", () => {
       const e = c.expect!;
       expect(methods[0]).toBe(e.method);
       expect(seen[0]!.pathname).toBe(e.path);
-      for (const [q, v] of Object.entries(e.query ?? {})) expect(seen[0]!.searchParams.get(q)).toBe(v);
+      for (const [q, v] of Object.entries(e.query ?? {}))
+        expect(seen[0]!.searchParams.get(q)).toBe(v);
       for (const q of e.queryAbsent ?? []) expect(seen[0]!.searchParams.has(q)).toBe(false);
     });
   }

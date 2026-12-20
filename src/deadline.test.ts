@@ -24,12 +24,14 @@ describe("Server-Timing", () => {
 
 describe("timeoutMs on reads", () => {
   it("features sends ?timeoutMs=, and says fallback and serverTiming", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async () =>
-      json(
-        { features: [], fallback: "deadline", personalized: false },
-        { "server-timing": timing, "x-bivrotha-fallback": "deadline" },
-      ),
-    );
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () =>
+        json(
+          { features: [], fallback: "deadline", personalized: false },
+          { "server-timing": timing, "x-bivrotha-fallback": "deadline" },
+        ),
+      );
     const r = await client(f).features("anon-1", ["affinity:*"], {
       purpose: "personalization",
       timeoutMs: 150,

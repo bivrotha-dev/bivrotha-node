@@ -128,7 +128,8 @@ function compareSemver(a: unknown, b: unknown): number | null {
   const x = parseSemver(a);
   const y = parseSemver(b);
   if (!x || !y) return null;
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] as number) < (y[i] as number) ? -1 : 1;
+  for (let i = 0; i < 3; i++)
+    if (x[i] !== y[i]) return (x[i] as number) < (y[i] as number) ? -1 : 1;
   return 0;
 }
 

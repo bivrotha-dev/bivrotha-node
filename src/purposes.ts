@@ -24,11 +24,18 @@ const ALIASES = {
 } as const satisfies Record<string, PurposeName>;
 
 /** Names refused because they have two readings; `functional` is a CMP category name, never a purpose (CS-26). */
-const AMBIGUOUS: Record<string, readonly PurposeName[]> = { functional: ["security", "personalization"] };
+const AMBIGUOUS: Record<string, readonly PurposeName[]> = {
+  functional: ["security", "personalization"],
+};
 
 /** The readings of a refused ambiguous name (`functional`), or undefined for any other name. */
 export const ambiguousPurpose = (p: string): readonly PurposeName[] | undefined =>
-  AMBIGUOUS[p.trim().replace(/^PURPOSE_/i, "").toLowerCase()];
+  AMBIGUOUS[
+    p
+      .trim()
+      .replace(/^PURPOSE_/i, "")
+      .toLowerCase()
+  ];
 
 export type PurposeAlias = keyof typeof ALIASES;
 /** Either form is accepted everywhere: `"analytics"` or `"PURPOSE_ANALYTICS"` (CON-1). */

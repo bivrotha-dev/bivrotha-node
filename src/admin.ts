@@ -981,7 +981,9 @@ export interface ProfileStateRules {
   /** Whose rules these are: the property's own, the org's, or the published defaults. */
   source: "default" | "org" | "property";
   property: string | null;
-  rules: Required<{ [K in keyof ProfileStateRulesInput]: Required<NonNullable<ProfileStateRulesInput[K]>> }>;
+  rules: Required<{
+    [K in keyof ProfileStateRulesInput]: Required<NonNullable<ProfileStateRulesInput[K]>>;
+  }>;
   /** Only the fields this scope's row sets. */
   stored: ProfileStateRulesInput;
   updatedAt: string | null;
@@ -1668,7 +1670,10 @@ export class Admin {
     allTraitHistory: (subject: string, q: { key?: string; limit?: number } = {}) =>
       this.#history(subject, q),
     /** The support panel; `include`, `traits` and `top` win over the saved layout. */
-    panel: (subject: string, q: { include?: PanelSection[]; traits?: string[]; top?: number } = {}) =>
+    panel: (
+      subject: string,
+      q: { include?: PanelSection[]; traits?: string[]; top?: number } = {},
+    ) =>
       this.request<Json>("GET", "/profiles/panel", {
         query: {
           subject,
@@ -2673,7 +2678,11 @@ export class Admin {
    * (for example `de-AT`) selects the terms by language. Nothing is stored.
    */
   // prettier-ignore
-  checkSensitivity(b: { attributes: Record<string, unknown>; eventName?: string; locale?: string }): Promise<SensitivityCheck> {
+  checkSensitivity(b: {
+    attributes: Record<string, unknown>;
+    eventName?: string;
+    locale?: string;
+  }): Promise<SensitivityCheck> {
     return this.request<SensitivityCheck>("POST", "/events/sensitivity-check", { body: b });
   }
 
@@ -2687,7 +2696,12 @@ export class Admin {
     list: (event?: string) =>
       this.request<SchemaSettings[]>("GET", "/schemas/settings", { query: { event } }),
     // prettier-ignore
-    put: (b: { eventName: string; subjectMatter?: Record<string, "item">; compatibility?: SchemaSettings["compatibility"]; sensitive?: SchemaSettings["sensitive"] }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
+    put: (b: {
+      eventName: string;
+      subjectMatter?: Record<string, "item">;
+      compatibility?: SchemaSettings["compatibility"];
+      sensitive?: SchemaSettings["sensitive"];
+    }) => this.request<SchemaSettings>("PUT", "/schemas/settings", { body: b }),
   };
 
   /**

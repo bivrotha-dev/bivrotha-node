@@ -25,17 +25,8 @@ export const RECOMMEND_CACHE_SIZE = 100;
  * everyone, or cannot be written as a query.
  */
 export function recommendQuery(req: object): string | undefined {
-  const {
-    slot,
-    catalog,
-    strategy,
-    itemId,
-    segmentId,
-    limit,
-    fields,
-    filters,
-    ...rest
-  } = req as Record<string, unknown> & { filters?: Record<string, unknown> };
+  const { slot, catalog, strategy, itemId, segmentId, limit, fields, filters, ...rest } =
+    req as Record<string, unknown> & { filters?: Record<string, unknown> };
   if (Object.values(rest).some((v) => v !== undefined)) return undefined;
   const q = new URLSearchParams();
   const set = (name: string, v: unknown): boolean => {

@@ -130,31 +130,31 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 
 ## Options
 
-| Option                                                  | Default                                       |                                                                                                                           |
-| ------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `baseUrl` / `region`                                    | `https://edge.bivrotha.com`                   | `region`: `us`, `eu`, `uk`, `apac`                                                                                        |
-| `apiKey` + `propertyId`, or `clientId` + `clientSecret` |                                               | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT) |
-| `consent`                                               | none (sends nothing)                          |                                                                                                                           |
-| `flushAt`                                               | 20                                            | events per batch; `1` sends each on its own                                                                               |
-| `flushIntervalMs`                                       | 5000                                          |                                                                                                                           |
-| `maxQueueSize`                                          | 1000                                          | beyond it events are dropped and reported to `onError`                                                                    |
-| `timeoutMs`                                             | 10000                                         | per attempt                                                                                                               |
-| `retry`                                                 | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries    |
-| `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                 |
-| `logger`                                                |                                               | `{ debug, warn, error }`                                                                                                  |
-| `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, flag and config refresh                                                                         |
-| `onRequest(r)`                                          | none                                          | before each attempt: `{ client, op, method, url, path, attempt, requestId, bytes?, idempotencyKey? }` |
-| `onResponse(r)`                                         | none                                          | after each attempt: the same plus `status` (0 on a network error), `durationMs`, `ok`, `willRetry`, `error?` |
+| Option                                                  | Default                                       |                                                                                                                                             |
+| ------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseUrl` / `region`                                    | `https://edge.bivrotha.com`                   | `region`: `us`, `eu`, `uk`, `apac`                                                                                                          |
+| `apiKey` + `propertyId`, or `clientId` + `clientSecret` |                                               | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT)                   |
+| `consent`                                               | none (sends nothing)                          |                                                                                                                                             |
+| `flushAt`                                               | 20                                            | events per batch; `1` sends each on its own                                                                                                 |
+| `flushIntervalMs`                                       | 5000                                          |                                                                                                                                             |
+| `maxQueueSize`                                          | 1000                                          | beyond it events are dropped and reported to `onError`                                                                                      |
+| `timeoutMs`                                             | 10000                                         | per attempt                                                                                                                                 |
+| `retry`                                                 | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries                      |
+| `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                                   |
+| `logger`                                                |                                               | `{ debug, warn, error }`                                                                                                                    |
+| `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, flag and config refresh                                                                                           |
+| `onRequest(r)`                                          | none                                          | before each attempt: `{ client, op, method, url, path, attempt, requestId, bytes?, idempotencyKey? }`                                       |
+| `onResponse(r)`                                         | none                                          | after each attempt: the same plus `status` (0 on a network error), `durationMs`, `ok`, `willRetry`, `error?`                                |
 | `onCall(c)`                                             | none                                          | once per call, after its last attempt: `{ client, op, method, path, attempts, status, durationMs, requestId, idempotencyKey?, ok, error? }` |
-| `requestId()`                                           | a UUIDv7                                      | makes the `X-Request-Id` of each attempt |
-| `tracer`                                                | none                                          | an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent on every attempt |
-| `traceparent()`                                         | none                                          | the `traceparent` to send when there is no `tracer` |
-| `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                            |
-| `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                             |
-| `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                |
-| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                      |
-| `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                       |
-| `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                             |
+| `requestId()`                                           | a UUIDv7                                      | makes the `X-Request-Id` of each attempt                                                                                                    |
+| `tracer`                                                | none                                          | an OpenTelemetry-shaped tracer: one `bivrotha.<op>` span per call, its `traceparent` sent on every attempt                                  |
+| `traceparent()`                                         | none                                          | the `traceparent` to send when there is no `tracer`                                                                                         |
+| `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                                              |
+| `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                                               |
+| `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                                  |
+| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                                        |
+| `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                                         |
+| `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                                               |
 
 ## Calls
 
@@ -361,7 +361,8 @@ const page = await admin.aspects.list({ domain: "demographics", limit: 50 }); //
 for await (const a of admin.aspects.all({ search: "age" })) console.log(a.key);
 await admin.aspects.get("demographics.age_band", 2); // + relations, graph
 await admin.aspects.version(); // release number of the standard map
-for await (const c of admin.aspects.allChanges({ since: 3, affected: true })) console.log(c.key, c.change);
+for await (const c of admin.aspects.allChanges({ since: 3, affected: true }))
+  console.log(c.key, c.change);
 await admin.aspects.domains();
 await admin.aspects.setOverride("demographics.age_band", { label: "Age group" });
 await admin.aspects.clearOverride("demographics.age_band");
@@ -496,152 +497,152 @@ Generated by `node tools/sdk-since.mjs`; `node tools/sdk-surface.mjs --check` fa
 exported symbol has no release.
 
 <!-- since:options:start -->
-| Type | Option | Since |
-|---|---|---|
-| `AdminOptions` | `baseUrl` | 0.2.0 |
-| `AdminOptions` | `token` | 0.2.0 |
-| `AdminOptions` | `orgId` | 0.2.0 |
-| `AdminOptions` | `fetch` | 0.2.0 |
-| `AdminOptions` | `timeoutMs` | 0.2.0 |
-| `AdminOptions` | `apiVersion` | 0.4.0 |
-| `BatchOptions` | `stopOnError` | 0.4.0 |
-| `BatchOptions` | `atomic` | 0.4.0 |
-| `BatchOptions` | `dryRun` | unreleased |
-| `BatchOptions` | `idempotencyKey` | unreleased |
-| `CatalogImportOptions` | `url` | 0.4.0 |
-| `CatalogImportOptions` | `catalog` | 0.4.0 |
-| `CatalogImportOptions` | `format` | 0.4.0 |
-| `CatalogImportOptions` | `compression` | 0.4.0 |
-| `CatalogImportOptions` | `mode` | 0.4.0 |
-| `CatalogImportOptions` | `replaceId` | 0.4.0 |
-| `CatalogImportOptions` | `maxRejects` | 0.4.0 |
-| `ClientOptions` | `schemaVersions` | 0.4.0 |
-| `ClientOptions` | `baseUrl` | 0.2.0 |
-| `ClientOptions` | `region` | 0.2.0 |
-| `ClientOptions` | `apiKey` | 0.2.0 |
-| `ClientOptions` | `propertyId` | 0.2.0 |
-| `ClientOptions` | `clientId` | 0.2.0 |
-| `ClientOptions` | `clientSecret` | 0.2.0 |
-| `ClientOptions` | `tokenUrl` | 0.3.0 |
-| `ClientOptions` | `managementUrl` | 0.3.0 |
-| `ClientOptions` | `consent` | 0.2.0 |
-| `ClientOptions` | `actor` | 0.4.0 |
-| `ClientOptions` | `timeoutMs` | 0.2.0 |
-| `ClientOptions` | `apiVersion` | 0.4.0 |
-| `ClientOptions` | `flushAt` | 0.2.0 |
-| `ClientOptions` | `compress` | 0.4.0 |
-| `ClientOptions` | `flushIntervalMs` | 0.2.0 |
-| `ClientOptions` | `maxQueueSize` | 0.2.0 |
-| `ClientOptions` | `retry` | 0.2.0 |
-| `ClientOptions` | `maxRetries` | 0.2.0 |
-| `ClientOptions` | `dispatcher` | 0.2.0 |
-| `ClientOptions` | `logger` | 0.2.0 |
-| `ClientOptions` | `onError` | 0.2.0 |
-| `ClientOptions` | `beforeSend` | 0.2.0 |
-| `ClientOptions` | `disabled` | 0.2.0 |
-| `ClientOptions` | `test` | 0.4.0 |
-| `ClientOptions` | `trackingPlan` | 0.2.0 |
-| `ClientOptions` | `validate` | 0.2.0 |
-| `ClientOptions` | `remoteConfig` | 0.2.0 |
-| `ClientOptions` | `flags` | 0.2.0 |
-| `ClientOptions` | `recommendCache` | unreleased |
-| `ClientOptions` | `fetch` | 0.2.0 |
-| `ClientOptions` | `sleep` | 0.2.0 |
-| `ConstructEventOptions` | `toleranceSec` | 0.4.0 |
-| `ConstructEventOptions` | `now` | 0.4.0 |
-| `ConstructEventOptions` | `event` | 0.4.0 |
-| `ConstructEventOptions` | `deliveryId` | 0.4.0 |
-| `ConstructEventOptions` | `strict` | 0.4.0 |
-| `EdgeSdkConfig` | `enabled` | 0.4.0 |
-| `EdgeSdkConfig` | `disabledEvents` | 0.2.0 |
-| `EdgeSdkConfig` | `disabledSdkVersions` | 0.4.0 |
-| `EdgeSdkConfig` | `allowEvents` | 0.2.0 |
-| `EdgeSdkConfig` | `denyEvents` | 0.2.0 |
-| `EdgeSdkConfig` | `sampling` | 0.4.0 |
-| `EdgeSdkConfig` | `redact` | 0.4.0 |
-| `EdgeSdkConfig` | `batch` | 0.4.0 |
-| `EdgeSdkConfig` | `endpoint` | 0.4.0 |
-| `EdgeSdkConfig` | `autocapture` | 0.4.0 |
-| `EdgeSdkConfig` | `plugins` | 0.4.0 |
-| `EdgeSdkConfig` | `purposes` | 0.4.0 |
-| `EdgeSdkConfig` | `slots` | 0.4.0 |
-| `EdgeSdkConfig` | `maxAccountsPerDevice` | 0.4.0 |
-| `EdgeSdkConfig` | `rightsPortal` | 0.4.0 |
-| `FlagStoreOptions` | `load` | 0.3.0 |
-| `FlagStoreOptions` | `stream` | 0.3.0 |
-| `FlagStoreOptions` | `pollMs` | 0.3.0 |
-| `FlagStoreOptions` | `onError` | 0.3.0 |
-| `FlagStoreOptions` | `onChange` | 0.3.0 |
-| `InstrumentOptions` | `onRequest` | unreleased |
-| `InstrumentOptions` | `onResponse` | unreleased |
-| `InstrumentOptions` | `onCall` | unreleased |
-| `InstrumentOptions` | `requestId` | 0.2.0 |
-| `InstrumentOptions` | `tracer` | 0.4.0 |
-| `InstrumentOptions` | `traceparent` | 0.4.0 |
-| `InterestOptions` | `limit` | 0.4.0 |
-| `InterestOptions` | `minScore` | 0.4.0 |
-| `InterestOptions` | `prefix` | 0.4.0 |
-| `LastEventsOptions` | `limit` | 0.4.0 |
-| `LocalFlagsOptions` | `mode` | 0.3.0 |
-| `LocalFlagsOptions` | `pollMs` | 0.3.0 |
-| `LocalFlagsOptions` | `environment` | 0.3.0 |
-| `LocalFlagsOptions` | `exposures` | 0.3.0 |
-| `LocalFlagsOptions` | `lookup` | 0.4.0 |
-| `LocalFlagsOptions` | `onChange` | 0.3.0 |
-| `LocalFlagsOptions` | `onError` | 0.3.0 |
-| `MiddlewareOptions` | `consentCookie` | 0.2.0 |
-| `MiddlewareOptions` | `anonymousIdCookie` | 0.2.0 |
-| `MiddlewareOptions` | `trustProxy` | 0.2.0 |
-| `MiddlewareOptions` | `consent` | 0.2.0 |
-| `MiddlewareOptions` | `accountId` | 0.2.0 |
-| `ProfileAtOptions` | `purpose` | 0.4.0 |
-| `ProfileAtOptions` | `include` | 0.4.0 |
-| `ProfileAtOptions` | `keys` | 0.4.0 |
-| `ProfileAtOptions` | `property` | 0.4.0 |
-| `ProfileChangeSettings` | `interestThreshold` | 0.4.0 |
-| `ProfileChangeSettings` | `scoreDelta` | 0.4.0 |
-| `ProfileChangeSettings` | `updatedAt` | 0.4.0 |
-| `RemoteConfig` | `enabled` | 0.3.0 |
-| `RemoteConfig` | `disabledEvents` | 0.3.0 |
-| `RemoteConfig` | `allowEvents` | 0.3.0 |
-| `RemoteConfig` | `denyEvents` | 0.3.0 |
-| `RemoteConfig` | `sampling` | 0.2.0 |
-| `RemoteConfig` | `redact` | 0.2.0 |
-| `RemoteConfig` | `batch` | 0.2.0 |
-| `RemoteConfig` | `sdkVersions` | unreleased |
-| `RevertOptions` | `approval` | 0.4.0 |
-| `RevertOptions` | `confirmEnvironment` | unreleased |
-| `SchemaSettings` | `eventName` | unreleased |
-| `SchemaSettings` | `compatibility` | 0.4.0 |
-| `SchemaSettings` | `sensitive` | 0.4.0 |
-| `SchemaSettings` | `subjectMatter` | 0.4.0 |
-| `SectionOptions` | `scope` | 0.4.0 |
-| `SectionOptions` | `interests` | 0.4.0 |
-| `SectionOptions` | `lastEvents` | 0.4.0 |
-| `SendOptions` | `actor` | 0.4.0 |
-| `SendOptions` | `interactive` | 0.4.0 |
-| `SendOptions` | `purpose` | 0.2.0 |
-| `SendOptions` | `context` | 0.2.0 |
-| `SendOptions` | `consentRef` | 0.2.0 |
-| `SendOptions` | `occurredAt` | 0.2.0 |
-| `SendOptions` | `eventId` | 0.2.0 |
-| `SendOptions` | `wait` | 0.4.0 |
-| `SendOptions` | `timeoutMs` | 0.2.0 |
-| `SendOptions` | `seq` | 0.4.0 |
-| `SendOptions` | `replace` | 0.4.0 |
-| `SendOptions` | `traceparent` | 0.4.0 |
-| `SendOptions` | `effects` | 0.4.0 |
-| `SendOptions` | `detection` | 0.4.0 |
-| `SendOptions` | `groupId` | 0.4.0 |
-| `SendOptions` | `excludeFrom` | unreleased |
-| `SendOptions` | `schemaVersion` | 0.4.0 |
-| `SendOptions` | `dedupeKey` | 0.4.0 |
-| `SlotConfig` | `catalog` | 0.4.0 |
-| `SlotConfig` | `strategy` | 0.4.0 |
-| `SlotConfig` | `filters` | 0.4.0 |
-| `SlotConfig` | `rules` | 0.4.0 |
-| `SlotConfig` | `limit` | 0.4.0 |
-| `TraitOptions` | `source` | 0.4.0 |
-| `TraitOptions` | `observedAt` | unreleased |
-| `TraitOptions` | `confidence` | 0.4.0 |
+| Type                    | Option                 | Since      |
+| ----------------------- | ---------------------- | ---------- |
+| `AdminOptions`          | `baseUrl`              | 0.2.0      |
+| `AdminOptions`          | `token`                | 0.2.0      |
+| `AdminOptions`          | `orgId`                | 0.2.0      |
+| `AdminOptions`          | `fetch`                | 0.2.0      |
+| `AdminOptions`          | `timeoutMs`            | 0.2.0      |
+| `AdminOptions`          | `apiVersion`           | 0.4.0      |
+| `BatchOptions`          | `stopOnError`          | 0.4.0      |
+| `BatchOptions`          | `atomic`               | 0.4.0      |
+| `BatchOptions`          | `dryRun`               | unreleased |
+| `BatchOptions`          | `idempotencyKey`       | unreleased |
+| `CatalogImportOptions`  | `url`                  | 0.4.0      |
+| `CatalogImportOptions`  | `catalog`              | 0.4.0      |
+| `CatalogImportOptions`  | `format`               | 0.4.0      |
+| `CatalogImportOptions`  | `compression`          | 0.4.0      |
+| `CatalogImportOptions`  | `mode`                 | 0.4.0      |
+| `CatalogImportOptions`  | `replaceId`            | 0.4.0      |
+| `CatalogImportOptions`  | `maxRejects`           | 0.4.0      |
+| `ClientOptions`         | `schemaVersions`       | 0.4.0      |
+| `ClientOptions`         | `baseUrl`              | 0.2.0      |
+| `ClientOptions`         | `region`               | 0.2.0      |
+| `ClientOptions`         | `apiKey`               | 0.2.0      |
+| `ClientOptions`         | `propertyId`           | 0.2.0      |
+| `ClientOptions`         | `clientId`             | 0.2.0      |
+| `ClientOptions`         | `clientSecret`         | 0.2.0      |
+| `ClientOptions`         | `tokenUrl`             | 0.3.0      |
+| `ClientOptions`         | `managementUrl`        | 0.3.0      |
+| `ClientOptions`         | `consent`              | 0.2.0      |
+| `ClientOptions`         | `actor`                | 0.4.0      |
+| `ClientOptions`         | `timeoutMs`            | 0.2.0      |
+| `ClientOptions`         | `apiVersion`           | 0.4.0      |
+| `ClientOptions`         | `flushAt`              | 0.2.0      |
+| `ClientOptions`         | `compress`             | 0.4.0      |
+| `ClientOptions`         | `flushIntervalMs`      | 0.2.0      |
+| `ClientOptions`         | `maxQueueSize`         | 0.2.0      |
+| `ClientOptions`         | `retry`                | 0.2.0      |
+| `ClientOptions`         | `maxRetries`           | 0.2.0      |
+| `ClientOptions`         | `dispatcher`           | 0.2.0      |
+| `ClientOptions`         | `logger`               | 0.2.0      |
+| `ClientOptions`         | `onError`              | 0.2.0      |
+| `ClientOptions`         | `beforeSend`           | 0.2.0      |
+| `ClientOptions`         | `disabled`             | 0.2.0      |
+| `ClientOptions`         | `test`                 | 0.4.0      |
+| `ClientOptions`         | `trackingPlan`         | 0.2.0      |
+| `ClientOptions`         | `validate`             | 0.2.0      |
+| `ClientOptions`         | `remoteConfig`         | 0.2.0      |
+| `ClientOptions`         | `flags`                | 0.2.0      |
+| `ClientOptions`         | `recommendCache`       | unreleased |
+| `ClientOptions`         | `fetch`                | 0.2.0      |
+| `ClientOptions`         | `sleep`                | 0.2.0      |
+| `ConstructEventOptions` | `toleranceSec`         | 0.4.0      |
+| `ConstructEventOptions` | `now`                  | 0.4.0      |
+| `ConstructEventOptions` | `event`                | 0.4.0      |
+| `ConstructEventOptions` | `deliveryId`           | 0.4.0      |
+| `ConstructEventOptions` | `strict`               | 0.4.0      |
+| `EdgeSdkConfig`         | `enabled`              | 0.4.0      |
+| `EdgeSdkConfig`         | `disabledEvents`       | 0.2.0      |
+| `EdgeSdkConfig`         | `disabledSdkVersions`  | 0.4.0      |
+| `EdgeSdkConfig`         | `allowEvents`          | 0.2.0      |
+| `EdgeSdkConfig`         | `denyEvents`           | 0.2.0      |
+| `EdgeSdkConfig`         | `sampling`             | 0.4.0      |
+| `EdgeSdkConfig`         | `redact`               | 0.4.0      |
+| `EdgeSdkConfig`         | `batch`                | 0.4.0      |
+| `EdgeSdkConfig`         | `endpoint`             | 0.4.0      |
+| `EdgeSdkConfig`         | `autocapture`          | 0.4.0      |
+| `EdgeSdkConfig`         | `plugins`              | 0.4.0      |
+| `EdgeSdkConfig`         | `purposes`             | 0.4.0      |
+| `EdgeSdkConfig`         | `slots`                | 0.4.0      |
+| `EdgeSdkConfig`         | `maxAccountsPerDevice` | 0.4.0      |
+| `EdgeSdkConfig`         | `rightsPortal`         | 0.4.0      |
+| `FlagStoreOptions`      | `load`                 | 0.3.0      |
+| `FlagStoreOptions`      | `stream`               | 0.3.0      |
+| `FlagStoreOptions`      | `pollMs`               | 0.3.0      |
+| `FlagStoreOptions`      | `onError`              | 0.3.0      |
+| `FlagStoreOptions`      | `onChange`             | 0.3.0      |
+| `InstrumentOptions`     | `onRequest`            | unreleased |
+| `InstrumentOptions`     | `onResponse`           | unreleased |
+| `InstrumentOptions`     | `onCall`               | unreleased |
+| `InstrumentOptions`     | `requestId`            | 0.2.0      |
+| `InstrumentOptions`     | `tracer`               | 0.4.0      |
+| `InstrumentOptions`     | `traceparent`          | 0.4.0      |
+| `InterestOptions`       | `limit`                | 0.4.0      |
+| `InterestOptions`       | `minScore`             | 0.4.0      |
+| `InterestOptions`       | `prefix`               | 0.4.0      |
+| `LastEventsOptions`     | `limit`                | 0.4.0      |
+| `LocalFlagsOptions`     | `mode`                 | 0.3.0      |
+| `LocalFlagsOptions`     | `pollMs`               | 0.3.0      |
+| `LocalFlagsOptions`     | `environment`          | 0.3.0      |
+| `LocalFlagsOptions`     | `exposures`            | 0.3.0      |
+| `LocalFlagsOptions`     | `lookup`               | 0.4.0      |
+| `LocalFlagsOptions`     | `onChange`             | 0.3.0      |
+| `LocalFlagsOptions`     | `onError`              | 0.3.0      |
+| `MiddlewareOptions`     | `consentCookie`        | 0.2.0      |
+| `MiddlewareOptions`     | `anonymousIdCookie`    | 0.2.0      |
+| `MiddlewareOptions`     | `trustProxy`           | 0.2.0      |
+| `MiddlewareOptions`     | `consent`              | 0.2.0      |
+| `MiddlewareOptions`     | `accountId`            | 0.2.0      |
+| `ProfileAtOptions`      | `purpose`              | 0.4.0      |
+| `ProfileAtOptions`      | `include`              | 0.4.0      |
+| `ProfileAtOptions`      | `keys`                 | 0.4.0      |
+| `ProfileAtOptions`      | `property`             | 0.4.0      |
+| `ProfileChangeSettings` | `interestThreshold`    | 0.4.0      |
+| `ProfileChangeSettings` | `scoreDelta`           | 0.4.0      |
+| `ProfileChangeSettings` | `updatedAt`            | 0.4.0      |
+| `RemoteConfig`          | `enabled`              | 0.3.0      |
+| `RemoteConfig`          | `disabledEvents`       | 0.3.0      |
+| `RemoteConfig`          | `allowEvents`          | 0.3.0      |
+| `RemoteConfig`          | `denyEvents`           | 0.3.0      |
+| `RemoteConfig`          | `sampling`             | 0.2.0      |
+| `RemoteConfig`          | `redact`               | 0.2.0      |
+| `RemoteConfig`          | `batch`                | 0.2.0      |
+| `RemoteConfig`          | `sdkVersions`          | unreleased |
+| `RevertOptions`         | `approval`             | 0.4.0      |
+| `RevertOptions`         | `confirmEnvironment`   | unreleased |
+| `SchemaSettings`        | `eventName`            | unreleased |
+| `SchemaSettings`        | `compatibility`        | 0.4.0      |
+| `SchemaSettings`        | `sensitive`            | 0.4.0      |
+| `SchemaSettings`        | `subjectMatter`        | 0.4.0      |
+| `SectionOptions`        | `scope`                | 0.4.0      |
+| `SectionOptions`        | `interests`            | 0.4.0      |
+| `SectionOptions`        | `lastEvents`           | 0.4.0      |
+| `SendOptions`           | `actor`                | 0.4.0      |
+| `SendOptions`           | `interactive`          | 0.4.0      |
+| `SendOptions`           | `purpose`              | 0.2.0      |
+| `SendOptions`           | `context`              | 0.2.0      |
+| `SendOptions`           | `consentRef`           | 0.2.0      |
+| `SendOptions`           | `occurredAt`           | 0.2.0      |
+| `SendOptions`           | `eventId`              | 0.2.0      |
+| `SendOptions`           | `wait`                 | 0.4.0      |
+| `SendOptions`           | `timeoutMs`            | 0.2.0      |
+| `SendOptions`           | `seq`                  | 0.4.0      |
+| `SendOptions`           | `replace`              | 0.4.0      |
+| `SendOptions`           | `traceparent`          | 0.4.0      |
+| `SendOptions`           | `effects`              | 0.4.0      |
+| `SendOptions`           | `detection`            | 0.4.0      |
+| `SendOptions`           | `groupId`              | 0.4.0      |
+| `SendOptions`           | `excludeFrom`          | unreleased |
+| `SendOptions`           | `schemaVersion`        | 0.4.0      |
+| `SendOptions`           | `dedupeKey`            | 0.4.0      |
+| `SlotConfig`            | `catalog`              | 0.4.0      |
+| `SlotConfig`            | `strategy`             | 0.4.0      |
+| `SlotConfig`            | `filters`              | 0.4.0      |
+| `SlotConfig`            | `rules`                | 0.4.0      |
+| `SlotConfig`            | `limit`                | 0.4.0      |
+| `TraitOptions`          | `source`               | 0.4.0      |
+| `TraitOptions`          | `observedAt`           | unreleased |
+| `TraitOptions`          | `confidence`           | 0.4.0      |
 <!-- since:options:end -->

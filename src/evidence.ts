@@ -39,8 +39,7 @@ const same = (a: unknown, b: unknown): boolean => {
   const ka = Object.keys(a);
   const kb = Object.keys(b);
   return (
-    ka.length === kb.length &&
-    ka.every((k) => k in b && same((a as never)[k], (b as never)[k]))
+    ka.length === kb.length && ka.every((k) => k in b && same((a as never)[k], (b as never)[k]))
   );
 };
 

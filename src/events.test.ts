@@ -8,7 +8,14 @@ const body = (f: ReturnType<typeof vi.fn<typeof fetch>>, i = 0) =>
 describe("group and import (EV-9, EV-11)", () => {
   it("group posts a group event with group_id and traits", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
-    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_k", propertyId: "p", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "bvk_k",
+      propertyId: "p",
+      consent: ["analytics"],
+      fetch: f,
+    });
     expect(await c.group("store-1", { name: "Acme", plan: "pro" }, { accountId: "u1" })).toBe(true);
     expect(f.mock.calls[0]?.[0]).toBe("https://e/v1/group");
     expect(body(f)).toMatchObject({
@@ -20,7 +27,13 @@ describe("group and import (EV-9, EV-11)", () => {
 
   it("group is fail-closed without consent", async () => {
     const f = vi.fn<typeof fetch>();
-    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_k", propertyId: "p", fetch: f });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "bvk_k",
+      propertyId: "p",
+      fetch: f,
+    });
     expect(await c.group("g")).toBe(false);
     expect(f).not.toHaveBeenCalled();
   });
@@ -30,7 +43,14 @@ describe("group and import (EV-9, EV-11)", () => {
       const n = JSON.parse(String(init?.body)).events.length;
       return json({ accepted: n, quarantined: 0 });
     });
-    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_k", propertyId: "p", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "bvk_k",
+      propertyId: "p",
+      consent: ["analytics"],
+      fetch: f,
+    });
     const events = Array.from({ length: 1500 }, (_, i) => ({
       event: "purchase",
       occurredAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
@@ -78,7 +98,14 @@ describe("group and import (EV-9, EV-11)", () => {
         requestId: "r",
       }),
     );
-    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_k", propertyId: "p", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "bvk_k",
+      propertyId: "p",
+      consent: ["analytics"],
+      fetch: f,
+    });
     const r = await c.importEvents([
       { event: "x", occurredAt: new Date(), subject: { accountId: "u" } },
     ]);
@@ -97,7 +124,15 @@ describe("event ids that dedupe (EV-15, EV-17, EV-18, EV-Q2)", () => {
   const second: Row = { ...first, occurredAt: "2026-03-01T12:00:01Z", props: { a: 1 } };
   const rows = [first, second];
   const mk = (f: typeof fetch, o: Record<string, unknown> = {}) =>
-    new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_k", propertyId: "p", consent: ["analytics"], fetch: f, ...o });
+    new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "bvk_k",
+      propertyId: "p",
+      consent: ["analytics"],
+      fetch: f,
+      ...o,
+    });
   const ids = (f: ReturnType<typeof vi.fn<typeof fetch>>, i: number): string[] =>
     body(f, i).events.map((e: { eventId: string }) => e.eventId);
 
@@ -155,7 +190,8 @@ describe("subject, purposes and atomic (EV-1, EV-5, EV-6)", () => {
   const mk = (f: typeof fetch, o: Record<string, unknown> = {}) =>
     new Bivrotha({
       baseUrl: "https://e",
-      apiKey: "bvk_k", propertyId: "p",
+      apiKey: "bvk_k",
+      propertyId: "p",
       consent: ["analytics"],
       fetch: f,
       remoteConfig: false,
@@ -186,7 +222,8 @@ describe("subject, purposes and atomic (EV-1, EV-5, EV-6)", () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
     const c = new Bivrotha({
       baseUrl: "https://e",
-      apiKey: "bvk_k", propertyId: "p",
+      apiKey: "bvk_k",
+      propertyId: "p",
       fetch: f,
       flushAt: 1,
       remoteConfig: false,
@@ -213,7 +250,14 @@ describe("subject, purposes and atomic (EV-1, EV-5, EV-6)", () => {
 
 describe("effects and detection (MK-70, MK-71)", () => {
   const client = (f: ReturnType<typeof vi.fn<typeof fetch>>) =>
-    new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_k", propertyId: "p", consent: ["analytics"], fetch: f });
+    new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "bvk_k",
+      propertyId: "p",
+      consent: ["analytics"],
+      fetch: f,
+    });
 
   it("importEvents sends ?effects= and per-event effects and detection", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 2 }));
@@ -249,7 +293,8 @@ describe("actor (F-P10)", () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
     const c = new Bivrotha({
       baseUrl: "https://e",
-      apiKey: "bvk_k", propertyId: "p",
+      apiKey: "bvk_k",
+      propertyId: "p",
       consent: ["analytics"],
       flushAt: 1,
       fetch: f,
@@ -291,7 +336,8 @@ describe("schemaVersion pinning (EV-56)", () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
     const c = new Bivrotha({
       baseUrl: "https://e",
-      apiKey: "bvk_k", propertyId: "p",
+      apiKey: "bvk_k",
+      propertyId: "p",
       consent: ["analytics"],
       remoteConfig: false,
       flushAt: 1,
@@ -307,9 +353,10 @@ describe("schemaVersion pinning (EV-56)", () => {
   });
   it("pins from the per-event map and lets the call override it", async () => {
     expect(await sent({ schemaVersions: { purchase: 2 } })).toHaveProperty("schemaVersion", 2);
-    expect(
-      await sent({ schemaVersions: { purchase: 2 } }, { schemaVersion: 3 }),
-    ).toHaveProperty("schemaVersion", 3);
+    expect(await sent({ schemaVersions: { purchase: 2 } }, { schemaVersion: 3 })).toHaveProperty(
+      "schemaVersion",
+      3,
+    );
     expect(await sent({ schemaVersions: { other: 2 } })).not.toHaveProperty("schemaVersion");
   });
   it("treats 0 and non-integers as the latest", async () => {
@@ -320,7 +367,14 @@ describe("schemaVersion pinning (EV-56)", () => {
 
 describe("seq (EV-26)", () => {
   const client = (f: ReturnType<typeof vi.fn<typeof fetch>>) =>
-    new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_k", propertyId: "p", consent: ["analytics"], fetch: f });
+    new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "bvk_k",
+      propertyId: "p",
+      consent: ["analytics"],
+      fetch: f,
+    });
 
   it("traits and identify carry the sender's seq; nothing sets it by default", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));

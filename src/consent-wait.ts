@@ -45,6 +45,9 @@ export function applied<T extends { applied?: boolean; changeId?: string }>(
   wait: ConsentWait | undefined,
 ): T | undefined {
   if (wait && r && r.applied === false)
-    throw new ConsentWaitTimeoutError(r.changeId ?? "", typeof wait === "number" ? wait : undefined);
+    throw new ConsentWaitTimeoutError(
+      r.changeId ?? "",
+      typeof wait === "number" ? wait : undefined,
+    );
   return r;
 }

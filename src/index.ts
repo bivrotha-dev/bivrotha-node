@@ -1598,7 +1598,14 @@ export interface HiddenItemsPage {
 /** The fields every document read carries, typed from the edge schema (PF-6, PF-7, PF-8, PF-11). */
 type DocumentMeta = Pick<
   ProfileDocument,
-  "etag" | "consistent" | "consistency" | "scope" | "property" | "aspects" | "affinities" | "maturity"
+  | "etag"
+  | "consistent"
+  | "consistency"
+  | "scope"
+  | "property"
+  | "aspects"
+  | "affinities"
+  | "maturity"
 >;
 
 export interface Profile extends DocumentMeta {
@@ -2609,7 +2616,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * is left and when it resets). Each is undefined until an answer carried it. Runs such as
    * `importEvents` and `aliasBatch` wait for `rateLimit.resetSeconds` when the bucket is empty.
    */
-  get limits(): (() => Promise<EdgeLimits>) & { readonly rateLimit?: RateLimitInfo; readonly quota?: QuotaInfo } {
+  get limits(): (() => Promise<EdgeLimits>) & {
+    readonly rateLimit?: RateLimitInfo;
+    readonly quota?: QuotaInfo;
+  } {
     const c = this.#c;
     return Object.defineProperties(() => c.limits(), {
       rateLimit: { get: () => c.lastRateLimit, enumerable: true },
@@ -3193,31 +3203,31 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       !this.allowed("personalization")
         ? Promise.resolve({ ok: false })
         : this.#c.o.disabled
-        ? Promise.resolve({})
-        : this.#c.send(
-            "PATCH",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
-            {
-              add: {
-                [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
-                  typeof e === "string"
-                    ? e
-                    : {
-                        ...e,
-                        ...(e.expiresAt instanceof Date
-                          ? { expiresAt: e.expiresAt.toISOString() }
-                          : {}),
-                        ...(e.addedAt instanceof Date
-                          ? { addedAt: e.addedAt.toISOString() }
-                          : {}),
-                      },
-                ),
+          ? Promise.resolve({})
+          : this.#c.send(
+              "PATCH",
+              ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+                (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+              {
+                add: {
+                  [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
+                    typeof e === "string"
+                      ? e
+                      : {
+                          ...e,
+                          ...(e.expiresAt instanceof Date
+                            ? { expiresAt: e.expiresAt.toISOString() }
+                            : {}),
+                          ...(e.addedAt instanceof Date
+                            ? { addedAt: e.addedAt.toISOString() }
+                            : {}),
+                        },
+                  ),
+                },
+                ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
               },
-              ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
-            },
-            uuid(),
-          ),
+              uuid(),
+            ),
     /** Removes values from a list preference. Needs the personalization purpose (`ok: false` without it). */
     remove: (
       subject: string,
@@ -3228,14 +3238,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       !this.allowed("personalization")
         ? Promise.resolve({ ok: false })
         : this.#c.o.disabled
-        ? Promise.resolve({})
-        : this.#c.send(
-            "PATCH",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
-            { remove: { [key]: Array.isArray(values) ? values : [values] } },
-            uuid(),
-          ),
+          ? Promise.resolve({})
+          : this.#c.send(
+              "PATCH",
+              ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+                (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+              { remove: { [key]: Array.isArray(values) ? values : [values] } },
+              uuid(),
+            ),
     /** A page of the subject's hide list (`hidden_items`), newest first. */
     hiddenItems: (
       subject: string,
@@ -3373,9 +3383,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   lookup(
     subjects: string[],
     opts: ProfileOptions & { timeoutMs?: number } = {},
-  ): Promise<
-    LookupResult & ReadMeta
-  > {
+  ): Promise<LookupResult & ReadMeta> {
     const { include, keys, timeoutMs, ...rest } = opts;
     sectionOptionParams(opts); // the same range checks, before the call
     return this.#c.read(
@@ -3575,7 +3583,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         .filter((e): e is Envelope => !!e);
       const r = await this.#c.send<
         (Partial<ReceiptCounters> & { replayed?: boolean; payloadMismatches?: number }) | undefined
-      >("POST", ROUTES.bulkImport + importQuery(opts), { events: chunk, ...defaultsBody(opts) }, uuid());
+      >(
+        "POST",
+        ROUTES.bulkImport + importQuery(opts),
+        { events: chunk, ...defaultsBody(opts) },
+        uuid(),
+      );
       for (const k of COUNTERS) total[k] += r?.[k] ?? 0;
       total.payloadMismatches += r?.payloadMismatches ?? 0;
       chunks++;
@@ -4060,9 +4073,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       opts?: Purpose | SendOptions,
     ): Promise<Receipt | null> => {
       if (!eventId)
-        throw new BivrothaError(0, "replace needs the eventId of the stored event", "invalid_event", [
-          { path: "eventId", rule: "required" },
-        ]);
+        throw new BivrothaError(
+          0,
+          "replace needs the eventId of the stored event",
+          "invalid_event",
+          [{ path: "eventId", rule: "required" }],
+        );
       const o = this.#opts(opts);
       if (!this.allowed(o.purpose) || this.#c.o.disabled) return null;
       const e = this.#prepare(this.#envelope(event, props, who, { ...o, eventId }));
@@ -4100,7 +4116,6 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
   }
-
 
   /**
    * What the edge itself knows about this key (OP-71, GET /v1/whoami): its id, scopes, property,

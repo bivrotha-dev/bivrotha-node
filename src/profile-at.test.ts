@@ -24,7 +24,9 @@ describe("profiles.at (PF-14)", () => {
 
   it("lookupAt sends one time for every subject in the body", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(ok({ profiles: [] }));
-    await admin(f).profiles.lookupAt(["a", "b"], "2026-12-01T10:00:00+02:00", { purpose: "analytics" });
+    await admin(f).profiles.lookupAt(["a", "b"], "2026-12-01T10:00:00+02:00", {
+      purpose: "analytics",
+    });
     const [url, init] = f.mock.calls[0] ?? [];
     expect(new URL(String(url)).pathname).toBe("/api/v1/profiles/lookup");
     expect(init?.method).toBe("POST");
