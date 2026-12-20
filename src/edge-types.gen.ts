@@ -211,6 +211,10 @@ export type LookalikeScoreOk = {
   indexBuiltAt?: string;
   vectorAsOf?: string;
   vectorSource?: "profile" | "context";
+  /** The cosine similarity of the subject to the seed's members. */
+  similarity?: number;
+  /** Only for a seed that has an exclude group: the cosine similarity of the subject to the exclude group. `score` is then `similarity - excludeSimilarity`, and `percentile` ranks that difference. */
+  excludeSimilarity?: number;
   /** With `explain`: the dimensions that carry the similarity to the seed, largest share first (at most 10). */
   explain?: {
     dimension: string;
@@ -391,15 +395,17 @@ export type Profile = {
     node?: string;
     score?: number;
     source?: "first_party" | "network";
-    /** explain=1: first-party: the events behind it (eventId, at, weight; newest 20); network: one {source, at} row. */
-    explain?: {
+    /** explain=1: first-party: the events behind it (eventId, at, weight, event; newest 20); network: one {source, recency} row with no time. */
+    explain?: ({
       eventId?: string;
       at?: string;
       weight?: number;
       source?: string;
       /** true when the signal came from an anonymous event of a device that carried more than one account; `weight` is then scaled by `sharedDeviceWeight`. */
       sharedDevice?: boolean;
-    }[];
+      /** Network rows: how long ago the newest signal was, as a bucket; a network row has no time. */
+      recency?: "7d" | "30d" | "90d" | "older" | null;
+    })[];
     reasonText?: ReasonText;
     reasonCode?: ReasonCode;
     /** true: a synthetic network interest of a dev or staging property that turned `networkSample` on (source is `network`). Generated at read time from the subject id; never stored and never on a production property. Absent for a real interest. */
@@ -408,6 +414,14 @@ export type Profile = {
     context?: "buy" | "sell" | "source";
     /** network: a dotted node of the network taxonomy. private: private/<kind>/<value>, built from this org's events (item brand, category, size; a category path yields one node per prefix). */
     nodeKind?: "network" | "private";
+    /** The newest signal behind a first-party interest. Always null for a network interest: use `recency` (a time on another member's site is never disclosed). */
+    lastSignalAt?: string | null;
+    /** How long ago the newest signal was: within 7 days, 30 days, 90 days, or older. null when there is no signal time. Present on first-party and network interests. */
+    recency?: "7d" | "30d" | "90d" | "older" | null;
+    /** The half-life this interest decays with: the org's setting for a private kind (PUT /api/v1/interests/settings), the taxonomy node's for a network interest. */
+    halfLifeDays?: number;
+    /** When the interest falls under the org's change-feed threshold by decay alone, which records interest_dropped; null when it is already under it. */
+    belowThresholdAt?: string | null;
     /** How sure the platform is of the interest now: more signals of its own raise it, an inferred one with none of its own is lower. */
     confidence?: number;
     reasonKind?: ReasonKind;
@@ -608,6 +622,13 @@ export type Profile = {
     groups?: number;
   };
   sizes?: ProfileSizes;
+  /** include=interests: interests a purchase set aside (mode `satisfied`) and when they come back. Present only when there are some. */
+  suppressedInterests?: ({
+    node: string;
+    until: string;
+    reason: "purchase";
+    eventId?: string | null;
+  })[];
   /** Section `aspects` (only with include=aspects or keys=aspect.*; same purpose rule as traits, and a browser reads its own): the standard aspect values with how each is known. An observed value that has decayed under 0.05 is left out. */
   aspects?: Record<string, {
     value: unknown;

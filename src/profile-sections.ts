@@ -22,8 +22,8 @@ export type ProfileSection =
   | "affinities"
   | "state"
   | "freshness"
-  | "completeness"
-  | "follows";
+  | "follows"
+  | "completeness";
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
   "preferences",

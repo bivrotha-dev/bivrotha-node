@@ -3097,7 +3097,8 @@ export interface ImportResult extends ReceiptCounters {
   /** Duplicates whose body differs from the first one, added up over the chunks. */
   payloadMismatches: number;
   /**
-   * The run the events were stored under (EV-97): the `importId` you passed, else the run the first
+   * `importEvents(events, { importId }): ImportResult.importId` is the run the events were stored under
+   * (EV-97): the `importId` you passed, else the run the first
    * chunk opened (every later chunk joins it). `bivrotha imports get`, `GET /imports/{id}` and
    * `DELETE /imports/{id}` take it. Absent for a dry run or when nothing was sent.
    */
