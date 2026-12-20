@@ -408,6 +408,8 @@ describe("shared conformance suite: management", () => {
               afterSeq: a.afterSeq,
               limit: a.limit,
             } as never);
+          case "alertKinds.list":
+            return admin.alertKinds.list();
           case "requests.list":
             return admin.requests.list(a as never);
           case "requests.deprecated":
