@@ -398,6 +398,12 @@ describe("shared conformance suite: management", () => {
           }
           case "logDrains.test":
             return admin.logDrains.test(String(a.id), String(a.orgId));
+          case "logDrains.replay":
+            return admin.logDrains.replay(
+              String(a.id),
+              { afterSeq: Number(a.afterSeq) },
+              String(a.orgId),
+            );
           case "billing.sla":
             return admin.billing.sla(a as { period?: string });
           case "billing.claimSla":
