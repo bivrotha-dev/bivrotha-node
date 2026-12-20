@@ -83081,11 +83081,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment, collaborationId, purposes, lastActiveAt, authMethod. Default order: newest first. */
+      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment, collaborationId, purposes, propertyGroupId, includeChildOrgs, lastActiveAt, authMethod. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over email. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment, collaborationId, purposes, lastActiveAt, authMethod. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment, collaborationId, purposes, propertyGroupId, includeChildOrgs, lastActiveAt, authMethod. */
       "filter[field]"?: string;
     };
     body?: undefined;
