@@ -544,7 +544,7 @@ takes the same names.
 | `reference` | `get` |
 | `requests` | `list`, `stats` |
 | `retention` | `delete`, `list`, `replaceStores`, `stores`, `update` |
-| `rights` | `create`, `createPortal`, `createPreferencesHiddenItems`, `decision`, `deletePreferences`, `get`, `getPortal`, `list`, `portal`, `preferences`, `preferencesBranding`, `preferencesHiddenItems`, `preferencesMessages`, `preferencesMessagesOptOut`, `preferencesOptOut`, `preferencesUnsubscribe`, `replacePreferences`, `replacePreferencesConsent`, `replacePreferencesMessages`, `verify`, `viewToken` |
+| `rights` | `create`, `createPortal`, `createPreferencesHiddenItems`, `decision`, `deletePreferences`, `get`, `getPortal`, `list`, `portal`, `preferences`, `preferencesBranding`, `preferencesHiddenItems`, `preferencesHost`, `preferencesMessages`, `preferencesMessagesOptOut`, `preferencesOptOut`, `preferencesUnsubscribe`, `replacePreferences`, `replacePreferencesConsent`, `replacePreferencesMessages`, `verify`, `viewToken` |
 | `roles` | `create`, `delete`, `get`, `list` |
 | `schemas` | `compatibility`, `createCompatibility`, `delete`, `deleteByEvent`, `get`, `getReinterpret`, `impact`, `list`, `reinterpret`, `replaceSettings`, `settings`, `update`, `versions`, `violations`, `vocabulary` |
 | `scim` | `createGroups`, `createTokens`, `createUsers`, `deleteGroups`, `deleteTokens`, `deleteUsers`, `getGroups`, `getUsers`, `groupMappings`, `groups`, `replaceGroupMappings`, `replaceGroups`, `replaceUsers`, `serviceProviderConfig`, `tokens`, `updateGroups`, `updateUsers`, `users` |

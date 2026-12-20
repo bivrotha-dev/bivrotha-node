@@ -4,7 +4,7 @@
 
 export type Error = {
   /** Stable machine code. `anyOf` lists every code of this host; any other string is a code added later. */
-  error: "invalid_request" | "ambiguous_purpose" | "invalid_id" | "invalid_json" | "unauthenticated" | "forbidden" | "plan_upgrade_required" | "already_decided" | "plan_limit_reached" | "plan_requires_contract" | "invalid_signature" | "csrf" | "read_only_token" | "redacted_token_no_export" | "redacted_token_no_secrets" | "not_found" | "route_not_found" | "method_not_allowed" | "conflict" | "name_taken" | "in_use" | "preference_in_use" | "preference_values_conflict" | "key_revoked" | "erase_not_allowed_on_source_key" | "property_has_active_keys" | "verification_failed" | "org_required" | "org_mismatch" | "precondition_failed" | "if_match_unsupported" | "idempotency_key_reused" | "idempotency_in_progress" | "managed_by_code" | "org_not_verified" | "dry_run_unsupported" | "batch_not_atomic" | "bad_category" | "bad_key" | "category_map_is_per_property" | "cmp_withdrawal_is_per_property" | "days_out_of_range" | "duplicate_kid" | "export_unavailable" | "invalid_override" | "key_lifetime_exceeds_policy" | "kid_key_changed" | "kind_not_bulk" | "alias_cycle" | "already_executing" | "check_failed" | "connection_test_failed" | "connection_test_pending" | "default_scope_is_org_wide" | "evaluation_running" | "export_bucket_unavailable" | "extension_too_long" | "identity_conflict" | "identity_frozen" | "immutable_type" | "invalid_aspect" | "invalid_jurisdiction" | "invalid_pattern" | "invalid_preferences" | "limit" | "limit_exceeded" | "model_not_ready" | "never_sample_conflict" | "not_on_hold" | "policy_denied" | "preference_key_unbound" | "request_closed" | "server_only" | "test_needs_property" | "too_many_origins" | "unknown_change" | "unknown_column" | "unknown_slot" | "vector_declared" | "invalid_link_signature" | "link_expired" | "no_active_key" | "not_consent_based" | "not_exportable" | "on_revoke_is_per_property" | "propertyId_immutable" | "schema_exists" | "schema_version_in_use" | "since_in_future" | "store_not_configurable" | "token_lifetime_exceeds_policy" | "too_many_bulk_jobs" | "unknown_interest_node" | "unknown_store" | "invalid_idempotency_key" | "rate_limited" | "quota_exceeded" | "unprocessable" | "id_is_derived" | "consent_is_derived" | "gpc_removes_below_required" | "security_is_necessary" | "upstream_error" | "engine_unavailable" | "unavailable" | "assistant_not_configured" | "agent_tokens_cannot_mint_tokens" | "support_access_disabled" | "token_scope_denied" | "audience_not_found" | "backtest_not_found" | "backtest_not_saved" | "backtest_running" | "below_k_min" | "leaf_not_for_unit" | "subject_or_group" | "unit_mismatch" | "builtin_seed" | "builtin_source" | "capacity_unavailable" | "catalog_immutable" | "client_secret_required" | "confirm_environment_prod" | "connection_in_use" | "connection_not_found" | "connector_keys_not_configured" | "consent_required" | "contribution_required" | "days_exceeds_event_ceiling" | "dpa_version_mismatch" | "duplicate_region" | "edge_unavailable" | "empty_patch" | "event_not_found" | "experiment_not_draft" | "experiment_not_found" | "experiment_not_running" | "experiment_not_started" | "experiment_running" | "flag_exists" | "flag_has_running_experiment" | "flag_is_prerequisite" | "flag_not_found" | "group_in_use" | "group_kind_mismatch" | "group_not_found" | "proposal_decided" | "proposal_not_found" | "proposal_stale" | "impact_expired" | "incident_not_found" | "incident_not_resolved" | "incident_write_failed" | "invalid_connection" | "invalid_cursor" | "invalid_definition" | "invalid_domain" | "invalid_flag" | "invalid_spec" | "invalid_sdk_config" | "endpoint_not_allowed" | "debug_links_not_configured" | "no_verified_domain" | "invalid_group" | "invalid_overlap_hours" | "invalid_query" | "invalid_saml_certificate" | "invalid_selector" | "invalid_since" | "invalid_source" | "invalid_status" | "invalid_subject" | "invalid_view_token" | "invitation_accepted" | "invitation_email_mismatch" | "invitation_expired" | "invitation_not_found" | "invitation_revoked" | "journey_limit_exceeded" | "name_immutable" | "kind_immutable" | "last_owner" | "group_consent_not_supported" | "list_too_slow" | "mail_not_configured" | "not_awaiting_decision" | "private_mode_requires_controller_approval" | "name_and_subject_required" | "model_not_found" | "name_mismatch" | "network_not_enabled" | "network_required" | "network_sample_production" | "no_interest_data" | "no_properties" | "no_property_key" | "not_a_sandbox" | "not_a_seeded_sandbox" | "not_pending" | "not_published" | "not_tombstoned" | "operator_access_pending" | "operator_forbidden" | "operator_grant_state" | "org_not_empty" | "org_not_deleted" | "property_not_deleted" | "simulate_not_allowed" | "aspect_exists" | "value_exists" | "relation_exists" | "invalid_proposal" | "proposal_limit" | "property_job_running" | "purge_confirm_required" | "reset_refused_prod" | "restore_window_passed" | "wipe_stalled" | "overlapping_groups" | "pause_first" | "preference_centre_unavailable" | "property_not_found" | "query_budget_exceeded" | "range_too_long" | "reason_required" | "region_not_found" | "relay_create_failed" | "replace_session_catalog_mismatch" | "replace_session_not_found" | "reserved_group_name" | "role_in_use" | "role_not_found" | "same_property" | "sandbox_limit" | "secret_in_use" | "secret_not_found" | "seed_exists" | "seed_not_found" | "seed_not_saved" | "seed_running" | "segment_not_found" | "site_not_found" | "source_exists" | "source_limit" | "sso_domain_in_use" | "subject_not_found" | "subject_required" | "title_impact_components_required" | "too_few_members" | "unknown_audience" | "unknown_category" | "unknown_event_type" | "unknown_member" | "unknown_niche_node" | "unknown_purpose" | "unknown_region" | "unknown_taxonomy_node" | "unknown_vocabulary" | "unsafe_url" | "user_not_found" | "verification_not_requestable" | "version_conflict" | "version_active" | "version_not_found" | "warehouse_connections_unavailable" | "invalid_config" | "invalid_experiment" | "public_links_disabled" | "link_lifetime_exceeds_policy" | "passcode_required" | "passcode_invalid" | "range_too_wide" | "confirm_mismatch" | "approval_not_approved" | "catalog_vectors_limit" | "approval_required" | "body_not_utf8" | "invalid_client" | "invalid_code" | "invalid_org" | "invalid_token" | "mfa_already_enabled" | "payload_too_large" | "report_failed" | "slow_down" | "sso_not_configured" | "sso_tokens_disabled" | "sso_session_cannot_create_org" | "purpose_not_granted" | "purpose_required" | "collaboration_not_found" | "sso_required" | "sso_not_verified" | "break_glass_required" | "mfa_required" | "session_expired" | "session_idle" | "mfa_required_by_org" | "too_many_attempts" | "unsupported_grant_type" | "feed_field_map_target" | "feed_url_placeholder_host" | "feed_url_placeholder_unknown" | "since_requires_upsert" | "backfill_not_supported" | "backfill_running" | "since_too_old" | "invalid_window" | "invalid_types" | "restricted_key_required" | "api_token_required" | "source_disabled" | "invalid_mapping" | "internal" | "admin_database_not_configured" | "allow_list_excludes_caller" | "billed_by_linked_org" | "catalog_not_found" | "experiment_not_item" | "invalid_channel" | "invalid_exclude_from" | "invalid_kind" | "kind_in_use" | "not_implemented" | "not_ready" | "property_mismatch" | "range_too_large" | "sla_already_claimed" | "sla_claim_window_closed" | "sla_contract_pricing" | "sla_no_credit_due" | "sla_not_effective" | "sla_not_eligible" | "sla_period_open" | "source_not_found" | "too_many_events" | "too_many_flag_dimensions" | "unknown_adapter" | "unknown_maturity" | "unsubscribe_link_invalid" | "vault_key_in_use" | "vault_key_round_trip_failed" | "vault_keys_not_configured" | "not_revertible" | string;
+  error: "alert_resolved" | "approval_scope_mismatch" | "destination_disabled" | "duplicate_notice_version" | "functions_unavailable" | "invalid_item" | "invalid_rule" | "invalid_snooze" | "invalid_template" | "no_bindings" | "population_audience_not_found" | "population_cycle" | "recommend_unavailable" | "transformation_not_found" | "unknown_property" | "variant_is_prerequisite" | "invalid_request" | "ambiguous_purpose" | "invalid_id" | "invalid_json" | "unauthenticated" | "forbidden" | "plan_upgrade_required" | "already_decided" | "plan_limit_reached" | "plan_requires_contract" | "invalid_signature" | "csrf" | "read_only_token" | "redacted_token_no_export" | "redacted_token_no_secrets" | "not_found" | "route_not_found" | "method_not_allowed" | "conflict" | "name_taken" | "in_use" | "preference_in_use" | "preference_values_conflict" | "key_revoked" | "erase_not_allowed_on_source_key" | "property_has_active_keys" | "verification_failed" | "org_required" | "org_mismatch" | "precondition_failed" | "if_match_unsupported" | "idempotency_key_reused" | "idempotency_in_progress" | "managed_by_code" | "org_not_verified" | "dry_run_unsupported" | "batch_not_atomic" | "bad_category" | "bad_key" | "category_map_is_per_property" | "cmp_withdrawal_is_per_property" | "days_out_of_range" | "duplicate_kid" | "export_unavailable" | "invalid_override" | "key_lifetime_exceeds_policy" | "kid_key_changed" | "kind_not_bulk" | "alias_cycle" | "already_executing" | "check_failed" | "connection_test_failed" | "connection_test_pending" | "default_scope_is_org_wide" | "evaluation_running" | "export_bucket_unavailable" | "extension_too_long" | "identity_conflict" | "identity_frozen" | "immutable_type" | "invalid_aspect" | "invalid_jurisdiction" | "invalid_pattern" | "invalid_preferences" | "limit" | "limit_exceeded" | "model_not_ready" | "never_sample_conflict" | "not_on_hold" | "policy_denied" | "preference_key_unbound" | "request_closed" | "server_only" | "test_needs_property" | "too_many_origins" | "unknown_change" | "unknown_column" | "unknown_slot" | "vector_declared" | "invalid_link_signature" | "link_expired" | "no_active_key" | "not_consent_based" | "not_exportable" | "on_revoke_is_per_property" | "propertyId_immutable" | "schema_exists" | "schema_version_in_use" | "since_in_future" | "store_not_configurable" | "token_lifetime_exceeds_policy" | "too_many_bulk_jobs" | "unknown_interest_node" | "unknown_store" | "invalid_idempotency_key" | "rate_limited" | "quota_exceeded" | "unprocessable" | "id_is_derived" | "consent_is_derived" | "gpc_removes_below_required" | "security_is_necessary" | "upstream_error" | "engine_unavailable" | "unavailable" | "assistant_not_configured" | "agent_tokens_cannot_mint_tokens" | "support_access_disabled" | "token_scope_denied" | "audience_not_found" | "backtest_not_found" | "backtest_not_saved" | "backtest_running" | "below_k_min" | "leaf_not_for_unit" | "subject_or_group" | "unit_mismatch" | "builtin_seed" | "builtin_source" | "capacity_unavailable" | "catalog_immutable" | "client_secret_required" | "confirm_environment_prod" | "connection_in_use" | "connection_not_found" | "connector_keys_not_configured" | "consent_required" | "contribution_required" | "days_exceeds_event_ceiling" | "dpa_version_mismatch" | "duplicate_region" | "edge_unavailable" | "empty_patch" | "event_not_found" | "experiment_not_draft" | "experiment_not_found" | "experiment_not_running" | "experiment_not_started" | "experiment_running" | "flag_exists" | "flag_has_running_experiment" | "flag_is_prerequisite" | "flag_not_found" | "group_in_use" | "group_kind_mismatch" | "group_not_found" | "proposal_decided" | "proposal_not_found" | "proposal_stale" | "impact_expired" | "incident_not_found" | "incident_not_resolved" | "incident_write_failed" | "invalid_connection" | "invalid_cursor" | "invalid_definition" | "invalid_domain" | "invalid_flag" | "invalid_spec" | "invalid_sdk_config" | "endpoint_not_allowed" | "debug_links_not_configured" | "no_verified_domain" | "invalid_group" | "invalid_overlap_hours" | "invalid_query" | "invalid_saml_certificate" | "invalid_selector" | "invalid_since" | "invalid_source" | "invalid_status" | "invalid_subject" | "invalid_view_token" | "invitation_accepted" | "invitation_email_mismatch" | "invitation_expired" | "invitation_not_found" | "invitation_revoked" | "journey_limit_exceeded" | "name_immutable" | "kind_immutable" | "last_owner" | "group_consent_not_supported" | "list_too_slow" | "mail_not_configured" | "not_awaiting_decision" | "private_mode_requires_controller_approval" | "name_and_subject_required" | "model_not_found" | "name_mismatch" | "network_not_enabled" | "network_required" | "network_sample_production" | "no_interest_data" | "no_properties" | "no_property_key" | "not_a_sandbox" | "not_a_seeded_sandbox" | "not_pending" | "not_published" | "not_tombstoned" | "operator_access_pending" | "operator_forbidden" | "operator_grant_state" | "org_not_empty" | "org_not_deleted" | "property_not_deleted" | "simulate_not_allowed" | "aspect_exists" | "value_exists" | "relation_exists" | "invalid_proposal" | "proposal_limit" | "property_job_running" | "purge_confirm_required" | "reset_refused_prod" | "restore_window_passed" | "wipe_stalled" | "overlapping_groups" | "pause_first" | "preference_centre_unavailable" | "property_not_found" | "query_budget_exceeded" | "range_too_long" | "reason_required" | "region_not_found" | "relay_create_failed" | "replace_session_catalog_mismatch" | "replace_session_not_found" | "reserved_group_name" | "role_in_use" | "role_not_found" | "same_property" | "sandbox_limit" | "secret_in_use" | "secret_not_found" | "seed_exists" | "seed_not_found" | "seed_not_saved" | "seed_running" | "segment_not_found" | "site_not_found" | "source_exists" | "source_limit" | "sso_domain_in_use" | "subject_not_found" | "subject_required" | "title_impact_components_required" | "too_few_members" | "unknown_audience" | "unknown_category" | "unknown_event_type" | "unknown_member" | "unknown_niche_node" | "unknown_purpose" | "unknown_region" | "unknown_taxonomy_node" | "unknown_vocabulary" | "unsafe_url" | "user_not_found" | "verification_not_requestable" | "version_conflict" | "version_active" | "version_not_found" | "warehouse_connections_unavailable" | "invalid_config" | "invalid_experiment" | "public_links_disabled" | "link_lifetime_exceeds_policy" | "passcode_required" | "passcode_invalid" | "range_too_wide" | "confirm_mismatch" | "approval_not_approved" | "catalog_vectors_limit" | "approval_required" | "body_not_utf8" | "invalid_client" | "invalid_code" | "invalid_org" | "invalid_token" | "mfa_already_enabled" | "payload_too_large" | "report_failed" | "slow_down" | "sso_not_configured" | "sso_tokens_disabled" | "sso_session_cannot_create_org" | "purpose_not_granted" | "purpose_required" | "collaboration_not_found" | "sso_required" | "sso_not_verified" | "break_glass_required" | "mfa_required" | "session_expired" | "session_idle" | "mfa_required_by_org" | "too_many_attempts" | "unsupported_grant_type" | "feed_field_map_target" | "feed_url_placeholder_host" | "feed_url_placeholder_unknown" | "since_requires_upsert" | "backfill_not_supported" | "backfill_running" | "since_too_old" | "invalid_window" | "invalid_types" | "restricted_key_required" | "api_token_required" | "source_disabled" | "invalid_mapping" | "internal" | "admin_database_not_configured" | "allow_list_excludes_caller" | "billed_by_linked_org" | "catalog_not_found" | "experiment_not_item" | "invalid_channel" | "invalid_exclude_from" | "invalid_kind" | "kind_in_use" | "not_implemented" | "not_ready" | "property_mismatch" | "range_too_large" | "sla_already_claimed" | "sla_claim_window_closed" | "sla_contract_pricing" | "sla_no_credit_due" | "sla_not_effective" | "sla_not_eligible" | "sla_period_open" | "source_not_found" | "too_many_events" | "too_many_flag_dimensions" | "unknown_adapter" | "unknown_maturity" | "unsubscribe_link_invalid" | "vault_key_in_use" | "vault_key_round_trip_failed" | "vault_keys_not_configured" | "not_revertible" | string;
   /** Human-readable explanation. */
   message: string;
   /** One entry per invalid field; empty when the error is not about a field. */
@@ -1110,7 +1110,12 @@ export type GetAnalyticsReportsByIdRunResponse = {
   };
 };
 
-export type PostAnalyticsReportsByIdShareRequest = unknown;
+export type PostAnalyticsReportsByIdShareRequest = {
+  /** Days until the link stops working. Omitted = 90, or the org's `publicLinkMaxDays` when that is shorter; above the maximum answers 400 `link_lifetime_exceeds_policy`. */
+  expiresInDays?: number;
+  /** Optional. Stored only as a hash; every reader sends it in the `x-share-passcode` header. */
+  passcode?: string;
+};
 
 export type PostAnalyticsReportsByIdShareResponse = {
   token: string;
@@ -1219,7 +1224,12 @@ export type PatchAnalyticsDashboardsByIdResponse = {
   [key: string]: unknown;
 };
 
-export type PostAnalyticsDashboardsByIdShareRequest = unknown;
+export type PostAnalyticsDashboardsByIdShareRequest = {
+  /** Days until the link stops working. Omitted = 90, or the org's `publicLinkMaxDays` when that is shorter; above the maximum answers 400 `link_lifetime_exceeds_policy`. */
+  expiresInDays?: number;
+  /** Optional. Stored only as a hash; every reader sends it in the `x-share-passcode` header. */
+  passcode?: string;
+};
 
 export type PostAnalyticsDashboardsByIdShareResponse = {
   token: string;
@@ -3204,7 +3214,7 @@ export type PostAudiencesRecommendRequest = {
   /** Default recommendations; short or PURPOSE_ form. */
   purpose?: string;
   /** Catalog fields to return per item; default all. id, itemId, score, relevance, scores, reason, source and asOf are always returned and naming one changes nothing. price brings previousPrice and currency with it; currency or previousPrice alone select just that field. available is returned when named or with price or stock. An unknown name answers 400 naming fields[n]. */
-  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "sellScore" | "updatedAt" | "listedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
+  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "status" | "sellScore" | "updatedAt" | "listedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
   /** How long you wait, in ms. Past it the answer is the best non-personal one with fallback deadline: the cached anonymous list in catalog mode, your own order (keep_order) in re-rank mode. A slot may carry a default (timeoutMs on PUT /catalogs/slots); the request wins. */
   timeoutMs?: number;
   /** Management API only: the slot flag's property; its network site lists apply. With `simulate` it names the property that must be a dev or test-mode property of the org (403 simulate_not_allowed otherwise). */
@@ -3230,7 +3240,7 @@ export type PostAudiencesRecommendResponse = {
   /** Query and re-rank modes: candidates kept after the filters, before offset and limit. */
   total?: number;
   /** Why the requested strategy did not produce the list. vector_unavailable: the catalog's item vectors could not be used (index too large or engine unavailable); the catalog-only score ranked the items and the strategy is unchanged. For lookalike also insufficient_support (too few similar visitors), index_building and not_configured. empty_scope: the catalog has items but none in scope (filters, scope, exclusions, stated hides); empty_catalog: the catalog has no items. below_min: fewer than minItems items were found; `items` is empty and `available` says how many there were. */
-  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured" | "deadline" | "empty_scope";
+  fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured" | "deadline" | "empty_scope" | "below_min";
   personalized: boolean;
   /** true when the answer was ranked for request.simulate: its recId starts `sim_`. */
   simulated?: boolean;
@@ -3258,16 +3268,12 @@ export type PostAudiencesRecommendResponse = {
     stock?: number;
     /** active (the default when left out on PUT), reserved, sold or ended. Anything but active forces available false and keeps the item out of every recommendation; a sold or ended item stays readable and usable as an anchor until the catalog's soldRetentionDays pass. */
     status?: "active" | "reserved" | "sold" | "ended";
-    /** When the item sold; only with status sold. Defaults to the time the status became sold and is kept while it stays sold. */
-    soldAt?: string;
     owner?: string;
     locale?: string;
     /** When the item was first offered; new_for_you and newest rank on it. Defaults to the time the item was first seen. An update that leaves it out never moves it. At most 5 minutes in the future. */
     listedAt?: string;
     /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
     updatedAt?: string;
-    /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-    version?: number;
     itemId: string;
     score: number;
     /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
@@ -5165,6 +5171,10 @@ export type GetRightsPreferencesBrandingResponse = {
   };
   orgId: string;
   name: string;
+};
+
+export type GetRightsPreferencesHostResponse = {
+  org: string;
 };
 
 export type PostRightsPortalRequest = {
@@ -23227,7 +23237,7 @@ export type PatchKeysByIdResponse = {
   dashboardUrl?: string;
 };
 
-export type TokenScope = "*:read" | "*:write" | "account:read" | "account:write" | "agents:read" | "agents:write" | "analytics:read" | "analytics:write" | "aspects:read" | "aspects:write" | "assistant:read" | "assistant:write" | "audiences:read" | "audiences:write" | "audit:read" | "audit:write" | "audit-export:read" | "audit-export:write" | "auth:read" | "auth:write" | "batch:read" | "batch:write" | "billing:read" | "billing:write" | "catalogs:read" | "catalogs:write" | "changelog:read" | "changelog:write" | "collaborations:read" | "collaborations:write" | "computed-traits:read" | "computed-traits:write" | "config:read" | "config:write" | "connectors:read" | "connectors:write" | "consent:read" | "consent:write" | "data-health:read" | "data-health:write" | "debug:read" | "debug:write" | "deprecations:read" | "deprecations:write" | "destinations:read" | "destinations:write" | "docs:read" | "docs:write" | "dsr:read" | "dsr:write" | "events:read" | "events:write" | "experiments:read" | "experiments:write" | "flags:read" | "flags:write" | "handoff:read" | "handoff:write" | "hostnames:read" | "hostnames:write" | "identity:read" | "identity:write" | "integrations:read" | "integrations:write" | "interests:read" | "interests:write" | "invitations:read" | "invitations:write" | "jobs:read" | "jobs:write" | "journeys:read" | "journeys:write" | "keys:read" | "keys:write" | "known-issues:read" | "known-issues:write" | "labels:read" | "labels:write" | "learn:read" | "learn:write" | "legal:read" | "legal:write" | "licenses:read" | "licenses:write" | "limits:read" | "limits:write" | "listings:read" | "listings:write" | "lookalike:read" | "lookalike:write" | "mappings:read" | "mappings:write" | "milestones:read" | "milestones:write" | "network:read" | "network:write" | "network-insights:read" | "network-insights:write" | "notices:read" | "notices:write" | "oauth:read" | "oauth:write" | "observability:read" | "observability:write" | "openapi:read" | "openapi:write" | "orgs:read" | "orgs:write" | "predictions:read" | "predictions:write" | "preferences:read" | "preferences:write" | "profiles:read" | "profiles:write" | "properties:read" | "properties:write" | "recommend:read" | "recommend:write" | "requests:read" | "requests:write" | "retention:read" | "retention:write" | "rights:read" | "rights:write" | "roles:read" | "roles:write" | "schemas:read" | "schemas:write" | "scim:read" | "scim:write" | "sdk-config:read" | "sdk-config:write" | "sdk-versions:read" | "sdk-versions:write" | "sdks:read" | "sdks:write" | "security:read" | "security:write" | "security-policy:read" | "security-policy:write" | "segments:read" | "segments:write" | "service-accounts:read" | "service-accounts:write" | "sources:read" | "sources:write" | "sso:read" | "sso:write" | "status:read" | "status:write" | "suite:read" | "suite:write" | "support:read" | "support:write" | "taxonomy:read" | "taxonomy:write" | "tokens:read" | "tokens:write" | "transformation-secrets:read" | "transformation-secrets:write" | "transformations:read" | "transformations:write" | "usage:read" | "usage:write" | "users:read" | "users:write" | "versions:read" | "versions:write" | "warehouse:read" | "warehouse:write" | "webhooks:read" | "webhooks:write";
+export type TokenScope = "*:read" | "*:write" | "account:read" | "account:write" | "agents:read" | "agents:write" | "analytics:read" | "analytics:write" | "aspects:read" | "aspects:write" | "assistant:read" | "assistant:write" | "audiences:read" | "audiences:write" | "audit:read" | "audit:write" | "audit-export:read" | "audit-export:write" | "auth:read" | "auth:write" | "batch:read" | "batch:write" | "billing:read" | "billing:write" | "catalogs:read" | "catalogs:write" | "changelog:read" | "changelog:write" | "collaborations:read" | "collaborations:write" | "computed-traits:read" | "computed-traits:write" | "config:read" | "config:write" | "connectors:read" | "connectors:write" | "consent:read" | "consent:write" | "data-health:read" | "data-health:write" | "debug:read" | "debug:write" | "deletion-records:read" | "deletion-records:write" | "deprecations:read" | "deprecations:write" | "destinations:read" | "destinations:write" | "docs:read" | "docs:write" | "dsr:read" | "dsr:write" | "events:read" | "events:write" | "experiments:read" | "experiments:write" | "explain-templates:read" | "explain-templates:write" | "flags:read" | "flags:write" | "handoff:read" | "handoff:write" | "hostnames:read" | "hostnames:write" | "identity:read" | "identity:write" | "integrations:read" | "integrations:write" | "interests:read" | "interests:write" | "invitations:read" | "invitations:write" | "jobs:read" | "jobs:write" | "journeys:read" | "journeys:write" | "keys:read" | "keys:write" | "known-issues:read" | "known-issues:write" | "labels:read" | "labels:write" | "learn:read" | "learn:write" | "legal:read" | "legal:write" | "licenses:read" | "licenses:write" | "limits:read" | "limits:write" | "listings:read" | "listings:write" | "log-drains:read" | "log-drains:write" | "lookalike:read" | "lookalike:write" | "mappings:read" | "mappings:write" | "milestones:read" | "milestones:write" | "network:read" | "network:write" | "network-insights:read" | "network-insights:write" | "notices:read" | "notices:write" | "oauth:read" | "oauth:write" | "observability:read" | "observability:write" | "openapi:read" | "openapi:write" | "operator-access:read" | "operator-access:write" | "orgs:read" | "orgs:write" | "predictions:read" | "predictions:write" | "preferences:read" | "preferences:write" | "profiles:read" | "profiles:write" | "properties:read" | "properties:write" | "recommend:read" | "recommend:write" | "requests:read" | "requests:write" | "retention:read" | "retention:write" | "rights:read" | "rights:write" | "roles:read" | "roles:write" | "schemas:read" | "schemas:write" | "scim:read" | "scim:write" | "sdk:read" | "sdk:write" | "sdk-config:read" | "sdk-config:write" | "sdk-versions:read" | "sdk-versions:write" | "sdks:read" | "sdks:write" | "security:read" | "security:write" | "security-policy:read" | "security-policy:write" | "segments:read" | "segments:write" | "service-accounts:read" | "service-accounts:write" | "sources:read" | "sources:write" | "sso:read" | "sso:write" | "status:read" | "status:write" | "suite:read" | "suite:write" | "support:read" | "support:write" | "taxonomy:read" | "taxonomy:write" | "tokens:read" | "tokens:write" | "transformation-secrets:read" | "transformation-secrets:write" | "transformations:read" | "transformations:write" | "trash:read" | "trash:write" | "usage:read" | "usage:write" | "users:read" | "users:write" | "versions:read" | "versions:write" | "warehouse:read" | "warehouse:write" | "webhooks:read" | "webhooks:write";
 
 export type GetTokensByIdResponse = {
   /** Opaque id; never derived from the token */
@@ -31056,7 +31066,7 @@ export type PostRecommendBatchRequest = {
     /** 1 to 100; in re-rank mode (candidateIds or candidates) up to 1000. */
     limit?: number;
     /** Catalog fields to return per item; default all. id, itemId, score, relevance, scores, reason, source and asOf are always returned and naming one changes nothing. price brings previousPrice and currency with it; currency or previousPrice alone select just that field. available is returned when named or with price or stock. An unknown name answers 400 naming fields[n]. */
-    fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "sellScore" | "updatedAt" | "listedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
+    fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "status" | "sellScore" | "updatedAt" | "listedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
     /** How long you wait, in ms. Past it the answer is the best non-personal one with fallback deadline: the cached anonymous list in catalog mode, your own order (keep_order) in re-rank mode. A slot may carry a default (timeoutMs on PUT /catalogs/slots); the request wins. */
     timeoutMs?: number;
     /** Management API only: the slot flag's property; its network site lists apply. With `simulate` it names the property that must be a dev or test-mode property of the org (403 simulate_not_allowed otherwise). */
@@ -31084,7 +31094,7 @@ export type PostRecommendBatchResponse = {
     /** Query and re-rank modes: candidates kept after the filters, before offset and limit. */
     total?: number;
     /** Why the requested strategy did not produce the list. vector_unavailable: the catalog's item vectors could not be used (index too large or engine unavailable); the catalog-only score ranked the items and the strategy is unchanged. For lookalike also insufficient_support (too few similar visitors), index_building and not_configured. empty_scope: the catalog has items but none in scope (filters, scope, exclusions, stated hides); empty_catalog: the catalog has no items. below_min: fewer than minItems items were found; `items` is empty and `available` says how many there were. */
-    fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured" | "deadline" | "empty_scope";
+    fallback?: "no_subject" | "no_consent" | "cold_start" | "unknown_item" | "engine_unavailable" | "empty_catalog" | "vector_unavailable" | "insufficient_support" | "index_building" | "not_configured" | "deadline" | "empty_scope" | "below_min";
     personalized: boolean;
     /** true when the answer was ranked for request.simulate: its recId starts `sim_`. */
     simulated?: boolean;
@@ -31112,16 +31122,12 @@ export type PostRecommendBatchResponse = {
       stock?: number;
       /** active (the default when left out on PUT), reserved, sold or ended. Anything but active forces available false and keeps the item out of every recommendation; a sold or ended item stays readable and usable as an anchor until the catalog's soldRetentionDays pass. */
       status?: "active" | "reserved" | "sold" | "ended";
-      /** When the item sold; only with status sold. Defaults to the time the status became sold and is kept while it stays sold. */
-      soldAt?: string;
       owner?: string;
       locale?: string;
       /** When the item was first offered; new_for_you and newest rank on it. Defaults to the time the item was first seen. An update that leaves it out never moves it. At most 5 minutes in the future. */
       listedAt?: string;
       /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
       updatedAt?: string;
-      /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-      version?: number;
       itemId: string;
       score: number;
       /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
@@ -31389,7 +31395,7 @@ export type PostRecommendRequest = {
   /** Default recommendations; short or PURPOSE_ form. */
   purpose?: string;
   /** Catalog fields to return per item; default all. id, itemId, score, relevance, scores, reason, source and asOf are always returned and naming one changes nothing. price brings previousPrice and currency with it; currency or previousPrice alone select just that field. available is returned when named or with price or stock. An unknown name answers 400 naming fields[n]. */
-  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "sellScore" | "updatedAt" | "listedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
+  fields?: Array<"title" | "url" | "image" | "price" | "previousPrice" | "currency" | "brand" | "category" | "attributes" | "available" | "stock" | "owner" | "locale" | "status" | "sellScore" | "updatedAt" | "listedAt" | "id" | "itemId" | "score" | "relevance" | "scores" | "reason" | "source" | "asOf">;
   /** How long you wait, in ms. Past it the answer is the best non-personal one with fallback deadline: the cached anonymous list in catalog mode, your own order (keep_order) in re-rank mode. A slot may carry a default (timeoutMs on PUT /catalogs/slots); the request wins. */
   timeoutMs?: number;
   /** Management API only: the slot flag's property; its network site lists apply. With `simulate` it names the property that must be a dev or test-mode property of the org (403 simulate_not_allowed otherwise). */
@@ -31452,6 +31458,8 @@ export type PostRecommendRequest = {
   minItems?: number;
   /** true: a list shorter than limit is filled from the fallbacks in order, skipping items already present. Each added item has its own reason.code and `fallback: true`; the response sets `fallback` to the usual reason and `toppedUp` to the count. false: fallbacks replace an empty list only. */
   topUp?: boolean;
+  /** Whose interests from the profile the ranking reads. The default is the person's taste: what a seller lists never raises a buyer's brand affinity. With the org setting recommend.scopeInterestsToProperty on, a call ranks by what the calling property's own events built. */
+  interestContext?: "buy" | "sell" | "source";
   /** Rank for one of the subject's wearers (a named sub-profile with its own sizes): its stated sizes stand in for the person's own and the person's size interests are not used. Needs consent. A wearer the subject does not have answers 422 naming `wearer`. */
   wearer?: string;
 };
@@ -31497,16 +31505,12 @@ export type PostRecommendResponse = {
     stock?: number;
     /** active (the default when left out on PUT), reserved, sold or ended. Anything but active forces available false and keeps the item out of every recommendation; a sold or ended item stays readable and usable as an anchor until the catalog's soldRetentionDays pass. */
     status?: "active" | "reserved" | "sold" | "ended";
-    /** When the item sold; only with status sold. Defaults to the time the status became sold and is kept while it stays sold. */
-    soldAt?: string;
     owner?: string;
     locale?: string;
     /** When the item was first offered; new_for_you and newest rank on it. Defaults to the time the item was first seen. An update that leaves it out never moves it. At most 5 minutes in the future. */
     listedAt?: string;
     /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
     updatedAt?: string;
-    /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-    version?: number;
     itemId: string;
     score: number;
     /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
@@ -42482,6 +42486,7 @@ export const ADMIN_OPERATIONS = {
   getRightsPreferences: ["GET", "/rights/preferences"],
   getRightsPreferencesBranding: ["GET", "/rights/preferences/branding"],
   getRightsPreferencesHiddenItems: ["GET", "/rights/preferences/hidden-items"],
+  getRightsPreferencesHost: ["GET", "/rights/preferences/host"],
   getRightsPreferencesMessages: ["GET", "/rights/preferences/messages"],
   getRoles: ["GET", "/roles"],
   getRolesByName: ["GET", "/roles/{name}"],
@@ -43473,9 +43478,10 @@ export interface AdminOperations {
   deleteIdentityKinds: {
     path: Record<string, never>;
     query: {
+      /** Deprecated alias of orgId. */
+      org?: string;
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      org?: string;
       name: string;
       /** 1 removes the kind although ids of it are stored; the ids stay */
       force?: "1" | "true";
@@ -43773,7 +43779,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** a property of the org; without it, the org's own rules */
+      /** Property id. On the profile calls it resolves anonymous ids as this property's, applies this property's network allow/block lists to network interests, and evaluates this property's flags (flags are empty without it). It does not filter traits, interests, computed values or activity: use scope=property to filter. On the preference and identity calls it only resolves anonymous ids. `property` is the deprecated alias. */
+      propertyId?: string;
+      /** Deprecated alias of propertyId. */
       property?: string;
       /** `1` or `true`: run the write in a transaction that is rolled back and answer 200 with `Preference-Applied: dry-run` and the DryRunResult (the would-be response, the field diff, what it requires, the audit events). `Prefer: dry-run` does the same. */
       dryRun?: boolean;
@@ -45225,11 +45233,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of id, name, purpose, usage, kMin. Default order: id descending. */
+      /** Comma-separated, - for descending; one of id, name, purpose, usage, kMin, enterAfterSecs, exitGraceSecs. Default order: id descending. */
       sort?: string;
       /** Case-insensitive substring over name, id. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, purpose, usage, kMin. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, purpose, usage, kMin, enterAfterSecs, exitGraceSecs. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -48636,7 +48644,9 @@ export interface AdminOperations {
     query: {
       /** Org id. Optional when your token belongs to exactly one org (it is inferred). `org` is an accepted alias. */
       orgId?: string;
-      /** a property of the org; without it, the org's own rules */
+      /** Property id. On the profile calls it resolves anonymous ids as this property's, applies this property's network allow/block lists to network interests, and evaluates this property's flags (flags are empty without it). It does not filter traits, interests, computed values or activity: use scope=property to filter. On the preference and identity calls it only resolves anonymous ids. `property` is the deprecated alias. */
+      propertyId?: string;
+      /** Deprecated alias of propertyId. */
       property?: string;
     };
     body?: undefined;
@@ -49092,6 +49102,15 @@ export interface AdminOperations {
     };
     body?: undefined;
     response: GetRightsPreferencesHiddenItemsListEnvelope;
+  };
+  /** GET /rights/preferences/host: The org that serves its preference centre on a custom hostname (public) */
+  getRightsPreferencesHost: {
+    path: Record<string, never>;
+    query: {
+      host: string;
+    };
+    body?: undefined;
+    response: GetRightsPreferencesHostResponse;
   };
   /** GET /rights/preferences/messages: What the preference centre shows beside the network-wide view: per holding site, its topics and the person's per-sender switches (MK-12, MK-89; public, viewer token) */
   getRightsPreferencesMessages: {
@@ -50019,11 +50038,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment, collaborationId, purposes. Default order: newest first. */
+      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment, collaborationId, purposes, lastActiveAt, authMethod. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over email. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment, collaborationId, purposes. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment, collaborationId, purposes, lastActiveAt, authMethod. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -55179,6 +55198,7 @@ export const ADMIN_API_NAMES = {
   "rights.preferences": "getRightsPreferences",
   "rights.preferencesBranding": "getRightsPreferencesBranding",
   "rights.preferencesHiddenItems": "getRightsPreferencesHiddenItems",
+  "rights.preferencesHost": "getRightsPreferencesHost",
   "rights.preferencesMessages": "getRightsPreferencesMessages",
   "rights.preferencesMessagesOptOut": "postRightsPreferencesMessagesOptOut",
   "rights.preferencesOptOut": "postRightsPreferencesOptOut",
@@ -58524,6 +58544,11 @@ export interface AdminApi {
      * operationId: getRightsPreferencesHiddenItems
      */
     preferencesHiddenItems: AdminCall<"getRightsPreferencesHiddenItems">;
+    /**
+     * GET /rights/preferences/host: The org that serves its preference centre on a custom hostname (public)
+     * operationId: getRightsPreferencesHost
+     */
+    preferencesHost: AdminCall<"getRightsPreferencesHost">;
     /**
      * GET /rights/preferences/messages: What the preference centre shows beside the network-wide view: per holding site, its topics and the person's per-sender switches (MK-12, MK-89; public, viewer token)
      * operationId: getRightsPreferencesMessages

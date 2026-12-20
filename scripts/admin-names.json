@@ -389,6 +389,7 @@
   "getRightsPreferences": "rights.preferences",
   "getRightsPreferencesBranding": "rights.preferencesBranding",
   "getRightsPreferencesHiddenItems": "rights.preferencesHiddenItems",
+  "getRightsPreferencesHost": "rights.preferencesHost",
   "getRightsPreferencesMessages": "rights.preferencesMessages",
   "getRoles": "roles.list",
   "getRolesByName": "roles.get",
