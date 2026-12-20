@@ -1,7 +1,8 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import cases from "../../conformance.d/cs-p43.json";
-import { Admin, type SubjectTimeline, verifySubjectTimeline } from "./index";
+import { Admin } from "./admin";
+import { type SubjectTimeline, verifySubjectTimeline } from "./index";
 
 const canonical = (v: unknown): string => {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;

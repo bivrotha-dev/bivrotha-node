@@ -39,6 +39,8 @@ it("refuses a changed body, an unknown key, another format and a missing envelop
     reason: "unsupported format",
   });
   expect(verifyDeletionRecord(null, jwks)).toMatchObject({ ok: false, reason: "not signed yet" });
-  const flipped = { ...envelope, signature: `${envelope.signature.slice(0, -2)}AA` };
+  // change the first character, whatever it is (changing the last ones can leave a valid signature)
+  const first = envelope.signature.startsWith("A") ? "B" : "A";
+  const flipped = { ...envelope, signature: `${first}${envelope.signature.slice(1)}` };
   expect(verifyDeletionRecord(flipped, jwks)).toMatchObject({ ok: false });
 });

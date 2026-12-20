@@ -1,7 +1,8 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import cases from "../../conformance.d/cs-p7.json";
-import { Admin, Bivrotha, CONSENT_PROOF_FORMAT, verifyConsentProof } from "./index";
+import { Admin } from "./admin";
+import { Bivrotha, CONSENT_PROOF_FORMAT, verifyConsentProof } from "./index";
 
 type Body = Record<string, unknown>;
 const grown = (b: unknown, n: number) =>
