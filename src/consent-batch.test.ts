@@ -30,7 +30,7 @@ function fakeEdge(responses: { status: number; body: unknown }[]) {
     baseUrl: "https://e",
     apiKey: "k",
     fetch: f,
-    sleep: async (ms) => void waits.push(ms),
+    sleep: async (ms: number) => void waits.push(ms),
     remoteConfig: false,
   } as never);
   return { bv, seen, waits };
@@ -43,7 +43,7 @@ for (const c of cases.consentBatch.cases) {
       const responses = c.responses.map((r) => {
         const rows = (r.body as { rows: unknown }).rows;
         const n = typeof rows === "string" ? Number(rows.split(":")[1]) : 0;
-        return { ...r, body: n ? { ...r.body, rows: grown({ rows }, n).rows } : r.body };
+        return { ...r, body: n ? { ...(r.body as Body), rows: grown({ rows }, n).rows } : r.body };
       });
       const { bv, seen } = fakeEdge(responses);
       const rows = Array.from({ length: c.rows }, (_, i) => ({

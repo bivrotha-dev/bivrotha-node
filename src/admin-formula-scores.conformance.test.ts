@@ -5,7 +5,13 @@ import { Admin } from "./admin.js";
 
 interface Case {
   name: string;
-  call: { op: string; name?: string; subject?: string; limit?: number; body?: object };
+  call: {
+    op: string;
+    name?: string;
+    subject?: string;
+    limit?: number;
+    body?: Record<string, unknown>;
+  };
   exchanges: { request: Record<string, unknown>; status: number; response: unknown }[];
   result: unknown;
 }

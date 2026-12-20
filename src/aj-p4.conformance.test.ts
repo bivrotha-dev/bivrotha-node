@@ -32,7 +32,10 @@ describe("shared conformance suite: audiencePropertyScope", () => {
       const out =
         c.call.op === "create"
           ? await a.audiences.create(c.call.body)
-          : await a.audiences.update(c.call.id ?? "", c.call.body);
+          : await a.audiences.update(
+              c.call.id ?? "",
+              c.call.body as Parameters<Admin["audiences"]["update"]>[1],
+            );
       expect(seen).toEqual(c.exchanges.map((x) => x.request));
       expect(out).toEqual(c.result);
     });

@@ -1,4 +1,20 @@
-import { createHash, createPublicKey, verify } from "node:crypto";
+import type * as NodeCrypto from "node:crypto";
+
+// node:crypto is taken when a signature is checked, never when the SDK is imported: runtimes without
+// it (Workers, edge isolates) still load the SDK, as the runtime smoke checks.
+// shortcut: process.getBuiltinModule is Node 20.16+/22.3+, Bun and Deno 2; an older Node cannot check a signature, upgrade when the Node floor moves.
+const nodeCrypto = (): typeof NodeCrypto => {
+  const get = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process
+    ?.getBuiltinModule;
+  const c = get?.("node:crypto") as typeof NodeCrypto | undefined;
+  if (!c) throw new Error("checking a signature needs node:crypto (Node 20.16+, Bun or Deno)");
+  return c;
+};
+const createHash = (alg: string) => nodeCrypto().createHash(alg);
+const createPublicKey = (key: Parameters<typeof NodeCrypto.createPublicKey>[0]) =>
+  nodeCrypto().createPublicKey(key);
+const verify = (alg: null, data: Uint8Array, key: NodeCrypto.KeyObject, sig: Uint8Array) =>
+  nodeCrypto().verify(alg, data, key, sig);
 
 /** The format string of a signed DSR evidence envelope. */
 export const DSR_EVIDENCE_FORMAT = "bivrotha.dsr-evidence.v2";

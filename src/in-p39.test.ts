@@ -7,7 +7,7 @@ import { Bivrotha } from "./index.js";
 describe("shared conformance suite: profile relations", () => {
   for (const c of section.profileRelation.cases) {
     it(c.name, async () => {
-      const seen: { method?: string; path: string; body: unknown }[] = [];
+      const seen: { method?: string | undefined; path: string; body: unknown }[] = [];
       const f: typeof fetch = async (u, init) => {
         seen.push({
           method: init?.method,

@@ -32,11 +32,19 @@ for (const c of file.boundShares.cases)
   it(c.name, async () => {
     const f = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
     const a = admin(f);
-    const { op, kind, id, shareId, binds, o, route, q, groupMinCohort, ...rest } = c.call as Record<
-      string,
-      never
-    >;
-    const k = kind as "report" | "dashboard";
+    // the call's fields as the fixture names them; each case sends the ones its op takes
+    const { op, kind, id, shareId, binds, o, route, q, groupMinCohort, ...rest } = c.call as {
+      op: string;
+      kind: "report" | "dashboard";
+      id: string;
+      shareId: string;
+      binds: Parameters<Admin["shares"]["batch"]>[2];
+      o: Parameters<Admin["shares"]["batch"]>[3];
+      route: string;
+      q: Parameters<Admin["analyticsRead"]>[1];
+      groupMinCohort: number;
+    } & NonNullable<Parameters<Admin["shares"]["create"]>[2]>;
+    const k = kind;
     if (op === "shares.create") await a.shares.create(k, String(id), rest);
     else if (op === "shares.forTarget") await a.shares.forTarget(k, String(id));
     else if (op === "shares.revoke") await a.shares.revoke(k, String(id), shareId);

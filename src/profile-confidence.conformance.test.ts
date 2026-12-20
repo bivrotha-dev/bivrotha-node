@@ -21,7 +21,9 @@ for (const c of cases) {
     const run = () =>
       c.call.nextQuestions
         ? nextQuestionsParams(c.call.nextQuestions)
-        : sectionOptionParams({ minConfidence: c.call.minConfidence });
+        : sectionOptionParams(
+            c.call.minConfidence === undefined ? {} : { minConfidence: c.call.minConfidence },
+          );
     if (c.error) {
       expect(run).toThrow(c.error);
       return;

@@ -82,7 +82,7 @@ describe("signedEnvelopeBatch conformance (IN-41)", () => {
       let called = false;
       const fetch = (async () => {
         called = true;
-        return new Response(JSON.stringify(c.answer), { status: c.status });
+        return new Response(JSON.stringify(c.answer), { status: c.status ?? 200 });
       }) as unknown as typeof globalThis.fetch;
       const sent = Array.from({ length: c.envelopes }, (_, i) => env(`e${i + 1}`));
       const run = sendEnvelopes("u", "s", sent, { fetch });

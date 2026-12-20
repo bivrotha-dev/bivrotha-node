@@ -7,7 +7,7 @@ type Case = {
   call: { method: string; args: unknown[] };
   request: { method: string; path: string; query?: Record<string, string>; body?: unknown };
 };
-const cases = (whole as unknown as { journeyTemplates: { cases: Case[] } }).journeyEnrolments.cases;
+const cases = (whole as unknown as { journeyTemplates: { cases: Case[] } }).journeyTemplates.cases;
 
 for (const c of cases)
   it(`${c.call.method}: ${c.name}`, async () => {
