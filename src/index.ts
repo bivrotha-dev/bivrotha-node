@@ -3102,6 +3102,12 @@ export interface GroupMoney {
   amount: string;
 }
 
+/** One line of a group export (MK-13): the manifest, a row of a table, or the closing line. */
+export type GroupExportLine =
+  | { manifest: Record<string, unknown> & { format: string; groupId: string } }
+  | { table: string; row: Record<string, unknown> }
+  | { done: true; counts: Record<string, number>; sha256: string };
+
 /** One person's relationship with one group (GET /v1/groups/{group}/subjects/{subject}). */
 export interface GroupSubject {
   groupId?: string;
@@ -5415,6 +5421,50 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       `/v1/groups/${encodeURIComponent(group)}/subjects/${encodeURIComponent(subject)}`,
       { traits },
     );
+  }
+
+  /**
+   * Everything held about one group as the lines of its export file (MK-13): `{manifest}`, then
+   * `{table,row}` per row, then `{done:true,counts,sha256}`. `subject` limits it to one person in
+   * the group. Streams, so a large store is not held in memory. A stream that ends without the
+   * `done` line throws (the file was cut short). Server credentials only. Erase the group's data
+   * with a `POST /dsr` of `kind: delete` and a `group` (management API).
+   */
+  async *exportGroup(
+    group: string,
+    opts: { subject?: string; signal?: AbortSignal } = {},
+  ): AsyncGenerator<GroupExportLine> {
+    const q = opts.subject ? `?subject=${encodeURIComponent(opts.subject)}` : "";
+    const res = await this.#c.raw(
+      "GET",
+      `/v1/groups/${encodeURIComponent(group)}/export${q}`,
+      undefined,
+      undefined,
+      opts.signal,
+      true,
+    );
+    if (!res.body) throw new BivrothaError(0, "group export: empty body", "network_error");
+    const dec = new TextDecoder();
+    const reader = res.body.getReader();
+    let rest = "";
+    let done = false;
+    const lines = function* (text: string): Generator<GroupExportLine> {
+      for (const l of text.split("\n")) if (l.trim()) yield JSON.parse(l) as GroupExportLine;
+    };
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      rest += end ? dec.decode() : dec.decode(value, { stream: true });
+      const cut = end ? rest.length : rest.lastIndexOf("\n") + 1;
+      const whole = rest.slice(0, cut);
+      rest = rest.slice(cut);
+      for (const line of lines(whole)) {
+        if ("done" in line) done = true;
+        yield line;
+      }
+      if (end) break;
+    }
+    if (!done)
+      throw new BivrothaError(0, "group export ended without its done line", "network_error");
   }
 
   /** Deletes every trait a group keeps about a person. */
