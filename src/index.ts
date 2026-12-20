@@ -6199,7 +6199,8 @@ export type RecommendReasonCode =
   | "candidate"
   | "stated_preference"
   | "interest"
-  | "followed_owner";
+  | "followed_owner"
+  | "good_price";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -6227,7 +6228,10 @@ export type RecommendField =
   | "color"
   | "material"
   | "department"
-  | "gender";
+  | "gender"
+  | "productKey"
+  | "referencePrice"
+  | "priceVsReference";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -6241,10 +6245,31 @@ export type RecommendAlwaysField =
   | "asOf";
 
 export interface RecommendRule {
-  /** id, brand, category, owner, locale, currency, condition, size, sizeSystem, color, material, department, gender or attributes.<key> */
+  /**
+   * id, brand, category, owner, locale, currency, condition, size, sizeSystem, color, material, department,
+   * gender or attributes.<key>; for `range` also price, previousPrice, referencePrice, priceVsReference,
+   * stock, sell_score, createdAt, updatedAt and restockedAt; `decay` takes the three time fields.
+   */
   field: string;
-  value: string;
+  /** One matcher of `value`, `values`, `range` or `decay`. */
+  value?: string;
+  /** Any of these values (at most 100, case-sensitive). */
+  values?: string[];
+  /** A number range (a time range takes RFC 3339 text or unix seconds); an item with no value never matches. */
+  range?: RecommendRuleRange;
+  /** createdAt, updatedAt or restockedAt: a half-life from `1h` to `365d` (units h, d, w); the effect is weight x 0.5^(age / decay). */
+  decay?: string;
+  /** With price, previousPrice or referencePrice: ISO 4217; other currencies never match. */
+  currency?: string;
   weight?: number;
+}
+
+/** The bounds of a rule `range`: at least one; numbers, or times (RFC 3339 text or unix seconds) on createdAt, updatedAt and restockedAt. */
+export interface RecommendRuleRange {
+  gte?: number | string;
+  gt?: number | string;
+  lte?: number | string;
+  lt?: number | string;
 }
 
 /**
@@ -6280,6 +6305,10 @@ export type RecommendAttributeMatch =
 export interface RecommendFilters {
   priceMin?: number;
   priceMax?: number;
+  /** Keep items priced at least this share of their `referencePrice` (0.8 = at most 20% under). An item with no reference price does not pass. */
+  priceVsReferenceMin?: number;
+  /** Keep items priced at most this share of their `referencePrice` (0.8 = at least 20% under). */
+  priceVsReferenceMax?: number;
   currency?: string;
   /** A category also covers the ones below it: `Shoes` matches `Shoes > Running` and `Shoes/Running`, not `Shoestring`. */
   categories?: string[];
@@ -6524,6 +6553,12 @@ export interface RecommendRequest {
     boost?: Array<RecommendRule | RecommendPreferenceListRule>;
     bury?: Array<RecommendRule | RecommendPreferenceListRule>;
     diversity?: { field: string; max: number };
+    /** How much the price and condition the person tends to pick lift an item (0 to 1; defaults 0.4 and 0.2; 0 turns a part off). */
+    affinity?: { price?: number; condition?: number };
+    /** The weight of the stated brand and size (0 to 5, default 0.5); `perField` lifts brand and size separately. */
+    statedPreference?: { weight?: number; perField?: boolean };
+    /** `false` keeps the network's interests out of the ranking. Sending `rules` replaces the slot's rules, so repeat it. */
+    networkInterests?: boolean;
   };
   /**
    * Re-rank mode (needs `candidateIds` or `candidates`): blend your order with the personal ranking,
@@ -6889,6 +6924,8 @@ export interface RecommendResponse {
   /** The wearer the ranking used (PF-20) and how fresh its sizes are, 0..1. */
   wearer?: string;
   wearerConfidence?: number;
+  /** `true` when the network's interests took part in the ranking (RC-Q9). */
+  networkInterests?: boolean;
   /** Re-rank mode: candidates you sent that were left out, and why. */
   removed?: Array<{
     id: string;
