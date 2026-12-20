@@ -6,6 +6,7 @@
 
 - Bulk traits (EV-75): `traitsBatch(rows, opts)` writes traits for many accounts through `POST /v1/traits/batch`, 1000 rows per request with its own Idempotency-Key, and adds up the counters (`TraitRow`, `TraitsBatchOptions`). Property scope (EV-76): the trait options take `scope: "property"` (`TraitScope`), and `profile(subject, { property: "self" | id })` reads each trait as that property holds it; every trait in the document names the property its value came from in `propertyId`.
 - `Surface` is any word of 1 to 32 characters (a-z, 0-9, `_`, `-`); `RecommendRequest.surface` names where the answer is shown (MK-86).
+- `aspects.proposals.{create,get,all,withdraw}` (PF-48): propose a change to the standard aspect map (a new aspect, new enum values, a merge or a relation) and read the reviewer's answer; `aspects.question(keys, locale)` (PF-57): the public question descriptors that ask for aspects. Types `AspectProposalInput`, `AspectProposal`, `AspectQuestion`.
 - Late events (EV-25): `Receipt` and `EventFate` carry `ageSeconds`, `late` and `skipped` (what the
   property's late-event rule kept the event out of: `journeys`, `destinations`). The admin event
   policy takes `lateEvents.journeysMaxAgeSeconds` and `lateEvents.destinationsMaxAgeSeconds`.
