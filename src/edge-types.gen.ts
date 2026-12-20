@@ -781,6 +781,19 @@ export type Profile = {
     intent?: ProfileIntent;
     lifecycle?: ProfileLifecycle;
   };
+  /** Section `computed` with `include=computed.meta`, and with `explain=1`: per computed trait its value and what the value is. `computedAt` is when the profile was read; `windowStart` the start of the window (null for the lifetime and for a trait with no window); `firstEventAt` and `lastEventAt` the first and last event the trait read, when it keeps them. */
+  computedMeta?: Record<string, {
+    value?: unknown;
+    /** number; text (most_frequent); time (last_at, first_at: an RFC 3339 time); list (top_k); map (a keyed trait); money (an amount with a currency). */
+    type: "number" | "text" | "time" | "list" | "map" | "money";
+    computedAt?: string;
+    windowStart?: string | null;
+    /** null for the lifetime. */
+    windowDays?: number | null;
+    firstEventAt?: string | null;
+    lastEventAt?: string | null;
+    source: "first_party";
+  }>;
   /** Echo of the `minConfidence` the read asked for. */
   minConfidence?: number;
   /** Section `completeness` (in the default read): for each completeness set the org defined (a computed trait with agg completeness), the share of its aspects the person has an answer for, 0 to 1. An aspect marked unknown counts as answered; one the org switched off, or the reader may not read, is left out. A set with no aspect left has no score. */
