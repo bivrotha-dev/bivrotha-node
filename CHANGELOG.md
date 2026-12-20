@@ -4,6 +4,7 @@
 
 ### Added
 
+- External subjects (MK-65): `Subject.external` (`{ namespace, id, scope? }`, type `ExternalSubject`) sends a person known only by an id of another system, such as a marketplace buyer, as `subject.external`; the profile is `ext:<namespace>[:<group>]:<id>`, metered as `external_profiles` and never billed, shared or looked alike. It stands alone: `accountId` or `anonymousId` beside it throws a `RangeError`.
 - Vector spaces (RC-62): `CatalogItemInput.vectors` (vectors per declared client space; `catalog.upsert` sends 200 items per request when any item carries them, under the 8 MB cap) and `recommend` takes the strategy `visually_similar` (reason code `visually_similar`), `vector` (`{ space?, values?, text? }`), `weights.vectors` and `rules.vectorBlend`; the answer's `fallback` may be `no_vector`.
 - Retract and revise (MK-68, MK-67): `events.retract(id, { replacedBy, reason })` and `events.retractMany(ids)` take events out of every report; `SendOptions.revision` sends a corrected version of an event under the same `eventId`; receipts can say `revised` and `retracted`.
 - Audience membership (AJ-18, AJ-19, AJ-28): `segments.isMember` reads GET /v1/audiences/{id}/members/{subject} (the answer carries `enteredAt` beside `since`; the segments path is deprecated until 2027-12-31), `segments.checkMembers(audienceId, subjects)` checks any number of subjects in calls of up to 1,000, and `Admin.audiences` gets `memberCheck`, `export`, `startExport`, `listExports`, `getExport`, `waitExport` and `downloadExport`.
