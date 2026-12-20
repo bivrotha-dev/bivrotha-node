@@ -17,6 +17,138 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An account export was cancelled or its schedule was stopped. */
+  "account.export.cancel": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "account.export.cancel";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An account export run finished, with its table, part, row and byte counts in the job result. */
+  "account.export.completed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "account.export.completed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Download links of an account export were issued. */
+  "account.export.download": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "account.export.download";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An account export was queued for import into an empty organisation. */
+  "account.import": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "account.import";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An account import was cancelled; nothing it loaded stays. */
+  "account.import.cancel": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "account.import.cancel";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An account import finished, with its table and row counts and the number of credentials to create again in the job result. */
+  "account.import.completed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "account.import.completed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An alert opened on a property. */
   "alert.firing": {
@@ -30,7 +162,16 @@ export interface WebhookEvents {
     message: string;
     value?: number;
     org_id: string;
-    property_id: string;
+    /** null for an alert about the whole org (a quota) */
+    property_id: string | null;
+    /** structured facts of the alert, e.g. a quota alert's meter, used, limit, capHitAt */
+    data?: {
+      [key: string]: unknown;
+    };
+    /** dashboard page that explains the alert, scoped to the org */
+    url: string;
+    /** docs section for the alert kind */
+    docs_url: string;
     occurred_at: string;
   };
   /** An open alert cleared. */
@@ -45,7 +186,16 @@ export interface WebhookEvents {
     message: string;
     value?: number;
     org_id: string;
-    property_id: string;
+    /** null for an alert about the whole org (a quota) */
+    property_id: string | null;
+    /** structured facts of the alert, e.g. a quota alert's meter, used, limit, capHitAt */
+    data?: {
+      [key: string]: unknown;
+    };
+    /** dashboard page that explains the alert, scoped to the org */
+    url: string;
+    /** docs section for the alert kind */
+    docs_url: string;
     occurred_at: string;
   };
   /** An analytics dashboard was created. */
@@ -62,6 +212,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics dashboard was deleted. */
   "analytics.dashboard.delete": {
@@ -77,6 +233,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics dashboard got a share link. */
   "analytics.dashboard.share": {
@@ -92,6 +254,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics dashboard's share link was revoked. */
   "analytics.dashboard.unshare": {
@@ -107,6 +275,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics dashboard was changed. */
   "analytics.dashboard.update": {
@@ -122,6 +296,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics monitor was created. */
   "analytics.monitor.create": {
@@ -137,6 +317,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics monitor was deleted. */
   "analytics.monitor.delete": {
@@ -152,6 +338,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics monitor was paused. */
   "analytics.monitor.pause": {
@@ -167,6 +359,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A paused analytics monitor was resumed. */
   "analytics.monitor.resume": {
@@ -182,6 +380,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An analytics monitor was changed. */
   "analytics.monitor.update": {
@@ -197,6 +401,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A saved report was created. */
   "analytics.report.create": {
@@ -212,6 +422,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A saved report was deleted. */
   "analytics.report.delete": {
@@ -227,6 +443,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A saved report got a share link. */
   "analytics.report.share": {
@@ -242,6 +464,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A saved report's share link was revoked. */
   "analytics.report.unshare": {
@@ -257,6 +485,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A saved report was changed. */
   "analytics.report.update": {
@@ -272,6 +506,116 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A report or dashboard share link found in a public place was unshared automatically. */
+  "analytics.share.revoke_leaked": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "analytics.share.revoke_leaked";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** where the credential was found */
+      foundAt: string;
+      /** what was shared */
+      kind: "report" | "dashboard";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A release of the standard aspect map changed an aspect your org uses. */
+  "aspect.changed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "aspect.changed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the release of the aspect map */
+      version: number;
+      /** the kind of change; absent on a collapsed event */
+      change?: string;
+      before?: {
+        [key: string]: unknown;
+      } | null;
+      after?: {
+        [key: string]: unknown;
+      } | null;
+      /** the aspect a merged key now maps to */
+      mergedInto?: string | null;
+      /** collapsed event: how many keys changed */
+      count?: number;
+      /** collapsed event: where to read them */
+      changesUrl?: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A field-to-aspect mapping of the org was saved. */
+  "aspect.mapping": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "aspect.mapping";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A field-to-aspect mapping of the org was removed. */
+  "aspect.mapping_delete": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "aspect.mapping_delete";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An org override of a standard aspect was saved. */
   "aspect.override": {
@@ -287,6 +631,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An org override of a standard aspect was removed. */
   "aspect.override_delete": {
@@ -302,6 +652,87 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The org proposed a change to the standard aspect map. */
+  "aspect.proposal_create": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "aspect.proposal_create";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      kind: "new_aspect" | "new_value" | "merge" | "relation";
+      /** the aspect the proposal is about */
+      key: string;
+      reason: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The review team decided a proposal to change the standard aspect map. */
+  "aspect.proposal_decided": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "aspect.proposal_decided";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      kind: "new_aspect" | "new_value" | "merge" | "relation";
+      status: "accepted" | "rejected" | "duplicate";
+      answer: string | null;
+      resolvedKey: string | null;
+      /** the release of the aspect map that carried an accepted proposal */
+      mapVersion: number | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The org withdrew a pending proposal to change the standard aspect map. */
+  "aspect.proposal_withdraw": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "aspect.proposal_withdraw";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      kind: "new_aspect" | "new_value" | "merge" | "relation";
+      key: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An assistant agent called a tool on a member's behalf. */
   "assistant.agent_call": {
@@ -317,6 +748,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A draft made by the assistant was approved and applied. */
   "assistant.draft_approve": {
@@ -332,6 +769,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The assistant created a draft for review. */
   "assistant.draft_create": {
@@ -347,6 +790,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A draft made by the assistant was rejected. */
   "assistant.draft_reject": {
@@ -362,6 +811,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A destination was attached to an audience. */
   "audience.destination.add": {
@@ -379,6 +834,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A destination was detached from an audience. */
   "audience.destination.delete": {
@@ -396,6 +857,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An audience's members were exported. */
   "audience.export": {
@@ -412,6 +879,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An audience's member list was read. */
   "audience.members": {
@@ -429,6 +902,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Members were added to or removed from an audience by hand. */
   "audience.members.write": {
@@ -446,6 +925,38 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An audience dropped under its minimum size. */
+  "audience.size_below_min": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "audience.size_below_min";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      audienceId: string;
+      /** members now */
+      size: number;
+      /** the audience's minimum size */
+      min: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A profile entered an audience. */
   audience_entered: {
@@ -453,15 +964,46 @@ export interface WebhookEvents {
     /** deprecated copy of audience_id */
     segment_id: string;
     profile_id: string | null;
-    /** the subject key the membership is held under */
+    /** one subject key the membership is held under: on entry the first key of the event that caused it; on exit the account id when the person has one, else the first key alphabetically */
     subject_ref: string | null;
     /** ISO 8601 time of the change */
     at: string;
-    /** exits only: why the member left when it was not the definition (e.g. consent) */
+    /** exits only: why the member left when it was not the definition (e.g. consent, or merged when the profile was folded into another) */
     reason?: string;
+    /** exits with reason merged: the profile id the leaving profile was folded into */
+    merged_into?: string;
+    /** entries caused by a merge: the profile ids folded into this one */
+    merged_from?: Array<string>;
+    /** the person's account id for this org, null when there is none */
+    account_id?: string | null;
+    /** every subject key the membership is stored under (subject_ref is one of them) */
+    subject_refs?: Array<string>;
+    /** why the membership changed: an event, the periodic sweep, prediction scores, preferences, a person or file adding or removing them (manual), a changed definition, a merge, withdrawn consent, deleted events, an expiry, the first fill of a new audience, or the audience being deleted */
+    cause?: "event" | "sweep" | "scores" | "preferences" | "manual" | "definition_change" | "merge" | "consent_withdrawn" | "events_deleted" | "expired" | "backfill" | "audience_deleted";
+    /** cause event: the id of the event that caused the change */
+    event_id?: string;
+    /** cause event: the event itself, unless the audience's webhook setting turned it off */
+    event?: {
+      id: string;
+      name: string;
+      occurred_at: string;
+      property_id?: string | null;
+      /** the event's attributes; left out when over 8 KB (then attributes_truncated) */
+      attributes?: {
+        [key: string]: unknown;
+      };
+      attributes_truncated?: boolean;
+      [key: string]: unknown;
+    };
+    /** increases with every change of the org's audiences: order deliveries by it */
+    seq?: number;
     profile: {
       /** the profile's current features (up to 200); empty on consent exits */
       features: {
+        [key: string]: unknown;
+      };
+      /** the trait values the audience's webhook setting names (only those its purpose may read) */
+      traits?: {
         [key: string]: unknown;
       };
       [key: string]: unknown;
@@ -474,15 +1016,46 @@ export interface WebhookEvents {
     /** deprecated copy of audience_id */
     segment_id: string;
     profile_id: string | null;
-    /** the subject key the membership is held under */
+    /** one subject key the membership is held under: on entry the first key of the event that caused it; on exit the account id when the person has one, else the first key alphabetically */
     subject_ref: string | null;
     /** ISO 8601 time of the change */
     at: string;
-    /** exits only: why the member left when it was not the definition (e.g. consent) */
+    /** exits only: why the member left when it was not the definition (e.g. consent, or merged when the profile was folded into another) */
     reason?: string;
+    /** exits with reason merged: the profile id the leaving profile was folded into */
+    merged_into?: string;
+    /** entries caused by a merge: the profile ids folded into this one */
+    merged_from?: Array<string>;
+    /** the person's account id for this org, null when there is none */
+    account_id?: string | null;
+    /** every subject key the membership is stored under (subject_ref is one of them) */
+    subject_refs?: Array<string>;
+    /** why the membership changed: an event, the periodic sweep, prediction scores, preferences, a person or file adding or removing them (manual), a changed definition, a merge, withdrawn consent, deleted events, an expiry, the first fill of a new audience, or the audience being deleted */
+    cause?: "event" | "sweep" | "scores" | "preferences" | "manual" | "definition_change" | "merge" | "consent_withdrawn" | "events_deleted" | "expired" | "backfill" | "audience_deleted";
+    /** cause event: the id of the event that caused the change */
+    event_id?: string;
+    /** cause event: the event itself, unless the audience's webhook setting turned it off */
+    event?: {
+      id: string;
+      name: string;
+      occurred_at: string;
+      property_id?: string | null;
+      /** the event's attributes; left out when over 8 KB (then attributes_truncated) */
+      attributes?: {
+        [key: string]: unknown;
+      };
+      attributes_truncated?: boolean;
+      [key: string]: unknown;
+    };
+    /** increases with every change of the org's audiences: order deliveries by it */
+    seq?: number;
     profile: {
       /** the profile's current features (up to 200); empty on consent exits */
       features: {
+        [key: string]: unknown;
+      };
+      /** the trait values the audience's webhook setting names (only those its purpose may read) */
+      traits?: {
         [key: string]: unknown;
       };
       [key: string]: unknown;
@@ -503,6 +1076,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org started contributing to network benchmarks. */
   "benchmark.contribute_grant": {
@@ -518,6 +1097,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org stopped contributing to network benchmarks. */
   "benchmark.contribute_revoke": {
@@ -533,6 +1118,48 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A gate, limit, default or price change that touches the org's plan was announced. */
+  "billing.change.scheduled": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.change.scheduled";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** `announce`: the change was just announced; `7d`: it takes effect in 7 days or less */
+      phase: "announce" | "7d";
+      /** the id of the changelog entry that announces the change */
+      changelogId: string;
+      /** the announced changes of the org's plan that this notice is about */
+      changes: Array<{
+        kind: "gating" | "limits" | "pricing" | "default";
+        /** the feature, meter or price key the change is about */
+        subject: string;
+        from: string | number | boolean | null;
+        to: string | number | boolean | null;
+        /** the first UTC day the new value applies (YYYY-MM-DD) */
+        effective: string;
+        [key: string]: unknown;
+      }>;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A plan change opened a checkout that is not paid yet. */
   "billing.checkout_started": {
@@ -548,6 +1175,139 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The org's contract terms were removed by the operator. */
+  "billing.contract_removed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.contract_removed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      by: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The org's contract terms were set by the operator; the org is on Enterprise. */
+  "billing.contract_set": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.contract_set";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      by: string;
+      startsOn: string;
+      endsOn: string;
+      baseUsdMonth: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Held events passed 72 hours and were deleted. */
+  "billing.held_events.expired": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.held_events.expired";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      /** events deleted */
+      held: number;
+      /** when the oldest held event was received */
+      oldestAt?: string | null;
+      /** when the oldest held event is deleted if the org has not upgraded */
+      heldUntil?: string | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Held events were released into processing. */
+  "billing.held_events.released": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.held_events.released";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      /** events released */
+      held: number;
+      /** when the oldest held event was received */
+      oldestAt?: string | null;
+      /** when the oldest held event is deleted if the org has not upgraded */
+      heldUntil?: string | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A billing identity was linked to the org. */
   "billing.identity_linked": {
@@ -563,6 +1323,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org's billing identity was unlinked. */
   "billing.identity_unlinked": {
@@ -578,6 +1344,45 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** One key's lookups jumped to at least ten times its usual rate. */
+  "billing.lookup_anomaly": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.lookup_anomaly";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** activation_calls */
+      meter: string;
+      /** the key's id; empty for a public key */
+      keyId: string;
+      propertyId: string;
+      /** lookups in the last 24 hours (estimated from day rows) */
+      last24h: number;
+      /** daily mean of the seven days before the window */
+      baselinePerDay: number;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org's plan was changed. */
   "billing.plan_change": {
@@ -594,6 +1399,324 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A meter passed 95% of its monthly quota. */
+  "billing.quota.critical": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.quota.critical";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Non-production lookups or events passed 80% of the monthly non-production allowance. */
+  "billing.quota.dev_allowance_warning": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.quota.dev_allowance_warning";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A meter reached its monthly quota. */
+  "billing.quota.exceeded": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.quota.exceeded";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A meter is on pace to exceed its monthly quota. */
+  "billing.quota.forecast_exceeded": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.quota.forecast_exceeded";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A hard-capped lookup meter reached its quota and began its 10% grace. */
+  "billing.quota.grace_started": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.quota.grace_started";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Events are held for an org at a hard cap. */
+  "billing.quota.holding": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.quota.holding";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      /** events held now */
+      held: number;
+      /** when the oldest held event was received */
+      oldestAt?: string | null;
+      /** when the oldest held event is deleted if the org has not upgraded */
+      heldUntil?: string | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A meter passed 80% of its monthly quota. */
+  "billing.quota.warning": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.quota.warning";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** a billing meter, or dev_activation_calls or dev_accepted_events for the non-production allowance */
+      meter: string;
+      used: number;
+      limit: number;
+      /** month-end use at the pace so far */
+      projected: number;
+      /** the day (YYYY-MM-DD) the limit is hit at that pace */
+      capHitAt: string | null;
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      /** true: use past the limit is billed; false: it is rejected */
+      overage: boolean;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The month's overage reached the org's spend cap. */
+  "billing.spend_cap.reached": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.spend_cap.reached";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the meter the cap acts on: activation_calls (lookups) */
+      meter: string;
+      /** this month's overage so far, in USD: the bill above the plan's base price */
+      overageUsd: number;
+      /** the monthly spend cap, in USD */
+      capUsd: number;
+      /** month-end overage at the pace so far */
+      projectedUsd: number;
+      /** what the cap does at 100% */
+      onCap: "alert" | "block_reads" | "non_personal";
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The month's overage reached 80% of the org's spend cap. */
+  "billing.spend_cap.warning": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "billing.spend_cap.warning";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the meter the cap acts on: activation_calls (lookups) */
+      meter: string;
+      /** this month's overage so far, in USD: the bill above the plan's base price */
+      overageUsd: number;
+      /** the monthly spend cap, in USD */
+      capUsd: number;
+      /** month-end overage at the pace so far */
+      projectedUsd: number;
+      /** what the cap does at 100% */
+      onCap: "alert" | "block_reads" | "non_personal";
+      /** UTC month, e.g. 2026-12 */
+      period: string;
+      plan: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A catalog was deleted. */
   "catalog.delete": {
@@ -609,6 +1732,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A catalog feed was added. */
   "catalog.feed.create": {
@@ -624,6 +1753,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A catalog feed was removed. */
   "catalog.feed.delete": {
@@ -639,6 +1774,35 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A catalog feed change-hook token found in a public place was replaced automatically; the feed stays. */
+  "catalog.feed.hook_rotate_leaked": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.feed.hook_rotate_leaked";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** where the credential was found */
+      foundAt: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A catalog feed's push token was rotated. */
   "catalog.feed.rotate_token": {
@@ -654,6 +1818,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A catalog feed's settings were changed. */
   "catalog.feed.update": {
@@ -671,6 +1841,102 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A catalog import from a file was cancelled. */
+  "catalog.import.cancel": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.import.cancel";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A catalog import from a file ended (read the import for its counters). */
+  "catalog.import.finish": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.import.finish";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A catalog import from a file was queued. */
+  "catalog.import.start": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.import.start";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Items of a catalog were deleted by a filter (an owner, a category, a brand ...). */
+  "catalog.items.delete_filter": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.items.delete_filter";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the filter that was sent */
+      filter: {
+        [key: string]: unknown;
+      };
+      /** how many items it deleted */
+      deleted: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A catalog was created or its settings changed. */
   "catalog.put": {
@@ -686,6 +1952,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A full catalog replacement was aborted. */
   "catalog.replace.abort": {
@@ -701,6 +1973,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A full catalog replacement was started. */
   "catalog.replace.begin": {
@@ -716,6 +1994,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A full catalog replacement was committed. */
   "catalog.replace.commit": {
@@ -731,6 +2015,57 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An open catalog replace session was aborted by a newer one opened with takeover. */
+  "catalog.replace.takeover": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "catalog.replace.takeover";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the session that was aborted */
+      replaceId: string;
+      /** the session that replaced it */
+      by: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A changelog entry went live with a deploy. */
+  "changelog.published": {
+    type: "changelog.published";
+    entry: {
+      /** stable id of the entry; also its feed guid */
+      id: string;
+      date: string;
+      /** added, changed, fixed, deprecated, breaking, gating, pricing or limits */
+      kind: string;
+      ids: Array<string>;
+      text: string;
+      breaking: boolean;
+      /** api, edge, sdk, cli, mcp, dashboard or docs */
+      area: string;
+      effective: string | null;
+      releasedAt: string;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
   };
   /** A collaboration query finished and its result can be read. */
   collab_result_ready: {
@@ -750,6 +2085,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A config approval request was approved. */
   "config.approval.approve": {
@@ -765,6 +2106,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A config approval request was rejected. */
   "config.approval.reject": {
@@ -780,6 +2127,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Approval was requested for a config plan. */
   "config.approval.request": {
@@ -795,6 +2148,33 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A resource a config file manages was edited outside the file (dashboard, or a token that is not the applier). */
+  "config.drift": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "config.drift";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org's config approval policy was changed. */
   "config.policy": {
@@ -810,6 +2190,33 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A history backfill of an inbound source was requested (connector, source key, window, types and job id; never the key). */
+  "connector_source.backfill": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "connector_source.backfill";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A connector source was created. */
   "connector_source.create": {
@@ -825,6 +2232,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A connector source was disabled. */
   "connector_source.disable": {
@@ -840,6 +2253,33 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An inbound source's signing secret was replaced; the new secret was shown once to the caller. */
+  "connector_source.secret_rotate": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "connector_source.secret_rotate";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A connector source was changed. */
   "connector_source.update": {
@@ -855,6 +2295,33 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A connector history backfill finished, with the fetched, accepted, duplicate, skipped and rejected counts in the job result. */
+  "connectors.backfill.completed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "connectors.backfill.completed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The member consent policy was changed. */
   "consent.member_policy.update": {
@@ -870,6 +2337,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The preference centre was changed. */
   "consent.preference_centre.update": {
@@ -885,6 +2358,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property's consent settings were changed. */
   "consent.settings.update": {
@@ -900,6 +2379,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A subject's erasure tombstone was lifted, so its events are accepted again. */
   "consent.tombstone.lift": {
@@ -917,12 +2402,78 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
-  /** A person's consent was withdrawn and their data was removed from what consent covered. */
+  /** A person's consent changed: a grant, a withdrawal, an erasure, or a receipt verified or refused. */
+  consent_changed: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "consent_changed";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** A person's consent expired: it is older than the region's maxAgeDays and no longer counts. */
+  consent_expired: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "consent_expired";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** A person's consent will expire within 30 days. */
+  consent_expiring: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "consent_expiring";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** A person withdrew consent for at least one purpose. */
   consent_revoked: {
-    /** the rights request that finished */
-    request_id: string;
-    /** the subject whose data you must also drop */
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "consent_changed";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
     subject_ref: string;
     [key: string]: unknown;
   };
@@ -933,6 +2484,259 @@ export interface WebhookEvents {
     /** the subject whose data you must also drop */
     subject_ref: string;
     [key: string]: unknown;
+  };
+  /** The org still uses something deprecated: sent when it is first seen and again 30 days before its sunset. */
+  "deprecation.in_use": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "deprecation.in_use";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      kind: "route" | "parameter" | "field" | "event_name" | "sdk_symbol";
+      /** `GET /api/v1/segments`, `names`, `default_variant`, ... */
+      key: string;
+      reason: "first_seen" | "sunset_30d";
+      /** what to use instead */
+      successor: string | null;
+      /** YYYY-MM-DD the deprecation was announced */
+      since: string | null;
+      /** YYYY-MM-DD after which it may be removed */
+      sunset: string | null;
+      /** the deprecation policy */
+      docs: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A destination became degraded. */
+  "destination.degraded": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "destination.degraded";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the destination's name */
+      name: string;
+      /** the state it left */
+      from: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** the state it entered */
+      to: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** error of the last failed batch; empty when none failed */
+      lastError: string;
+      consecutiveFailures: number;
+      /** HTTP status of the last failed batch */
+      httpStatus?: number;
+      /** when the next probe batch is sent */
+      pausedUntil?: string;
+      pauseReason?: "needs_reauth" | "consecutive_failures";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A destination delivery's captured request and reply bodies were read. */
+  "destination.delivery.body_read": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "destination.delivery.body_read";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      deliveryId: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A destination is failing. */
+  "destination.failing": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "destination.failing";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the destination's name */
+      name: string;
+      /** the state it left */
+      from: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** the state it entered */
+      to: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** error of the last failed batch; empty when none failed */
+      lastError: string;
+      consecutiveFailures: number;
+      /** HTTP status of the last failed batch */
+      httpStatus?: number;
+      /** when the next probe batch is sent */
+      pausedUntil?: string;
+      pauseReason?: "needs_reauth" | "consecutive_failures";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A destination's credentials were refused. */
+  "destination.needs_reauth": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "destination.needs_reauth";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the destination's name */
+      name: string;
+      /** the state it left */
+      from: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** the state it entered */
+      to: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** error of the last failed batch; empty when none failed */
+      lastError: string;
+      consecutiveFailures: number;
+      /** HTTP status of the last failed batch */
+      httpStatus?: number;
+      /** when the next probe batch is sent */
+      pausedUntil?: string;
+      pauseReason?: "needs_reauth" | "consecutive_failures";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A destination was paused and holds its events. */
+  "destination.paused": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "destination.paused";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the destination's name */
+      name: string;
+      /** the state it left */
+      from: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** the state it entered */
+      to: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** error of the last failed batch; empty when none failed */
+      lastError: string;
+      consecutiveFailures: number;
+      /** HTTP status of the last failed batch */
+      httpStatus?: number;
+      /** when the next probe batch is sent */
+      pausedUntil?: string;
+      pauseReason?: "needs_reauth" | "consecutive_failures";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A destination recovered. */
+  "destination.recovered": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "destination.recovered";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the destination's name */
+      name: string;
+      /** the state it left */
+      from: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** the state it entered */
+      to: "ok" | "degraded" | "failing" | "needs_reauth" | "paused";
+      /** error of the last failed batch; empty when none failed */
+      lastError: string;
+      consecutiveFailures: number;
+      /** HTTP status of the last failed batch */
+      httpStatus?: number;
+      /** when the next probe batch is sent */
+      pausedUntil?: string;
+      pauseReason?: "needs_reauth" | "consecutive_failures";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A destination was resumed by hand and its held events were released. */
+  "destination.resume": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "destination.resume";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      name: string;
+      health: string | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A data subject access request was filed. */
   "dsr.access": {
@@ -948,6 +2752,59 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A bulk data-subject request job was created. */
+  "dsr.bulk": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.bulk";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A bulk data-subject request job has tried every subject. */
+  "dsr.bulk_completed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.bulk_completed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      jobId: string;
+      /** distinct subjects in the job */
+      total: number;
+      /** subjects whose request could not be filed */
+      failed: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A data-subject request was completed. */
   "dsr.completed": {
@@ -963,8 +2820,8 @@ export interface WebhookEvents {
       requestId: string;
       /** the case the request belongs to */
       caseId: string | null;
-      kind: "access" | "delete" | "opt_out";
-      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      kind: "access" | "delete" | "opt_out" | "rectify" | "restrict" | "object" | "portability";
+      status: "received" | "in_progress" | "on_hold" | "completed" | "rejected" | "cancelled";
       /** how the request was filed: api, member, drop or portal */
       channel: string;
       propertyId: string | null;
@@ -980,6 +2837,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A data subject deletion request was filed. */
   "dsr.delete": {
@@ -995,6 +2858,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An open data-subject request is close to its deadline. */
   "dsr.due_soon": {
@@ -1010,8 +2879,8 @@ export interface WebhookEvents {
       requestId: string;
       /** the case the request belongs to */
       caseId: string | null;
-      kind: "access" | "delete" | "opt_out";
-      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      kind: "access" | "delete" | "opt_out" | "rectify" | "restrict" | "object" | "portability";
+      status: "received" | "in_progress" | "on_hold" | "completed" | "rejected" | "cancelled";
       /** how the request was filed: api, member, drop or portal */
       channel: string;
       propertyId: string | null;
@@ -1027,6 +2896,54 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A subject export was downloaded. */
+  "dsr.export_download": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.export_download";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A download link for a subject export was issued. */
+  "dsr.export_link": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "dsr.export_link";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A data subject opt-out request was filed. */
   "dsr.opt_out": {
@@ -1042,6 +2959,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An open data-subject request is past its deadline. */
   "dsr.overdue": {
@@ -1057,8 +2980,8 @@ export interface WebhookEvents {
       requestId: string;
       /** the case the request belongs to */
       caseId: string | null;
-      kind: "access" | "delete" | "opt_out";
-      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      kind: "access" | "delete" | "opt_out" | "rectify" | "restrict" | "object" | "portability";
+      status: "received" | "in_progress" | "on_hold" | "completed" | "rejected" | "cancelled";
       /** how the request was filed: api, member, drop or portal */
       channel: string;
       propertyId: string | null;
@@ -1074,6 +2997,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A data-subject request was rejected or cancelled. */
   "dsr.rejected": {
@@ -1089,8 +3018,8 @@ export interface WebhookEvents {
       requestId: string;
       /** the case the request belongs to */
       caseId: string | null;
-      kind: "access" | "delete" | "opt_out";
-      status: "received" | "in_progress" | "completed" | "rejected" | "unknown";
+      kind: "access" | "delete" | "opt_out" | "rectify" | "restrict" | "object" | "portability";
+      status: "received" | "in_progress" | "on_hold" | "completed" | "rejected" | "cancelled";
       /** how the request was filed: api, member, drop or portal */
       channel: string;
       propertyId: string | null;
@@ -1106,6 +3035,41 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** One API key's profile reads through the edge in one hour: reads, per route, and errors. */
+  "edge.read_summary": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "edge.read_summary";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** start of the UTC hour */
+      hour: string;
+      reads: number;
+      byRoute: {
+        [key: string]: number;
+      };
+      /** reads answered 400 or above */
+      errors: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A purchase event was refunded. */
   "event.refund": {
@@ -1121,6 +3085,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property's event policy was saved. */
   "event_policy.save": {
@@ -1136,6 +3106,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Stored events were deleted. */
   "events.delete": {
@@ -1151,6 +3127,159 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Held events were deleted without being released (POST /events/discard). */
+  "events.discard": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "events.discard";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Stored events were kept out of, or put back into, aggregates (excludeFrom). */
+  "events.exclude": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "events.exclude";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A stored event was corrected in place under the same id (PUT /events/{eventId}). */
+  "events.replace": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "events.replace";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Held events were released back to the engine (POST /events/replay). */
+  "events.replay": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "events.replay";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Deleted events were put back from the 7-day undo copy. */
+  "events.restore": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "events.restore";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Events failed in the engine and were dead-lettered. */
+  events_failed: {
+    type: "events_failed";
+    /** the property the events were sent to */
+    propertyId: string;
+    /** name of the source write key that sent them; empty when sent without a source key */
+    source: string;
+    /** why they are held: policy:schema, schema:unknown_schema, engine_failed ...; a bot hold is cut to its stable part (bot:ua, bot:origin_score) so one crawler is one group */
+    reason: string;
+    /** how many events this group counts */
+    count: number;
+    /** up to 20 event ids, newest first; GET /v1/events/{id} on the edge answers each */
+    sampleIds: Array<string>;
+    /** time of the oldest event of the group */
+    windowStart: string;
+    /** time of the newest event of the group */
+    windowEnd: string;
+    heldBy: "edge" | "engine";
+    /** the management GET /events URL with the same filter, to list and release them */
+    listUrl: string;
+  };
+  /** Events were held in quarantine. */
+  events_quarantined: {
+    type: "events_quarantined";
+    /** the property the events were sent to */
+    propertyId: string;
+    /** name of the source write key that sent them; empty when sent without a source key */
+    source: string;
+    /** why they are held: policy:schema, schema:unknown_schema, engine_failed ...; a bot hold is cut to its stable part (bot:ua, bot:origin_score) so one crawler is one group */
+    reason: string;
+    /** how many events this group counts */
+    count: number;
+    /** up to 20 event ids, newest first; GET /v1/events/{id} on the edge answers each */
+    sampleIds: Array<string>;
+    /** time of the oldest event of the group */
+    windowStart: string;
+    /** time of the newest event of the group */
+    windowEnd: string;
+    heldBy: "edge" | "engine";
+    /** the management GET /events URL with the same filter, to list and release them */
+    listUrl: string;
   };
   /** An experiment was created. */
   "experiment.create": {
@@ -1166,6 +3295,40 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An experiment's readout changed its decision. */
+  "experiment.decision_change": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "experiment.decision_change";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      experimentId: string;
+      flagKey?: string;
+      propertyId?: string;
+      from: "keep_running" | "ship_winner" | "no_difference" | "rollback";
+      to: "keep_running" | "ship_winner" | "no_difference" | "rollback";
+      /** the winning variant when `to` is ship_winner */
+      winner?: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An experiment was deleted. */
   "experiment.delete": {
@@ -1181,6 +3344,37 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An experiment was rolled back because a guardrail was breached. */
+  "experiment.rollback": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "experiment.rollback";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      experimentId: string;
+      flagKey: string;
+      propertyId: string;
+      reason: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An experiment was started. */
   "experiment.start": {
@@ -1196,6 +3390,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An experiment was stopped. */
   "experiment.stop": {
@@ -1211,6 +3411,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An experiment was changed. */
   "experiment.update": {
@@ -1226,6 +3432,89 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A scheduled warehouse export finished a run. */
+  "export.completed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "export.completed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the export's name */
+      name: string;
+      dataset: string;
+      /** rows written by this run */
+      rows: number;
+      /** files written by this run */
+      files: number;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A scheduled warehouse export's run failed. */
+  "export.failed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "export.failed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the export's name */
+      name: string;
+      dataset: string;
+      /** why the run failed */
+      error: string;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A feature flag was copied to another property. */
+  "flag.copy": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "flag.copy";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      propertyId?: string;
+      fromPropertyId?: string;
+      /** a flag of the same key was replaced */
+      overwrite?: boolean;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A feature flag was deleted. */
   "flag.delete": {
@@ -1241,8 +3530,49 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
-  /** A feature flag's kill switch was used. */
+  /** A guardrail of a flag rollout or experiment was breached. */
+  "flag.guardrail_breach": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "flag.guardrail_breach";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      propertyId: string;
+      /** set when an experiment's guardrail was breached */
+      experimentId?: string;
+      flagKey?: string;
+      guardrails: Array<{
+        event: string;
+        /** relative change, negative = drop */
+        change: number | null;
+        /** one-sided p-value of the drop */
+        pValue: number | null;
+        /** the experiment arm that breached */
+        variant?: string;
+        [key: string]: unknown;
+      }>;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A feature flag's kill switch was used, by a person or automatically. */
   "flag.kill": {
     /** event id; equal to the x-bivrotha-delivery header */
     id: string;
@@ -1255,9 +3585,47 @@ export interface WebhookEvents {
     detail: {
       propertyId?: string;
       reason?: string | null;
+      /** true when a guardrail killed the flag */
+      automatic?: boolean;
+      /** the experiment whose guardrail killed the flag */
+      experimentId?: string;
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A flag moved to the next step of its rollout plan. */
+  "flag.rollout_advance": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "flag.rollout_advance";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      propertyId?: string;
+      /** percent served before the step */
+      from?: number;
+      /** percent served now */
+      to?: number;
+      /** index of the step now served */
+      step?: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A feature flag was created or changed. */
   "flag.save": {
@@ -1274,6 +3642,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Cross-domain handoff was turned off for a property. */
   "handoff.disable": {
@@ -1289,6 +3663,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Cross-domain handoff was turned on for a property. */
   "handoff.enable": {
@@ -1304,6 +3684,174 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An id was refused because it would join two people: nothing was merged. */
+  identity_conflict: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "identity_conflict";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** A cluster of ids hit its size cap and no longer takes new ids or merges. */
+  identity_frozen: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "identity_frozen";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** Two profiles were merged into one: ids you stored for the retired profile now belong to the kept one. */
+  identity_merged: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "identity_merged";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** A profile moved to a new primary identifier. */
+  identity_rekeyed: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "identity_rekeyed";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** A device reached its second account: anonymous events from it now count for less. */
+  identity_shared_device: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "identity_shared_device";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** A merge was reversed: the retired profile has its own id and its own events again. */
+  identity_unmerged: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "identity_unmerged";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
+  };
+  /** An import run finished. */
+  import_completed: {
+    type: "import_completed";
+    /** the run's id, also `provenance.importId` of every event it stored */
+    importId: string;
+    propertyId: string;
+    /** the name the run was given; null when it has none */
+    label: string | null;
+    /** how the run ended; import_failed also covers a cancelled run */
+    status: "completed" | "failed" | "cancelled";
+    /** true for a run that checked every row and stored nothing */
+    dryRun: boolean;
+    /** rows by what became of them; they add up to `read` */
+    rows: {
+      read: number;
+      accepted: number;
+      duplicate: number;
+      quarantined: number;
+      rejected: number;
+      anonymous: number;
+    };
+    /** the earliest and latest `occurredAt` of the accepted rows; null when none has one */
+    timeRange: {
+      from: string | null;
+      to: string | null;
+    };
+    /** why a failed run stopped; null otherwise */
+    error: string | null;
+    finishedAt: string;
+  };
+  /** An import run failed or was cancelled. */
+  import_failed: {
+    type: "import_failed";
+    /** the run's id, also `provenance.importId` of every event it stored */
+    importId: string;
+    propertyId: string;
+    /** the name the run was given; null when it has none */
+    label: string | null;
+    /** how the run ended; import_failed also covers a cancelled run */
+    status: "completed" | "failed" | "cancelled";
+    /** true for a run that checked every row and stored nothing */
+    dryRun: boolean;
+    /** rows by what became of them; they add up to `read` */
+    rows: {
+      read: number;
+      accepted: number;
+      duplicate: number;
+      quarantined: number;
+      rejected: number;
+      anonymous: number;
+    };
+    /** the earliest and latest `occurredAt` of the accepted rows; null when none has one */
+    timeRange: {
+      from: string | null;
+      to: string | null;
+    };
+    /** why a failed run stopped; null otherwise */
+    error: string | null;
+    finishedAt: string;
   };
   /** An incident was opened on the status page. */
   "incident.created": {
@@ -1323,6 +3871,24 @@ export interface WebhookEvents {
         message: string;
         at: string;
       }>;
+      /** incident (default) or scheduled maintenance */
+      kind?: "incident" | "maintenance";
+      /** regions it affects; empty or absent = every region */
+      regions?: Array<string>;
+      /** maintenance: start of the window */
+      scheduledFor?: string | null;
+      /** maintenance: end of the window */
+      scheduledUntil?: string | null;
+      /** maintenance announced with less than 72 hours of notice */
+      emergency?: boolean;
+      /** the published review of a resolved major or critical incident */
+      review?: {
+        [key: string]: unknown;
+      } | null;
+      /** when that review is due */
+      reviewDueAt?: string | null;
+      /** where an org reads what this item meant for it */
+      impactUrl?: string;
     };
   };
   /** An incident was resolved. */
@@ -1343,7 +3909,74 @@ export interface WebhookEvents {
         message: string;
         at: string;
       }>;
+      /** incident (default) or scheduled maintenance */
+      kind?: "incident" | "maintenance";
+      /** regions it affects; empty or absent = every region */
+      regions?: Array<string>;
+      /** maintenance: start of the window */
+      scheduledFor?: string | null;
+      /** maintenance: end of the window */
+      scheduledUntil?: string | null;
+      /** maintenance announced with less than 72 hours of notice */
+      emergency?: boolean;
+      /** the published review of a resolved major or critical incident */
+      review?: {
+        [key: string]: unknown;
+      } | null;
+      /** when that review is due */
+      reviewDueAt?: string | null;
+      /** where an org reads what this item meant for it */
+      impactUrl?: string;
     };
+  };
+  /** The review of a resolved incident was published. */
+  "incident.review_published": {
+    type: "incident.review_published";
+    incident: {
+      id: string;
+      title: string;
+      kind?: "incident" | "maintenance";
+      /** none, minor, major or critical; always none for maintenance */
+      impact: string;
+      state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+      components: Array<string>;
+      /** empty or absent: every region */
+      regions?: Array<string>;
+      startedAt: string;
+      resolvedAt: string | null;
+      /** maintenance: window start */
+      scheduledFor?: string | null;
+      /** maintenance: window end */
+      scheduledUntil?: string | null;
+      /** maintenance announced with under 72 hours of notice */
+      emergency?: boolean;
+      review?: {
+        publishedAt: string;
+        updatedAt: string;
+        summary: string;
+        timeline: Array<{
+          at: string;
+          text: string;
+        }>;
+        rootCause: string;
+        impact: string;
+        actions: Array<{
+          text: string;
+          dueBy?: string;
+          done: boolean;
+        }>;
+      } | null;
+      reviewDueAt?: string | null;
+      /** GET this with your own token and `?orgId=` to learn whether the item touched your org (OP-70) */
+      impactUrl?: string;
+      updates: Array<{
+        state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+        message: string;
+        at: string;
+      }>;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
   };
   /** An incident got an update. */
   "incident.updated": {
@@ -1363,6 +3996,24 @@ export interface WebhookEvents {
         message: string;
         at: string;
       }>;
+      /** incident (default) or scheduled maintenance */
+      kind?: "incident" | "maintenance";
+      /** regions it affects; empty or absent = every region */
+      regions?: Array<string>;
+      /** maintenance: start of the window */
+      scheduledFor?: string | null;
+      /** maintenance: end of the window */
+      scheduledUntil?: string | null;
+      /** maintenance announced with less than 72 hours of notice */
+      emergency?: boolean;
+      /** the published review of a resolved major or critical incident */
+      review?: {
+        [key: string]: unknown;
+      } | null;
+      /** when that review is due */
+      reviewDueAt?: string | null;
+      /** where an org reads what this item meant for it */
+      impactUrl?: string;
     };
   };
   /** A profile's interest in a topic crossed a threshold. */
@@ -1398,6 +4049,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A journey was deleted. */
   "journey.delete": {
@@ -1413,6 +4070,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A journey send step could not be delivered. */
   "journey.message_failed": {
@@ -1464,6 +4127,29 @@ export interface WebhookEvents {
     };
     [key: string]: unknown;
   };
+  /** A journey was paused. */
+  "journey.pause": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "journey.pause";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      id: string;
+      status: "paused";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
   /** A new version of a journey was published. */
   "journey.publish": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -1480,6 +4166,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org's journey settings were changed. */
   "journey.settings": {
@@ -1495,6 +4187,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A journey was started, paused or stopped. */
   "journey.status": {
@@ -1507,9 +4205,18 @@ export interface WebhookEvents {
     /** id or name of the resource the action touched */
     target: string | null;
     detail: {
+      id: string;
+      /** the status the journey now has */
+      status: "draft" | "live" | "paused";
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An API key was issued. */
   "key.issue": {
@@ -1527,6 +4234,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An API key was revoked. */
   "key.revoke": {
@@ -1542,6 +4255,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An API key found in a public place was revoked automatically. */
   "key.revoke_leaked": {
@@ -1559,6 +4278,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An API key was rotated: this is the new key; key.rotate_overlap names the old one. */
   "key.rotate": {
@@ -1576,6 +4301,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The old key of a rotation: how long it stays valid and which key replaces it. */
   "key.rotate_overlap": {
@@ -1595,6 +4326,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An API key's name, description, labels or IP allow list was changed. */
   "key.update": {
@@ -1616,6 +4353,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The data processing agreement was signed. */
   "legal.dpa_sign": {
@@ -1631,6 +4374,60 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A log drain was switched off after repeated failed deliveries (an audit stream: 24 hours of retries). */
+  "log_drain.disabled": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "log_drain.disabled";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      name: string;
+      stream: string;
+      /** failures */
+      reason: string;
+      lastError: string | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An audit stream was set back to send the audit entries after a seq again. */
+  "log_drain.replay": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "log_drain.replay";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      afterSeq: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A lookalike backtest was run. */
   "lookalike.backtest": {
@@ -1646,6 +4443,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The lookalike configuration was changed or a rebuild was requested. */
   "lookalike.config": {
@@ -1661,6 +4464,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A lookalike query explained matches with sensitive features. */
   "lookalike.explain_sensitive": {
@@ -1676,6 +4485,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A lookalike seed was created, changed or deleted. */
   "lookalike.seed": {
@@ -1691,6 +4506,226 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The status of an organization's lookalike index changed. */
+  lookalike_index_changed: {
+    /** always site today: the network pool's own index is never reported */
+    scope: "site" | "network";
+    /** the index schema, lk.v1 for the site index */
+    schema: string;
+    /** the status before; null when the index was created in `to` */
+    from: "building" | "ready" | "weak" | "storage_capped" | "waiting_for_data" | "rebuild_requested" | "failed" | null;
+    to: "building" | "ready" | "weak" | "storage_capped" | "waiting_for_data" | "rebuild_requested" | "failed";
+    /** rows indexed when the change was written */
+    rows: number;
+    /** the committed row capacity of the plan */
+    rowCap: number;
+    /** what limits the index now: nothing, the plan's row cap, or growth paused for Bivrotha's storage */
+    limitedBy?: "none" | "plan_row_cap" | "operator_storage";
+    /** time of the change */
+    at: string;
+  };
+  /** A scheduled maintenance window was cancelled. */
+  "maintenance.cancelled": {
+    type: "maintenance.cancelled";
+    incident: {
+      id: string;
+      title: string;
+      kind?: "incident" | "maintenance";
+      /** none, minor, major or critical; always none for maintenance */
+      impact: string;
+      state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+      components: Array<string>;
+      /** empty or absent: every region */
+      regions?: Array<string>;
+      startedAt: string;
+      resolvedAt: string | null;
+      /** maintenance: window start */
+      scheduledFor?: string | null;
+      /** maintenance: window end */
+      scheduledUntil?: string | null;
+      /** maintenance announced with under 72 hours of notice */
+      emergency?: boolean;
+      review?: {
+        publishedAt: string;
+        updatedAt: string;
+        summary: string;
+        timeline: Array<{
+          at: string;
+          text: string;
+        }>;
+        rootCause: string;
+        impact: string;
+        actions: Array<{
+          text: string;
+          dueBy?: string;
+          done: boolean;
+        }>;
+      } | null;
+      reviewDueAt?: string | null;
+      /** GET this with your own token and `?orgId=` to learn whether the item touched your org (OP-70) */
+      impactUrl?: string;
+      updates: Array<{
+        state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+        message: string;
+        at: string;
+      }>;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  /** A maintenance window ended. */
+  "maintenance.completed": {
+    type: "maintenance.completed";
+    incident: {
+      id: string;
+      title: string;
+      kind?: "incident" | "maintenance";
+      /** none, minor, major or critical; always none for maintenance */
+      impact: string;
+      state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+      components: Array<string>;
+      /** empty or absent: every region */
+      regions?: Array<string>;
+      startedAt: string;
+      resolvedAt: string | null;
+      /** maintenance: window start */
+      scheduledFor?: string | null;
+      /** maintenance: window end */
+      scheduledUntil?: string | null;
+      /** maintenance announced with under 72 hours of notice */
+      emergency?: boolean;
+      review?: {
+        publishedAt: string;
+        updatedAt: string;
+        summary: string;
+        timeline: Array<{
+          at: string;
+          text: string;
+        }>;
+        rootCause: string;
+        impact: string;
+        actions: Array<{
+          text: string;
+          dueBy?: string;
+          done: boolean;
+        }>;
+      } | null;
+      reviewDueAt?: string | null;
+      /** GET this with your own token and `?orgId=` to learn whether the item touched your org (OP-70) */
+      impactUrl?: string;
+      updates: Array<{
+        state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+        message: string;
+        at: string;
+      }>;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  /** Maintenance was scheduled, or its window changed. */
+  "maintenance.scheduled": {
+    type: "maintenance.scheduled";
+    incident: {
+      id: string;
+      title: string;
+      kind?: "incident" | "maintenance";
+      /** none, minor, major or critical; always none for maintenance */
+      impact: string;
+      state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+      components: Array<string>;
+      /** empty or absent: every region */
+      regions?: Array<string>;
+      startedAt: string;
+      resolvedAt: string | null;
+      /** maintenance: window start */
+      scheduledFor?: string | null;
+      /** maintenance: window end */
+      scheduledUntil?: string | null;
+      /** maintenance announced with under 72 hours of notice */
+      emergency?: boolean;
+      review?: {
+        publishedAt: string;
+        updatedAt: string;
+        summary: string;
+        timeline: Array<{
+          at: string;
+          text: string;
+        }>;
+        rootCause: string;
+        impact: string;
+        actions: Array<{
+          text: string;
+          dueBy?: string;
+          done: boolean;
+        }>;
+      } | null;
+      reviewDueAt?: string | null;
+      /** GET this with your own token and `?orgId=` to learn whether the item touched your org (OP-70) */
+      impactUrl?: string;
+      updates: Array<{
+        state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+        message: string;
+        at: string;
+      }>;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  /** A maintenance window began. */
+  "maintenance.started": {
+    type: "maintenance.started";
+    incident: {
+      id: string;
+      title: string;
+      kind?: "incident" | "maintenance";
+      /** none, minor, major or critical; always none for maintenance */
+      impact: string;
+      state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+      components: Array<string>;
+      /** empty or absent: every region */
+      regions?: Array<string>;
+      startedAt: string;
+      resolvedAt: string | null;
+      /** maintenance: window start */
+      scheduledFor?: string | null;
+      /** maintenance: window end */
+      scheduledUntil?: string | null;
+      /** maintenance announced with under 72 hours of notice */
+      emergency?: boolean;
+      review?: {
+        publishedAt: string;
+        updatedAt: string;
+        summary: string;
+        timeline: Array<{
+          at: string;
+          text: string;
+        }>;
+        rootCause: string;
+        impact: string;
+        actions: Array<{
+          text: string;
+          dueBy?: string;
+          done: boolean;
+        }>;
+      } | null;
+      reviewDueAt?: string | null;
+      /** GET this with your own token and `?orgId=` to learn whether the item touched your org (OP-70) */
+      impactUrl?: string;
+      updates: Array<{
+        state: "investigating" | "identified" | "monitoring" | "resolved" | "scheduled" | "in_progress" | "completed" | "cancelled";
+        message: string;
+        at: string;
+      }>;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
   };
   /** A member joined the org. */
   "member.add": {
@@ -1706,6 +4741,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A member was invited. */
   "member.invite": {
@@ -1721,6 +4762,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An invitation was revoked. */
   "member.invite_revoke": {
@@ -1736,6 +4783,35 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An invitation link found in a public place was revoked automatically. */
+  "member.invite_revoke_leaked": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "member.invite_revoke_leaked";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** where the credential was found */
+      foundAt: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A member was removed from the org. */
   "member.remove": {
@@ -1751,6 +4827,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A member's role or scope was changed. */
   "member.update": {
@@ -1766,6 +4848,29 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A profile reached a milestone for the first time (MK-18), once per milestone. */
+  milestone_reached: {
+    /** id of the change row */
+    id: string | number;
+    subject: string;
+    kind: "milestone_reached";
+    detail: {
+      [key: string]: unknown;
+    };
+    /** UTC time of the change, to the second, ending in Z */
+    at: string;
+    /** deprecated: same as id */
+    change_id: string | number;
+    /** deprecated: same as subject */
+    subject_ref: string;
+    [key: string]: unknown;
   };
   /** A property's network sharing controls were changed. */
   "network.controls.update": {
@@ -1781,6 +4886,170 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Bivrotha announced a deprecation to the org. */
+  "notice.deprecation": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "notice.deprecation";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      subject: string;
+      category: "technical" | "billing" | "security" | "privacy";
+      /** the day the announced change takes effect */
+      effective: string | null;
+      /** what the notice is about, e.g. subprocessors:2026-12-17 */
+      reference: string | null;
+      /** how many addresses the mail goes to; never the addresses */
+      recipients: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Bivrotha sent the org a legal notice. */
+  "notice.legal": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "notice.legal";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      subject: string;
+      category: "technical" | "billing" | "security" | "privacy";
+      /** the day the announced change takes effect */
+      effective: string | null;
+      /** what the notice is about, e.g. subprocessors:2026-12-17 */
+      reference: string | null;
+      /** how many addresses the mail goes to; never the addresses */
+      recipients: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Bivrotha sent the org a security notice. */
+  "notice.security": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "notice.security";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      subject: string;
+      category: "technical" | "billing" | "security" | "privacy";
+      /** the day the announced change takes effect */
+      effective: string | null;
+      /** what the notice is about, e.g. subprocessors:2026-12-17 */
+      reference: string | null;
+      /** how many addresses the mail goes to; never the addresses */
+      recipients: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Bivrotha emailed the org's contacts a notice. */
+  "notice.sent": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "notice.sent";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      category: "technical" | "billing" | "security" | "privacy";
+      recipients: number;
+      emailed: number;
+      failed: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An owner confirmed the org's notice contacts are current. */
+  "org.contacts.confirm": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "org.contacts.confirm";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The org's notice contacts were changed. */
+  "org.contacts.update": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "org.contacts.update";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      categories: Array<"technical" | "billing" | "security" | "privacy">;
+      counts: {
+        [key: string]: number;
+      };
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org was created. */
   "org.create": {
@@ -1796,6 +5065,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org was scheduled for deletion. */
   "org.delete": {
@@ -1811,6 +5086,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org's settings were changed. */
   "org.update": {
@@ -1826,6 +5107,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org's verification request was rejected. */
   "org.verification.rejected": {
@@ -1841,6 +5128,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org asked to be verified. */
   "org.verification.request": {
@@ -1856,6 +5149,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org was verified. */
   "org.verification.verified": {
@@ -1871,6 +5170,40 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A prediction model's holdout AUC fell. */
+  "prediction.drift": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "prediction.drift";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      model: string;
+      /** the AUC measured now */
+      holdoutAuc: number;
+      /** the baseline AUC */
+      previousAuc: number;
+      /** when the drift check ran */
+      checkedAt?: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A prediction model was retired. */
   "prediction.retire": {
@@ -1886,6 +5219,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A prediction model was created or changed. */
   "prediction.save": {
@@ -1901,6 +5240,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A stored preference value changed: set, changed or cleared by a person, a server or an import. */
   preference_changed: {
@@ -1919,6 +5264,48 @@ export interface WebhookEvents {
     subject_ref: string;
     [key: string]: unknown;
   };
+  /** The org's profile change thresholds (interest crossing, score move) were changed. */
+  "profiles.change_settings": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "profiles.change_settings";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** Profiles were exported as a stream (GET /profiles/export?format=ndjson): the format and the number of documents written. */
+  "profiles.export": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "profiles.export";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
   /** A property was archived. */
   "property.archive": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -1934,6 +5321,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property was created. */
   "property.create": {
@@ -1949,6 +5342,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property was deleted. */
   "property.delete": {
@@ -1964,6 +5363,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property's domain was verified. */
   "property.domain_verified": {
@@ -1982,6 +5387,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property's public (browser) key was rotated. */
   "property.public_key_rotate": {
@@ -1999,6 +5410,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property was unarchived. */
   "property.unarchive": {
@@ -2015,6 +5432,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A property's settings were changed. */
   "property.update": {
@@ -2030,10 +5453,100 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Usage is close to a plan limit. */
   quota_warning: {
     [key: string]: unknown;
+  };
+  /** A bulk recommend run was cancelled; the rows already written stay until they expire. */
+  "recommend.bulk.cancel": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "recommend.bulk.cancel";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A bulk recommend run finished, failed or stopped; read GET /recommend/bulk/{id} for its counts and result link. */
+  "recommend.bulk.completed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "recommend.bulk.completed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A bulk recommend run was queued. */
+  "recommend.bulk.create": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "recommend.bulk.create";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The rows of a bulk recommend run were downloaded. */
+  "recommend.bulk.download": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "recommend.bulk.download";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A recommendation slot was deleted. */
   "recommend.slot.delete": {
@@ -2049,6 +5562,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A recommendation slot was created or changed. */
   "recommend.slot.put": {
@@ -2064,6 +5583,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A retention policy was deleted. */
   "retention.delete": {
@@ -2079,6 +5604,36 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The retention of a store was set or reset to its default. */
+  "retention.store.update": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "retention.store.update";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the store, e.g. delivery_logs (GET /retention/stores) */
+      store: string;
+      /** the new days; null = back to the default */
+      days: number | null;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A retention policy was created or changed. */
   "retention.update": {
@@ -2094,6 +5649,86 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A routed request still waits for this org's decision and is close to its deadline. */
+  "rights.case_due_soon": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "rights.case_due_soon";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the org's own case; GET /rights/{caseId} and POST /rights/{caseId}/decision */
+      caseId: string;
+      /** the portal or regulator-list case it was routed from */
+      parentCaseId: string;
+      /** the kind of request: access, delete, opt_out, ... */
+      type: string;
+      /** portal: the public rights page; drop: the regulator list */
+      channel: "portal" | "drop";
+      /** the org's mode when the case was opened */
+      policy: "auto" | "notify_then_auto" | "controller_approves";
+      /** when the platform files the request without a decision; null under controller_approves */
+      autoAt: string | null;
+      /** the statutory deadline */
+      dueAt: string | null;
+      /** awaiting_controller, or received under auto */
+      status: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A request that reached the platform directly was routed to this org. */
+  "rights.case_opened": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "rights.case_opened";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the org's own case; GET /rights/{caseId} and POST /rights/{caseId}/decision */
+      caseId: string;
+      /** the portal or regulator-list case it was routed from */
+      parentCaseId: string;
+      /** the kind of request: access, delete, opt_out, ... */
+      type: string;
+      /** portal: the public rights page; drop: the regulator list */
+      channel: "portal" | "drop";
+      /** the org's mode when the case was opened */
+      policy: "auto" | "notify_then_auto" | "controller_approves";
+      /** when the platform files the request without a decision; null under controller_approves */
+      autoAt: string | null;
+      /** the statutory deadline */
+      dueAt: string | null;
+      /** awaiting_controller, or received under auto */
+      status: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A custom role was deleted. */
   "role.delete": {
@@ -2109,6 +5744,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A custom role was created or changed. */
   "role.save": {
@@ -2124,6 +5765,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An event schema version was registered. */
   "schema.register": {
@@ -2142,6 +5789,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Incoming events stopped matching a registered schema. */
   schema_drift: {
@@ -2164,6 +5817,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A SCIM token was issued. */
   "scim.token_issue": {
@@ -2179,6 +5838,35 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A SCIM token found in a public place was revoked automatically. */
+  "scim.token_revoke_leaked": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "scim.token_revoke_leaked";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** where the credential was found */
+      foundAt: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A profile's score moved into another band. */
   score_moved: {
@@ -2211,6 +5899,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An audience was created. */
   "segment.create": {
@@ -2231,6 +5925,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Deprecated name of audience_entered. Deprecated: use audience_entered. */
   segment_entered: {
@@ -2238,15 +5938,46 @@ export interface WebhookEvents {
     /** deprecated copy of audience_id */
     segment_id: string;
     profile_id: string | null;
-    /** the subject key the membership is held under */
+    /** one subject key the membership is held under: on entry the first key of the event that caused it; on exit the account id when the person has one, else the first key alphabetically */
     subject_ref: string | null;
     /** ISO 8601 time of the change */
     at: string;
-    /** exits only: why the member left when it was not the definition (e.g. consent) */
+    /** exits only: why the member left when it was not the definition (e.g. consent, or merged when the profile was folded into another) */
     reason?: string;
+    /** exits with reason merged: the profile id the leaving profile was folded into */
+    merged_into?: string;
+    /** entries caused by a merge: the profile ids folded into this one */
+    merged_from?: Array<string>;
+    /** the person's account id for this org, null when there is none */
+    account_id?: string | null;
+    /** every subject key the membership is stored under (subject_ref is one of them) */
+    subject_refs?: Array<string>;
+    /** why the membership changed: an event, the periodic sweep, prediction scores, preferences, a person or file adding or removing them (manual), a changed definition, a merge, withdrawn consent, deleted events, an expiry, the first fill of a new audience, or the audience being deleted */
+    cause?: "event" | "sweep" | "scores" | "preferences" | "manual" | "definition_change" | "merge" | "consent_withdrawn" | "events_deleted" | "expired" | "backfill" | "audience_deleted";
+    /** cause event: the id of the event that caused the change */
+    event_id?: string;
+    /** cause event: the event itself, unless the audience's webhook setting turned it off */
+    event?: {
+      id: string;
+      name: string;
+      occurred_at: string;
+      property_id?: string | null;
+      /** the event's attributes; left out when over 8 KB (then attributes_truncated) */
+      attributes?: {
+        [key: string]: unknown;
+      };
+      attributes_truncated?: boolean;
+      [key: string]: unknown;
+    };
+    /** increases with every change of the org's audiences: order deliveries by it */
+    seq?: number;
     profile: {
       /** the profile's current features (up to 200); empty on consent exits */
       features: {
+        [key: string]: unknown;
+      };
+      /** the trait values the audience's webhook setting names (only those its purpose may read) */
+      traits?: {
         [key: string]: unknown;
       };
       [key: string]: unknown;
@@ -2259,15 +5990,46 @@ export interface WebhookEvents {
     /** deprecated copy of audience_id */
     segment_id: string;
     profile_id: string | null;
-    /** the subject key the membership is held under */
+    /** one subject key the membership is held under: on entry the first key of the event that caused it; on exit the account id when the person has one, else the first key alphabetically */
     subject_ref: string | null;
     /** ISO 8601 time of the change */
     at: string;
-    /** exits only: why the member left when it was not the definition (e.g. consent) */
+    /** exits only: why the member left when it was not the definition (e.g. consent, or merged when the profile was folded into another) */
     reason?: string;
+    /** exits with reason merged: the profile id the leaving profile was folded into */
+    merged_into?: string;
+    /** entries caused by a merge: the profile ids folded into this one */
+    merged_from?: Array<string>;
+    /** the person's account id for this org, null when there is none */
+    account_id?: string | null;
+    /** every subject key the membership is stored under (subject_ref is one of them) */
+    subject_refs?: Array<string>;
+    /** why the membership changed: an event, the periodic sweep, prediction scores, preferences, a person or file adding or removing them (manual), a changed definition, a merge, withdrawn consent, deleted events, an expiry, the first fill of a new audience, or the audience being deleted */
+    cause?: "event" | "sweep" | "scores" | "preferences" | "manual" | "definition_change" | "merge" | "consent_withdrawn" | "events_deleted" | "expired" | "backfill" | "audience_deleted";
+    /** cause event: the id of the event that caused the change */
+    event_id?: string;
+    /** cause event: the event itself, unless the audience's webhook setting turned it off */
+    event?: {
+      id: string;
+      name: string;
+      occurred_at: string;
+      property_id?: string | null;
+      /** the event's attributes; left out when over 8 KB (then attributes_truncated) */
+      attributes?: {
+        [key: string]: unknown;
+      };
+      attributes_truncated?: boolean;
+      [key: string]: unknown;
+    };
+    /** increases with every change of the org's audiences: order deliveries by it */
+    seq?: number;
     profile: {
       /** the profile's current features (up to 200); empty on consent exits */
       features: {
+        [key: string]: unknown;
+      };
+      /** the trait values the audience's webhook setting names (only those its purpose may read) */
+      traits?: {
         [key: string]: unknown;
       };
       [key: string]: unknown;
@@ -2288,6 +6050,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A service account was deleted. */
   "service_account.delete": {
@@ -2303,6 +6071,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A service account token was issued. */
   "service_account.token": {
@@ -2318,6 +6092,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An event source was created. */
   "source.create": {
@@ -2336,6 +6116,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An event source was deleted. */
   "source.delete": {
@@ -2351,6 +6137,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A browser source's public key was rotated. */
   "source.public_key_rotate": {
@@ -2368,6 +6160,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** An event source was changed. */
   "source.update": {
@@ -2387,6 +6185,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Single sign-on was configured. */
   "sso.configure": {
@@ -2402,6 +6206,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** Single sign-on was removed. */
   "sso.remove": {
@@ -2417,6 +6227,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A person was erased: delete their data downstream. */
   subject_erased: {
@@ -2438,6 +6254,172 @@ export interface WebhookEvents {
     erased_at: string;
     [key: string]: unknown;
   };
+  /** The org's support named contact or shared channel was changed. */
+  "support.account.update": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "support.account.update";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      namedContact: "set" | "cleared" | "unchanged";
+      sharedChannelUrl: "set" | "cleared" | "unchanged";
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A support ticket was reported for the org. */
+  "support.ticket.create": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "support.ticket.create";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      severity: "S1" | "S2" | "S3" | "S4";
+      plan: string;
+      paged: boolean;
+      recentErrors: number;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** The platform owner approved or rejected a taxonomy node your org proposed. */
+  "taxonomy.proposal_reviewed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "taxonomy.proposal_reviewed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the node the proposal hangs under */
+      parent: string;
+      label: string;
+      state: "approved" | "rejected";
+      /** the reviewer's reason; null when none was given */
+      note: string | null;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** An access token found in a public place was revoked automatically. Written to every org its user belongs to. */
+  "token.revoke_leaked": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "token.revoke_leaked";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** where the credential was found */
+      foundAt: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A deleted resource was taken out of the 7-day trash (restored or dropped). */
+  "trash.clear": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "trash.clear";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A column contract version that one of the org's warehouse exports is pinned to was deprecated: the dataset, the version, the day it stops being written (at least 180 days ahead) and the export ids. */
+  "warehouse.contract_deprecated": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "warehouse.contract_deprecated";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A warehouse sync model's run failed. */
+  "warehouse.run.failed": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "warehouse.run.failed";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** the model's name */
+      name: string;
+      propertyId: string;
+      runId: string;
+      /** why the run failed */
+      error: string;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
   /** A management webhook was created. Recorded in the audit log; not delivered to webhooks. */
   "webhook.create": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -2452,6 +6434,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A management webhook was deleted. Recorded in the audit log; not delivered to webhooks. */
   "webhook.delete": {
@@ -2467,6 +6455,40 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A webhook was switched off after 50 failed deliveries in a row. */
+  "webhook.disabled": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "webhook.disabled";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** failed deliveries in a row that crossed the limit (50) */
+      failures: number;
+      /** HTTP status of the last attempt, null when none came back */
+      lastStatus: number | null;
+      /** why the last attempt failed */
+      lastError: string;
+      /** host of the endpoint that was switched off */
+      url: string;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The org's data webhook endpoints were switched between current and legacy event names. Recorded in the audit log; not delivered to webhooks. */
   "webhook.event_names": {
@@ -2482,6 +6504,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** One delivery was sent again. Recorded in the audit log; not delivered to webhooks. */
   "webhook.redeliver": {
@@ -2497,6 +6525,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A CLI relay was created. Recorded in the audit log; not delivered to webhooks. */
   "webhook.relay.create": {
@@ -2512,6 +6546,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A CLI relay was closed. Recorded in the audit log; not delivered to webhooks. */
   "webhook.relay.delete": {
@@ -2527,6 +6567,35 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A webhook relay URL found in a public place was deleted automatically. */
+  "webhook.relay.revoke_leaked": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "webhook.relay.revoke_leaked";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** where the credential was found */
+      foundAt: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A window of deliveries was replayed. Recorded in the audit log; not delivered to webhooks. */
   "webhook.replay": {
@@ -2542,6 +6611,60 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A webhook's signing secret was replaced; the new secret was shown once to the caller. */
+  "webhook.secret_rotate": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "webhook.secret_rotate";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A webhook or source signing secret found in a public place was replaced automatically. Deliveries fail verification until a new secret is installed. */
+  "webhook.secret_rotate_leaked": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "webhook.secret_rotate_leaked";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      /** where the credential was found */
+      foundAt: string;
+      /** sources only: the connector */
+      connector?: string;
+      /** sources only: the source key */
+      sourceKey?: string;
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** The test event POST /webhooks/{id}/test sends. Delivered only to that webhook. */
   "webhook.test": {
@@ -2557,6 +6680,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
   /** A management webhook was changed. Recorded in the audit log; not delivered to webhooks. */
   "webhook.update": {
@@ -2572,6 +6701,12 @@ export interface WebhookEvents {
       [key: string]: unknown;
     };
     createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
   };
 }
 
@@ -2582,6 +6717,12 @@ export type WebhookFamily = "alert" | "data" | "incident" | "journey" | "managem
 /** Every webhook event type and the family that sends it. */
 export const WEBHOOK_TYPES = {
   "account.export": "management",
+  "account.export.cancel": "management",
+  "account.export.completed": "management",
+  "account.export.download": "management",
+  "account.import": "management",
+  "account.import.cancel": "management",
+  "account.import.completed": "management",
   "alert.firing": "alert",
   "alert.resolved": "alert",
   "analytics.dashboard.create": "management",
@@ -2599,8 +6740,15 @@ export const WEBHOOK_TYPES = {
   "analytics.report.share": "management",
   "analytics.report.unshare": "management",
   "analytics.report.update": "management",
+  "analytics.share.revoke_leaked": "management",
+  "aspect.changed": "management",
+  "aspect.mapping": "management",
+  "aspect.mapping_delete": "management",
   "aspect.override": "management",
   "aspect.override_delete": "management",
+  "aspect.proposal_create": "management",
+  "aspect.proposal_decided": "management",
+  "aspect.proposal_withdraw": "management",
   "assistant.agent_call": "management",
   "assistant.draft_approve": "management",
   "assistant.draft_create": "management",
@@ -2610,67 +6758,134 @@ export const WEBHOOK_TYPES = {
   "audience.export": "management",
   "audience.members": "management",
   "audience.members.write": "management",
+  "audience.size_below_min": "management",
   audience_entered: "data",
   audience_exited: "data",
   "audit.export_webhook": "management",
   "benchmark.contribute_grant": "management",
   "benchmark.contribute_revoke": "management",
+  "billing.change.scheduled": "management",
   "billing.checkout_started": "management",
+  "billing.contract_removed": "management",
+  "billing.contract_set": "management",
+  "billing.held_events.expired": "management",
+  "billing.held_events.released": "management",
   "billing.identity_linked": "management",
   "billing.identity_unlinked": "management",
+  "billing.lookup_anomaly": "management",
   "billing.plan_change": "management",
+  "billing.quota.critical": "management",
+  "billing.quota.dev_allowance_warning": "management",
+  "billing.quota.exceeded": "management",
+  "billing.quota.forecast_exceeded": "management",
+  "billing.quota.grace_started": "management",
+  "billing.quota.holding": "management",
+  "billing.quota.warning": "management",
+  "billing.spend_cap.reached": "management",
+  "billing.spend_cap.warning": "management",
   "catalog.delete": "management",
   "catalog.feed.create": "management",
   "catalog.feed.delete": "management",
+  "catalog.feed.hook_rotate_leaked": "management",
   "catalog.feed.rotate_token": "management",
   "catalog.feed.update": "management",
+  "catalog.import.cancel": "management",
+  "catalog.import.finish": "management",
+  "catalog.import.start": "management",
+  "catalog.items.delete_filter": "management",
   "catalog.put": "management",
   "catalog.replace.abort": "management",
   "catalog.replace.begin": "management",
   "catalog.replace.commit": "management",
+  "catalog.replace.takeover": "management",
+  "changelog.published": "incident",
   collab_result_ready: "data",
   "config.apply": "management",
   "config.approval.approve": "management",
   "config.approval.reject": "management",
   "config.approval.request": "management",
+  "config.drift": "management",
   "config.policy": "management",
+  "connector_source.backfill": "management",
   "connector_source.create": "management",
   "connector_source.disable": "management",
+  "connector_source.secret_rotate": "management",
   "connector_source.update": "management",
+  "connectors.backfill.completed": "management",
   "consent.member_policy.update": "management",
   "consent.preference_centre.update": "management",
   "consent.settings.update": "management",
   "consent.tombstone.lift": "management",
+  consent_changed: "data",
+  consent_expired: "data",
+  consent_expiring: "data",
   consent_revoked: "data",
   deletion_completed: "data",
+  "deprecation.in_use": "management",
+  "destination.degraded": "management",
+  "destination.delivery.body_read": "management",
+  "destination.failing": "management",
+  "destination.needs_reauth": "management",
+  "destination.paused": "management",
+  "destination.recovered": "management",
+  "destination.resume": "management",
   "dsr.access": "management",
+  "dsr.bulk": "management",
+  "dsr.bulk_completed": "management",
   "dsr.completed": "management",
   "dsr.delete": "management",
   "dsr.due_soon": "management",
+  "dsr.export_download": "management",
+  "dsr.export_link": "management",
   "dsr.opt_out": "management",
   "dsr.overdue": "management",
   "dsr.rejected": "management",
+  "edge.read_summary": "management",
   "event.refund": "management",
   "event_policy.save": "management",
   "events.delete": "management",
+  "events.discard": "management",
+  "events.exclude": "management",
+  "events.replace": "management",
+  "events.replay": "management",
+  "events.restore": "management",
+  events_failed: "data",
+  events_quarantined: "data",
   "experiment.create": "management",
+  "experiment.decision_change": "management",
   "experiment.delete": "management",
+  "experiment.rollback": "management",
   "experiment.start": "management",
   "experiment.stop": "management",
   "experiment.update": "management",
+  "export.completed": "management",
+  "export.failed": "management",
+  "flag.copy": "management",
   "flag.delete": "management",
+  "flag.guardrail_breach": "management",
   "flag.kill": "management",
+  "flag.rollout_advance": "management",
   "flag.save": "management",
   "handoff.disable": "management",
   "handoff.enable": "management",
+  identity_conflict: "data",
+  identity_frozen: "data",
+  identity_merged: "data",
+  identity_rekeyed: "data",
+  identity_shared_device: "data",
+  identity_unmerged: "data",
+  import_completed: "data",
+  import_failed: "data",
   "incident.created": "incident",
   "incident.resolved": "incident",
+  "incident.review_published": "incident",
   "incident.updated": "incident",
   interest_crossed: "data",
   "job.cancel": "management",
   "journey.delete": "management",
   "journey.message_failed": "journey",
   "journey.message_sent": "journey",
+  "journey.pause": "management",
   "journey.publish": "management",
   "journey.settings": "management",
   "journey.status": "management",
@@ -2681,25 +6896,43 @@ export const WEBHOOK_TYPES = {
   "key.rotate_overlap": "management",
   "key.update": "management",
   "legal.dpa_sign": "management",
+  "log_drain.disabled": "management",
+  "log_drain.replay": "management",
   "lookalike.backtest": "management",
   "lookalike.config": "management",
   "lookalike.explain_sensitive": "management",
   "lookalike.seed": "management",
+  lookalike_index_changed: "data",
+  "maintenance.cancelled": "incident",
+  "maintenance.completed": "incident",
+  "maintenance.scheduled": "incident",
+  "maintenance.started": "incident",
   "member.add": "management",
   "member.invite": "management",
   "member.invite_revoke": "management",
+  "member.invite_revoke_leaked": "management",
   "member.remove": "management",
   "member.update": "management",
+  milestone_reached: "data",
   "network.controls.update": "management",
+  "notice.deprecation": "management",
+  "notice.legal": "management",
+  "notice.security": "management",
+  "notice.sent": "management",
+  "org.contacts.confirm": "management",
+  "org.contacts.update": "management",
   "org.create": "management",
   "org.delete": "management",
   "org.update": "management",
   "org.verification.rejected": "management",
   "org.verification.request": "management",
   "org.verification.verified": "management",
+  "prediction.drift": "management",
   "prediction.retire": "management",
   "prediction.save": "management",
   preference_changed: "data",
+  "profiles.change_settings": "management",
+  "profiles.export": "management",
   "property.archive": "management",
   "property.create": "management",
   "property.delete": "management",
@@ -2708,16 +6941,24 @@ export const WEBHOOK_TYPES = {
   "property.unarchive": "management",
   "property.update": "management",
   quota_warning: "data",
+  "recommend.bulk.cancel": "management",
+  "recommend.bulk.completed": "management",
+  "recommend.bulk.create": "management",
+  "recommend.bulk.download": "management",
   "recommend.slot.delete": "management",
   "recommend.slot.put": "management",
   "retention.delete": "management",
+  "retention.store.update": "management",
   "retention.update": "management",
+  "rights.case_due_soon": "management",
+  "rights.case_opened": "management",
   "role.delete": "management",
   "role.save": "management",
   "schema.register": "management",
   schema_drift: "data",
   "schema_settings.save": "management",
   "scim.token_issue": "management",
+  "scim.token_revoke_leaked": "management",
   score_moved: "data",
   "sdk_config.save": "management",
   "segment.create": "management",
@@ -2734,13 +6975,24 @@ export const WEBHOOK_TYPES = {
   "sso.remove": "management",
   subject_erased: "data",
   subject_suppressed: "data",
+  "support.account.update": "management",
+  "support.ticket.create": "management",
+  "taxonomy.proposal_reviewed": "management",
+  "token.revoke_leaked": "management",
+  "trash.clear": "management",
+  "warehouse.contract_deprecated": "management",
+  "warehouse.run.failed": "management",
   "webhook.create": "management",
   "webhook.delete": "management",
+  "webhook.disabled": "management",
   "webhook.event_names": "management",
   "webhook.redeliver": "management",
   "webhook.relay.create": "management",
   "webhook.relay.delete": "management",
+  "webhook.relay.revoke_leaked": "management",
   "webhook.replay": "management",
+  "webhook.secret_rotate": "management",
+  "webhook.secret_rotate_leaked": "management",
   "webhook.test": "management",
   "webhook.update": "management",
 } as const satisfies Record<WebhookType, WebhookFamily>;
@@ -2762,6 +7014,60 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "account.export.cancel": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "account.export.cancel",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "account.export.completed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "account.export.completed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "account.export.download": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "account.export.download",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "account.import": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "account.import",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "account.import.cancel": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "account.import.cancel",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "account.import.completed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "account.import.completed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "alert.firing": {
     source: "bivrotha",
     status: "firing",
@@ -2773,6 +7079,8 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     value: 3,
     org_id: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
     property_id: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+    url: "https://app.bivrotha.com/data-studio/schemas?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    docs_url: "https://bivrotha.com/docs/integrations/alerting#schema-drift",
     occurred_at: "2026-12-19T12:00:00.000Z",
   },
   "alert.resolved": {
@@ -2786,6 +7094,8 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     value: 3,
     org_id: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
     property_id: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+    url: "https://app.bivrotha.com/data-studio/schemas?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    docs_url: "https://bivrotha.com/docs/integrations/alerting#schema-drift",
     occurred_at: "2026-12-19T12:00:00.000Z",
   },
   "analytics.dashboard.create": {
@@ -2923,6 +7233,55 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "analytics.share.revoke_leaked": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "analytics.share.revoke_leaked",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      foundAt: "https://example.com/acme/shop/blob/main/README.md",
+      kind: "report",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "aspect.changed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "aspect.changed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "marketplace_seller.monthly_gmv_sold",
+    detail: {
+      version: 2,
+      change: "reclassified",
+      before: {
+        sensitivity: "standard",
+      },
+      after: {
+        sensitivity: "sensitive",
+      },
+      mergedInto: null,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "aspect.mapping": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "aspect.mapping",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "aspect.mapping_delete": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "aspect.mapping_delete",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "aspect.override": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "aspect.override",
@@ -2939,6 +7298,46 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "aspect.proposal_create": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "aspect.proposal_create",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      kind: "new_value",
+      key: "marketplace_buyer.preferred_item_condition",
+      reason: "resale condition",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "aspect.proposal_decided": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "aspect.proposal_decided",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      kind: "new_value",
+      status: "rejected",
+      answer: "covered by marketplace_buyer.condition_preference",
+      resolvedKey: "marketplace_buyer.condition_preference",
+      mapVersion: null,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "aspect.proposal_withdraw": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "aspect.proposal_withdraw",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      kind: "new_value",
+      key: "marketplace_buyer.preferred_item_condition",
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "assistant.agent_call": {
@@ -3033,12 +7432,37 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "audience.size_below_min": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "audience.size_below_min",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      audienceId: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+      size: 41,
+      min: 50,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   audience_entered: {
     audience_id: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
     segment_id: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
     profile_id: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
     subject_ref: "u_8f3a1c",
     at: "2026-12-19T12:00:00.000Z",
+    seq: 18204,
+    cause: "event",
+    event_id: "evt_01J9ZK3Q7M",
+    event: {
+      id: "evt_01J9ZK3Q7M",
+      name: "order_completed",
+      occurred_at: "2026-12-19T12:00:00.000Z",
+      property_id: null,
+      attributes: {
+        orders: 4,
+      },
+    },
     profile: {
       features: {
         plan: "pro",
@@ -3052,6 +7476,18 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     profile_id: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
     subject_ref: "u_8f3a1c",
     at: "2026-12-19T12:00:00.000Z",
+    seq: 18204,
+    cause: "event",
+    event_id: "evt_01J9ZK3Q7M",
+    event: {
+      id: "evt_01J9ZK3Q7M",
+      name: "order_completed",
+      occurred_at: "2026-12-19T12:00:00.000Z",
+      property_id: null,
+      attributes: {
+        orders: 4,
+      },
+    },
     profile: {
       features: {
         plan: "pro",
@@ -3086,6 +7522,27 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "billing.change.scheduled": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.change.scheduled",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      phase: "announce",
+      changelogId: "2026-12-19:limits:OP-7:OP-Q4",
+      changes: [
+        {
+          kind: "limits",
+          subject: "activation_calls",
+          from: "profile reads are counted for information only",
+          to: "one activation_calls unit per known profile read",
+          effective: "2027-01-18",
+        },
+      ],
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "billing.checkout_started": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "billing.checkout_started",
@@ -3093,6 +7550,69 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.contract_removed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.contract_removed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      by: "operator",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.contract_set": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.contract_set",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      by: "operator",
+      startsOn: "2026-01-01",
+      endsOn: "2027-12-31",
+      baseUsdMonth: 5000,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.held_events.expired": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.held_events.expired",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "accepted_events",
+      used: 300,
+      limit: 100000,
+      projected: 165333,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+      held: 300,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.held_events.released": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.held_events.released",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "accepted_events",
+      used: 12000,
+      limit: 100000,
+      projected: 165333,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+      held: 12000,
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "billing.identity_linked": {
@@ -3113,6 +7633,23 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "billing.lookup_anomaly": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.lookup_anomaly",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "activation_calls",
+      keyId: "6b8f2c1e-0d3a-4f57-9a1e-2c5d7e9f1a30",
+      propertyId: "0f1e2d3c-4b5a-4968-8776-655443322110",
+      last24h: 48200,
+      baselinePerDay: 1900,
+      period: "2026-12",
+      plan: "growth",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "billing.plan_change": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "billing.plan_change",
@@ -3120,6 +7657,169 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {
+      plan: "growth",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.quota.critical": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.quota.critical",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "accepted_events",
+      used: 96000,
+      limit: 100000,
+      projected: 198400,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.quota.dev_allowance_warning": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.quota.dev_allowance_warning",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "dev_activation_calls",
+      used: 8000,
+      limit: 10000,
+      projected: 16533,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.quota.exceeded": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.quota.exceeded",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "accepted_events",
+      used: 100000,
+      limit: 100000,
+      projected: 206667,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.quota.forecast_exceeded": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.quota.forecast_exceeded",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "accepted_events",
+      used: 50000,
+      limit: 100000,
+      projected: 103333,
+      capHitAt: "2026-12-31",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.quota.grace_started": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.quota.grace_started",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "activation_calls",
+      used: 10000,
+      limit: 10000,
+      projected: 20000,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.quota.holding": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.quota.holding",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "accepted_events",
+      used: 12000,
+      limit: 100000,
+      projected: 165333,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+      held: 12000,
+      oldestAt: "2026-12-19T09:00:00Z",
+      heldUntil: "2026-12-22T09:00:00Z",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.quota.warning": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.quota.warning",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "accepted_events",
+      used: 80000,
+      limit: 100000,
+      projected: 165333,
+      capHitAt: "2026-12-19",
+      period: "2026-12",
+      plan: "free",
+      overage: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.spend_cap.reached": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.spend_cap.reached",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "activation_calls",
+      overageUsd: 50,
+      capUsd: 50,
+      projectedUsd: 111.2,
+      onCap: "block_reads",
+      period: "2026-12",
+      plan: "growth",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "billing.spend_cap.warning": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "billing.spend_cap.warning",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      meter: "activation_calls",
+      overageUsd: 40,
+      capUsd: 50,
+      projectedUsd: 92.5,
+      onCap: "block_reads",
+      period: "2026-12",
       plan: "growth",
     },
     createdAt: "2026-12-19T12:00:00.000Z",
@@ -3151,6 +7851,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "catalog.feed.hook_rotate_leaked": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.feed.hook_rotate_leaked",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      foundAt: "https://example.com/acme/shop/blob/main/feed.sh",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "catalog.feed.rotate_token": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "catalog.feed.rotate_token",
@@ -3170,6 +7881,47 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
       fields: [
         "schedule",
       ],
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "catalog.import.cancel": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.import.cancel",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "catalog.import.finish": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.import.finish",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "catalog.import.start": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.import.start",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "catalog.items.delete_filter": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.items.delete_filter",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "shop",
+    detail: {
+      filter: {
+        owner: "seller-12",
+      },
+      deleted: 3,
     },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
@@ -3209,6 +7961,36 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "catalog.replace.takeover": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "catalog.replace.takeover",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "shop",
+    detail: {
+      replaceId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      by: "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "changelog.published": {
+    type: "changelog.published",
+    entry: {
+      id: "2026-12-19-limits-events-per-batch",
+      date: "2026-12-19",
+      kind: "limits",
+      ids: [
+        "OP-90",
+      ],
+      text: "POST /v1/batch accepts at most 500 events per call (was 1000).",
+      breaking: false,
+      area: "edge",
+      apiVersion: "2026-12-19",
+      host: "edge",
+      effective: "2027-02-01",
+      releasedAt: "2026-12-19T12:00:00.000Z",
+    },
+  },
   collab_result_ready: {},
   "config.apply": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
@@ -3246,9 +8028,27 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "config.drift": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "config.drift",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "config.policy": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "config.policy",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "connector_source.backfill": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "connector_source.backfill",
     orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
@@ -3273,9 +8073,30 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "connector_source.secret_rotate": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "connector_source.secret_rotate",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "example-connector/main",
+    detail: {
+      connector: "example-connector",
+      sourceKey: "main",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "connector_source.update": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "connector_source.update",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "connectors.backfill.completed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "connectors.backfill.completed",
     orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
@@ -3320,13 +8141,239 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  consent_changed: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "consent_changed",
+    detail: {
+      reason: "revoke",
+      before: [
+        "advertising",
+        "analytics",
+      ],
+      after: [
+        "analytics",
+      ],
+      beforeScopes: [
+        "advertising",
+        "analytics",
+      ],
+      afterScopes: [
+        "analytics",
+      ],
+      granted: [],
+      withdrawn: [
+        "advertising",
+      ],
+      source: "api_revoke",
+      receiptId: null,
+      cmpReceiptId: null,
+      noticeVersion: "v2",
+      propertyId: null,
+      changeId: "chg-4f2a91c0",
+      verified: false,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  consent_expired: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "consent_expired",
+    detail: {
+      purposes: [
+        "analytics",
+      ],
+      expiredAt: "2026-12-19T00:00:00.000Z",
+      changeId: "9d2b6a4e-1c3f-4a55-8e0b-6f7a21c4d5e3",
+      noticeVersion: "v1",
+      propertyId: null,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  consent_expiring: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "consent_expiring",
+    detail: {
+      purposes: [
+        "analytics",
+      ],
+      expiresAt: "2027-01-18T12:00:00.000Z",
+      expiresInDays: 30,
+      changeId: "9d2b6a4e-1c3f-4a55-8e0b-6f7a21c4d5e3",
+      noticeVersion: "v1",
+      propertyId: null,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
   consent_revoked: {
-    request_id: "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "consent_changed",
+    detail: {
+      reason: "revoke",
+      before: [
+        "advertising",
+        "analytics",
+      ],
+      after: [
+        "analytics",
+      ],
+      beforeScopes: [
+        "advertising",
+        "analytics",
+      ],
+      afterScopes: [
+        "analytics",
+      ],
+      granted: [],
+      withdrawn: [
+        "advertising",
+      ],
+      source: "api_revoke",
+      receiptId: null,
+      cmpReceiptId: null,
+      noticeVersion: "v2",
+      propertyId: null,
+      changeId: "chg-4f2a91c0",
+      verified: false,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
     subject_ref: "u_8f3a1c",
   },
   deletion_completed: {
     request_id: "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
     subject_ref: "u_8f3a1c",
+  },
+  "deprecation.in_use": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "deprecation.in_use",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "GET /api/v1/segments",
+    detail: {
+      kind: "route",
+      key: "GET /api/v1/segments",
+      reason: "first_seen",
+      successor: "/api/v1/audiences/{id}/members/{subject}",
+      since: "2026-12-17",
+      sunset: "2027-12-31",
+      docs: "https://bivrotha.com/docs/deprecation-policy",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "destination.degraded": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "destination.degraded",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "Orders webhook",
+      from: "ok",
+      to: "degraded",
+      lastError: "status 401 Unauthorized",
+      consecutiveFailures: 5,
+      httpStatus: 401,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "destination.delivery.body_read": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "destination.delivery.body_read",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      deliveryId: "48213",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "destination.failing": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "destination.failing",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "Orders webhook",
+      from: "degraded",
+      to: "failing",
+      lastError: "status 401 Unauthorized",
+      consecutiveFailures: 5,
+      httpStatus: 401,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "destination.needs_reauth": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "destination.needs_reauth",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "Orders webhook",
+      from: "ok",
+      to: "needs_reauth",
+      lastError: "status 401 Unauthorized",
+      consecutiveFailures: 5,
+      httpStatus: 401,
+      pausedUntil: "2026-12-19T12:15:00.000Z",
+      pauseReason: "needs_reauth",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "destination.paused": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "destination.paused",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "Orders webhook",
+      from: "failing",
+      to: "paused",
+      lastError: "status 401 Unauthorized",
+      consecutiveFailures: 5,
+      httpStatus: 401,
+      pausedUntil: "2026-12-19T12:15:00.000Z",
+      pauseReason: "needs_reauth",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "destination.recovered": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "destination.recovered",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "Orders webhook",
+      from: "failing",
+      to: "ok",
+      lastError: "",
+      consecutiveFailures: 0,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "destination.resume": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "destination.resume",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "Orders webhook",
+      health: "ok",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
   },
   "dsr.access": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
@@ -3335,6 +8382,33 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "dsr.bulk": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.bulk",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-6b21-7d4e-8e3f-4c7b5d9f2a31",
+    detail: {
+      jobId: "0197e0a0-6b21-7d4e-8e3f-4c7b5d9f2a31",
+      kind: "delete",
+      total: 1200,
+      submitted: 1203,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "dsr.bulk_completed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.bulk_completed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-6b21-7d4e-8e3f-4c7b5d9f2a31",
+    detail: {
+      jobId: "0197e0a0-6b21-7d4e-8e3f-4c7b5d9f2a31",
+      total: 1200,
+      failed: 3,
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "dsr.completed": {
@@ -3383,6 +8457,30 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
       completedAt: null,
       subjectHash: "subj_3f1c9a7e5b2d4068a1c3e5f7",
       evidenceUrl: "https://app.bivrotha.com/api/v1/dsr/0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "dsr.export_download": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.export_download",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+    detail: {
+      format: "ndjson",
+      ipHash: "3f1c9a7e5b2d4068",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "dsr.export_link": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "dsr.export_link",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+    detail: {
+      format: "ndjson",
+      expiresAt: "2026-12-19T12:15:00.000Z",
     },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
@@ -3436,6 +8534,23 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "edge.read_summary": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "edge.read_summary",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "k_8f2a1c",
+    detail: {
+      hour: "2026-12-19T11:00:00.000Z",
+      reads: 42,
+      byRoute: {
+        "/v1/profiles/{subject}": 40,
+        "/v1/recommend": 2,
+      },
+      errors: 1,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "event.refund": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "event.refund",
@@ -3463,6 +8578,93 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "events.discard": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "events.discard",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      filter: {
+        reason: "bot:",
+      },
+      matched: 12,
+      discarded: 12,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "events.exclude": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "events.exclude",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "events.replace": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "events.replace",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "events.replay": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "events.replay",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      filter: {
+        reason: "policy:",
+      },
+      matched: 5,
+      released: 5,
+      dryRun: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "events.restore": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "events.restore",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  events_failed: {
+    type: "events_failed",
+    propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+    source: "",
+    reason: "engine_failed",
+    count: 3,
+    sampleIds: [
+      "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d",
+    ],
+    windowStart: "2026-12-19T12:00:03.120000Z",
+    windowEnd: "2026-12-19T12:00:09.870000Z",
+    heldBy: "engine",
+    listUrl: "https://app.bivrotha.com/api/v1/events?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21&state=failed&propertyId=4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9&reason=engine_failed&from=2026-12-19T12%3A00%3A03.120000Z&to=2026-12-19T12%3A00%3A09.870000Z",
+  },
+  events_quarantined: {
+    type: "events_quarantined",
+    propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+    source: "shop-web",
+    reason: "policy:schema",
+    count: 25,
+    sampleIds: [
+      "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+      "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c",
+    ],
+    windowStart: "2026-12-19T12:00:03.120000Z",
+    windowEnd: "2026-12-19T12:00:41.870000Z",
+    heldBy: "edge",
+    listUrl: "https://app.bivrotha.com/api/v1/events?orgId=0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21&state=quarantined&propertyId=4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9&source=shop-web&reason=policy%3Aschema&from=2026-12-19T12%3A00%3A03.120000Z&to=2026-12-19T12%3A00%3A41.870000Z",
+  },
   "experiment.create": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "experiment.create",
@@ -3472,6 +8674,22 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "experiment.decision_change": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "experiment.decision_change",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    detail: {
+      experimentId: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      flagKey: "new_checkout",
+      propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+      from: "keep_running",
+      to: "ship_winner",
+      winner: "b",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "experiment.delete": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "experiment.delete",
@@ -3479,6 +8697,20 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "experiment.rollback": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "experiment.rollback",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+    detail: {
+      experimentId: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      flagKey: "new_checkout",
+      propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+      reason: "guardrail breached (experiment Checkout v2): checkout_completed in b -18.0%",
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "experiment.start": {
@@ -3508,6 +8740,46 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "export.completed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "export.completed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "events-hourly",
+      dataset: "events",
+      rows: 1204,
+      files: 1,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "export.failed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "export.failed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "events-hourly",
+      dataset: "events",
+      error: "access denied to bucket",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "flag.copy": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "flag.copy",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "new_checkout",
+    detail: {
+      propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+      fromPropertyId: "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f",
+      overwrite: false,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "flag.delete": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "flag.delete",
@@ -3515,6 +8787,24 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: "new_checkout",
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "flag.guardrail_breach": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "flag.guardrail_breach",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "new_checkout",
+    detail: {
+      propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+      guardrails: [
+        {
+          event: "checkout_completed",
+          change: -0.18,
+          pValue: 0.004,
+        },
+      ],
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "flag.kill": {
@@ -3526,6 +8816,20 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {
       propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
       reason: "error rate",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "flag.rollout_advance": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "flag.rollout_advance",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "new_checkout",
+    detail: {
+      propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+      from: 5,
+      to: 25,
+      step: 1,
     },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
@@ -3557,6 +8861,149 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     target: null,
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  identity_conflict: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "identity_conflict",
+    detail: {
+      subject: "43",
+      keyKind: "account_id",
+      profiles: [
+        "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
+      ],
+      reason: "second account for tenant",
+      code: "second_account",
+      method: "account_id",
+      rulesVersion: 3,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  identity_frozen: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "identity_frozen",
+    detail: {
+      profileId: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
+      reason: "cluster_cap",
+      keys: 101,
+      cap: 100,
+      rulesVersion: 3,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  identity_merged: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "identity_merged",
+    detail: {
+      mergeId: 12,
+      kept: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
+      retired: "0f3c8d21-6a4b-4e0c-9d52-8b1e7a6c3f90",
+      keptSubject: "42",
+      retiredSubjects: [
+        "g1",
+      ],
+      method: "account_id",
+      source: "alias",
+      eventsMoved: 7,
+      rulesVersion: 3,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  identity_rekeyed: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "identity_rekeyed",
+    detail: {
+      profileId: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
+      from: "u_old",
+      to: "u_new",
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  identity_shared_device: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "identity_shared_device",
+    detail: {
+      anonymousId: "a_91c0d2",
+      accounts: 2,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  identity_unmerged: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "identity_unmerged",
+    detail: {
+      mergeId: 12,
+      kept: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
+      restored: "0f3c8d21-6a4b-4e0c-9d52-8b1e7a6c3f90",
+      keptSubject: "42",
+      restoredSubjects: [
+        "g1",
+      ],
+      eventsMoved: 7,
+      reason: "manual",
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
+  import_completed: {
+    type: "import_completed",
+    importId: "0f6c1a52-3b7e-4c2d-9a41-8d5e7f90a1b2",
+    propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+    label: "orders 2025",
+    status: "completed",
+    dryRun: false,
+    rows: {
+      read: 2000,
+      accepted: 1990,
+      duplicate: 0,
+      quarantined: 0,
+      rejected: 10,
+      anonymous: 0,
+    },
+    timeRange: {
+      from: "2025-01-02T08:00:00Z",
+      to: "2025-12-30T17:12:00Z",
+    },
+    error: null,
+    finishedAt: "2026-12-19T12:04:31Z",
+  },
+  import_failed: {
+    type: "import_failed",
+    importId: "0f6c1a52-3b7e-4c2d-9a41-8d5e7f90a1b2",
+    propertyId: "4e2d1c0b-9a8f-4e7d-b6c5-a4b3c2d1e0f9",
+    label: "orders 2025",
+    status: "failed",
+    dryRun: false,
+    rows: {
+      read: 1000,
+      accepted: 995,
+      duplicate: 0,
+      quarantined: 0,
+      rejected: 5,
+      anonymous: 0,
+    },
+    timeRange: {
+      from: "2025-01-02T08:00:00Z",
+      to: "2025-03-30T17:12:00Z",
+    },
+    error: "fetch_failed: the source answered status 403",
+    finishedAt: "2026-12-19T12:04:31Z",
   },
   "incident.created": {
     type: "incident.created",
@@ -3591,6 +9038,56 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
       ],
       startedAt: "2026-12-19T12:00:00.000Z",
       resolvedAt: "2026-12-19T12:40:00.000Z",
+      updates: [
+        {
+          state: "investigating",
+          message: "We are looking into delayed deliveries.",
+          at: "2026-12-19T12:00:00.000Z",
+        },
+        {
+          state: "resolved",
+          message: "Deliveries are back to normal.",
+          at: "2026-12-19T12:40:00.000Z",
+        },
+      ],
+    },
+  },
+  "incident.review_published": {
+    type: "incident.review_published",
+    incident: {
+      id: "6c5b4a39-2817-4f06-95e4-d3c2b1a09f8e",
+      title: "Delayed webhook deliveries",
+      kind: "incident",
+      impact: "major",
+      state: "resolved",
+      components: [
+        "destinations",
+      ],
+      regions: [],
+      startedAt: "2026-12-19T12:00:00.000Z",
+      resolvedAt: "2026-12-19T12:40:00.000Z",
+      reviewDueAt: "2026-12-28T12:40:00.000Z",
+      review: {
+        publishedAt: "2026-12-22T09:00:00.000Z",
+        updatedAt: "2026-12-22T09:00:00.000Z",
+        summary: "Deliveries were delayed by up to 12 minutes.",
+        timeline: [
+          {
+            at: "2026-12-19T12:00:00.000Z",
+            text: "Delivery workers stopped taking jobs.",
+          },
+        ],
+        rootCause: "A stuck lock on the delivery queue.",
+        impact: "Webhook and destination deliveries were delayed for 40 minutes.",
+        actions: [
+          {
+            text: "Alert on queue age",
+            dueBy: "2027-01-15",
+            done: false,
+          },
+        ],
+      },
+      impactUrl: "https://app.bivrotha.com/api/v1/status/incidents/6c5b4a39-2817-4f06-95e4-d3c2b1a09f8e/impact",
       updates: [
         {
           state: "investigating",
@@ -3699,6 +9196,18 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     },
     context: {},
   },
+  "journey.pause": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "journey.pause",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+    detail: {
+      id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+      status: "paused",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "journey.publish": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "journey.publish",
@@ -3725,8 +9234,11 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     type: "journey.status",
     orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
-    target: null,
-    detail: {},
+    target: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+    detail: {
+      id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+      status: "live",
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "key.issue": {
@@ -3803,6 +9315,31 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "log_drain.disabled": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "log_drain.disabled",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "6d0e2f1a-3b4c-4d5e-8f6a-7b8c9d0e1f2a",
+    detail: {
+      name: "siem",
+      stream: "audit",
+      reason: "failures",
+      lastError: "status_500",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "log_drain.replay": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "log_drain.replay",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "6d0e2f1a-3b4c-4d5e-8f6a-7b8c9d0e1f2a",
+    detail: {
+      afterSeq: 0,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "lookalike.backtest": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "lookalike.backtest",
@@ -3839,6 +9376,132 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  lookalike_index_changed: {
+    scope: "site",
+    schema: "lk.v1",
+    from: "building",
+    to: "ready",
+    rows: 182340,
+    rowCap: 500000,
+    limitedBy: "none",
+    at: "2026-12-19T03:12:09.412000Z",
+  },
+  "maintenance.cancelled": {
+    type: "maintenance.cancelled",
+    incident: {
+      id: "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+      title: "Database upgrade",
+      kind: "maintenance",
+      impact: "none",
+      state: "cancelled",
+      components: [
+        "ingest",
+      ],
+      regions: [
+        "us",
+      ],
+      startedAt: "2027-01-05T02:00:00.000Z",
+      resolvedAt: "2027-01-05T03:00:00.000Z",
+      scheduledFor: "2027-01-05T02:00:00.000Z",
+      scheduledUntil: "2027-01-05T03:00:00.000Z",
+      emergency: false,
+      impactUrl: "https://app.bivrotha.com/api/v1/status/incidents/8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d/impact",
+      updates: [
+        {
+          state: "cancelled",
+          message: "A scheduled maintenance window was cancelled.",
+          at: "2026-12-19T12:00:00.000Z",
+        },
+      ],
+    },
+  },
+  "maintenance.completed": {
+    type: "maintenance.completed",
+    incident: {
+      id: "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+      title: "Database upgrade",
+      kind: "maintenance",
+      impact: "none",
+      state: "completed",
+      components: [
+        "ingest",
+      ],
+      regions: [
+        "us",
+      ],
+      startedAt: "2027-01-05T02:00:00.000Z",
+      resolvedAt: "2027-01-05T03:00:00.000Z",
+      scheduledFor: "2027-01-05T02:00:00.000Z",
+      scheduledUntil: "2027-01-05T03:00:00.000Z",
+      emergency: false,
+      impactUrl: "https://app.bivrotha.com/api/v1/status/incidents/8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d/impact",
+      updates: [
+        {
+          state: "completed",
+          message: "A maintenance window ended.",
+          at: "2026-12-19T12:00:00.000Z",
+        },
+      ],
+    },
+  },
+  "maintenance.scheduled": {
+    type: "maintenance.scheduled",
+    incident: {
+      id: "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+      title: "Database upgrade",
+      kind: "maintenance",
+      impact: "none",
+      state: "scheduled",
+      components: [
+        "ingest",
+      ],
+      regions: [
+        "us",
+      ],
+      startedAt: "2027-01-05T02:00:00.000Z",
+      resolvedAt: null,
+      scheduledFor: "2027-01-05T02:00:00.000Z",
+      scheduledUntil: "2027-01-05T03:00:00.000Z",
+      emergency: false,
+      impactUrl: "https://app.bivrotha.com/api/v1/status/incidents/8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d/impact",
+      updates: [
+        {
+          state: "scheduled",
+          message: "Maintenance was scheduled, or its window changed.",
+          at: "2026-12-19T12:00:00.000Z",
+        },
+      ],
+    },
+  },
+  "maintenance.started": {
+    type: "maintenance.started",
+    incident: {
+      id: "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+      title: "Database upgrade",
+      kind: "maintenance",
+      impact: "none",
+      state: "in_progress",
+      components: [
+        "ingest",
+      ],
+      regions: [
+        "us",
+      ],
+      startedAt: "2027-01-05T02:00:00.000Z",
+      resolvedAt: null,
+      scheduledFor: "2027-01-05T02:00:00.000Z",
+      scheduledUntil: "2027-01-05T03:00:00.000Z",
+      emergency: false,
+      impactUrl: "https://app.bivrotha.com/api/v1/status/incidents/8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d/impact",
+      updates: [
+        {
+          state: "in_progress",
+          message: "A maintenance window began.",
+          at: "2026-12-19T12:00:00.000Z",
+        },
+      ],
+    },
+  },
   "member.add": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "member.add",
@@ -3866,6 +9529,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "member.invite_revoke_leaked": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "member.invite_revoke_leaked",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      foundAt: "https://example.com/acme/shop/blob/main/notes.md",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "member.remove": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "member.remove",
@@ -3884,6 +9558,22 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  milestone_reached: {
+    id: 48213,
+    subject: "u_8f3a1c",
+    kind: "milestone_reached",
+    detail: {
+      milestone: "first_sale",
+      reachedAt: "2026-06-20T10:00:00Z",
+      eventId: "0b6f6a52-2f4e-4d63-9b1c-7c1a1f6f2a10",
+      stage: "first_value",
+      previousStage: "setup",
+      daysFromPrevious: 15,
+    },
+    at: "2026-12-19T12:00:00Z",
+    change_id: 48213,
+    subject_ref: "u_8f3a1c",
+  },
   "network.controls.update": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "network.controls.update",
@@ -3891,6 +9581,90 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "notice.deprecation": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "notice.deprecation",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      subject: "Deprecation: GET /api/v1/old-route",
+      category: "technical",
+      effective: "2027-01-18",
+      reference: null,
+      recipients: 2,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "notice.legal": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "notice.legal",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      subject: "Sub-processor change effective 2027-01-18",
+      category: "privacy",
+      effective: "2027-01-18",
+      reference: null,
+      recipients: 2,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "notice.security": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "notice.security",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      subject: "Security notice",
+      category: "security",
+      effective: "2027-01-18",
+      reference: null,
+      recipients: 2,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "notice.sent": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "notice.sent",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      category: "billing",
+      recipients: 2,
+      emailed: 2,
+      failed: 0,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "org.contacts.confirm": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "org.contacts.confirm",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "org.contacts.update": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "org.contacts.update",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      categories: [
+        "security",
+      ],
+      counts: {
+        security: 2,
+      },
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "org.create": {
@@ -3947,6 +9721,20 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "prediction.drift": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "prediction.drift",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "churn_30d",
+    detail: {
+      model: "churn_30d",
+      holdoutAuc: 0.71,
+      previousAuc: 0.79,
+      checkedAt: "2026-12-19T11:00:00.000000Z",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "prediction.retire": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "prediction.retire",
@@ -3986,6 +9774,24 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     at: "2026-12-19T12:00:00Z",
     change_id: 48213,
     subject_ref: "u_8f3a1c",
+  },
+  "profiles.change_settings": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "profiles.change_settings",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "profiles.export": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "profiles.export",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
   },
   "property.archive": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
@@ -4062,6 +9868,42 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   quota_warning: {},
+  "recommend.bulk.cancel": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "recommend.bulk.cancel",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "recommend.bulk.completed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "recommend.bulk.completed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "recommend.bulk.create": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "recommend.bulk.create",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "recommend.bulk.download": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "recommend.bulk.download",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "recommend.slot.delete": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "recommend.slot.delete",
@@ -4089,6 +9931,18 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "retention.store.update": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "retention.store.update",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "delivery_logs",
+    detail: {
+      store: "delivery_logs",
+      days: 14,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "retention.update": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "retention.update",
@@ -4096,6 +9950,42 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "rights.case_due_soon": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "rights.case_due_soon",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+    detail: {
+      caseId: "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+      parentCaseId: "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f20",
+      type: "delete",
+      channel: "portal",
+      policy: "controller_approves",
+      autoAt: null,
+      dueAt: "2027-01-18T10:00:00.000Z",
+      status: "awaiting_controller",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "rights.case_opened": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "rights.case_opened",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+    detail: {
+      caseId: "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+      parentCaseId: "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f20",
+      type: "delete",
+      channel: "portal",
+      policy: "notify_then_auto",
+      autoAt: "2026-12-26T10:00:00.000Z",
+      dueAt: "2027-01-18T10:00:00.000Z",
+      status: "awaiting_controller",
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "role.delete": {
@@ -4153,6 +10043,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "scim.token_revoke_leaked": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "scim.token_revoke_leaked",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      foundAt: "https://example.com/acme/shop/blob/main/scim.env",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   score_moved: {
     id: 48213,
     subject: "u_8f3a1c",
@@ -4195,6 +10096,18 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     profile_id: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
     subject_ref: "u_8f3a1c",
     at: "2026-12-19T12:00:00.000Z",
+    seq: 18204,
+    cause: "event",
+    event_id: "evt_01J9ZK3Q7M",
+    event: {
+      id: "evt_01J9ZK3Q7M",
+      name: "order_completed",
+      occurred_at: "2026-12-19T12:00:00.000Z",
+      property_id: null,
+      attributes: {
+        orders: 4,
+      },
+    },
     profile: {
       features: {
         plan: "pro",
@@ -4208,6 +10121,18 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     profile_id: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
     subject_ref: "u_8f3a1c",
     at: "2026-12-19T12:00:00.000Z",
+    seq: 18204,
+    cause: "event",
+    event_id: "evt_01J9ZK3Q7M",
+    event: {
+      id: "evt_01J9ZK3Q7M",
+      name: "order_completed",
+      occurred_at: "2026-12-19T12:00:00.000Z",
+      property_id: null,
+      attributes: {
+        orders: 4,
+      },
+    },
     profile: {
       features: {
         plan: "pro",
@@ -4315,6 +10240,89 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     subject_ref: "u_8f3a1c",
     erased_at: "2026-12-19T12:00:00Z",
   },
+  "support.account.update": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "support.account.update",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {
+      namedContact: "set",
+      sharedChannelUrl: "unchanged",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "support.ticket.create": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "support.ticket.create",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "SUP-12",
+    detail: {
+      severity: "S2",
+      plan: "business",
+      paged: false,
+      recentErrors: 3,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "taxonomy.proposal_reviewed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "taxonomy.proposal_reviewed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "commerce.fashion.footwear.clogs",
+    detail: {
+      parent: "commerce.fashion.footwear",
+      label: "Clogs",
+      state: "approved",
+      note: null,
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "token.revoke_leaked": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "token.revoke_leaked",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      foundAt: "https://example.com/acme/shop/blob/main/ci.yml",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "trash.clear": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "trash.clear",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "warehouse.contract_deprecated": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "warehouse.contract_deprecated",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "warehouse.run.failed": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "warehouse.run.failed",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44",
+    detail: {
+      name: "orders",
+      propertyId: "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11",
+      runId: "0197e0a0-5a11-7c3e-9d2f-3b6a4c8e1f20",
+      error: "connection refused",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "webhook.create": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "webhook.create",
@@ -4331,6 +10339,20 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "webhook.disabled": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "webhook.disabled",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      failures: 50,
+      lastStatus: 500,
+      lastError: "http 500",
+      url: "hooks.example.com",
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "webhook.event_names": {
@@ -4369,6 +10391,17 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     detail: {},
     createdAt: "2026-12-19T12:00:00.000Z",
   },
+  "webhook.relay.revoke_leaked": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "webhook.relay.revoke_leaked",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      foundAt: "https://example.com/acme/shop/blob/main/relay.txt",
+    },
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
   "webhook.replay": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "webhook.replay",
@@ -4376,6 +10409,26 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
     detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "webhook.secret_rotate": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "webhook.secret_rotate",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "webhook.secret_rotate_leaked": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "webhook.secret_rotate_leaked",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: "b7c6d5e4-f3a2-4b1c-8d9e-0f1a2b3c4d5e",
+    detail: {
+      foundAt: "https://example.com/acme/shop/blob/main/hooks.env",
+    },
     createdAt: "2026-12-19T12:00:00.000Z",
   },
   "webhook.test": {
