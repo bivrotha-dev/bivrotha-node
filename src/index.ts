@@ -606,6 +606,13 @@ export interface SendOptions {
    */
   replace?: boolean;
   /**
+   * Your version number of this event (MK-67; server credentials only, a whole number from 1 to
+   * 4294967295). Send the same `eventId` again with a higher revision to correct the stored event
+   * (the receipt says `revised`); a revision at or below the stored one is dropped as
+   * `stale_revision`. Needs a stable `eventId`.
+   */
+  revision?: number;
+  /**
    * W3C trace context to attach to this event (`00-<trace id>-<parent id>-<flags>`). Default: the
    * incoming request's `traceparent` (the middleware reads it), else the active OpenTelemetry span.
    * An invalid value is not sent.
@@ -823,6 +830,15 @@ function checkSeq(seq: number | string | undefined): void {
     ]);
 }
 
+/** MK-67: a revision is a whole number from 1 to 4294967295; anything else is refused before sending. */
+function checkRevision(n: number): number {
+  if (!Number.isInteger(n) || n < 1 || n > 4294967295)
+    throw new BivrothaError(0, "revision is a whole number from 1 to 4294967295", "invalid_event", [
+      { path: "revision", rule: "range" },
+    ]);
+  return n;
+}
+
 /** The proto-JSON `event.v1.Envelope` the edge accepts. */
 export interface Envelope {
   eventId: string;
@@ -852,6 +868,8 @@ export interface Envelope {
   excludeFrom?: ExcludeFrom[];
   /** The sender's sequence number for this event within one subject (EV-26). */
   seq?: number | string;
+  /** The sender's version of this event (MK-67); the highest revision of an id wins. */
+  revision?: number;
   /** Trait operators of an identify or traits event (EV-74), as the edge reads them. */
   $setOnce?: Record<string, unknown>;
   $inc?: Record<string, number>;
@@ -2932,6 +2950,27 @@ export interface ReceiptConsent {
 }
 
 /** What happened to one event of a write (the edge OpenAPI schema Receipt). */
+/** The options of `events.retract` (MK-68). */
+export interface RetractOptions {
+  /** The id of the event that takes its place, kept with the retraction. */
+  replacedBy?: string;
+  /** Why, up to 200 characters; kept on the deletion record. */
+  reason?: string;
+}
+
+/** What `events.retract` answers for one id. */
+export interface RetractResult {
+  id: string;
+  /** true when the event was stored and is now gone (or already was retracted). */
+  retracted: boolean;
+  /** The event's status when it is not retracted (`quarantined`, `dropped` ...). */
+  status?: string;
+  replacedBy?: string;
+  /** What was rebuilt: subjects, usage hours, attribution rows ... */
+  recompute?: Record<string, unknown>;
+  requestId?: string;
+}
+
 export interface Receipt {
   index: number;
   id?: string;
@@ -2946,7 +2985,14 @@ export interface Receipt {
     | "anonymous"
     | "sampled"
     | "overBudget"
-    | "held";
+    | "held"
+    | "replaced"
+    | "revised"
+    | "retracted";
+  /** `retracted`: the id of the event that took its place (the replacedBy of the retraction), when one was named. */
+  replacedBy?: string;
+  /** `revised`: the revision this receipt stands for. */
+  revision?: number;
   /** `agent`: software acting for a person (declared actor.kind agent, or a listed User-Agent). */
   class?: "agent";
   /** false when the event is not the customer acting (a non-person actor, or interactive false). */
@@ -3655,6 +3701,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.groups && Object.keys(o.groups).length ? { groups: o.groups } : {}),
       ...(o.excludeFrom?.length ? { excludeFrom: o.excludeFrom } : {}),
       ...(o.seq !== undefined ? { seq: o.seq } : {}),
+      ...(o.revision !== undefined ? { revision: checkRevision(o.revision) } : {}),
       ...traitOpFields(o),
       ...(ctx && Object.keys(ctx).length ? { context: ctx } : {}),
       attributes: o.detection ? { ...props, detection: o.detection } : props,
@@ -5964,6 +6011,47 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       if (!e) return null;
       const r = await this.#c.send<Receipts>("POST", `${ROUTES.events}?replace=1`, e, e.eventId);
       return r.events[0] ?? null;
+    },
+    /**
+     * Takes one event your property sent out of every report (MK-68): `DELETE /v1/events/{id}`.
+     * The money it carried leaves revenue, lifetime value and attribution, and the person's counters
+     * and audiences are rebuilt. `replacedBy` names the event that takes its place and `reason` is
+     * kept on the deletion record (200 characters). The answer is idempotent: a retracted id answers
+     * `retracted` again, an id that was never stored answers `retracted: false` with its status, and
+     * an event the engine has not stored yet is a 409 `event_pending` (retry after `Retry-After`).
+     * A retracted id stays dead: sending it again answers `retracted`. Needs a server key.
+     */
+    retract: (eventId: string, opts: RetractOptions = {}): Promise<RetractResult> => {
+      if (!eventId)
+        throw new BivrothaError(0, "retract needs the id of the event", "invalid_event", [
+          { path: "eventId", rule: "required" },
+        ]);
+      const q = new URLSearchParams();
+      if (opts.replacedBy) q.set("replacedBy", opts.replacedBy);
+      if (opts.reason) q.set("reason", opts.reason);
+      const qs = q.toString();
+      return this.#c.send<RetractResult>(
+        "DELETE",
+        `${ROUTES.events}/${encodeURIComponent(eventId)}${qs ? `?${qs}` : ""}`,
+      );
+    },
+    /**
+     * Retracts up to 100 events in one call (`POST /v1/events/retract`); each id has its own result
+     * and one failing id does not stop the others. Longer lists are sent in chunks of 100.
+     */
+    retractMany: async (
+      ids: string[],
+      opts: { reason?: string } = {},
+    ): Promise<{ results: RetractResult[] }> => {
+      const out: { results: RetractResult[] } = { results: [] };
+      for (let i = 0; i < ids.length; i += 100) {
+        const r = await this.#c.send<{ results: RetractResult[] }>("POST", `${ROUTES.events}/retract`, {
+          ids: ids.slice(i, i + 100),
+          ...(opts.reason ? { reason: opts.reason } : {}),
+        });
+        out.results.push(...r.results);
+      }
+      return out;
     },
     /** Every event the filters match, newest first, following `nextCursor` page by page. */
     iterate: (opts: Omit<EventListOptions, "cursor"> = {}): AsyncGenerator<EventFate> =>
