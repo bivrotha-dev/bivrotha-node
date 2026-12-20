@@ -397,6 +397,53 @@ export function memoryEdge(): MemoryEdge {
     lookalike: (r) => json(val(edge.lookalike, asObj(r.body))),
     lookalikeScore: (r) => json(val(edge.lookalikeScore, asObj(r.body))),
     sdkConfig: () => json({ error: "not_found" }, 404),
+    // usage counters are recorded with the other requests and need no answer
+    flagsUsage: () => json({ ok: true }, 202),
+    appChallenge: () =>
+      json({
+        challenge: `chal_${++minted}`,
+        expiresAt: new Date(Date.now() + 300_000).toISOString(),
+      }),
+    appTokens: () =>
+      json({
+        token: `bvat_test.${++minted}`,
+        header: "X-Bivrotha-App-Token",
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      }),
+    consentSelf: () => json({}, 202),
+    limits: () =>
+      json({
+        maxBodyBytes: 262_144,
+        maxBatchEvents: 100,
+        maxStringChars: 4096,
+        serverBatch: { maxEvents: 1000, maxBodyBytes: 5_242_880, maxInflatedBytes: 20_971_520 },
+      }),
+    traitsBatch: (r) => {
+      const traits = (asObj(r.body).traits ?? []) as unknown[];
+      return json({ accepted: traits.length, rejected: [] }, 202);
+    },
+    profileWearers: (r) => json({ subject: subjectOf(r), wearers: [] }),
+    profileWearer: (r) => {
+      const subject = subjectOf(r);
+      const id = r.params.wearer ?? "";
+      return r.method === "DELETE"
+        ? json({ subject, wearer: id, removed: false, wearers: [] })
+        : json({ subject, wearer: { id, ...asObj(r.body) }, changed: true, wearers: [] });
+    },
+    recommendBatch: (r) => {
+      const reqs = (asObj(r.body).requests ?? []) as unknown[];
+      return json({ personalized: false, results: reqs.map(() => ({ items: [] })) });
+    },
+    importStatus: () =>
+      json({
+        queued: 0,
+        oldestQueuedAt: null,
+        processedLastMinute: 0,
+        estimatedSecondsToDrain: 0,
+      }),
+    handoffIssue: () =>
+      json({ token: `hand_${++minted}`, expires_at: new Date(Date.now() + 300_000).toISOString() }),
+    handoffRedeem: () => json({ linked: true }),
     profile: (r) => {
       const prof = edge.profiles[subjectOf(r)];
       return json(prof ? { known: true, ...prof } : { known: false });

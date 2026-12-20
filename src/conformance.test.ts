@@ -361,8 +361,10 @@ describe("shared conformance suite: management", () => {
             return admin.billing.get();
           case "properties.reset":
             return admin.properties.reset(String(a.id), { confirm: String(a.confirm) });
-          case "properties.seed":
-            return admin.properties.seed(String(a.id), a as { profiles?: number; days?: number });
+          case "properties.seed": {
+            const { id, ...b } = a;
+            return admin.properties.seed(String(id), b as { profiles?: number; days?: number });
+          }
           case "properties.seedStatus":
             return admin.properties.seedStatus(String(a.id));
           case "properties.delete":
@@ -503,6 +505,40 @@ describe("shared conformance suite: management", () => {
               String(a.sourceKey),
               a.jobId ? String(a.jobId) : undefined,
             );
+          case "rights.getPolicy":
+            return admin.rights.getPolicy({ orgId: String(a.orgId) });
+          case "rights.putPolicy":
+            return admin.rights.putPolicy(a as never);
+          case "rights.decide": {
+            const { id, ...b } = a;
+            return admin.rights.decide(String(id), b as never);
+          }
+          case "operatorAccess.list":
+            return admin.operatorAccess.list({ "filter[status]": String(a.status) });
+          case "operatorAccess.approve":
+            return admin.operatorAccess.approve(String(a.id));
+          case "operatorAccess.deny":
+            return admin.operatorAccess.deny(String(a.id));
+          case "operatorAccess.revoke":
+            return admin.operatorAccess.revoke(String(a.id));
+          case "mappings.suggestions":
+            return admin.mappings.suggestions(a as never);
+          case "taxonomy.proposal":
+            return admin.taxonomy.proposal(String(a.id));
+          case "members.tokens":
+            return admin.users
+              .tokens(String(a.userId), String(a.orgId))
+              .then(async (list) =>
+                a.revoke
+                  ? ((await admin.users.endToken(
+                      String(a.userId),
+                      String(a.revoke),
+                      String(a.orgId),
+                    )) ?? null)
+                  : list,
+              );
+          case "members.remove":
+            return admin.users.remove(String(a.userId), String(a.orgId));
           case "connectors.test":
             return admin.connectors.test(String(a.connector), String(a.sourceKey), a.body as never);
           case "connectors.stats":

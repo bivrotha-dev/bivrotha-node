@@ -7,7 +7,9 @@ const v5 = (vectors as unknown as { v5: { flags: Flag[]; cases: Case[] } }).v5;
 
 describe("flags level 4 vectors (AJ-74)", () => {
   it.each(v5.cases)("$name", (c) => {
-    expect(evaluateIn(v5.flags, c.flag, c.ctx)).toEqual(c.expect);
+    // the vectors predate `rule_id` (AJ-71), which flags.test.ts covers
+    const { rule_id: _ruleId, ...got } = evaluateIn(v5.flags, c.flag, c.ctx) ?? {};
+    expect(got).toEqual(c.expect);
   });
 
   it("takes the flags as a list, a Map or a record", () => {
