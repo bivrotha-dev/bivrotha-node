@@ -29,8 +29,8 @@ import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
 import { type ExportProfilesOptions, exportProfiles } from "./profile-export.js";
 
-export type { DryRun };
 export type { ExportedProfile, ExportProfilesOptions, ProfileExport } from "./profile-export.js";
+export type { DryRun };
 export { BatchNotAtomicError, type BatchRoute };
 
 export interface AdminOptions extends InstrumentOptions {
@@ -1012,7 +1012,12 @@ export type AspectProposalInput =
   | {
       kind: "new_aspect";
       /** `key` is `<domain>.<name>`, never in the domains `x` or `org`. */
-      aspect: CustomAspectInput & { key: string; description: string; sources: string[]; halfLifeDays: number | null };
+      aspect: CustomAspectInput & {
+        key: string;
+        description: string;
+        sources: string[];
+        halfLifeDays: number | null;
+      };
       reason: string;
     }
   | {
@@ -1523,7 +1528,12 @@ export interface IncidentImpact {
     baselineFailedShare: number;
     sampleRequestIds: string[];
   };
-  events: { accepted: number; delayed: number; p95DelaySeconds: number | null; deadLettered: number };
+  events: {
+    accepted: number;
+    delayed: number;
+    p95DelaySeconds: number | null;
+    deadLettered: number;
+  };
   deliveries: {
     attempted: number;
     failed: number;
@@ -1585,7 +1595,9 @@ export interface ProfileStateRules {
   /** Whose rules these are: the property's own, the org's, or the published defaults. */
   source: "default" | "org" | "property";
   property: string | null;
-  rules: Required<{ [K in keyof ProfileStateRulesInput]: Required<NonNullable<ProfileStateRulesInput[K]>> }>;
+  rules: Required<{
+    [K in keyof ProfileStateRulesInput]: Required<NonNullable<ProfileStateRulesInput[K]>>;
+  }>;
   /** Only the fields this scope's row sets. */
   stored: ProfileStateRulesInput;
   updatedAt: string | null;
@@ -2240,16 +2252,10 @@ export class Admin {
      * Remove every event, profile and consent record of a non-production property. `confirm` is the
      * property's name. Queues a job (`resetStatus` follows it); with `dryRun` answers the counts.
      */
-    reset: (
-      id: string,
-      b: { confirm: string; dryRun?: boolean },
-      o: { orgId?: string } = {},
-    ) =>
-      this.request<PropertyJob | { dryRun: true; events: number; profiles: number; tables: object }>(
-        "POST",
-        `/properties/${encodeURIComponent(id)}/reset`,
-        { body: b, query: o },
-      ),
+    reset: (id: string, b: { confirm: string; dryRun?: boolean }, o: { orgId?: string } = {}) =>
+      this.request<
+        PropertyJob | { dryRun: true; events: number; profiles: number; tables: object }
+      >("POST", `/properties/${encodeURIComponent(id)}/reset`, { body: b, query: o }),
     resetStatus: (id: string, o: { orgId?: string } = {}) =>
       this.request<PropertyJobState>("GET", `/properties/${encodeURIComponent(id)}/reset`, {
         query: o,
@@ -2336,10 +2342,16 @@ export class Admin {
   readonly users = {
     /** GET /users/{id}/tokens (getUsersByIdTokens). */
     tokens: (id: string) =>
-      this.request<Array<Record<string, unknown>>>("GET", `/users/${encodeURIComponent(id)}/tokens`),
+      this.request<Array<Record<string, unknown>>>(
+        "GET",
+        `/users/${encodeURIComponent(id)}/tokens`,
+      ),
     /** DELETE /users/{id}/tokens/{tokenId}; the id comes from `tokens`. */
     endToken: (id: string, tokenId: string) =>
-      this.request<void>("DELETE", `/users/${encodeURIComponent(id)}/tokens/${encodeURIComponent(tokenId)}`),
+      this.request<void>(
+        "DELETE",
+        `/users/${encodeURIComponent(id)}/tokens/${encodeURIComponent(tokenId)}`,
+      ),
   };
 
   readonly audit = {
@@ -2680,10 +2692,16 @@ export class Admin {
         this.request<AspectProposal>("POST", "/aspects/proposals", { body: proposal }),
       get: (id: string) => this.request<AspectProposal>("GET", `/aspects/proposals/${enc(id)}`),
       /** Every proposal of the org (`status`: pending, accepted, rejected, duplicate, withdrawn), page by page. */
-      all: (q: { status?: AspectProposal["status"]; kind?: AspectProposal["kind"]; limit?: number } = {}) =>
-        this.paginate<AspectProposal>("/aspects/proposals", q),
+      all: (
+        q: {
+          status?: AspectProposal["status"];
+          kind?: AspectProposal["kind"];
+          limit?: number;
+        } = {},
+      ) => this.paginate<AspectProposal>("/aspects/proposals", q),
       /** Withdraws a pending one (409 `conflict` once decided). */
-      withdraw: (id: string) => this.request<AspectProposal>("DELETE", `/aspects/proposals/${enc(id)}`),
+      withdraw: (id: string) =>
+        this.request<AspectProposal>("DELETE", `/aspects/proposals/${enc(id)}`),
     },
     /**
      * The questions that ask for up to 50 aspects (public: wording, input, options, consent and how
@@ -3785,9 +3803,9 @@ export class Admin {
   }
 
   /** Scans a catalog's stored items for sensitive terms again (items written before the rule, a changed allow list). */
-  rescanCatalogSensitivity(
-    o?: { catalog?: string },
-  ): Promise<{ catalog: string; scanned: number; changed: number; sensitive: number }> {
+  rescanCatalogSensitivity(o?: {
+    catalog?: string;
+  }): Promise<{ catalog: string; scanned: number; changed: number; sensitive: number }> {
     return this.request("POST", "/catalogs/sensitivity", {
       body: { catalog: o?.catalog ?? "default" },
     });
@@ -4006,10 +4024,16 @@ export class Admin {
    */
   readonly status = {
     /** The status page as JSON: overall status, components, SLOs, open incidents, maintenance. */
-    summary: () =>
-      this.request<StatusSummary>("GET", "/status", this.#statusRead()),
+    summary: () => this.request<StatusSummary>("GET", "/status", this.#statusRead()),
     /** Incidents and maintenance, newest first (`days` 1..365, default 90). */
-    incidents: (q: { days?: number; kind?: "incident" | "maintenance"; component?: string; region?: string } = {}) =>
+    incidents: (
+      q: {
+        days?: number;
+        kind?: "incident" | "maintenance";
+        component?: string;
+        region?: string;
+      } = {},
+    ) =>
       this.request<{ incidents: StatusItem[] }>("GET", "/status/incidents", {
         ...this.#statusRead(),
         query: { ...q },

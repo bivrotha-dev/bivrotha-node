@@ -5,11 +5,18 @@ const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
 const seen = (f: ReturnType<typeof vi.fn<typeof fetch>>) =>
   f.mock.calls.map((c) => `${(c[1] as RequestInit).method} ${String(c[0])}`);
 const auth = (f: ReturnType<typeof vi.fn<typeof fetch>>, i: number) =>
-  ((f.mock.calls[i]?.[1] as RequestInit).headers as Record<string, string>).authorization;
+  new Headers((f.mock.calls[i]?.[1] as RequestInit | undefined)?.headers).get("authorization") ??
+  undefined;
 
 it("reads the public status from the status host without the token or the org", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
-  const a = new Admin({ token: "secret", orgId: "o1", fetch: f, baseUrl: "https://app", statusUrl: "https://status.test/" });
+  const a = new Admin({
+    token: "secret",
+    orgId: "o1",
+    fetch: f,
+    baseUrl: "https://app",
+    statusUrl: "https://status.test/",
+  });
   await a.status.summary();
   await a.status.incidents({ days: 7, kind: "maintenance" });
   await a.status.maintenance();
@@ -27,7 +34,13 @@ it("reads the public status from the status host without the token or the org", 
 
 it("asks the API host, with the usual call, when no status host is set; per-org reads never leave it", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
-  const a = new Admin({ token: "secret", orgId: "o1", fetch: f, baseUrl: "https://app", statusUrl: "https://status.test" });
+  const a = new Admin({
+    token: "secret",
+    orgId: "o1",
+    fetch: f,
+    baseUrl: "https://app",
+    statusUrl: "https://status.test",
+  });
   const b = new Admin({ token: "secret", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await b.status.summary();
   await a.status.incidentImpact("i1");
