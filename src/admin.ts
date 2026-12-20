@@ -646,6 +646,47 @@ export type CustomAspect = CustomAspectInput & {
   createdAt: string;
   updatedAt: string;
 };
+/**
+ * `domain` of GET /aspects/size-conversions.
+ *
+ * @since unreleased
+ */
+export type SizeConversionDomain =
+  | "footwear"
+  | "tops"
+  | "bottoms"
+  | "dresses"
+  | "outerwear"
+  | "vintage_offsets";
+/**
+ * What `aspects.sizeConversions` asks for.
+ *
+ * @since unreleased
+ */
+export type SizeConversionsQuery = {
+  domain: SizeConversionDomain;
+  /** Keep one scale; default every scale of the domain. */
+  scale?: "mens" | "womens" | "kids";
+};
+/**
+ * The size conversion table behind the `size` aspect type (GET /aspects/size-conversions).
+ *
+ * @since unreleased
+ */
+export type SizeConversions = {
+  version: number;
+  note: string;
+  /** Every domain the route accepts. */
+  domains: string[];
+  domain: string;
+  /** The scale asked for; null when the rows of every scale are returned. */
+  scale: string | null;
+  /**
+   * One size per row in every system (string values, `scale` on each row); a `vintage_offsets` row is
+   * `{decade, us, uk}` with numeric offsets.
+   */
+  rows: Record<string, string | number>[];
+};
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 /** A long-running management operation (import, export, bulk request ...): GET /jobs/{id}. */
@@ -1750,6 +1791,9 @@ export class Admin {
     },
     /** The closed list of value types, each with its JSON Schema and an example. */
     types: () => this.request<{ items: AspectTypeInfo[] }>("GET", "/aspects/types"),
+    /** The size conversion table: one size in every system, per garment domain and scale. */
+    sizeConversions: (q: SizeConversionsQuery) =>
+      this.request<SizeConversions>("GET", "/aspects/size-conversions", { query: q }),
     domains: () => this.request<GetAspectsDomainsResponse>("GET", "/aspects/domains"),
     /** The latest release number of the standard map (the `version` of every read of /aspects). */
     version: async () => (await this.aspects.list({ limit: 1 })).version,

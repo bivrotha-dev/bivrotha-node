@@ -325,6 +325,8 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.types();
           case "aspects.custom.put":
             return admin.aspects.custom.put(String(a.key), a.aspect as never);
+          case "aspects.sizeConversions":
+            return admin.aspects.sizeConversions(q as never);
           case "aspects.setOverride":
             return admin.aspects.setOverride(String(a.key), a.override as never);
           case "taxonomy.propose":
