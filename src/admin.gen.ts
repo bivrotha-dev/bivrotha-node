@@ -33104,11 +33104,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of id, name, event, propertyId, paused, createdAt. Default order: newest first. */
+      /** Comma-separated, - for descending; one of id, name, event, metric, propertyId, paused, createdAt. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over name, event. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, event, propertyId, paused, createdAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, event, metric, propertyId, paused, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -33375,9 +33375,9 @@ export interface AdminOperations {
       cursor?: string;
       /** Page size, 1..1000 (default 1000). */
       limit?: number;
-      /** Comma-separated, - for descending; one of key, domain, label, type, cardinality, pii, sensitivity, category, halfLifeDays. Default order: domain, key. */
+      /** Comma-separated, - for descending; one of key, domain, label, type, cardinality, pii, sensitivity, category, halfLifeDays, origin. Default order: domain, key. */
       sort?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of key, domain, label, type, cardinality, pii, sensitivity, category, halfLifeDays. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of key, domain, label, type, cardinality, pii, sensitivity, category, halfLifeDays, origin. */
       "filter[field]"?: string;
       /** Comma-separated list of domains; keeps aspects of any of them. */
       domain?: string;
@@ -35206,11 +35206,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of propertyId, enabled, createdAt. Default order: newest first. */
+      /** Comma-separated, - for descending; one of propertyId, enabled, scope, createdAt. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over domains. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of propertyId, enabled, createdAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of propertyId, enabled, scope, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -35296,11 +35296,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of namespace, externalId, subject, updatedAt. Default order: newest updatedAt first. */
+      /** Comma-separated, - for descending; one of namespace, externalId, subject, verified, source, updatedAt. Default order: newest updatedAt first. */
       sort?: string;
       /** Case-insensitive substring over namespace, externalId, subject. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of namespace, externalId, subject, updatedAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of namespace, externalId, subject, verified, source, updatedAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -37115,11 +37115,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of id, name, role, propertyId, environment, createdAt. Default order: newest first. */
+      /** Comma-separated, - for descending; one of id, name, role, propertyId, environment, collaborationId, purposes, createdAt. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over name, id. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, role, propertyId, environment, createdAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, role, propertyId, environment, collaborationId, purposes, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -37453,11 +37453,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of id, name, eventName, kind, createdAt. Default order: newest first. */
+      /** Comma-separated, - for descending; one of id, name, eventName, kind, order, createdAt. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over name, eventName. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, eventName, kind, createdAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, eventName, kind, order, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -37531,11 +37531,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of version, active, kind, eventName, createdAt. Default order: newest version first. */
+      /** Comma-separated, - for descending; one of version, active, kind, eventName, order, createdAt. Default order: newest version first. */
       sort?: string;
       /** Case-insensitive substring over eventName, source. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of version, active, kind, eventName, createdAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of version, active, kind, eventName, order, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -37596,11 +37596,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment. Default order: newest first. */
+      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment, collaborationId, purposes. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over email. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment, collaborationId, purposes. */
       "filter[field]"?: string;
     };
     body?: undefined;
