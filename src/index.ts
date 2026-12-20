@@ -4659,19 +4659,31 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      */
     upsert: async (
       items: readonly CatalogItemInput[],
-      o: { catalog?: string; mode?: "upsert" | "replace" } = {},
+      o: {
+        catalog?: string;
+        mode?: "upsert" | "replace";
+        /** replace only: replace one owner's items, leaving every other owner's alone (RC-37) */
+        owner?: string;
+        /** replace only: accept a replace that would delete too much, or an empty one (RC-38) */
+        force?: boolean;
+        /** replace session only: abort another open session of the same scope and take its place */
+        takeover?: boolean;
+      } = {},
     ): Promise<{ upserted: number; deleted?: number; skipped?: CatalogSkipped[] }> => {
       if (this.#c.o.disabled || items.length === 0) return { upserted: 0 };
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const url = `${base}/api/v1/catalogs/items`;
       const catalog = o.catalog ?? "default";
       const session = o.mode === "replace" && items.length > 1000;
+      // a 409 replace_session_open or replace_would_delete_too_much reaches the caller unchanged
+      const scope = o.mode === "replace" && o.owner ? { owner: o.owner } : {};
+      const force = o.mode === "replace" && o.force ? { force: true } : {}; // else 400 force_needs_replace
       let replaceId: string | undefined;
       if (session) {
         const r = await this.#c.send<{ replaceId: string }>(
           "POST",
           `${url}/replace`,
-          { catalog },
+          { catalog, ...scope, ...(o.takeover ? { takeover: true } : {}) },
           uuid(),
         );
         replaceId = r.replaceId;
@@ -4685,7 +4697,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             catalog,
             mode: o.mode ?? "upsert",
             items: items.slice(i, i + 1000),
-            ...(replaceId ? { replaceId } : {}),
+            ...(replaceId ? { replaceId } : { ...scope, ...force }),
           };
           const r = await this.#c.send<{
             upserted?: number;
@@ -4700,7 +4712,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           const c = await this.#c.send<{ deleted: number }>(
             "POST",
             `${url}/replace/commit`,
-            { catalog, replaceId },
+            { catalog, replaceId, ...force },
             uuid(),
           );
           deleted = c.deleted;
@@ -4750,6 +4762,49 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         if (r?.skipped) skipped.push(...r.skipped);
       }
       return { updated, notFound, ...(skipped.length ? { skipped } : {}) };
+    },
+    /**
+     * Deletes catalog items (RC-37): by `ids` (chunks of 1000), or every item matching `filter`
+     * (`owner`, `category`, `brand`, `available`, `taxonomySource`, `updatedBefore`; at least one).
+     * With `dryRun` nothing is deleted and `wouldDelete` is the count a real delete would remove.
+     */
+    delete: async (
+      o:
+        | { catalog?: string; ids: readonly string[] }
+        | {
+            catalog?: string;
+            filter: {
+              owner?: string;
+              category?: string;
+              brand?: string;
+              available?: boolean;
+              taxonomySource?: "auto" | "manual" | "none";
+              updatedBefore?: string;
+            };
+            dryRun?: boolean;
+          },
+    ): Promise<{ catalog: string; deleted?: number; wouldDelete?: number }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      const catalog = o.catalog ?? "default";
+      const url = `${base}/api/v1/catalogs/items`;
+      if ("filter" in o)
+        return this.#c.send(
+          "DELETE",
+          url,
+          { catalog, filter: o.filter, ...(o.dryRun ? { dryRun: true } : {}) },
+          uuid(),
+        );
+      let deleted = 0;
+      for (let i = 0; i < o.ids.length; i += 1000) {
+        const r = await this.#c.send<{ deleted?: number }>(
+          "DELETE",
+          url,
+          { catalog, ids: o.ids.slice(i, i + 1000) },
+          uuid(),
+        );
+        deleted += r?.deleted ?? 0;
+      }
+      return { catalog, deleted };
     },
     /**
      * Queues an import of a file at an https url into a catalog (RC-27) and answers the job at

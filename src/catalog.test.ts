@@ -160,3 +160,71 @@ describe("catalog.import (RC-27)", () => {
     await expect(c.catalog.waitForImport("j1", { timeoutMs: 0 })).rejects.toThrow(/still running/);
   });
 });
+
+describe("catalog replace scope and delete (RC-37, RC-38)", () => {
+  const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+
+  it("sends owner and force on a single-request replace", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => ok(1));
+    const c = new Bivrotha({ apiKey: "k", fetch: f });
+    await c.catalog.upsert([{ id: "a", owner: "s9" }], { mode: "replace", owner: "s9", force: true });
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toMatchObject({
+      mode: "replace",
+      owner: "s9",
+      force: true,
+    });
+  });
+
+  it("opens an owner session, takes over, and commits with force", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async (u, i) => {
+      if (String(u).endsWith("/replace")) return json({ replaceId: "r1" });
+      if (String(u).endsWith("/replace/commit")) return json({ deleted: 2, kept: 1001 });
+      return ok(JSON.parse(String(i?.body)).items.length);
+    });
+    const c = new Bivrotha({ apiKey: "k", fetch: f });
+    const many = Array.from({ length: 1001 }, (_, i) => ({ id: `${i}`, owner: "s9" }));
+    await c.catalog.upsert(many, { mode: "replace", owner: "s9", takeover: true, force: true });
+    const bodies = f.mock.calls.map((x) => JSON.parse(String(x[1]?.body)));
+    expect(bodies[0]).toEqual({ catalog: "default", owner: "s9", takeover: true });
+    expect(bodies[1].owner).toBeUndefined();
+    expect(bodies[1].replaceId).toBe("r1");
+    expect(bodies[3]).toEqual({ catalog: "default", replaceId: "r1", force: true });
+  });
+
+  it("surfaces a 409 from the guard and aborts the session", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async (u, i) => {
+      if (String(u).endsWith("/replace")) return json({ replaceId: "r1" });
+      if (String(u).endsWith("/replace/commit"))
+        return json({ type: "x", title: "t", status: 409, error: "replace_would_delete_too_much" }, 409);
+      if (i?.method === "DELETE") return json({ ok: true });
+      return ok(1);
+    });
+    const c = new Bivrotha({ apiKey: "k", fetch: f });
+    const many = Array.from({ length: 1001 }, (_, i) => ({ id: `${i}` }));
+    await expect(c.catalog.upsert(many, { mode: "replace" })).rejects.toMatchObject({ status: 409 });
+    expect(f.mock.calls.at(-1)?.[1]?.method).toBe("DELETE");
+  });
+
+  it("deletes by filter with dryRun and by ids in chunks", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (_u, i) =>
+        json(JSON.parse(String(i?.body)).dryRun ? { catalog: "shop", wouldDelete: 3 } : { deleted: 1 }),
+      );
+    const c = new Bivrotha({ apiKey: "k", fetch: f });
+    expect(
+      await c.catalog.delete({ catalog: "shop", filter: { owner: "s9" }, dryRun: true }),
+    ).toEqual({ catalog: "shop", wouldDelete: 3 });
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
+      catalog: "shop",
+      filter: { owner: "s9" },
+      dryRun: true,
+    });
+    const ids = Array.from({ length: 1001 }, (_, i) => `${i}`);
+    expect(await c.catalog.delete({ catalog: "shop", ids })).toEqual({
+      catalog: "shop",
+      deleted: 2,
+    });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+});
