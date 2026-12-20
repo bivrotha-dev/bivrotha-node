@@ -620,6 +620,7 @@ export type Profile = {
     sharedWith?: number;
     [key: string]: unknown;
   })[];
+  /** The value of each computed trait. A keyed trait is an object {key: number}, top_k an array [{value, count, share}]; a money trait over several currencies with no `currency` has no value here (explain=1 names the figure per currency in computedExplain). An audience reads one key as `<trait>.<key>`. */
   computed?: Record<string, unknown>;
   computedExplain?: Record<string, unknown>;
   /** explain=1, server credentials only. Per trait key: the value, who set it, and its history (the last 20 changes, newest first). */
