@@ -1837,9 +1837,31 @@ export interface BulkDsr {
   }[];
   nextCursor: string | null;
 }
+/** The SSH bastion a warehouse connection goes through (IN-56). */
+export interface WarehouseSshTunnel {
+  host: string;
+  port: number;
+  user: string;
+  /** The line to authorize on the bastion when the platform made the login key (`ssh_generate_key`); null for a key you supplied. */
+  publicKey: string | null;
+}
+/** A self-serve warehouse connection (GET /warehouse/connections/{id}); secret values are never returned. */
+export interface WarehouseConnection {
+  id: string;
+  name: string;
+  driver: string;
+  config: Record<string, string>;
+  secretKeys: string[];
+  uses: ("pull" | "export")[];
+  /** The bastion the warehouse worker connects through; null for a direct connection (IN-56). */
+  sshTunnel: WarehouseSshTunnel | null;
+  /** The addresses the worker connects from: allow them on the database or bastion firewall (IN-56). */
+  egressCidrs: string[];
+  createdAt: string;
+}
 /** One step of a warehouse connection test (POST /warehouse/connections/{id}/test). */
 export interface WarehouseCheckStep {
-  name: "resolve" | "tls" | "auth" | "pull_select" | "export_write" | "export_delete";
+  name: "resolve" | "bastion" | "tls" | "auth" | "pull_select" | "export_write" | "export_delete";
   ok: boolean;
   message: string;
   /** A passed step worth a look, such as an unencrypted connection. */
@@ -1952,6 +1974,12 @@ export interface StatusSummary {
   version: string;
   build: string;
   deployedAt: string;
+  /** The addresses outbound requests leave from; the same list as `meta.outboundAddresses()` (IN-56). */
+  egress?: {
+    region: string;
+    cidrs: string[];
+    nextChange: { at: string; cidrs: string[] } | null;
+  }[];
   components: { id: string; name: string; level: string; uptime90d: number }[];
   slos: { id: string; name: string; objective: number; attainmentMonth: number }[];
   active: StatusItem[];
@@ -3740,8 +3768,11 @@ export class Admin {
 
   /** Warehouse connections and models: tests and previews answered by the warehouse worker (IN-51). */
   readonly warehouse = {
+    /** One connection: its `sshTunnel` and the `egressCidrs` the worker connects from (IN-56). */
+    connection: (id: string) =>
+      this.request<WarehouseConnection>("GET", `/warehouse/connections/${enc(id)}`),
     /**
-     * Has the warehouse worker connect with a saved connection and report each step (resolve, tls,
+     * Has the warehouse worker connect with a saved connection and report each step (resolve, bastion, tls,
      * auth, pull_select, export_write, export_delete). `ok` is false when a step failed; the failed
      * step names the missing grant. Waits for a worker that takes longer than the API's 25 seconds.
      */
