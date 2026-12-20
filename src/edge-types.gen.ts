@@ -229,6 +229,7 @@ export type PreferenceEntry = {
   note?: string;
 };
 
+/** The standard key `aspects` is `{aspect key: value | null}` (at most 100 entries): a value corrects what the platform holds (stated, confidence 1, and no later observed event overrides it), null says unknown. A write merges the entries it names into the stored object; DELETE ?aspect=<key> removes one. */
 export type Preferences = {
   subject: string;
   /** PUT only: how many values changed. */
@@ -330,6 +331,8 @@ export type Profile = {
     context?: "buy" | "sell" | "source";
     /** network: a dotted node of the network taxonomy. private: private/<kind>/<value>, built from this org's events (item brand, category, size; a category path yields one node per prefix). */
     nodeKind?: "network" | "private";
+    /** How sure the platform is of the interest now: more signals of its own raise it, an inferred one with none of its own is lower. */
+    confidence?: number;
     /** The properties whose own events fed this interest, sorted. Absent for a network interest and for signals stored before property scope. */
     properties?: string[];
     [key: string]: unknown;
@@ -532,6 +535,11 @@ export type Profile = {
     from?: string[];
     /** explain=1: as on a trait. */
     explain?: Record<string, unknown>;
+    /** What to call the aspect: the org's label, else the standard one. */
+    label?: string;
+    domain?: string;
+    /** true: the person marked this aspect unknown. `value` is null and nothing is held, derived or guessed for it until they remove the entry (DELETE .../preferences?aspect=<key>). */
+    unknown?: boolean;
   }>;
   /** Section `affinities` (only with include=affinities or keys=affinity.*): aspects the person probably has but has not said, strongest first, at most 50. Filled for the purposes personalization and recommendations; {} for any other. Recomputed on every event of the person for the org. */
   affinities?: Record<string, {
@@ -547,6 +555,15 @@ export type Profile = {
     intent?: ProfileIntent;
     lifecycle?: ProfileLifecycle;
   };
+  /** Echo of the `minConfidence` the read asked for. */
+  minConfidence?: number;
+  /** Section `completeness` (only with include=completeness): for each completeness set the org defined (a computed trait with agg completeness), the share of its aspects the person has an answer for, 0 to 1. An aspect marked unknown counts as answered; one the org switched off, or the reader may not read, is left out. A set with no aspect left has no score. */
+  completeness?: Record<string, number>;
+  /** explain=1 on a server or tenant read: for each set, the aspects counted as known and the ones missing. */
+  completenessExplain?: Record<string, {
+    known?: string[];
+    missing?: string[];
+  }>;
   /** Section `freshness` (only when `include` names it; server credentials only): when each part of the document was last computed and when the engine's periodic jobs run next. A time is null when it is not known: the subject has no stored state, no job has run yet, or the read is denied (the schedule is shown, nothing about the person). See https://bivrotha.com/docs/freshness. */
   freshness?: {
     /** The profile state's last write: the person's last processed event. */

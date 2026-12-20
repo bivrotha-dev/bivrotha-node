@@ -4,7 +4,7 @@
 
 /** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
 export type ProfileSection =
-  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "milestones" | "automation" | "aspects" | "affinities" | "state" | "freshness";
+  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "milestones" | "automation" | "aspects" | "affinities" | "state" | "freshness" | "completeness";
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
   "preferences",
@@ -24,6 +24,7 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "affinities",
   "state",
   "freshness",
+  "completeness",
 ];
 
 /** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
@@ -75,6 +76,11 @@ export interface SectionOptions {
   interestContext?: "buy" | "sell" | "source" | "all";
   interests?: InterestOptions;
   lastEvents?: LastEventsOptions;
+  /**
+   * A number 0..1 (PF-121): leave out every trait, aspect, preference, interest and affinity held
+   * below this confidence now, after decay. A stated value is 1 and never decays. The document echoes it.
+   */
+  minConfidence?: number;
 }
 
 /**
@@ -142,6 +148,12 @@ export interface ProfileAspect {
   from?: string[];
   /** Only with `explain`: why the value is there. */
   explain?: Record<string, unknown>;
+  /** The org's label for the aspect, else the standard one (PF-122). */
+  label?: string;
+  /** The aspect's domain, such as `apparel`. */
+  domain?: string;
+  /** True on an aspect the person asked us not to hold or infer: `value` is null (PF-122). */
+  unknown?: boolean;
 }
 
 /** One entry of the `affinities` section: an aspect the person probably has, and why. */
@@ -195,6 +207,10 @@ export function sectionOptionParams(o: SectionOptions = {}): [string, string][] 
     if (!["buy", "sell", "source", "all"].includes(o.interestContext))
       fail('interestContext is "buy", "sell", "source" or "all"');
     out.push(["interestContext", o.interestContext]);
+  }
+  if (o.minConfidence !== undefined) {
+    if (!(o.minConfidence >= 0 && o.minConfidence <= 1)) fail("minConfidence is a number 0..1");
+    out.push(["minConfidence", String(o.minConfidence)]);
   }
   const i = o.interests;
   if (i?.limit !== undefined) {
@@ -263,4 +279,60 @@ export function groupListQuery(f: GroupListFilter & { limit?: number; cursor?: s
   if (f.limit !== undefined) q.set("limit", intIn("limit", f.limit, 1, 1000));
   if (f.cursor) q.set("cursor", f.cursor);
   return q;
+}
+
+/** The share of a completeness set the person has an answer for, by set name (PF-120): `{ sizing: 0.6 }`. */
+export type ProfileCompleteness = Record<string, number>;
+
+/** One aspect worth asking next (PF-119). */
+export interface NextQuestion {
+  key: string;
+  domain: string;
+  label: string;
+  type: string;
+  /** The allowed answers of an enum aspect; null for the other types. */
+  values: string[] | null;
+  /** What the answer would add to the profile; larger asks first. */
+  score: number;
+  /** The aspects the answer would help fill in, strongest first (at most 5). */
+  unlocks: string[];
+  reason: "unknown" | "low_confidence";
+}
+
+/** What `nextQuestions` returns. `consent: "missing"` answers no questions: nothing may be asked yet. */
+export interface NextQuestions {
+  subject: string;
+  known: boolean;
+  consent: "stored" | "assumed" | "missing";
+  questions: NextQuestion[];
+}
+
+/** Options of `nextQuestions`. */
+export interface NextQuestionsOptions {
+  /** Only aspects of these domains. */
+  domain?: string | string[];
+  /** Only aspects of this completeness set (a computed trait with agg completeness). */
+  set?: string;
+  /** Aspect keys to leave out: the ones just asked. At most 100. */
+  exclude?: string[];
+  /** 1..20, default 3. */
+  limit?: number;
+  /** Consent purposes to assume instead of the stored receipt, for asking before consent is stored. */
+  purposes?: string[];
+}
+
+/** The query of GET /v1/profiles/{subject}/next-questions; throws a RangeError on a bad value. */
+export function nextQuestionsParams(o: NextQuestionsOptions = {}): [string, string][] {
+  const out: [string, string][] = [];
+  const list = (name: string, v: string | string[], max: number) => {
+    const a = Array.isArray(v) ? v : [v];
+    if (a.length > max || a.some((x) => !x || x.includes(","))) fail(`${name} takes 1..${max} names, no comma`);
+    out.push([name, a.join(",")]);
+  };
+  if (o.domain !== undefined) list("domain", o.domain, 50);
+  if (o.set !== undefined) out.push(["set", o.set]);
+  if (o.exclude?.length) list("exclude", o.exclude, 100);
+  if (o.limit !== undefined) out.push(["limit", intIn("limit", o.limit, 1, 20)]);
+  if (o.purposes?.length) list("purposes", o.purposes, 20);
+  return out;
 }
