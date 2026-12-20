@@ -557,7 +557,7 @@ export type Profile = {
   };
   /** Echo of the `minConfidence` the read asked for. */
   minConfidence?: number;
-  /** Section `completeness` (only with include=completeness): for each completeness set the org defined (a computed trait with agg completeness), the share of its aspects the person has an answer for, 0 to 1. An aspect marked unknown counts as answered; one the org switched off, or the reader may not read, is left out. A set with no aspect left has no score. */
+  /** Section `completeness` (in the default read): for each completeness set the org defined (a computed trait with agg completeness), the share of its aspects the person has an answer for, 0 to 1. An aspect marked unknown counts as answered; one the org switched off, or the reader may not read, is left out. A set with no aspect left has no score. */
   completeness?: Record<string, number>;
   /** explain=1 on a server or tenant read: for each set, the aspects counted as known and the ones missing. */
   completenessExplain?: Record<string, {
