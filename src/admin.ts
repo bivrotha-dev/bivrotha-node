@@ -836,6 +836,13 @@ export type AspectQuery = {
   overridden?: boolean;
   /** Only the aspects this org has not disabled (`true`) or has disabled (`false`). */
   enabled?: boolean;
+  /**
+   * Who computes the aspect: `rule` (the platform computes it from other aspects), `event` (a
+   * standard event fills it) or `none` (you send it); several = any of them.
+   */
+  computed?: OneOrMany;
+  /** `auto`: only the aspects a standard event fills with no set-up (same as `computed: "event"`). */
+  filled?: "auto";
   /** Keep only these fields of each item (an unknown name is a 400). */
   fields?: string[];
   /** Add each item's relations (`relations: { out, in }`). */
@@ -877,6 +884,16 @@ export type AspectCollision = {
   shielded: boolean;
   findings: number;
 };
+/** One standard event fill (GET /aspects/folds): the event, the aggregate and the window. */
+export type AspectFold = {
+  aspect: string;
+  rule: "set" | "agg" | "open" | "combine" | "entries";
+  events: string[];
+  agg: string;
+  property: string | null;
+  windowDays: number | null;
+};
+export type AspectFolds = { version: number; count: number; items: AspectFold[] };
 /** What `aspects.get` walks: the relation graph around the aspect. */
 export type AspectGraphQuery = {
   /** Relation hops: 1 (default) or 2; anything else is a 400. */
@@ -1849,7 +1866,7 @@ const enc = encodeURIComponent;
 const many = (v: OneOrMany | undefined) => (Array.isArray(v) ? v.join(",") : v);
 /** An aspect list query as URL parameters (lists are comma-joined, flags sent as true or false). */
 const aspectQuery = (q: AspectQuery & { cursor?: string }): Query => {
-  const { domain, sensitivity, type, sources, purposes, pii, fields, ...rest } = q;
+  const { domain, sensitivity, type, sources, purposes, pii, computed, fields, ...rest } = q;
   return {
     ...Object.fromEntries(
       Object.entries(rest).map(([k, v]) => [k, typeof v === "boolean" ? String(v) : v]),
@@ -1860,6 +1877,7 @@ const aspectQuery = (q: AspectQuery & { cursor?: string }): Query => {
     sources: many(sources),
     purposes: many(purposes),
     pii: many(pii),
+    computed: many(computed),
     fields: fields?.join(","),
   } as Query;
 };
@@ -2490,6 +2508,8 @@ export class Admin {
     /** The size conversion table: one size in every system, per garment domain and scale. */
     sizeConversions: (q: SizeConversionsQuery) =>
       this.request<SizeConversions>("GET", "/aspects/size-conversions", { query: q }),
+    /** Every standard event fill: which events fill which aspects with no set-up (public). */
+    folds: () => this.request<AspectFolds>("GET", "/aspects/folds"),
     domains: () => this.request<GetAspectsDomainsResponse>("GET", "/aspects/domains"),
     /** The latest release number of the standard map (the `version` of every read of /aspects). */
     version: async () => (await this.aspects.list({ limit: 1 })).version,
