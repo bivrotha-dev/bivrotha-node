@@ -26,11 +26,18 @@ import {
 } from "./admin.gen.js";
 import { envDefault } from "./env.js";
 import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js";
+import type { ExposureReport, ExposureReportQuery } from "./exposure-report.js";
 import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
 import { type ExportProfilesOptions, exportProfiles } from "./profile-export.js";
 import { propertyGroups } from "./property-groups.js";
 
+export type {
+  ExposureConcentration,
+  ExposureReport,
+  ExposureReportQuery,
+  ExposureValue,
+} from "./exposure-report.js";
 export type { ExportedProfile, ExportProfilesOptions, ProfileExport } from "./profile-export.js";
 export type {
   PropertyGroup,
@@ -3970,6 +3977,14 @@ export class Admin {
   readonly recommend = {
     /** Model cards; `catalog` picks the catalog of the offline numbers (default the org's only one). */
     strategies: (q: { catalog?: string } = {}) => this.#items<Json>("/recommend/strategies", q),
+    /**
+     * Who the impressions of a slot went to (RC-55): shown, explored, clicked, converted, revenue,
+     * share and click-through per owner (or brand), one page by shown descending, with the
+     * concentration (gini, hhi, top shares) of every value of the period. Counted from
+     * `recommendation_shown` events. Needs data.read.
+     */
+    exposureReport: (q: ExposureReportQuery = {}) =>
+      this.request<ExposureReport>("GET", "/recommend/report/exposure", { query: { ...q } }),
     /**
      * Queues an offline evaluation of a configuration against the current one (the stored slot,
      * else `popular`). 409 `evaluation_running` while the org has one queued or running. Read it

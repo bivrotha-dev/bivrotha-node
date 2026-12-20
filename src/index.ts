@@ -6294,6 +6294,17 @@ export type RecommendAlwaysField =
   | "source"
   | "asOf";
 
+/**
+ * One diversity rule (RC-55): at most `max` items per value of `field` (a hard cap) and `minGap` items
+ * between two of one value (best effort, so a list is never shortened by it). Send `max`, `minGap` or both.
+ */
+export interface RecommendDiversity {
+  field: string;
+  max?: number;
+  /** 1 to 20. */
+  minGap?: number;
+}
+
 export interface RecommendRule {
   /** id, brand, category, owner, locale, currency, condition, size, sizeSystem, color, material, department, gender or attributes.<key> */
   field: string;
@@ -6583,7 +6594,8 @@ export interface RecommendRequest {
     pin?: string[];
     boost?: Array<RecommendRule | RecommendPreferenceListRule>;
     bury?: Array<RecommendRule | RecommendPreferenceListRule>;
-    diversity?: { field: string; max: number };
+    /** One rule or a list of up to 5, all enforced together (RC-55). */
+    diversity?: RecommendDiversity | RecommendDiversity[];
     /**
      * `groupId` (default): one item per variation group (items sharing `groupId`): the pinned member,
      * else the in-stock one in the subject's stated size, else the best scored. `none`: every member.
@@ -6904,6 +6916,8 @@ export interface RecommendationShownProps {
   viewedItemIds?: string[];
   /** The sponsored items of the list (RC-69), kept out of `itemIds` so the report counts them as their own line. */
   sponsoredItemIds?: string[];
+  /** The items of `itemIds` a slot's exposure rule added to explore (`exploration: true`, RC-55); the exposure report counts them as explored. */
+  exploredItemIds?: string[];
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
 }
@@ -7035,6 +7049,8 @@ export interface RecommendResponse {
       reason: "unknown_item" | "filtered" | "hidden" | "below_relevance" | "no_position";
     }>;
   };
+  /** What the slot's exposure rule did (RC-55): the owners or brands held back for their share, and how many items exploration added. Absent when the slot has no rule. */
+  exposure?: { field: "owner" | "brand"; capped: string[]; explored: number };
   /** `fatigue_inactive`: `rules.fatigue` did nothing (no impression memory, no subject or no consent). */
   warnings?: Array<"fatigue_inactive">;
   flagKey?: string;
