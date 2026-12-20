@@ -25,6 +25,7 @@ import {
   type PutAspectsByKeyOverrideResponse,
 } from "./admin.gen.js";
 import { envDefault } from "./env.js";
+import type { ConsentProof } from "./evidence.js";
 import { BatchNotAtomicError, type BatchRoute, BivrothaError } from "./errors.js";
 import type { Flag } from "./flags.js";
 import { Instrument, type InstrumentOptions } from "./instrument.js";
@@ -4764,6 +4765,24 @@ export class Admin {
     put: (body: Json) => this.request<Json>("PUT", "/consent/cmp-keys", { body }),
     test: (body: Json) => this.request<Json>("POST", "/consent/cmp-keys/test", { body }),
   };
+
+  /**
+   * The signed proof of one person's consent history (CS-17, `GET /consent/subject/proof`; needs the
+   * `data.export` right): every stored change with its time, region, method, locale, notice hash and
+   * version, credential, device class and the change before it, and the answer that wins for each
+   * scope, signed with the organisation's evidence key. `subject` is the id events carry
+   * (`account:<id>` for an account id); `propertyId` limits it to one property. Check it offline
+   * with `verifyConsentProof(proof, jwks)`. The call is audited (the person by hash). Throws
+   * `signing_unavailable` (503) when the engine has no signing key: nothing is ever returned unsigned.
+   */
+  proofConsentSubject(
+    subject: string,
+    o: { propertyId?: string } = {},
+  ): Promise<ConsentProof> {
+    return this.request<ConsentProof>("GET", "/consent/subject/proof", {
+      query: { subject, propertyId: o.propertyId },
+    });
+  }
 
   /**
    * A subject's tombstone: whether it was erased, by what, and whether that still applies. The

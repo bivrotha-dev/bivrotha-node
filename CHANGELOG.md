@@ -4,6 +4,8 @@
 
 ### Added
 
+- Bulk consent and the consent proof (CS-20, CS-17): `consent.setBatch(rows)` / `setConsentBatch(rows)` writes any iterable of consent rows through `POST /v1/consent/batch`, 1,000 to a request, sends rows refused because the queue was down or the rate limit applied again and returns every other refusal with the row's position (`ConsentBatchRow`, `ConsentBatchResult`, `consentChunks`); `consent.lookup(subjects)` / `lookupConsent(subjects)` reads many people in order; `Admin.proofConsentSubject(subject, { propertyId })` returns the signed consent proof and `verifyConsentProof(proof, jwks)` checks it offline (`ConsentProof`).
+
 - Paging and blending (RC-50, RC-58): `recommend` takes `paging`, `cursor` and `mix` (`RecommendMixEntry`), the answer carries `nextCursor` and `mix` (`RecommendMixServed`) and each item its `strategy`; `recommendPages(req)` yields every page of one ranked list (up to 1000 items) by following `nextCursor`. An expired list is a 410 `cursor_expired`.
 
 - `RecommendRequest.filters` takes `interactedOnly`, `seenWithinDays` and `purchasedWithinDays`, and a recommend reason carries `interaction` (`offered`, `saved` or `viewed`) on `back_in_stock` and `price_dropped` (RC-59).

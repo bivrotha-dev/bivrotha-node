@@ -33,6 +33,8 @@ export const ROUTES = {
   appChallenge: "/v1/app-tokens/challenge",
   appTokens: "/v1/app-tokens",
   consentSelf: "/v1/consent/self",
+  consentBatch: "/v1/consent/batch",
+  consentLookup: "/v1/consent/lookup",
   status: "/v1/status",
   eventFates: "/v1/events/fates",
   rules: "/v1/rules",
