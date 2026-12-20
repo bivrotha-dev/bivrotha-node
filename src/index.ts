@@ -67,6 +67,14 @@ import {
   type RiskFlagInput,
   riskFlagAttrs,
 } from "./risk-flag.js";
+import {
+  type SuggestionConvertedProps,
+  type SuggestionEditedProps,
+  type SuggestionFeedback,
+  type SuggestionProps,
+  type SuggestionRejectedProps,
+  suggestionAttrs,
+} from "./suggestions.js";
 import { type TouchInput, touchAttrs } from "./touch.js";
 import {
   type Decision,
@@ -206,6 +214,14 @@ export type PreferenceWarning = {
 };
 
 export type { BivrothaClient } from "./client.gen.js";
+export type {
+  SuggestionConvertedProps,
+  SuggestionEditedProps,
+  SuggestionFeedback,
+  SuggestionProps,
+  SuggestionRejectedProps,
+  SuggestionRejectReason,
+} from "./suggestions.js";
 export type { RemoteConfig, SdkStatus } from "./config.js";
 export {
   CONSENT_CHUNK,
@@ -4044,6 +4060,29 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
+   * Feedback on generated suggestions (MK-93): a draft, a price or a reply your product wrote for a
+   * person. Send `shown` when it is displayed, one of `accepted`, `edited` or `rejected` for what
+   * they did, and `converted` when it led to an outcome, all with the same `suggestionId`. Send what
+   * changed (`fields`, `editDistance`), never the text. Resolves false when the purpose is not
+   * consented. Personalisation > Suggestions reports the rates per feature, model and variant.
+   *
+   * @since unreleased
+   */
+  get suggestions(): SuggestionFeedback<Subject, Purpose | SendOptions> {
+    const send =
+      (event: string) =>
+      (p: SuggestionProps, who?: Subject, opts?: Purpose | SendOptions): Promise<boolean> =>
+        this.track(event as never, suggestionAttrs(p) as never, who, opts);
+    return {
+      shown: send("suggestion_shown"),
+      accepted: send("suggestion_accepted"),
+      edited: send("suggestion_edited"),
+      rejected: send("suggestion_rejected"),
+      converted: send("suggestion_converted"),
+    };
+  }
+
+  /**
    * Records that money went back for an order (EV-105, EV-106): a `refund` event naming the order, so
    * the revenue report, experiments and lifetime value are net of it. With no `amount`, everything
    * the purchase has left is refunded. `refundId` makes it once-only: the event id is derived from
@@ -4453,6 +4492,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       /** With the interests section: drop network interests whose newest signal is older than this bucket (PF-36). */
       networkRecency?: "7d" | "30d" | "90d";
       /**
+       * Read one installed set of computed traits (MK-92), for example `"listing_priors"`: the
+       * `computed` section and only the traits named `<set>_*`, a narrow read that costs one state row.
+       * @since unreleased
+       */
+      set?: string;
+      /**
        * With `explain: true` and `keys: ["interest.<node>"]`: a page of that interest's evidence. Pass
        * `explainMath.next` of the last page as `explainAfter`; `explainLimit` is 1..100 (default 20) (PF-101).
        */
@@ -4478,6 +4523,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       if (!["7d", "30d", "90d"].includes(opts.networkRecency))
         throw new RangeError('profile: networkRecency is "7d", "30d" or "90d"');
       q.set("networkRecency", opts.networkRecency);
+    }
+    if (opts.set !== undefined) {
+      if (!/^[a-z][a-z0-9_]{0,63}$/.test(opts.set))
+        throw new RangeError("profile: set is a set name such as listing_priors");
+      q.set("set", opts.set);
     }
     if (opts.explainAfter) q.set("explainAfter", opts.explainAfter);
     if (opts.explainLimit !== undefined) {
@@ -7101,6 +7151,12 @@ export interface ProfileOptions extends SectionOptions {
    * @since unreleased
    */
   networkRecency?: "7d" | "30d" | "90d";
+  /**
+   * Read one installed set of computed traits (MK-92), for example `"listing_priors"`: the `computed`
+   * section and only the traits named `<set>_*`.
+   * @since unreleased
+   */
+  set?: string;
   /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
   afterEvent?: string;
   /** With `afterEvent`: the longest wait in ms (default 500, at most 2000). */
