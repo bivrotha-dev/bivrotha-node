@@ -1858,6 +1858,17 @@ type DocumentMeta = Pick<
 
 export interface Profile extends DocumentMeta {
   known?: boolean;
+  /** The profile the subject resolves to. After a merge it is the kept profile's id. */
+  profileId?: string | null;
+  /**
+   * Set when the subject was the id of a profile that was merged away: the profile it went into
+   * (the same as `profileId`). The retired id keeps resolving to it; an unmerge gives it back its own profile.
+   */
+  mergedInto?: string;
+  /** Set with `mergedInto`: the retired profile id the subject named. */
+  requestedProfileId?: string;
+  /** The retired profile ids that resolve to this profile (those your organization held an id on). Absent when none. */
+  mergedFrom?: string[];
   asOf?: string;
   /** An aspect value also has `confidence` (after decay) and `method`; see the traits guide. */
   traits?: Props;
