@@ -234,7 +234,10 @@ export function memoryEdge(): MemoryEdge {
       edge.recommendations =
         isSlotMap(prev) || untouched
           ? { ...(isSlotMap(prev) ? prev : {}), ...slots }
-          : (req) => (slots[req.slot ?? ""] ? { items: slots[req.slot ?? ""] } : val(prev, req));
+          : (req) => {
+              const mine = slots[req.slot ?? ""];
+              return mine ? { items: mine as Record<string, unknown>[] } : val(prev, req);
+            };
       return edge;
     },
     lookalike: { status: "insufficient_support" },

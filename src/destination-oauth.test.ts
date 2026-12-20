@@ -27,7 +27,7 @@ describe("shared conformance suite: destinationOAuth (IN-18)", () => {
     .cases) {
     it(c.name, async () => {
       const seen: {
-        method?: string;
+        method?: string | undefined;
         path: string;
         query: Record<string, string>;
         body?: unknown;

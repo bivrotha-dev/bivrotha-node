@@ -110,7 +110,10 @@ describe("shared conformance suite: quotaStop (OP-45, OP-46)", () => {
       const f = vi.fn<typeof fetch>(async () => {
         const a = answers.shift();
         return a
-          ? new Response(JSON.stringify(a.body ?? null), { status: a.status, headers: a.headers })
+          ? new Response(JSON.stringify(a.body ?? null), {
+              status: a.status,
+              ...(a.headers ? { headers: a.headers } : {}),
+            })
           : new Response(null, { status: 202 });
       });
       const errors: unknown[] = [];

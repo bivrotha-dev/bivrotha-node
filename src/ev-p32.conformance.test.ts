@@ -66,10 +66,10 @@ describe("shared conformance suite: trait scope and bulk traits", () => {
         if (c.body) expect(seen[0]?.body).toMatchObject(c.body);
         for (const k of c.absent ?? []) expect(seen[0]?.body).not.toHaveProperty(k);
       } else if (op === "traitsBatch") {
-        expect(seen.map((s) => s.body.traits.length)).toEqual(c.chunks);
+        expect(seen.map((s) => s.body?.traits.length)).toEqual(c.chunks);
         expect(seen[0]?.url.pathname).toBe("/v1/traits/batch");
         expect(seen[0]?.method).toBe("POST");
-        expect(seen[0]?.body.traits[0]).toEqual(c.firstRow);
+        expect(seen[0]?.body?.traits[0]).toEqual(c.firstRow);
       } else {
         expect(seen).toHaveLength(1);
         expect(seen[0]?.method).toBe("GET");
