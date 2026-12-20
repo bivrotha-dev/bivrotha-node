@@ -634,6 +634,37 @@ export interface DsrRequest {
   completedAt: string | null;
 }
 /** One row of the jurisdiction table (GET /dsr/jurisdictions). */
+/** How a request that reaches the platform directly is handled for an org. */
+export type RightsMode = "auto" | "notify_then_auto" | "controller_approves";
+
+export interface RightsPolicy {
+  orgId: string;
+  mode: RightsMode;
+  /** The mode that applies: always `controller_approves` for a `processor`. */
+  effectiveMode: RightsMode;
+  /** `processor`: every property is private; `network_member`: one is shared with the network or a collaboration. */
+  role: "processor" | "network_member";
+  autoAfterDays: number;
+  dueSoonDays: number;
+  contactUrl: string | null;
+}
+
+/** A case routed from a request that reached the platform directly, after a decision. */
+export interface RightsCaseResult {
+  id: string;
+  type: string;
+  channel: string;
+  status: string;
+  parentCaseId: string | null;
+  policy: RightsMode | null;
+  autoAt: string | null;
+  dueAt: string | null;
+  decision: Record<string, unknown> | null;
+  dsrCaseId: string | null;
+  dsrRequestIds: string[];
+  evidence: { step: string; at: string; note?: string }[];
+}
+
 export interface JurisdictionRule {
   code: string;
   name: string;
@@ -1481,6 +1512,51 @@ export class Admin {
   readonly deprecations = {
     list: (q: { days?: number } = {}) =>
       this.request<DeprecationReport>("GET", "/deprecations", { query: q }),
+  };
+
+  /**
+   * Requests that reach the platform directly (the public rights page, the regulator list): the
+   * org's policy for them and the decision on a case routed to it.
+   */
+  readonly rights = {
+    /** How such requests are handled for the org: mode, window, contact page, `effectiveMode` and `role`. */
+    getPolicy: (q: { orgId?: string } = {}) =>
+      this.request<RightsPolicy>("GET", "/consent/rights-policy", {
+        query: { orgId: this.#org(q.orgId) },
+      }),
+    /**
+     * Sets the mode, `autoAfterDays` (1 to 30, 7 when omitted) and `contactUrl` (https; omit to
+     * clear). An org whose properties are all private can only choose `controller_approves`
+     * (409 `private_mode_requires_controller_approval`).
+     */
+    putPolicy: (b: {
+      mode: RightsMode;
+      autoAfterDays?: number;
+      dueSoonDays?: number;
+      contactUrl?: string | null;
+      orgId?: string;
+    }) =>
+      this.request<RightsPolicy>("PUT", "/consent/rights-policy", {
+        body: { ...b, orgId: this.#org(b.orgId) },
+      }),
+    /**
+     * Approve (files the request now), refuse (closes the case, deletes nothing) or hold a case
+     * routed from a request that reached the platform directly. `reasonCode` is required for
+     * refuse and hold; 409 `not_awaiting_decision` once the case is filed or closed.
+     */
+    decide: (
+      id: string,
+      b: {
+        decision: "approve" | "refuse" | "hold";
+        reasonCode?: string;
+        note?: string;
+        holdUntil?: string;
+        orgId?: string;
+      },
+    ) =>
+      this.request<RightsCaseResult>("POST", `/rights/${enc(id)}/decision`, {
+        body: { ...b, orgId: this.#org(b.orgId) },
+      }),
   };
 
   /** Data-subject requests: file, decide, extend, export, and bulk requests. */
