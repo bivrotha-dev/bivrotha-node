@@ -377,6 +377,18 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.refreshCoverage();
           case "aspects.clearOverride":
             return admin.aspects.clearOverride(String(a.key));
+          case "audiences.update":
+            return admin.audiences.update(String(a.id), a.body as never);
+          case "legal.networkAgreement":
+            return admin.legal.networkAgreement();
+          case "legal.signNetworkAgreement":
+            return admin.legal.signNetworkAgreement(a as never);
+          case "network.get":
+            return admin.network.get();
+          case "network.report":
+            return admin.network.report(a as never);
+          case "network.reports":
+            return admin.network.reports();
           case "paginate": {
             const query = { ...(a.query as Record<string, string>) };
             return collect(admin.paginate(String(a.path), query)).then((r) => {
