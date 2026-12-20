@@ -3490,7 +3490,7 @@ export class Admin {
     get: (id: string, query: Query = {}) =>
       this.request<Json>("GET", `/journeys/${enc(id)}`, { query }),
     create: (body: Json) => this.request<Json>("POST", "/journeys", { body }),
-    /** @deprecated Use `publish` for a definition and `setStatus` for a status (sunset 2027-12-31). */
+    /** @deprecated BV-DEP-0016: use `publish` for a definition and `setStatus` for a status (sunset 2027-12-31). */
     update: (id: string, body: Json) =>
       this.request<Json>("POST", `/journeys/${enc(id)}`, { body }),
     /** The definition as JSON Schema; `case` is `camel` (default, canonical) or `snake`. */
