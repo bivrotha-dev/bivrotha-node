@@ -5587,6 +5587,23 @@ export interface RecommendSession {
   confidence?: number;
 }
 
+/** The made-up person of `RecommendRequest.simulate` (RC-88; server keys only). */
+export interface RecommendSimulate {
+  /** Taxonomy node id -> weight 0..1 (at most 200). for_you ranks by the cosine with an item's taxonomy. */
+  interests?: Record<string, number>;
+  /** Stated preferences: liked `brand` and `size`, and the brands, items and nodes it never wants. */
+  preferences?: {
+    brand?: string[];
+    size?: string[];
+    hidden_brands?: string[];
+    not_interested?: string[];
+  };
+  /** Item ids it viewed, newest first (at most 100): excluded by default, and the anchors. */
+  viewed?: string[];
+  /** Item ids it bought (at most 100): excluded by default. */
+  purchased?: string[];
+}
+
 /** The one recommend body (REC-12). */
 export interface RecommendRequest {
   /** The id you send as the event subject; omit for anonymous (non-personal) recommendations. */
@@ -5708,6 +5725,15 @@ export interface RecommendRequest {
   preferences?: Record<string, RecommendPreferenceRule>;
   /** The intent of this conversation, for this call only. */
   session?: RecommendSession;
+  /**
+   * Rank for a made-up person instead of a stored one, to build and test before there is traffic
+   * (RC-88). Nothing is read about `subject`: no consent check, no stored profile, no engine call.
+   * Needs a server key on a dev or test-mode property: anything else answers 403
+   * `simulate_not_allowed`. The answer has `simulated: true` and a `recId` starting `sim_`, is not
+   * logged, and feedback sent with that `recId` is dropped. `{}` is a consented person with no
+   * signal (the cold start, on purpose). Not combinable with `session.persist` or `wearer`.
+   */
+  simulate?: RecommendSimulate;
   /** 1 to 100; up to 1000 in re-rank mode (`candidateIds` or `candidates`). */
   limit?: number;
   /**
@@ -5869,8 +5895,11 @@ export interface RecommendResponse {
   recId: string;
   slot?: string;
   catalog: string;
-  /** `keep_order`: a re-rank found no signal. `blend`: a re-rank with `personalWeight`. */
-  strategy: RecommendStrategy | "keep_order" | "blend";
+  /**
+   * `keep_order`: a re-rank found no signal. `blend`: a re-rank with `personalWeight`. `none`: the
+   * subject is in a slot variant that shows nothing (a holdout): `items` is empty and `exposed` true.
+   */
+  strategy: RecommendStrategy | "keep_order" | "blend" | "none";
   /** The request's `searchId`. */
   searchId?: string;
   /** Query and re-rank modes: candidates kept after the filters, before `offset` and `limit`. */
@@ -5905,6 +5934,8 @@ export interface RecommendResponse {
   /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */
   error?: { status: number; code: string };
   personalized: boolean;
+  /** True when the answer was ranked for `request.simulate`: its `recId` starts `sim_`. */
+  simulated?: boolean;
   /** The request's scope, echoed. */
   scope?: { owner: string };
   /** True when the request's `session` shaped the answer, with or without consent. */
