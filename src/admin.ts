@@ -3357,6 +3357,26 @@ export class Admin {
       this.request<Json>("POST", `/destinations/${enc(id)}/bindings/${enc(bindingId)}/sync`, {
         body: {},
       }),
+    /**
+     * Starts connecting a destination's vendor account (IN-18): answers the vendor's consent URL, a
+     * link to open in a browser (single use, valid 10 minutes). The destination then holds a refresh
+     * token and its access token is renewed automatically. `redirectAfter` is a dashboard path.
+     */
+    oauthStart: (
+      id: string,
+      body: { redirectAfter?: string } = {},
+    ): Promise<{ authorizeUrl: string; state: string; expiresAt: string }> =>
+      this.request<{ authorizeUrl: string; state: string; expiresAt: string }>(
+        "POST",
+        `/destinations/${enc(id)}/oauth/start`,
+        { body },
+      ),
+    /** Revokes the refresh token at the vendor where it can and removes the destination's tokens. */
+    oauthDisconnect: (id: string): Promise<{ disconnected: boolean; revoked: boolean }> =>
+      this.request<{ disconnected: boolean; revoked: boolean }>(
+        "DELETE",
+        `/destinations/${enc(id)}/oauth`,
+      ),
   };
 
   /** Lifecycle journeys. */
