@@ -155,7 +155,8 @@ describe("shared conformance suite: recommend", () => {
         seen.push({
           method: init?.method,
           path: new URL(String(u)).pathname,
-          body: JSON.parse(String(init?.body)),
+          // RC-77: the client adds its own deadline; the shared cases compare the rest
+          body: (({ timeoutMs: _t, ...b }) => b)(JSON.parse(String(init?.body))),
         });
         return new Response(JSON.stringify(c.response));
       };
@@ -198,7 +199,9 @@ describe("shared conformance suite: recommendGet", () => {
         seen.push({
           method: init?.method,
           path: url.pathname,
-          ...(init?.body === undefined ? {} : { body: JSON.parse(String(init.body)) }),
+          ...(init?.body === undefined
+            ? {}
+            : { body: (({ timeoutMs: _t, ...b }) => b)(JSON.parse(String(init.body))) }),
           ...(url.search ? { query: Object.fromEntries(url.searchParams) } : {}),
         });
         return new Response(JSON.stringify(c.response));
@@ -1598,6 +1601,72 @@ describe("shared conformance suite: catalog writes", () => {
       };
       expect(await run()).toEqual(c.result);
       expect(seen).toEqual(c.exchanges.map((x) => ({ query: {}, ...x.request })));
+    });
+  }
+});
+
+// RC-79: one rule for failures. One attempt; 429, 5xx, timeout and network failure resolve an empty
+// list with fallback "unavailable"; 400, 401, 403, 404, 413 and 421 throw; throwOnError throws all.
+type FailureCase = {
+  name: string;
+  call: {
+    op: "recommend";
+    body: Record<string, unknown>;
+    options?: { throwOnError?: boolean; clientThrowOnError?: boolean };
+  };
+  request: { method: string; path: string; body: unknown };
+  response: { status?: number; body?: unknown; networkError?: boolean; hang?: boolean };
+  result?: Record<string, unknown>;
+  error?: { status: number; code: string };
+  sentTimeoutMs?: number;
+};
+
+describe("shared conformance suite: recommendFailure", () => {
+  const { cases } = (whole as unknown as { recommendFailure: { cases: FailureCase[] } })
+    .recommendFailure;
+  for (const c of cases) {
+    it(c.name, async () => {
+      const seen: Array<{ method?: string | undefined; path: string; body: Record<string, unknown> }> =
+        [];
+      const r = c.response;
+      const f: typeof fetch = async (u, init) => {
+        seen.push({
+          method: init?.method,
+          path: new URL(String(u)).pathname,
+          body: JSON.parse(String(init?.body)),
+        });
+        if (r.networkError) throw new TypeError("fetch failed");
+        if (r.hang) return new Promise<Response>(() => {});
+        return new Response(JSON.stringify(r.body ?? {}), { status: r.status ?? 200 });
+      };
+      const bv = new Bivrotha({
+        baseUrl: "https://e",
+        apiKey: "k",
+        fetch: f,
+        remoteConfig: false,
+        onError: () => {},
+        sleep: async () => {},
+        ...(c.call.options?.clientThrowOnError ? { throwOnError: true } : {}),
+      });
+      const o = c.call.options?.throwOnError;
+      const run = () =>
+        bv.recommend({ ...c.call.body, ...(o === undefined ? {} : { throwOnError: o }) } as never);
+      if (c.error) {
+        const e = await run().then(
+          () => null,
+          (x: unknown) => x,
+        );
+        expect(e).toBeInstanceOf(BivrothaError);
+        expect(e).toMatchObject(c.error);
+      } else {
+        const got = (await run()) as unknown as Record<string, unknown>;
+        const want = c.result as Record<string, unknown>;
+        for (const [k, v] of Object.entries(want)) expect(got[k], k).toEqual(v);
+      }
+      expect(seen).toHaveLength(1);
+      const { timeoutMs, ...sent } = seen[0]?.body ?? {};
+      expect({ method: seen[0]?.method, path: seen[0]?.path, body: sent }).toEqual(c.request);
+      if (c.sentTimeoutMs !== undefined) expect(timeoutMs).toBe(c.sentTimeoutMs);
     });
   }
 });

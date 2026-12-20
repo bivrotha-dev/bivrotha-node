@@ -65,7 +65,8 @@ describe("timeoutMs on reads", () => {
   it("recommend sends timeoutMs in the body; lookalike in the query, not the body", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ items: [] }));
     await client(f).recommend({ subject: "u1", timeoutMs: 120 });
-    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body)).timeoutMs).toBe(120);
+    // the request asks the edge for its answer 50 ms before the client gives up (RC-77)
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body)).timeoutMs).toBe(70);
     expect(String(f.mock.calls[0]?.[0])).not.toContain("timeoutMs");
     await client(f).lookalike({ localHour: 9 }, { timeoutMs: 120 });
     expect(String(f.mock.calls[1]?.[0])).toContain("?timeoutMs=120");

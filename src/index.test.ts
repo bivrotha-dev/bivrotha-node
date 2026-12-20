@@ -257,7 +257,8 @@ describe("client", () => {
     const body = { subject: "s1", slot: "home", strategy: "similar", itemId: "a" } as const;
     expect(await c.recommend(body)).toEqual(res);
     expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/recommend");
-    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual(body);
+    // plus the deadline the client asks the edge for: its own 1000 ms less 50 (RC-77)
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({ ...body, timeoutMs: 950 });
   });
 
   it("alias posts to /v1/alias and returns the merge result (ID-2)", async () => {
