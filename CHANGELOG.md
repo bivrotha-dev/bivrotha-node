@@ -7,6 +7,7 @@
 - Late events (EV-25): `Receipt` and `EventFate` carry `ageSeconds`, `late` and `skipped` (what the
   property's late-event rule kept the event out of: `journeys`, `destinations`). The admin event
   policy takes `lateEvents.journeysMaxAgeSeconds` and `lateEvents.destinationsMaxAgeSeconds`.
+- Public links and range deletes (CS-74, CS-73): `Admin.shares.list`, `.create(kind, id, { expiresInDays, passcode, approval })`, `.revoke` and `.revokeAll` (a link now expires, default 90 days, and can carry a passcode; creating one needs `data.export`), and `Admin.events.delete(query, { approval })` with `confirm` (the count of a dry run, needed for a range of at most 31 days). Types `PublicLink`, `CreatedPublicLink`, `ShareOptions`, `DeleteEventsQuery`.
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
   events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.
