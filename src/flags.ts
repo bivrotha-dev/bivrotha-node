@@ -38,6 +38,11 @@ export interface Flag {
   start_at?: string | null;
   end_at?: string | null;
   /**
+   * Exposure epoch (AJ-83): raised each time an experiment on the flag starts or resumes. It is part
+   * of the exposure memory's key, so a new epoch sends each exposure again. Absent: 0.
+   */
+  epoch?: number;
+  /**
    * `personalization` (default) or `necessary` (AJ-67): an operational flag, evaluated without the
    * personalization purpose; it cannot target by audience or prediction score.
    */
@@ -815,7 +820,7 @@ export class LocalFlags {
           ? user.groups?.[by.slice(6)]
           : user.bucketId || user.firstSeenId || subject;
     if (!bucketId) return false;
-    const id = `${flag.key}\u0000${d.variant}\u0000${bucketId}`;
+    const id = `${flag.key}\u0000${d.variant}\u0000${bucketId}\u0000${flag.epoch ?? 0}`;
     if (this.#seen.has(id)) return false;
     this.#seen.set(id, true);
     // Bounded memory: forget the oldest; at worst one duplicate exposure, which readouts dedupe.

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Exposure epoch (AJ-83): a flag's `epoch` (raised each time an experiment on it starts or resumes) is part of the exposure memory's key, so a new epoch sends each `$exposure` again.
 - Vector spaces (RC-62): `CatalogItemInput.vectors` (vectors per declared client space; `catalog.upsert` sends 200 items per request when any item carries them, under the 8 MB cap) and `recommend` takes the strategy `visually_similar` (reason code `visually_similar`), `vector` (`{ space?, values?, text? }`), `weights.vectors` and `rules.vectorBlend`; the answer's `fallback` may be `no_vector`.
 - Touch events (MK-53): `client.touch(type, id, { campaign, meta })` records a touch of a declared touch type (a partner, a referral or affiliate code, a creator link) that attribution credits for the type's lookback; `touchAttrs` builds the attributes and `TOUCH_ID_MAX` (256) is the longest id.
 - Retract and revise (MK-68, MK-67): `events.retract(id, { replacedBy, reason })` and `events.retractMany(ids)` take events out of every report; `SendOptions.revision` sends a corrected version of an event under the same `eventId`; receipts can say `revised` and `retracted`.
