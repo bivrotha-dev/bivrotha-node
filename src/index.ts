@@ -3979,7 +3979,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /**
    * Account or group profile (a store, team or company): traits merge, `members` replaces the
-   * list, `addMembers` / `removeMembers` change it (no member cap).
+   * list, `addMembers` / `removeMembers` change it (no member cap). A trait named after an aspect
+   * that can describe a group (`marketplace_seller.shop_status`) is checked against the aspect
+   * (422 `invalid_traits`, `aspect_disabled`, `aspect_not_for_groups`) and stored under its
+   * canonical key; `warnings` names a trait that was stored as a free-form trait or changed to fit.
    */
   setGroup(
     groupId: string,
@@ -3990,7 +3993,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       addMembers?: GroupMember[];
       removeMembers?: GroupMember[];
     },
-  ): Promise<{ groupId: string; ok: boolean }> {
+  ): Promise<{ groupId: string; ok: boolean; warnings?: GroupWriteWarning[] }> {
     return this.#c.send("PUT", ROUTES.group.replace("{group}", encodeURIComponent(groupId)), body);
   }
 
@@ -3998,17 +4001,45 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * Group rolled up from members' consent-gated documents for `purpose` (default analytics).
    * `profile` is the group's own profile (computed traits of its kind, audiences of groups,
    * predictions, interests), null while nothing has been attributed to it.
+   *
+   * The read is bounded however many members the group has. `include` picks the sections
+   * (`["traits"]` reads the group row and `memberCount` and nothing else); members are one page
+   * (`limit`, `cursor`, `sort`, `search`, then `nextCursor`). The roll-up is kept for 15 minutes:
+   * `rollupStatus` says `fresh`, `stale` (a refresh is queued) or `pending` (a first roll-up of a
+   * large group is being computed, `rollup` absent) and `rollupAsOf` when it was read.
+   * `rollup: "wait"` computes it inside the call (up to 2,000 members, 3 seconds).
    */
   getGroup(
     groupId: string,
-    opts: { purpose?: string; after?: string; limit?: number } = {},
-  ): Promise<Record<string, unknown> & { profile?: GroupOwnProfile | null }> {
+    opts: {
+      purpose?: string;
+      after?: string;
+      limit?: number;
+      cursor?: string;
+      sort?: string;
+      search?: string;
+      include?: GroupSection[];
+      rollup?: "wait";
+    } = {},
+  ): Promise<GroupRead> {
     const q = new URLSearchParams();
     if (opts.purpose) q.set("purpose", opts.purpose);
     if (opts.after) q.set("after", opts.after);
     if (opts.limit) q.set("limit", String(opts.limit));
+    if (opts.cursor) q.set("cursor", opts.cursor);
+    if (opts.sort) q.set("sort", opts.sort);
+    if (opts.search) q.set("search", opts.search);
+    if (opts.include?.length) q.set("include", opts.include.join(","));
+    if (opts.rollup) q.set("rollup", opts.rollup);
     const qs = q.toString() ? `?${q}` : "";
-    return this.#c.send("GET", ROUTES.group.replace("{group}", encodeURIComponent(groupId)) + qs);
+    return this.#c.send<GroupRead>(
+      "GET",
+      ROUTES.group.replace("{group}", encodeURIComponent(groupId)) + qs,
+      undefined,
+      undefined,
+      // rollup=wait lets the engine compute for 3 s on top of the usual read
+      opts.rollup === "wait" ? 3000 : 0,
+    );
   }
 
   /**
@@ -5275,6 +5306,38 @@ export interface GroupMember {
   subject: string;
   role?: string;
 }
+
+/** The sections of a group read (`include`); without it every section is answered. */
+export type GroupSection = "traits" | "aspects" | "members" | "rollup" | "attributed" | "profile";
+
+/** A trait of a group that was stored but not as sent (`aspect_person_only`, or the rule of a changed value). */
+export interface GroupWriteWarning {
+  path: string;
+  rule: string;
+}
+
+/** One aspect trait of a group, read for the call's purpose. */
+export interface GroupAspectValue {
+  value: unknown;
+  source: "stated" | "observed" | "derived" | "implied";
+  observedAt: string;
+  confidence: number;
+}
+
+/** GET /v1/groups/{group}: the sections `include` selected, plus `memberCount` and the roll-up's age. */
+export type GroupRead = Record<string, unknown> & {
+  groupId: string;
+  known: boolean;
+  memberCount: number;
+  /** Aspect traits shown for the purpose, by aspect key; withheld ones are counted in `withheldTraits`. */
+  aspects?: Record<string, GroupAspectValue>;
+  withheldTraits?: number;
+  rollupStatus?: "fresh" | "stale" | "pending";
+  /** When the roll-up's data was read; null while `rollupStatus` is `pending`. */
+  rollupAsOf?: string | null;
+  nextCursor?: string | null;
+  profile?: GroupOwnProfile | null;
+};
 
 interface ChangeBase {
   /** The change id; ids only grow. */
