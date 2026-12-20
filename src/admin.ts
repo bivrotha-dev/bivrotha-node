@@ -525,6 +525,73 @@ export interface DeletedResource {
   purged?: boolean;
 }
 
+/**
+ * A property move between orgs (OP-21): `pending_target_approval` until an owner of the target accepts.
+ *
+ * @since unreleased
+ */
+export interface PropertyMove {
+  moveId: string;
+  propertyId: string;
+  fromOrgId: string;
+  toOrgId: string;
+  status: "pending_target_approval" | "done" | "rejected" | "cancelled";
+  history: "none" | "replay";
+  deleteSource: boolean;
+  requestedBy: string;
+  acceptedBy: string | null;
+  reason: string | null;
+  jobId: string | null;
+  carried: Record<string, number>;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+/**
+ * A move of a property's data, or of an org's, to another region's cell (OP-Q9, OP-22).
+ *
+ * @since unreleased
+ */
+export interface RegionMove {
+  id: string;
+  orgId: string;
+  /** null: the org-level request that groups the moves of every property. */
+  propertyId: string | null;
+  fromRegion: string;
+  toRegion: string;
+  status:
+    | "requested"
+    | "exporting"
+    | "importing"
+    | "verifying"
+    | "cutover"
+    | "erasing"
+    | "done"
+    | "failed";
+  requestedBy: string;
+  window: { from: string; to: string | null } | null;
+  counts: Record<string, unknown>;
+  report: Record<string, unknown>;
+  jobId: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * `GET /orgs/{id}/region-migration?to=`: what moving the org would move, and what blocks it.
+ *
+ * @since unreleased
+ */
+export interface OrgRegionReport {
+  from: string;
+  to: string;
+  cellLive: boolean;
+  properties: { id: string; name: string | null; dataRegion: string | null; events: number; wouldMove: boolean }[];
+  totals: { events: number; profiles: number; consentReceipts: number; auditRows: number; bytesEstimate: number };
+  blockers: string[];
+}
+
 /** `{jobId, kind}` of a queued reset or seed; follow it with `resetStatus` or `seedStatus`. */
 export interface PropertyJob {
   jobId: string;
@@ -2502,7 +2569,43 @@ export class Admin {
     return id;
   }
 
+  /** Property moves between orgs (OP-21); `orgId` is the target for accept and reject. */
+  readonly moves = {
+    list: (o: { orgId?: string; direction?: "in" | "out" | "all" } = {}) =>
+      this.#items<PropertyMove>("/properties/moves", o),
+    accept: (moveId: string, o: { orgId?: string } = {}) =>
+      this.request<PropertyMove>("POST", `/properties/moves/${encodeURIComponent(moveId)}/accept`, {
+        query: o,
+      }),
+    reject: (moveId: string, b: { reason?: string } = {}, o: { orgId?: string } = {}) =>
+      this.request<PropertyMove>("POST", `/properties/moves/${encodeURIComponent(moveId)}/reject`, {
+        body: b,
+        query: o,
+      }),
+    cancel: (moveId: string, o: { orgId?: string } = {}) =>
+      this.request<PropertyMove>("DELETE", `/properties/moves/${encodeURIComponent(moveId)}`, {
+        query: o,
+      }),
+  };
+
   readonly orgs = {
+    /** Dry run of moving the whole org to another region: what would move, `cellLive`, `blockers`. */
+    regionMigrationReport: (to: "us" | "eu" | "uk" | "apac", orgId?: string) =>
+      this.request<OrgRegionReport>(
+        "GET",
+        `/orgs/${encodeURIComponent(this.#org(orgId))}/region-migration`,
+        { query: { to } },
+      ),
+    /** Ask to move the whole org to another region; 409 `region_not_live` while it has no cell. */
+    requestRegionMigration: (
+      b: { to: "us" | "eu" | "uk" | "apac"; window?: { from: string; to?: string } },
+      orgId?: string,
+    ) =>
+      this.request<RegionMove>(
+        "POST",
+        `/orgs/${encodeURIComponent(this.#org(orgId))}/region-migration`,
+        { body: b },
+      ),
     list: () => this.#items<{ id: string; name: string }>("/orgs"),
     get: (orgId?: string) =>
       this.request<Org>("GET", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
@@ -2591,6 +2694,40 @@ export class Admin {
     /** The signed record of a purged property; 404 until it is purged. */
     deletionRecord: (id: string, o: { orgId?: string } = {}) =>
       this.request<DeletionRecord>("GET", `/properties/${encodeURIComponent(id)}/deletion-record`, {
+        query: o,
+      }),
+    /** Ask to move the property to another org; an owner of the target accepts (`moves.accept`). `dryRun` answers what would move. */
+    move: (
+      id: string,
+      b: {
+        toOrgId: string;
+        dryRun?: boolean;
+        accept?: boolean;
+        history?: "none" | "replay";
+        deleteSource?: boolean;
+      },
+      o: { orgId?: string } = {},
+    ) =>
+      this.request<PropertyMove | { dryRun: true; blockers: string[]; [k: string]: unknown }>(
+        "POST",
+        `/properties/${encodeURIComponent(id)}/move`,
+        { body: b, query: o },
+      ),
+    /** The property's latest move to another org. */
+    moveStatus: (id: string, o: { orgId?: string } = {}) =>
+      this.request<PropertyMove>("GET", `/properties/${encodeURIComponent(id)}/move`, { query: o }),
+    /** Move the property's data to another region's cell (409 `region_not_live` while it has none). */
+    regionMove: (
+      id: string,
+      b: { toRegion: "us" | "eu" | "uk" | "apac"; window?: { from: string; to?: string } },
+      o: { orgId?: string } = {},
+    ) =>
+      this.request<RegionMove>("POST", `/properties/${encodeURIComponent(id)}/region-move`, {
+        body: b,
+        query: o,
+      }),
+    regionMoveStatus: (id: string, o: { orgId?: string } = {}) =>
+      this.request<RegionMove>("GET", `/properties/${encodeURIComponent(id)}/region-move`, {
         query: o,
       }),
     update: (
