@@ -464,6 +464,14 @@ describe("shared conformance suite: management", () => {
               String(a.sourceKey),
               a.jobId ? String(a.jobId) : undefined,
             );
+          case "connectors.test":
+            return admin.connectors.test(String(a.connector), String(a.sourceKey), a.body as never);
+          case "connectors.stats":
+            return admin.connectors.stats(
+              String(a.connector),
+              String(a.sourceKey),
+              a.days ? Number(a.days) : undefined,
+            );
           default:
             throw new Error(`unknown op ${op}`);
         }

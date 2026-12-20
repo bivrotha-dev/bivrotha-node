@@ -179,6 +179,10 @@ export interface Property {
   nicheNode?: string | null;
   /** Absolute dashboard URL of the property (read-only). */
   dashboardUrl?: string;
+  /** Sample network data on (dev and staging only): interests, lift and benchmarks marked `sample: true` (IN-92). */
+  networkSample?: boolean;
+  /** Answer of a sharing-mode change: what the mode makes public, one sentence per line (IN-86). */
+  effect?: string[];
   [k: string]: unknown;
 }
 /** Who Bivrotha emails, by category; a category with no address goes to the org owners. */
@@ -847,6 +851,62 @@ export interface ConnectorBackfill {
   finishedAt: string | null;
 }
 
+/** What POST /connectors/{connector}/{sourceKey}/test takes: a sample request, and optionally an unsaved mapping. */
+export interface ConnectorTestRequest {
+  /** The raw body as a string (a form body, or the exact bytes for a signature check), or a JSON object. */
+  body: string | Record<string, unknown>;
+  /** Request headers the connector reads (event type, timestamp, signature). */
+  headers?: Record<string, string>;
+  /** The body's type; application/json for an object body. */
+  contentType?: string;
+  /** Also verify the signature against the source's secret (default false). */
+  checkSignature?: boolean;
+  /** Try this mapping instead of the saved one; nothing is saved. */
+  mapping?: Record<string, string>;
+}
+/** The answer of a dry run: the events the sample would produce, or the first refusal. Nothing was ingested. */
+export interface ConnectorTestResult {
+  wouldAccept: boolean;
+  events: {
+    eventName: string;
+    subject: string;
+    occurredAt: string;
+    purposes: string[];
+    attributes: Record<string, unknown>;
+    identifierKinds: string[];
+  }[];
+  refusal?: {
+    code:
+      | "bad_signature"
+      | "stale_timestamp"
+      | "unmapped_type"
+      | "bad_payload"
+      | "invalid_envelope"
+      | "ignored";
+    message: string;
+    fields?: { path: string; rule: string; message?: string }[];
+  };
+}
+/** What happened to a connector source's requests (GET /connectors/{connector}/{sourceKey}/stats). */
+export interface ConnectorStats {
+  connector: string;
+  sourceKey: string;
+  days: number;
+  totals: {
+    accepted: number;
+    ignored: number;
+    bad_signature: number;
+    stale_timestamp: number;
+    unmapped_type: number;
+    bad_payload: number;
+  };
+  /** Event types the source's event_map does not take, by number of requests. */
+  unmapped: Record<string, number>;
+  /** The newest example of each refusal; a stored body is the first 1 KB, kept 7 days. */
+  last: Record<string, { at: string; type?: string; detail: string; sample: string }>;
+  daily: ({ day: string } & ConnectorStats["totals"])[];
+}
+
 /** What the org still uses that is deprecated (GET /deprecations, DX-54). */
 export interface DeprecationReport {
   windowDays: number;
@@ -1354,6 +1414,38 @@ export interface DestinationTest {
   subject?: string;
 }
 
+/** One deletion that can still be undone: GET /events/deletions. */
+export interface EventDeletion {
+  deletionId: string;
+  deletedAt: string;
+  /** When the 7-day undo copy ends. */
+  restorableUntil: string;
+  events: number;
+  subjects: number;
+  selector: Record<string, unknown>;
+  actor: string;
+}
+/** Answer of POST /events/restore. */
+export interface EventRestore {
+  dryRun: boolean;
+  restored: number;
+  skipped: number;
+  subjects: number;
+}
+/** One deleted configuration resource in the 7-day trash: GET /trash. */
+export interface TrashEntry {
+  id: string;
+  /** The config-as-code kind (audiences, flags, schemas, ...). */
+  kind: string;
+  name: string;
+  deletedAt: string;
+  restorableUntil: string;
+  deletedBy: string | null;
+}
+/** A trash entry with the resource as the config file writes it. */
+export interface TrashDocument extends TrashEntry {
+  body: Record<string, unknown>;
+}
 /** How far a catalog driver has been proven against the live vendor (`maturity` of the destination and connector catalogs). */
 export type Maturity = "fixture" | "verified" | "ga";
 /** Answer of POST /integrations/{id}/verify. */
@@ -1462,7 +1554,26 @@ export interface MappingCoverage {
   unmappedDistinct: number;
   unmappedEvents: number;
   unmapped: { value: string; events: number; firstSeenAt: string; lastSeenAt: string }[];
+  /** Events seen on the field, and the share whose value no rule or entry matched (IN-89). */
+  events: { total: number; mapped: number; unmappedShare: number };
+  /** Distinct values seen on the field, and the share no rule or entry matched. */
+  values: { distinct: number; mapped: number; unmappedShare: number };
   valueMap?: Record<string, string>;
+}
+/** What `mappings.coverage` answers: the fields, the totals over them and the top unmatched values. */
+export interface MappingCoverageReport {
+  items: MappingCoverage[];
+  events: MappingCoverage["events"];
+  values: MappingCoverage["values"];
+  top: { eventName: string; sourcePath: string; value: string; events: number; mappedNode: null }[];
+}
+/** The nodes one unmatched value looks like (IN-89). */
+export interface MappingSuggestion {
+  eventName: string;
+  sourcePath: string;
+  value: string;
+  events: number;
+  suggestions: { taxonomyNodeId: string; label: string; score: number }[];
 }
 /** A node to propose: its id is derived from `parent` and `label`. */
 export interface ProposedNode {
@@ -1769,7 +1880,12 @@ export class Admin {
     get: (id: string) => this.request<Property>("GET", `/properties/${encodeURIComponent(id)}`),
     update: (
       id: string,
-      b: { environment?: Environment; sharingMode?: SharingMode; nicheNode?: string | null },
+      b: {
+        environment?: Environment;
+        sharingMode?: SharingMode;
+        nicheNode?: string | null;
+        networkSample?: boolean;
+      },
     ) => this.request<Property>("PUT", `/properties/${encodeURIComponent(id)}`, { body: b }),
     create: (b: {
       orgId?: string;
@@ -2167,6 +2283,12 @@ export class Admin {
       }>("GET", "/taxonomy/proposals", { query: q }),
     allProposals: (q: { state?: TaxonomyProposal["state"]; sort?: string } = {}) =>
       this.paginate<TaxonomyProposal>("/taxonomy/proposals", q),
+    /** One proposal with its state and the reviewer's note (IN-89); 404 when the org proposed no such node. */
+    proposal: (id: string) =>
+      this.request<TaxonomyProposal & { reviewTargetDays: number }>(
+        "GET",
+        `/taxonomy/proposals/${enc(id)}`,
+      ),
   };
 
   /** Event-field to taxonomy-node mappings (PF-29: match values, value maps, coverage). */
@@ -2190,9 +2312,24 @@ export class Admin {
       this.request<{ items: Mapping[] }>("PUT", "/mappings/bulk", { body: b }),
     /** Per field: how much is mapped and which values nothing matched, most frequent first. */
     coverage: (q: { event?: string; sourcePath?: string; limit?: number; values?: boolean } = {}) =>
-      this.request<{ items: MappingCoverage[] }>("GET", "/mappings/coverage", {
+      this.request<MappingCoverageReport>("GET", "/mappings/coverage", {
         query: { ...q, values: q.values === undefined ? undefined : String(q.values) },
       }),
+    /**
+     * For each value of `event`'s fields that nothing matched, up to three taxonomy nodes it looks
+     * like, with a score (IN-89). `minScore` defaults to 0.35. Nothing is saved.
+     */
+    suggestions: (q: { event: string; sourcePath?: string; limit?: number; minScore?: number }) =>
+      this.request<{ items: MappingSuggestion[] }>("GET", "/mappings/suggestions", { query: q }),
+    /**
+     * Writes the best suggestion at or above `minScore` (default 0.5) of each unmatched value of one
+     * field into its value map; entries the map has are kept. `mapping` is null when nothing qualified.
+     */
+    applySuggestions: (b: { eventName: string; sourcePath: string; minScore?: number }) =>
+      this.request<{
+        added: { value: string; taxonomyNodeId: string; score: number }[];
+        mapping: Mapping | null;
+      }>("POST", "/mappings/suggestions/apply", { body: b }),
   };
 
   /** Management jobs: every long-running operation of the API reports its status here. */
@@ -2719,6 +2856,32 @@ export class Admin {
     },
   };
 
+  /** Undo for deleted events (kept 7 days). */
+  readonly eventDeletions = {
+    /** The deletions that can still be undone, newest first. */
+    list: (q: { limit?: number } = {}) =>
+      this.request<{ items: EventDeletion[] }>("GET", "/events/deletions", { query: q }),
+    /** Puts the events of one deletion (`deletionId` of DELETE /events) back; `dryRun` only counts. */
+    restore: (deletionId: string, o: { dryRun?: boolean } = {}) =>
+      this.request<EventRestore>("POST", "/events/restore", {
+        body: { deletionId, ...(o.dryRun === undefined ? {} : { dryRun: o.dryRun }) },
+      }),
+  };
+
+  /** The 7-day trash of deleted configuration. */
+  readonly trash = {
+    list: (q: { kind?: string; limit?: number } = {}) =>
+      this.request<{ items: TrashEntry[] }>("GET", "/trash", { query: q }),
+    /** One entry with the resource as the config file writes it. */
+    get: (id: string) => this.request<TrashDocument>("GET", `/trash/${enc(id)}`),
+    /** Takes an entry out of the trash (after a restore, or to drop it early). */
+    clear: (id: string) =>
+      this.request<{ id: string; kind: string; name: string; cleared: true }>(
+        "DELETE",
+        `/trash/${enc(id)}`,
+      ),
+  };
+
   readonly vocabulary = {
     /** Installs the standard event schemas; merge also adds missing optional fields to registered events. */
     install: (o: { version?: string; merge?: boolean } = {}) =>
@@ -2839,6 +3002,7 @@ export class Admin {
     /** One delivery with its attempts; the captured request and reply too when the caller holds data.export. */
     delivery: (id: string, deliveryId: string) =>
       this.request<Json>("GET", `/destinations/${enc(id)}/deliveries/${enc(deliveryId)}`),
+    /** Re-send past events: `{from, to}` and/or `status`, `eventIds`, `events`, `subject`; `dryRun: true` only counts. */
     replay: (id: string, body: Json = {}) =>
       this.request<Json>("POST", `/destinations/${enc(id)}/replay`, { body }),
     /**
@@ -2883,6 +3047,21 @@ export class Admin {
       }),
     /** Resumes a paused destination (health.paused): the events it holds are sent at once; answers it with its new health. */
     resume: (id: string) => this.request<Json>("POST", `/destinations/${enc(id)}/resume`),
+    /** The last 50 replays of a destination, newest first. */
+    replays: (id: string) => this.request<Json>("GET", `/destinations/${enc(id)}/replays`),
+    /** Progress of one replay, counted from the delivery log. */
+    replayStatus: (id: string, replayId: string) =>
+      this.request<Json>("GET", `/destinations/${enc(id)}/replays/${enc(replayId)}`),
+    /** Progress of a replay, sync or reconcile job. */
+    job: (id: string, jobId: string) =>
+      this.request<Json>("GET", `/destinations/${enc(id)}/jobs/${enc(jobId)}`),
+    /** Send the current members of every audience bound to the destination again (202 {jobs}). */
+    sync: (id: string) => this.request<Json>("POST", `/destinations/${enc(id)}/sync`, { body: {} }),
+    /** Send the current members of the audience one binding carries again (202 {jobId, total}). */
+    syncBinding: (id: string, bindingId: string) =>
+      this.request<Json>("POST", `/destinations/${enc(id)}/bindings/${enc(bindingId)}/sync`, {
+        body: {},
+      }),
   };
 
   /** Lifecycle journeys. */
@@ -2966,6 +3145,18 @@ export class Admin {
         `/connectors/${enc(connector)}/${enc(sourceKey)}/backfill`,
         { query: jobId ? { jobId } : {} },
       ),
+    /** Dry run: what a sample request to the source would become, without ingesting, queueing or counting it. */
+    test: (connector: string, sourceKey: string, body: ConnectorTestRequest) =>
+      this.request<ConnectorTestResult>(
+        "POST",
+        `/connectors/${enc(connector)}/${enc(sourceKey)}/test`,
+        { body },
+      ),
+    /** What happened to the source's requests over `days` (1 to 90, default 7): counts, unmapped types, last examples. */
+    stats: (connector: string, sourceKey: string, days?: number) =>
+      this.request<ConnectorStats>("GET", `/connectors/${enc(connector)}/${enc(sourceKey)}/stats`, {
+        query: days ? { days: String(days) } : {},
+      }),
   };
 
   /** Event transformations with versioning. */

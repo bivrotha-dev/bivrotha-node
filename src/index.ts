@@ -354,7 +354,14 @@ export interface Context {
   os?: { name?: string; version?: string };
   device?: { model?: string; type?: DeviceType };
   screen?: { name?: string };
-  campaign?: { source?: string; medium?: string; name?: string; term?: string; content?: string };
+  campaign?: {
+    source?: string;
+    medium?: string;
+    name?: string;
+    term?: string;
+    content?: string;
+    community?: string;
+  };
   network?: { type?: NetworkType };
   /** The capacity the person acted in (PF-18): seller, buyer, staff. A lower-case slug, at most 32 characters. */
   role?: string;
