@@ -2119,6 +2119,18 @@ export interface AnalyticsSettings {
   groupMinCohort: number;
   /** True until the org sets it. */
   isDefault: boolean;
+  /** IANA zone the org's days, weeks and months are cut in when a request names none (default `UTC`). */
+  tz: string;
+  /** First day of the week in weekly buckets (default `monday`). */
+  weekStart: "monday" | "sunday";
+  /** True until the org sets a zone or a week start. */
+  tzIsDefault: boolean;
+}
+/** What `analyticsSettings.set` changes; what is left out keeps its value. */
+export interface AnalyticsSettingsChange {
+  groupMinCohort?: number;
+  tz?: string;
+  weekStart?: "monday" | "sunday";
 }
 /** Parameters of a filtered or touch-bound analytics read (`Admin.analyticsRead`). */
 export interface AnalyticsReadQuery {
@@ -2128,6 +2140,16 @@ export interface AnalyticsReadQuery {
   touchType?: string;
   /** Attribution: only conversions credited to a touch of this campaign. */
   touchId?: string;
+  /** IANA zone days and weeks are cut in (AJ-89); default the org's analytics zone. */
+  tz?: string;
+  /** `person` counts one per profile, `subject` one per subject_ref (AJ-90). */
+  countBy?: "person" | "subject";
+  /** `event` reads a trait as it was at each event, `latest` as it is now (AJ-91). */
+  traitAt?: "event" | "latest";
+  /** Same for segment membership. */
+  segmentAt?: "event" | "latest";
+  /** Attribution and ltv: only this ISO 4217 currency (AJ-97). */
+  currency?: string;
   [param: string]: string | number | string[] | undefined;
 }
 export interface ShareOptions {
@@ -4110,9 +4132,14 @@ export class Admin {
   /** The org's analytics settings: the smallest group-scoped cohort (MK-10). */
   readonly analyticsSettings = {
     get: () => this.request<AnalyticsSettings>("GET", "/analytics/settings"),
-    /** Sets the fewest people a group-scoped answer may be about (2..1000; org.manage). */
-    set: (groupMinCohort: number) =>
-      this.request<AnalyticsSettings>("PUT", "/analytics/settings", { body: { groupMinCohort } }),
+    /**
+     * Sets the fewest people a group-scoped answer may be about (a number, 2..1000), and/or the
+     * org's analytics `tz` and `weekStart` (an object; org.manage).
+     */
+    set: (change: number | AnalyticsSettingsChange) =>
+      this.request<AnalyticsSettings>("PUT", "/analytics/settings", {
+        body: typeof change === "number" ? { groupMinCohort: change } : change,
+      }),
   };
 
   /**
