@@ -1998,6 +1998,25 @@ export class Admin {
    * event with null for the key (answers `status: "queued"` and the event id; GET /v1/events/{id} shows how it settled).
    */
   readonly profiles = {
+    /**
+     * What makes the profile change feed record a change: `get()`, and `set(patch)` (a field left
+     * out keeps its value). `models` is `{<model>: {scoreDelta?, bands?}}`: with `bands` a
+     * `score_moved` change is also recorded when the score crosses a cut and names `fromBand` and
+     * `toBand`; sending `models` replaces the whole map.
+     */
+    changeSettings: {
+      get: () => this.request<Json>("GET", "/profiles/changes/settings"),
+      set: (patch: {
+        interestThreshold?: number;
+        scoreDelta?: number;
+        scoreMoveMode?: "delta" | "band" | "percentile";
+        scorePercentileDelta?: number;
+        models?: Record<string, { scoreDelta?: number; bands?: number[] }>;
+      }) =>
+        this.request<Json>("PUT", "/profiles/changes/settings", {
+          body: { orgId: this.#org(), ...patch },
+        }),
+    },
     removeTrait: (subject: string, key: string) =>
       this.request<Json>("DELETE", "/profiles/traits", { query: { subject, key } }),
     /** One page of a person's trait changes, newest first; pass `nextCursor` back as `cursor`. */
@@ -2941,6 +2960,23 @@ export class Admin {
             body: { name, subjects },
           });
         },
+        /**
+         * Every score of one model, page by page and highest first (`sort` `-score`, `score` or
+         * `subject`; `minScore` 0..1; `minPercentile` 0..100). Each row is `{subject, score, band,
+         * percentile, scoredAt, modelVersion, modelTrainedAt}`.
+         */
+        list: (
+          name: string,
+          q: {
+            sort?: "-score" | "score" | "subject";
+            minScore?: number;
+            minPercentile?: number;
+            limit?: number;
+          } = {},
+        ) => this.paginate<Json>(`/predictions/${enc(name)}/scores`, q),
+        /** One person's score history for a model, newest first, page by page (`limit` 1 to 400). */
+        history: (name: string, subject: string, q: { limit?: number } = {}) =>
+          this.paginate<Json>(`/predictions/${enc(name)}/scores/history`, { subject, ...q }),
       },
     ),
   };
