@@ -64,6 +64,12 @@ export type LookalikeCapacity = {
   notIndexed: number;
 };
 
+export type LookalikeEngagementRate = {
+  rate: number;
+  low: number;
+  high: number;
+};
+
 /** The org's lookalike index is still being built: no numbers are returned; retry later. */
 export type LookalikeIndexBuilding = {
   status: "index_building";
@@ -79,6 +85,26 @@ export type LookalikeInsufficientSupport = {
   capacity?: LookalikeCapacity;
   /** When the index that answered was last built (RFC 3339). Also on index_building and insufficient_support. */
   indexBuiltAt?: string;
+};
+
+/** What the similar visitors bought, attribute by attribute (outcome next_attributes). The answer for a catalog of one-of-a-kind items, where no item is bought twice: rank the live items by how well their attributes match. Brand, productKey and the price band edges are the org's own and are left out of a network answer. */
+export type LookalikeNextAttributes = {
+  /** Category (taxonomy node) shares. */
+  category: LookalikeShare[];
+  /** Brand shares. Site scope only. */
+  brand?: LookalikeShare[];
+  /** Size shares, in the org's display size system. */
+  size: LookalikeShare[];
+  /** Shares of budget, value, mid, premium and luxury: the org's price quintiles. */
+  priceBand: LookalikeShare[];
+  /** Shares by item condition. */
+  condition: LookalikeShare[];
+  /** Product key shares. Site scope only. */
+  productKey?: LookalikeShare[];
+  /** The prices the bands are cut at [q20, q40, q60, q80], in currency. Site scope only. */
+  priceBandEdges?: number[];
+  /** The currency of priceBandEdges. */
+  currency?: string;
 };
 
 /** The visitor has not granted the purpose the scope needs: no numbers are returned. */
@@ -132,7 +158,9 @@ export type LookalikeOk = {
     score?: number;
     /** item: the neighbours bought this very item. group: the neighbours bought other items of this item's product group (its productKey, else its brand and category cluster) and this item is available now. A catalog whose pairLevel is `item` answers item entries only. */
     level?: "item" | "group";
-    /** The productKey of the group a level `group` item stands in for (not the variation group groupId of catalog items); absent for a cluster. */
+    /** The productKey of the group a level `group` item stands in for; absent for a cluster. */
+    productKey?: string;
+    /** Deprecated alias of productKey, kept for callers written before productKey existed. It is not the variation group groupId of catalog items (RC-29). */
     groupId?: string;
   })[];
   discountResponsiveness?: number;
@@ -180,6 +208,19 @@ export type LookalikeOk = {
   vectorAsOf?: string;
   /** `profile`: the stored vector of the named subject answered. `context`: the vector was built from the request (session events count only with consent). */
   vectorSource?: "profile" | "context";
+  nextAttributes?: LookalikeNextAttributes;
+  /** Outcome price_band: shares of budget, value, mid, premium and luxury among what the similar visitors bought, cut at the org's price quintiles. */
+  priceBand?: LookalikeShare[];
+  /** Outcome condition: shares by item condition among what they bought. */
+  condition?: LookalikeShare[];
+  /** Outcome owners (site scope only): shares by seller among what they bought. */
+  owners?: LookalikeShare[];
+  /** One list per attribute:<path> outcome of the request, keyed by the path (attributes.era, color, material, department, gender). A value the org marks sensitive is never listed in a network answer. */
+  attributes?: Record<string, LookalikeShare[]>;
+  /** With outcome sizes: one list per size group (shoes, tops, bottoms, dresses, ...), each in one size system, so a shoe size is never counted beside a top size. The flat sizes list stays as it was. */
+  sizesByGroup?: Record<string, LookalikeShare[]>;
+  /** Outcome engagement: the share of the similar visitors that saved, made an offer on, added to cart or followed in the horizon, with the 95% interval. An action fewer neighbours than the support floor took is left out. */
+  engagement?: Record<string, LookalikeEngagementRate>;
   /** With `explain` in site scope: the values you sent in the request (a UTM source, a country, a brand you viewed, ...) that at least 50 of the neighbours share, largest share first, at most 10. A value you did not send never appears, and nothing is named under 50 neighbours. A public-edge count is noised before it is compared with 50, so a value at the edge of 50 may be absent. Never in network scope. */
   explainValues?: LookalikeValueShare[];
 };
@@ -234,6 +275,14 @@ export type LookalikeScoreOk = {
 /** The answer of POST /v1/lookalike/score: one schema per status. */
 export type LookalikeScoreResponse = LookalikeScoreOk | LookalikeScoreInsufficientSupport | LookalikeScoreNoConsent | LookalikeScoreIndexBuilding;
 
+export type LookalikeShare = {
+  id: string;
+  /** The share of the similar visitors that bought it, noised and floored like every list. */
+  share: number;
+  /** Only in sizesByGroup: the size system of the id (EU, UK, US, ALPHA, ...). Every id of one group is in one system, converted from what the items were listed in; a size the conversion table cannot place is listed under the group other, as written, with no system. */
+  system?: string;
+};
+
 /** A value the asker itself supplied that at least 50 of the neighbours share. Only values of the request (or of the asker's own stored profile) can appear, never anyone else's. */
 export type LookalikeValueShare = {
   /** Where the value came from. */
@@ -280,7 +329,7 @@ export type Preference = {
 
 export type PreferenceDefinition = {
   key: string;
-  type: "string" | "number" | "boolean" | "string_list" | "enum" | "enum_list" | "price_band" | "price_band_list" | "number_range" | "object_list" | "topic_matrix" | "timestamp" | "size_map";
+  type: "string" | "number" | "boolean" | "string_list" | "enum" | "enum_list" | "price_band" | "price_band_list" | "number_range" | "object_list" | "topic_matrix" | "timestamp" | "size_list" | "size_map";
   /** What to call the key; empty when none is set (use the key with underscores as spaces). */
   label: string;
   /** BCP 47 language tag -> label. Look up the page language, then its language part (`de-AT` then `de`), then `label`. */

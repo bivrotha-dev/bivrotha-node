@@ -12334,6 +12334,27 @@ export type PutEventsPolicyRequest = {
     correct?: boolean;
     maxSeconds?: number;
   };
+  /** MK-66: the lawful-basis lanes of this property (at most 50). Changing them needs consent.manage and is audited with the actor. Empty (default): every event needs a receipt. */
+  lanes?: Array<{
+    /** The name of an existing source: only its server keys are covered. */
+    source: string;
+    /** The lawful basis the controller declares for these events. */
+    basis?: "contract" | "legitimate_interest";
+    /** analytics, measurement or security. Nothing else is accepted. */
+    purposes: Array<string>;
+    /** Exact event names (1 to 50). An event of the source outside the list follows the consent path. */
+    events: Array<string>;
+    /** `external`: only subjects whose id belongs to another system (subject.external). `any`: every subject of the listed events. */
+    subjects?: "external" | "any";
+    /** `property`: every listed event of the source. `group`: only events that name a group (a store, a team). */
+    scope?: "group" | "property";
+    /** Days the lane's events are kept (default 180, at most 395); a daily job deletes older ones. */
+    retentionDays?: number;
+    /** Attribute names a lane event may carry. When set, an event with any other attribute is refused (rule lane_free_text): message bodies and other free text stay out. */
+    fields?: Array<string>;
+  }>;
+  /** MK-99: On: every event of this property also carries the security purpose and a subject with no receipt gets a profile that holds only security aspects, readable only with purpose=security. */
+  securityLane?: boolean;
 };
 
 export type PutEventsPolicyResponse = {
@@ -37444,6 +37465,11 @@ export type PutCatalogsRequest = {
     horizonDays?: number;
   };
   /** A replace commit that would delete a larger share of the catalog (of 20 items or more) is refused with 409 replace_would_delete_too_much unless force is sent. 0..1, default 0.5. Omitted leaves the setting as it is. */
+  /** MK-39: the key an item without a productKey takes in this catalog: `fields` (1-6 of brand, category, owner, attributes.<key>) and `priceBands` (ascending upper bounds, up to 20, or null). Null clears it, then the default applies. */
+  groupFallback?: {
+    fields: Array<string>;
+    priceBands?: Array<number> | null;
+  } | null;
   replaceMaxDeleteShare?: number;
 };
 
