@@ -177,6 +177,10 @@ export interface Property {
   nicheNode?: string | null;
   /** Absolute dashboard URL of the property (read-only). */
   dashboardUrl?: string;
+  /** Sample network data on (dev and staging only): interests, lift and benchmarks marked `sample: true` (IN-92). */
+  networkSample?: boolean;
+  /** Answer of a sharing-mode change: what the mode makes public, one sentence per line (IN-86). */
+  effect?: string[];
   [k: string]: unknown;
 }
 /** Who Bivrotha emails, by category; a category with no address goes to the org owners. */
@@ -1283,7 +1287,26 @@ export interface MappingCoverage {
   unmappedDistinct: number;
   unmappedEvents: number;
   unmapped: { value: string; events: number; firstSeenAt: string; lastSeenAt: string }[];
+  /** Events seen on the field, and the share whose value no rule or entry matched (IN-89). */
+  events: { total: number; mapped: number; unmappedShare: number };
+  /** Distinct values seen on the field, and the share no rule or entry matched. */
+  values: { distinct: number; mapped: number; unmappedShare: number };
   valueMap?: Record<string, string>;
+}
+/** What `mappings.coverage` answers: the fields, the totals over them and the top unmatched values. */
+export interface MappingCoverageReport {
+  items: MappingCoverage[];
+  events: MappingCoverage["events"];
+  values: MappingCoverage["values"];
+  top: { eventName: string; sourcePath: string; value: string; events: number; mappedNode: null }[];
+}
+/** The nodes one unmatched value looks like (IN-89). */
+export interface MappingSuggestion {
+  eventName: string;
+  sourcePath: string;
+  value: string;
+  events: number;
+  suggestions: { taxonomyNodeId: string; label: string; score: number }[];
 }
 /** A node to propose: its id is derived from `parent` and `label`. */
 export interface ProposedNode {
@@ -1547,7 +1570,12 @@ export class Admin {
     get: (id: string) => this.request<Property>("GET", `/properties/${encodeURIComponent(id)}`),
     update: (
       id: string,
-      b: { environment?: Environment; sharingMode?: SharingMode; nicheNode?: string | null },
+      b: {
+        environment?: Environment;
+        sharingMode?: SharingMode;
+        nicheNode?: string | null;
+        networkSample?: boolean;
+      },
     ) => this.request<Property>("PUT", `/properties/${encodeURIComponent(id)}`, { body: b }),
     create: (b: {
       orgId?: string;
@@ -1864,6 +1892,12 @@ export class Admin {
       }>("GET", "/taxonomy/proposals", { query: q }),
     allProposals: (q: { state?: TaxonomyProposal["state"]; sort?: string } = {}) =>
       this.paginate<TaxonomyProposal>("/taxonomy/proposals", q),
+    /** One proposal with its state and the reviewer's note (IN-89); 404 when the org proposed no such node. */
+    proposal: (id: string) =>
+      this.request<TaxonomyProposal & { reviewTargetDays: number }>(
+        "GET",
+        `/taxonomy/proposals/${enc(id)}`,
+      ),
   };
 
   /** Event-field to taxonomy-node mappings (PF-29: match values, value maps, coverage). */
@@ -1887,9 +1921,24 @@ export class Admin {
       this.request<{ items: Mapping[] }>("PUT", "/mappings/bulk", { body: b }),
     /** Per field: how much is mapped and which values nothing matched, most frequent first. */
     coverage: (q: { event?: string; sourcePath?: string; limit?: number; values?: boolean } = {}) =>
-      this.request<{ items: MappingCoverage[] }>("GET", "/mappings/coverage", {
+      this.request<MappingCoverageReport>("GET", "/mappings/coverage", {
         query: { ...q, values: q.values === undefined ? undefined : String(q.values) },
       }),
+    /**
+     * For each value of `event`'s fields that nothing matched, up to three taxonomy nodes it looks
+     * like, with a score (IN-89). `minScore` defaults to 0.35. Nothing is saved.
+     */
+    suggestions: (q: { event: string; sourcePath?: string; limit?: number; minScore?: number }) =>
+      this.request<{ items: MappingSuggestion[] }>("GET", "/mappings/suggestions", { query: q }),
+    /**
+     * Writes the best suggestion at or above `minScore` (default 0.5) of each unmatched value of one
+     * field into its value map; entries the map has are kept. `mapping` is null when nothing qualified.
+     */
+    applySuggestions: (b: { eventName: string; sourcePath: string; minScore?: number }) =>
+      this.request<{
+        added: { value: string; taxonomyNodeId: string; score: number }[];
+        mapping: Mapping | null;
+      }>("POST", "/mappings/suggestions/apply", { body: b }),
   };
 
   /** Management jobs: every long-running operation of the API reports its status here. */

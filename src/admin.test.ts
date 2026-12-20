@@ -415,6 +415,25 @@ it("proposes taxonomy nodes and maps values (PF-29)", async () => {
   );
 });
 
+it("suggests and applies mapping nodes, reads one proposal and sets networkSample (IN-89, IN-92)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ items: [], added: [], mapping: null }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.mappings.suggestions({ event: "product_view", sourcePath: "/category", minScore: 0.4 });
+  await a.mappings.applySuggestions({ eventName: "product_view", sourcePath: "/category" });
+  await a.taxonomy.proposal("commerce.fashion.footwear.clogs");
+  await a.properties.update("p1", { networkSample: true });
+  const call = (i: number) => [String(f.mock.calls[i]?.[0]), f.mock.calls[i]?.[1]?.method] as const;
+  expect(call(0)).toEqual([
+    "https://app/api/v1/mappings/suggestions?orgId=o1&event=product_view&sourcePath=%2Fcategory&minScore=0.4",
+    "GET",
+  ]);
+  expect(call(1)).toEqual(["https://app/api/v1/mappings/suggestions/apply?orgId=o1", "POST"]);
+  expect(call(2)[0]).toBe(
+    "https://app/api/v1/taxonomy/proposals/commerce.fashion.footwear.clogs?orgId=o1",
+  );
+  expect(JSON.parse(String(f.mock.calls[3]?.[1]?.body))).toEqual({ networkSample: true });
+});
+
 it("batch sends atomic and dryRun in the body and the batch's own Idempotency-Key as a header (DX-88)", async () => {
   const answer = {
     results: [{ id: "a", status: 200, body: {}, rolledBack: true }],
