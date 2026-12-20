@@ -1006,6 +1006,17 @@ export type ProfileSubscriptions = {
   push: ChannelState;
 };
 
+export type ProfileWhyNot = {
+  subject: string;
+  key: string;
+  /** The key is in a read of the profile under this purpose. */
+  present: boolean;
+  /** Every reason that applies, the first being the primary one; empty when `present` is true. */
+  reasons: WhyNotReason[];
+  checkedAt: string;
+  hint?: string;
+};
+
 /** explain=display only: the template the sentence came from; the stable key to translate or restyle from. */
 export type ReasonCode = "interest_events" | "interest_network" | "pref_stated" | "pref_inferred" | "segment_member" | "prediction" | "computed" | "aspect_derived" | "aspect_implied" | "aspect_affinity";
 
@@ -1051,4 +1062,10 @@ export type TruncatedWarning = {
   cap: number;
   /** Entries removed: the oldest by addedAt for a PATCH, the tail of the list for a PUT. */
   dropped: number;
+};
+
+/** `code` says which; the other fields depend on it: consent {purpose, accessReason} or {aspect, purposesNeeded, explicit} or {aspect, explicit, events, total}; held_out {arm, scope}; disabled_aspect {aspect}; quarantined {events: [{eventId, reason, detail, at}], total}; type_rejected {events: [{eventId, rule, path, message, at}], total}; decayed {lastSignalAt, halfLifeDays, rawWeight, decayedTo, droppedAt} for an interest, {observedAt, halfLifeDays, confidence, floor} for an aspect; below_threshold {predicates: [{..., actual, met}]} for an audience, {reason, minEvents, events} for a model; never_observed {since}. */
+export type WhyNotReason = {
+  code: "consent" | "held_out" | "disabled_aspect" | "quarantined" | "type_rejected" | "decayed" | "below_threshold" | "never_observed";
+  [key: string]: unknown;
 };
