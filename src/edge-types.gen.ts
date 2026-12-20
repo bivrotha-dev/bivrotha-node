@@ -17,6 +17,23 @@ export type ExplainEvent = {
   at: string;
 };
 
+/** explain=1 only, on a first-party interest: the arithmetic of the score. `score = min(1, sum(weight x 0.5^(ageDays / halfLifeDays)))` over the person's own signals plus network-flagged signals of other members, of which only the one number `networkContribution` is shown. `eventsTotal` counts all own signals behind the interest, `eventsShown` the rows of this page of `explain`; `next` is the cursor for the next page (`explainAfter`), null on the last. */
+export type ExplainMath = {
+  raw?: number;
+  decayed?: number;
+  score?: number;
+  /** 1: a score never passes it. */
+  cap?: number;
+  /** 0.0001: a score below it leaves the profile. */
+  floor?: number;
+  halfLifeDays?: number;
+  asOf?: string;
+  eventsTotal?: number;
+  eventsShown?: number;
+  networkContribution?: number;
+  next?: string | null;
+};
+
 /** `hidden_items` in a preferences read: the count only. Page the ids with GET /v1/profiles/{subject}/preferences/hidden-items. */
 export type HiddenItemsSummary = {
   count: number;
@@ -219,6 +236,7 @@ export type Preference = {
   reasonCode?: ReasonCode;
   /** List preferences: value -> its detail. Expired entries are not shown. */
   entries?: Record<string, PreferenceEntry>;
+  reasonKind?: ReasonKind;
 };
 
 export type PreferenceDefinition = {
@@ -337,8 +355,11 @@ export type Profile = {
       confidence?: number;
       explain?: Record<string, unknown>;
     };
+  } & Record<string, {
+    reasonText?: ReasonText;
+    reasonKind?: ReasonKind;
     [key: string]: unknown;
-  };
+  }>;
   interests?: ({
     node?: string;
     score?: number;
@@ -360,6 +381,8 @@ export type Profile = {
     context?: "buy" | "sell" | "source";
     /** network: a dotted node of the network taxonomy. private: private/<kind>/<value>, built from this org's events (item brand, category, size; a category path yields one node per prefix). */
     nodeKind?: "network" | "private";
+    reasonKind?: ReasonKind;
+    explainMath?: ExplainMath;
     /** The properties whose own events fed this interest, sorted. Absent for a network interest and for signals stored before property scope. */
     properties?: string[];
     [key: string]: unknown;
@@ -691,7 +714,10 @@ export type ProfileSubscriptions = {
 };
 
 /** explain=display only: the template the sentence came from; the stable key to translate or restyle from. */
-export type ReasonCode = "interest_events" | "interest_network" | "pref_stated" | "pref_inferred" | "segment_member" | "prediction" | "computed";
+export type ReasonCode = "interest_events" | "interest_network" | "pref_stated" | "pref_inferred" | "segment_member" | "prediction" | "computed" | "aspect_derived" | "aspect_implied" | "aspect_affinity";
+
+/** explain=1 with explainLocale: the template the sentence in `reasonText` came from (same values as ReasonCode). */
+export type ReasonKind = "interest_events" | "interest_network" | "pref_stated" | "pref_inferred" | "segment_member" | "prediction" | "computed" | "aspect_derived" | "aspect_implied" | "aspect_affinity";
 
 /** explain=display only: one sentence a person can be shown, in the request's locale, built only from their own activity (for example "Because you saved three Levi's items this month."). HTML-escaped; values from the person's data are cut to 64 characters. Absent for a value with no explanation to give. */
 export type ReasonText = string;
