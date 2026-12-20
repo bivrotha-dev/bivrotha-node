@@ -537,6 +537,27 @@ export interface Org {
   spaces?: { environment: "staging" | "dev"; id: string }[];
   [k: string]: unknown;
 }
+/** What compliance evidence exists (GET /legal/compliance): audits, penetration tests, questionnaires. */
+export interface ComplianceFeed {
+  version: string;
+  updatedAt: string;
+  audits: {
+    name: string;
+    status: "none" | "planned" | "in_progress" | "completed";
+    plannedFor: string | null;
+    completedAt: string | null;
+    reportUrl: string | null;
+  }[];
+  penetrationTests: {
+    vendor: string | null;
+    status: "none" | "planned" | "in_progress" | "completed";
+    plannedFor: string | null;
+    completedAt: string | null;
+    summaryUrl: string | null;
+  }[];
+  questionnaires: { name: string; format: "markdown" | "csv"; url: string; updatedAt: string }[];
+  contact: string;
+}
 /** A notice Bivrotha sent the org (GET /notices). */
 export interface OrgNotice {
   id: string;
@@ -2876,6 +2897,30 @@ export class Admin {
   readonly deletionRecords = {
     list: (q: { orgId?: string; limit?: number; cursor?: string } = {}) =>
       this.request<DeletionRecord[]>("GET", "/deletion-records", { query: q }),
+  };
+
+  /** Compliance evidence and the signed DPA (OP-95, OP-96). */
+  readonly legal = {
+    /** Which audits and penetration tests exist or are planned, and the questionnaire files (public). */
+    compliance: () => this.request<ComplianceFeed>("GET", "/legal/compliance"),
+    /**
+     * The org's signed DPA of one version (`2026-12-17`) as PDF bytes, with both signatures. Rejects
+     * with 404 `dpa_not_signed` when the org has not signed that version.
+     */
+    dpaPdf: async (version: string, o: { orgId?: string } = {}): Promise<Uint8Array> => {
+      const q = new URLSearchParams();
+      const org = o.orgId ?? this.#o.orgId;
+      if (org) q.set("orgId", org);
+      const res = await (this.#o.fetch ?? fetch)(
+        `${this.#o.baseUrl}/api/v1/legal/dpa/${encodeURIComponent(version)}.pdf?${q}`,
+        {
+          headers: { authorization: `Bearer ${this.#o.token}`, accept: "application/pdf" },
+          signal: AbortSignal.timeout(this.#o.timeoutMs ?? 30_000),
+        },
+      );
+      if (!res.ok) throw await BivrothaError.from(res);
+      return new Uint8Array(await res.arrayBuffer());
+    },
   };
 
   /** The deprecation, security and legal notices Bivrotha sent the org, newest first. */
