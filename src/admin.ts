@@ -931,6 +931,48 @@ export interface ProbesQuery {
   /** Default 5m. */
   bucket?: "5m" | "1h" | "1d";
 }
+/** A status page item (GET /status/maintenance, /status/incidents/{id}). */
+export interface StatusItem {
+  id: string;
+  title: string;
+  kind: "incident" | "maintenance";
+  impact: string;
+  state: string;
+  components: string[];
+  regions: string[];
+  startedAt: string;
+  resolvedAt: string | null;
+  scheduledFor: string | null;
+  scheduledUntil: string | null;
+  emergency: boolean;
+  reviewDueAt: string | null;
+}
+/** Whether a status incident touched this org (GET /status/incidents/{id}/impact). */
+export interface IncidentImpact {
+  incidentId: string;
+  orgId: string;
+  window: { from: string; to: string; capped: boolean };
+  components: string[];
+  affected: boolean;
+  requests: {
+    total: number;
+    failed: number;
+    failedShare: number;
+    baselineFailedShare: number;
+    sampleRequestIds: string[];
+  };
+  events: { accepted: number; delayed: number; p95DelaySeconds: number | null; deadLettered: number };
+  deliveries: {
+    attempted: number;
+    failed: number;
+    retried: number;
+    delayed: number;
+    p95DelaySeconds: number | null;
+  };
+  computedAt: string;
+  /** True once the incident is resolved: the answer is stored and no longer changes. */
+  final: boolean;
+}
 export interface SloMonth {
   month: string;
   attainment: number | null;
@@ -2809,6 +2851,26 @@ export class Admin {
         `/status/slos/${enc(id)}/history`,
         { query: { months } },
       ),
+    /** Scheduled maintenance windows overlapping `from`..`to` (default now, 30 days). */
+    maintenance: (q: { from?: string; to?: string } = {}) =>
+      this.request<{ from: string; to: string; maintenance: StatusItem[] }>(
+        "GET",
+        "/status/maintenance",
+        { query: { ...q } },
+      ),
+    /** Did this incident touch the org: 404 `incident_not_found`, 410 `impact_expired`. */
+    incidentImpact: (id: string) =>
+      this.request<IncidentImpact>("GET", `/status/incidents/${enc(id)}/impact`, {
+        query: { orgId: this.#o.orgId },
+      }),
+    /** Sends one signed test delivery to a status subscription and says how it went. */
+    testSubscription: (id: string) =>
+      this.request<{
+        delivered: boolean;
+        httpStatus: number | null;
+        durationMs: number;
+        error: string | null;
+      }>("POST", `/status/subscriptions/${enc(id)}/test`, { body: {} }),
   };
 
   /** Usage per property and event name. */
