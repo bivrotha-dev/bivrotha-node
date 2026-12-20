@@ -35,7 +35,7 @@ describe("recommend contract (RC-2, RC-3, RC-5, RC-6)", () => {
     expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body)).context).toEqual(req.context);
   });
 
-  it("types lookalike as a strategy and the 21 reason codes as one union", () => {
+  it("types lookalike as a strategy and the 22 reason codes as one union", () => {
     const s: RecommendStrategy = "lookalike";
     const codes: RecommendReasonCode[] = [
       "interests",
@@ -64,7 +64,7 @@ describe("recommend contract (RC-2, RC-3, RC-5, RC-6)", () => {
       strategy: s,
       fallback: "insufficient_support",
     };
-    expect(codes).toHaveLength(21);
+    expect(codes).toHaveLength(22);
     expect(r.strategy).toBe("lookalike");
   });
 });
