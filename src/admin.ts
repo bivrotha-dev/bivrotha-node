@@ -2306,7 +2306,7 @@ export class Admin {
   readonly audit = {
     /** One page of the org's audit log. action may be a prefix ending in "." (e.g. "key.").
      * log is "admin" (changes, the default) or "data" (reads and decisions by the engine); actorType
-     * is user, service_account, agent, key, visitor, operator or system; tokenId and requestId match
+     * is user, service_account, agent, key, visitor, bivrotha_staff or system (operator and staff are read as bivrotha_staff); tokenId and requestId match
      * the entry's context. subject is any subject id (it is hashed for you: the log never keeps it).
      * For the NDJSON export with a hash-chain proof use GET /audit-export directly. */
     list: (
