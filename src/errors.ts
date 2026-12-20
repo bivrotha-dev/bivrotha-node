@@ -33,6 +33,37 @@ export interface QuotaInfo {
   resetAt: string;
 }
 
+/**
+ * A change that touches the call (Bivrotha-Notice, OP-91): a gate, limit, default or price announced
+ * for a later day, or a grace period that keeps a feature the plan does not include. The value in
+ * force today applies until `effective`.
+ */
+export interface NoticeInfo {
+  /** gating, limits, pricing or default. */
+  kind: string;
+  /** The first UTC day the change applies (YYYY-MM-DD). */
+  effective: string;
+  /** The changelog entry that announces it (GET /api/v1/changelog). */
+  id?: string;
+}
+
+/**
+ * Reads the Bivrotha-Notice header of a response, one entry per notice (`<kind>; effective=<date>;
+ * id=<changelogId>`); undefined when the answer carried none.
+ */
+export function parseNotice(h: Headers): NoticeInfo[] | undefined {
+  const raw = h.get("bivrotha-notice");
+  if (!raw) return undefined;
+  const out: NoticeInfo[] = [];
+  for (const part of raw.split(/,\s*(?=[a-z]+;)/)) {
+    const [kind, ...params] = part.split(";").map((x) => x.trim());
+    const effective = params.find((x) => x.startsWith("effective="))?.slice(10);
+    const id = params.find((x) => x.startsWith("id="))?.slice(3);
+    if (kind && effective) out.push({ kind, effective, ...(id ? { id } : {}) });
+  }
+  return out.length ? out : undefined;
+}
+
 /** Reads the Bivrotha-Quota-* headers of a response; undefined when the edge sent none. */
 export function parseQuota(h: Headers): QuotaInfo | undefined {
   const num = (k: string) => {

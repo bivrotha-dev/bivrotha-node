@@ -127,6 +127,20 @@ export interface PanelLayout {
   top: number;
 }
 
+/** A change to a gate, quota, limit, default or price that is announced and not in force yet (OP-91). */
+export interface UpcomingChange {
+  kind: "gating" | "limits" | "pricing" | "default";
+  /** The feature, meter or price key it is about. */
+  subject: string;
+  from: string | number | boolean | null;
+  to: string | number | boolean | null;
+  /** The first UTC day the new value applies (YYYY-MM-DD); the value in force today applies until then. */
+  effective: string;
+  /** The entry of GET /changelog that announced it. */
+  changelogId: string;
+  plans?: string[];
+}
+
 /** GET /limits?orgId= (OP-59, OP-62): what an org is held to and what it uses. */
 export interface OrgLimits {
   plan: string;
@@ -143,6 +157,8 @@ export interface OrgLimits {
       expiresAt: string | null;
     } | null;
   };
+  /** The announced changes of the org's plan that are not in force yet, soonest first (OP-91). */
+  upcoming: UpcomingChange[];
   /** Every resource-count limit of the plan; a null limit is unlimited. */
   resources: {
     kind: string;
