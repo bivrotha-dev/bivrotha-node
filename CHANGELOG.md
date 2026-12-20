@@ -4,6 +4,7 @@
 
 ### Added
 
+- Retract and revise (MK-68, MK-67): `events.retract(id, { replacedBy, reason })` and `events.retractMany(ids)` take events out of every report; `SendOptions.revision` sends a corrected version of an event under the same `eventId`; receipts can say `revised` and `retracted`.
 - Suppression lists (AJ-27): `SuppressionChannel` and `SuppressionAddedEvent` type the channels and the body of the suppression_added webhook.
 - Paging and blending (RC-50, RC-58): `recommend` takes `paging`, `cursor` and `mix` (`RecommendMixEntry`), the answer carries `nextCursor` and `mix` (`RecommendMixServed`) and each item its `strategy`; `recommendPages(req)` yields every page of one ranked list (up to 1000 items) by following `nextCursor`. An expired list is a 410 `cursor_expired`.
 
