@@ -25,7 +25,11 @@ if (target === "workerd") {
       catch (e) { return new Response(String(e?.stack ?? e), { status: 500 }); } } };`,
     "esm",
   );
-  const mf = new Miniflare({ modules: true, script, compatibilityDate: "2024-09-23" });
+  // a module with a path: the bundle keeps the SDK's lazy `import("node:crypto")`, which a string script refuses
+  const mf = new Miniflare({
+    modules: [{ type: "ESModule", path: "worker.mjs", contents: script }],
+    compatibilityDate: "2024-09-23",
+  });
   const res = await mf.dispatchFetch("https://smoke.test/");
   const text = await res.text();
   await mf.dispose();

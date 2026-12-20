@@ -80,6 +80,7 @@ describe("validateEvent over a bundle", () => {
         "$.tier type:enum",
         "$.qty maximum",
         "$.tags max_items",
+        "$.tags[0] max_length",
         "$.extra unregistered_field",
       ].sort(),
     );
