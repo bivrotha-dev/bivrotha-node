@@ -341,6 +341,13 @@ export type EventMap = Record<string, Props>;
 export interface Register {}
 /** The event map of `Register`, or any name with any properties when the app declares none. */
 export type RegisteredEvents = Register extends { events: infer E extends EventMap } ? E : EventMap;
+/**
+ * The traits of `Register` (the trait plan), or any properties when the app declares none. Names
+ * starting with `$` (`$set`, `$inc` ...) are operators and are never checked.
+ */
+export type RegisteredTraits = Register extends { traits: infer T extends object }
+  ? T & { [operator: `$${string}`]: unknown }
+  : Props;
 /** What a flag resolves to: its variant keys and the type of its value. */
 export interface FlagShape {
   variant: string;
@@ -3814,7 +3821,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         await bound.identify({
           ...r.subject,
           accountId: ids.accountId,
-          ...(traits ? { traits } : {}),
+          // the shared client contract types traits loosely; the app's trait plan applies at its callers
+          ...(traits ? { traits: traits as RegisteredTraits } : {}),
         });
       },
       alias: async (previousId) => {
@@ -4158,15 +4166,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /** Links identifiers to a subject. Server-only: sends the normalised raw contact; the edge tokenises. */
   identify(
-    who: Subject & { contact?: Contact; traits?: Props },
+    who: Subject & { contact?: Contact; traits?: RegisteredTraits },
     opts: WaitOptions & TraitOps,
   ): Promise<WaitedWrite | false>;
   identify(
-    who: Subject & { contact?: Contact; traits?: Props },
+    who: Subject & { contact?: Contact; traits?: RegisteredTraits },
     opts?: Purpose | TraitOptions,
   ): Promise<boolean>;
   identify(
-    who: Subject & { contact?: Contact; traits?: Props },
+    who: Subject & { contact?: Contact; traits?: RegisteredTraits },
     opts?: Purpose | TraitOptions,
   ): Promise<boolean | WaitedWrite> {
     const { contact, traits, ...subject } = who;
@@ -4256,11 +4264,15 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * `traits({ accountId }, { plan: "pro" }, { inc: { listings_count: 1 }, unset: ["trial"] })`.
    * A trait is last-write-wins by `occurredAt` (or `seq` when you send one).
    */
-  traits(who: Subject, traits: Props, opts: WaitOptions & TraitOps): Promise<WaitedWrite | false>;
-  traits(who: Subject, traits: Props, opts?: Purpose | TraitOptions): Promise<boolean>;
   traits(
     who: Subject,
-    traits: Props,
+    traits: RegisteredTraits,
+    opts: WaitOptions & TraitOps,
+  ): Promise<WaitedWrite | false>;
+  traits(who: Subject, traits: RegisteredTraits, opts?: Purpose | TraitOptions): Promise<boolean>;
+  traits(
+    who: Subject,
+    traits: RegisteredTraits,
     opts?: Purpose | TraitOptions,
   ): Promise<boolean | WaitedWrite> {
     return this.#direct(ROUTES.traits, "traits", traits, who, this.#opts(opts) as TraitOptions);
