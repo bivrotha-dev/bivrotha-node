@@ -1139,9 +1139,47 @@ export interface CatalogOwner {
   updatedAt: string;
 }
 
+/** MK-20: the lift of an action on its goal (POST /v1/recommend, strategy `next_best`). */
+export interface ExpectedLift {
+  ratio: number;
+  lo: number;
+  hi: number;
+  takers: number;
+  goal: string;
+}
+
+/** MK-20: an item of a catalog of kind `actions`. */
+export interface ActionItem extends CatalogItemInput {
+  title: string;
+}
+
+/** MK-20: one action of `catalog.listActions`, with what the daily lift job measured (null until it ran). */
+export interface ActionListed {
+  id: string;
+  title: string;
+  goal: string | null;
+  eligibleWhen: Record<string, unknown> | null;
+  doneWhen: Record<string, unknown> | null;
+  /** `ratio`, `lo`, `hi` and the counts are null below 50 people who took the action. */
+  lift: {
+    takers: number | null;
+    takersConverted: number | null;
+    ratio: number | null;
+    lo: number | null;
+    hi: number | null;
+    computedAt: string | null;
+  } | null;
+}
+
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
 export interface CatalogItemInput {
   id: string;
+  /** MK-20, a catalog of kind `actions`: who the action is for, an audience-definition node. Written whole: leaving it out clears it. */
+  eligibleWhen?: Record<string, unknown>;
+  /** MK-20: when the action is done, so it is never returned again: `{ event, where? }`, `{ milestone }` or an audience-definition node. */
+  doneWhen?: Record<string, unknown>;
+  /** MK-20: the event the action should lead to; `next_best` ranks by how much more often the people who took it reached it. */
+  goal?: string;
   /** RC-62: vectors in the catalog's declared client spaces, by space name (exactly the space's dimension), `null` removes one. `upsert` sends 200 items per request when any item carries them (a request body is capped at 8 MB). */
   vectors?: Record<string, number[] | null>;
   title?: string;
@@ -6125,6 +6163,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       o: {
         catalog?: string;
         mode?: "upsert" | "replace";
+        /** MK-20: `actions` makes the catalog one of actions (the first write decides; it never changes after). Needed to write eligibleWhen, doneWhen or goal. */
+        kind?: "items" | "actions";
         /** replace only: replace one owner's items, leaving every other owner's alone (RC-37) */
         owner?: string;
         /** replace only: accept a replace that would delete too much, or an empty one (RC-38) */
@@ -6173,6 +6213,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           const body = {
             catalog,
             mode: o.mode ?? "upsert",
+            ...(o.kind ? { kind: o.kind } : {}),
             items: items.slice(i, i + step),
             ...(replaceId ? { replaceId } : { ...scope, ...force }),
             ...(o.effects && o.effects !== "all" ? { effects: o.effects } : {}),
@@ -6215,6 +6256,16 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         ...(purged ? { purged } : {}),
         ...(skipped.length ? { skipped } : {}),
       };
+    },
+    /** MK-20: the actions of a catalog of kind `actions` with the lift the daily job measured (GET /catalogs/actions). */
+    listActions: async (
+      catalog = "default",
+    ): Promise<{ catalog: string; kind: "items" | "actions"; actions: ActionListed[] }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      return this.#c.send<{ catalog: string; kind: "items" | "actions"; actions: ActionListed[] }>(
+        "GET",
+        `${base}/api/v1/catalogs/actions?catalog=${encodeURIComponent(catalog)}`,
+      );
     },
     /**
      * Changes catalog items in place (RC-24), in chunks of 1000: a field you send is set, `null`
@@ -7751,6 +7802,7 @@ export type RecommendStrategy =
   | "visually_similar"
   | "complements"
   | "saved_search_matches"
+  | "next_best"
   | "for_query";
 
 /**
@@ -7789,7 +7841,8 @@ export type RecommendReasonCode =
   | "session"
   | "complements"
   | "query_match"
-  | "saved_search";
+  | "saved_search"
+  | "next_best";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -8597,6 +8650,8 @@ export interface RecommendWhyNot {
 
 export interface RecommendedItem {
   id: string;
+  /** `next_best`: how much more often the people who took this action reached its goal than similar people who did not, with the 95% interval. Observational, not a promise; present only with at least 50 takers and `lo` above 1. */
+  expectedLift?: ExpectedLift;
   /** Same as id (for clients of the pre-1.0 response). */
   itemId: string;
   /** Orders items within one answer; use `relevance` for thresholds. */
