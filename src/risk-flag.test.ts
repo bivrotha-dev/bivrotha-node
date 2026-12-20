@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RISK_FLAG_EVENTS, riskFlagAttrs } from "./risk-flag.js";
+import whole from "../../conformance.json";
+import {
+  RISK_FLAG_EVENTS,
+  type RiskFlagAction,
+  type RiskFlagInput,
+  riskFlagAttrs,
+} from "./risk-flag.js";
 
 describe("riskFlagAttrs (MK-102)", () => {
   it("names the key", () => {
@@ -35,4 +41,22 @@ describe("riskFlagAttrs (MK-102)", () => {
       clear: "risk_flag_cleared",
     });
   });
+});
+
+interface Case {
+  name: string;
+  call: { action: RiskFlagAction; key: string; input?: RiskFlagInput };
+  attrs?: Record<string, unknown>;
+  throws?: true;
+}
+const cases = (whole as unknown as { riskFlag: { cases: Case[] } }).riskFlag.cases;
+
+describe("shared conformance suite: riskFlag", () => {
+  for (const c of cases) {
+    it(c.name, () => {
+      const { action, key, input } = c.call;
+      if (c.throws) expect(() => riskFlagAttrs(action, key, input)).toThrow(TypeError);
+      else expect(riskFlagAttrs(action, key, input)).toEqual(c.attrs);
+    });
+  }
 });
