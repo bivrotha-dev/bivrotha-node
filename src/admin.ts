@@ -690,6 +690,62 @@ export interface ConnectorBackfill {
   finishedAt: string | null;
 }
 
+/** What POST /connectors/{connector}/{sourceKey}/test takes: a sample request, and optionally an unsaved mapping. */
+export interface ConnectorTestRequest {
+  /** The raw body as a string (a form body, or the exact bytes for a signature check), or a JSON object. */
+  body: string | Record<string, unknown>;
+  /** Request headers the connector reads (event type, timestamp, signature). */
+  headers?: Record<string, string>;
+  /** The body's type; application/json for an object body. */
+  contentType?: string;
+  /** Also verify the signature against the source's secret (default false). */
+  checkSignature?: boolean;
+  /** Try this mapping instead of the saved one; nothing is saved. */
+  mapping?: Record<string, string>;
+}
+/** The answer of a dry run: the events the sample would produce, or the first refusal. Nothing was ingested. */
+export interface ConnectorTestResult {
+  wouldAccept: boolean;
+  events: {
+    eventName: string;
+    subject: string;
+    occurredAt: string;
+    purposes: string[];
+    attributes: Record<string, unknown>;
+    identifierKinds: string[];
+  }[];
+  refusal?: {
+    code:
+      | "bad_signature"
+      | "stale_timestamp"
+      | "unmapped_type"
+      | "bad_payload"
+      | "invalid_envelope"
+      | "ignored";
+    message: string;
+    fields?: { path: string; rule: string; message?: string }[];
+  };
+}
+/** What happened to a connector source's requests (GET /connectors/{connector}/{sourceKey}/stats). */
+export interface ConnectorStats {
+  connector: string;
+  sourceKey: string;
+  days: number;
+  totals: {
+    accepted: number;
+    ignored: number;
+    bad_signature: number;
+    stale_timestamp: number;
+    unmapped_type: number;
+    bad_payload: number;
+  };
+  /** Event types the source's event_map does not take, by number of requests. */
+  unmapped: Record<string, number>;
+  /** The newest example of each refusal; a stored body is the first 1 KB, kept 7 days. */
+  last: Record<string, { at: string; type?: string; detail: string; sample: string }>;
+  daily: ({ day: string } & ConnectorStats["totals"])[];
+}
+
 /** What the org still uses that is deprecated (GET /deprecations, DX-54). */
 export interface DeprecationReport {
   windowDays: number;
@@ -2555,6 +2611,18 @@ export class Admin {
         `/connectors/${enc(connector)}/${enc(sourceKey)}/backfill`,
         { query: jobId ? { jobId } : {} },
       ),
+    /** Dry run: what a sample request to the source would become, without ingesting, queueing or counting it. */
+    test: (connector: string, sourceKey: string, body: ConnectorTestRequest) =>
+      this.request<ConnectorTestResult>(
+        "POST",
+        `/connectors/${enc(connector)}/${enc(sourceKey)}/test`,
+        { body },
+      ),
+    /** What happened to the source's requests over `days` (1 to 90, default 7): counts, unmapped types, last examples. */
+    stats: (connector: string, sourceKey: string, days?: number) =>
+      this.request<ConnectorStats>("GET", `/connectors/${enc(connector)}/${enc(sourceKey)}/stats`, {
+        query: days ? { days: String(days) } : {},
+      }),
   };
 
   /** Event transformations with versioning. */
