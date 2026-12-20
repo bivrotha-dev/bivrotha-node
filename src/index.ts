@@ -380,16 +380,11 @@ export interface Wearer {
 /** What `wearers.set` takes. */
 export type WearerInput = Pick<Wearer, "label" | "relation" | "sizes" | "halfLifeDays">;
 
-/** Where an event came from (context.surface). */
-export type Surface =
-  | "web"
-  | "ios"
-  | "android"
-  | "extension"
-  | "desktop"
-  | "server"
-  | "tv"
-  | "other";
+/**
+ * Where an event came from (context.surface): 1 to 32 characters of a-z, 0-9, _ and -. Usual
+ * values: web, app, ios, android, embed, extension, desktop, world, email, server, tv.
+ */
+export type Surface = string;
 export type DeviceType = "mobile" | "tablet" | "desktop" | "tv" | "wearable" | "console" | "other";
 export type NetworkType = "wifi" | "cellular" | "ethernet" | "offline" | "other";
 
@@ -3269,6 +3264,34 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   };
 
   /**
+   * First-party handoff (MK-80): a token that carries a person's anonymous id on one of your
+   * properties to another property of your organisation, so a link in an email or a message can join
+   * the two ids when it is opened. `issue(subject, audienceProperty, ttlSeconds)`: `subject` is the
+   * anonymous id on this property, `audienceProperty` the property id the link opens, `ttlSeconds`
+   * 60 to 2592000 (default 60). Put `token` on the link as the query parameter `bv_h`; the
+   * destination's SDK redeems it. It needs no TCF purposes; the destination joins the ids only when
+   * the person has agreed to personalization there. A property of another organisation rejects
+   * with a 403 BivrothaError (`not_same_org`). Resolves null when the SDK is disabled.
+   */
+  readonly handoff = {
+    issue: (
+      subject: string,
+      audienceProperty: string,
+      ttlSeconds?: number,
+    ): Promise<{ token: string; expiresAt: string } | null> =>
+      this.#c.o.disabled
+        ? Promise.resolve(null)
+        : this.#c
+            .send<{ token: string; expires_at: string }>("POST", ROUTES.handoffIssue, {
+              kind: "first_party",
+              subject,
+              audienceProperty,
+              ...(ttlSeconds ? { ttlSeconds } : {}),
+            })
+            .then((r) => ({ token: r.token, expiresAt: r.expires_at })),
+  };
+
+  /**
    * A subject's emails and phone numbers, masked (server only). `list` answers the contacts your
    * own events sent; `remove` takes one off the subject by the id `list` returned and rejects with
    * a 404 BivrothaError when it is not the subject's. To swap one for another send `replaces`
@@ -4832,6 +4855,8 @@ export interface RecommendRequest {
   /** Anchor item for similar, viewed_together and bought_together. */
   itemId?: string;
   segmentId?: string;
+  /** Where the answer is shown (MK-86): the word of `context.surface`, for example `email`. */
+  surface?: string;
   /** Re-rank mode: rank only these ids (search results, an email's candidates). */
   candidateIds?: string[];
   /** Re-rank with attributes: brand, size, category, price (number or {amount, currency}) and any other attribute. */
