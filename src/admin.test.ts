@@ -105,6 +105,27 @@ it("audit reads of the data log, the action reference and replay by seq", async 
   expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ afterSeq: 41, limit: 500 });
 });
 
+it("staff access: the org setting and the owner's decisions", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.orgs.update({ supportAccess: "never" });
+  await a.operatorAccess.list({ "filter[status]": "pending", limit: 5 });
+  await a.operatorAccess.approve("g1");
+  await a.operatorAccess.deny("g2");
+  await a.operatorAccess.revoke("g3");
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/orgs/o1?orgId=o1");
+  expect(f.mock.calls[0]?.[1]?.method).toBe("PATCH");
+  expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({ supportAccess: "never" });
+  expect(String(f.mock.calls[1]?.[0])).toBe(
+    "https://app/api/v1/operator-access?orgId=o1&filter%5Bstatus%5D=pending&limit=5",
+  );
+  expect(f.mock.calls.slice(2).map((c) => [c[1]?.method, String(c[0])])).toEqual([
+    ["POST", "https://app/api/v1/operator-access/g1/approve?orgId=o1"],
+    ["POST", "https://app/api/v1/operator-access/g2/deny?orgId=o1"],
+    ["POST", "https://app/api/v1/operator-access/g3/revoke?orgId=o1"],
+  ]);
+});
+
 it("uses the resource routes for schemas, properties and the flag kill switch", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });

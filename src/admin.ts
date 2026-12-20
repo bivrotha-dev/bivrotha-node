@@ -199,12 +199,38 @@ export interface AuditActionInfo {
   description: string;
 }
 
+/** Whether Bivrotha staff may ask for access to the org (`supportAccess`). */
+export type SupportAccess = "allowed" | "on_approval" | "never";
+/** One request by Bivrotha staff for access to the org (GET /operator-access). */
+export interface OperatorGrant {
+  id: string;
+  orgId: string;
+  /** The operator's email. */
+  operator: string;
+  reason: string;
+  ticket: string;
+  scope: "read" | "write";
+  minutes: number;
+  status: "pending" | "active" | "denied" | "expired" | "revoked" | "ended";
+  requestedAt: string;
+  /** Who approved, denied or revoked it; `policy` when the org setting allowed it. */
+  decidedBy: string | null;
+  decidedAt: string | null;
+  startsAt: string | null;
+  expiresAt: string | null;
+  /** Opened by two operators for an emergency; works whatever the org's setting is. */
+  breakGlass: boolean;
+  secondApprover: string | null;
+}
+
 export interface Org {
   id: string;
   legalName: string;
   displayName?: string | null;
   jurisdictions: string[];
   contacts?: OrgContacts;
+  /** Whether Bivrotha staff may ask for access to this org; the default is `on_approval`. */
+  supportAccess?: SupportAccess;
   /** When an owner last confirmed the contacts; null = never. */
   contactsConfirmedAt?: string | null;
   [k: string]: unknown;
@@ -1542,13 +1568,17 @@ export class Admin {
     list: () => this.request<{ id: string; name: string }[]>("GET", "/orgs"),
     get: (orgId?: string) =>
       this.request<Org>("GET", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
-    /** Change names, jurisdictions or notice contacts; a contacts key sent replaces that category. */
+    /**
+     * Change names, jurisdictions, notice contacts or `supportAccess` (whether Bivrotha staff may
+     * ask for access: `allowed`, `on_approval` or `never`); a contacts key sent replaces that category.
+     */
     update: (
       b: {
         legalName?: string;
         displayName?: string | null;
         jurisdictions?: string[];
         contacts?: Partial<OrgContacts>;
+        supportAccess?: SupportAccess;
       },
       orgId?: string,
     ) => this.request<Org>("PATCH", `/orgs/${encodeURIComponent(this.#org(orgId))}`, { body: b }),
@@ -1695,6 +1725,25 @@ export class Admin {
         query: { ...q, dryRun: q.dryRun ? "1" : undefined },
         headers: o.approval ? { "x-config-approval": o.approval } : {},
       }),
+  };
+
+  /**
+   * Staff access to the org (owners decide). Every request, decision and use is also an audit
+   * entry, `operator.*`.
+   */
+  readonly operatorAccess = {
+    /** The requests Bivrotha staff made, newest first; pages with limit, cursor and `filter[status]`. */
+    list: (q: { limit?: number; cursor?: string; "filter[status]"?: string } = {}) =>
+      this.request<OperatorGrant[]>("GET", "/operator-access", { query: q }),
+    /** Approve a pending request: the grant is active for its minutes from now. */
+    approve: (id: string) =>
+      this.request<OperatorGrant>("POST", `/operator-access/${encodeURIComponent(id)}/approve`),
+    /** Deny a pending request. */
+    deny: (id: string) =>
+      this.request<OperatorGrant>("POST", `/operator-access/${encodeURIComponent(id)}/deny`),
+    /** End an active grant at once; the operator's next call answers 401. */
+    revoke: (id: string) =>
+      this.request<OperatorGrant>("POST", `/operator-access/${encodeURIComponent(id)}/revoke`),
   };
 
   /** Webhook endpoints: replay what one missed. */
