@@ -3139,6 +3139,62 @@ export interface NetworkRetraction {
   auditSeq: number | null;
 }
 
+/** One point of a benchmark metric's course (IN-88). */
+export interface BenchmarkSeriesPoint {
+  date: string;
+  own: number | null;
+  standing: number | null;
+  cohortSize: number | null;
+  quantiles: { p: number; value: number }[];
+}
+
+/** A niche cohort the org feeds (IN-87); `sizeBand` is never a count under 50. */
+export interface BenchmarkCohort {
+  niche: string;
+  propertyIds: string[];
+  published: boolean;
+  sizeBand: "under 10" | "10-19" | "20-49" | "50+" | null;
+  minCohort: number;
+}
+
+export interface Benchmarks {
+  niche: string | null;
+  cohort: string | null;
+  minCohort: number;
+  tier: string;
+  cohorts: BenchmarkCohort[];
+  from?: string;
+  to?: string;
+  interval?: "day" | "week" | "month";
+  rows: {
+    metric: string;
+    cohort: string;
+    cohortSize: number;
+    quantiles: { p: number; value: number }[];
+    own: number | null;
+    standing: number | null;
+    series?: BenchmarkSeriesPoint[];
+  }[];
+}
+
+export interface BenchmarkMetricDefinition {
+  kind: "rate" | "mean" | "median_hours";
+  numeratorEvent: string;
+  denominatorEvent?: string | null;
+  windowDays: number;
+}
+
+export interface BenchmarkMetricProposal {
+  id: string;
+  name: string;
+  label: string;
+  definition: BenchmarkMetricDefinition;
+  status: "pending" | "approved" | "rejected";
+  reviewerNote: string;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
 export interface TaxonomyNode {
   id: string;
   parent: string | null;
@@ -4579,6 +4635,73 @@ export class Admin {
     /** Retractions, newest first: a property that went private, the org leaving, a person withdrawing. */
     retractions: (o: { orgId?: string } = {}) =>
       this.#items<NetworkRetraction>("/network/retractions", o),
+  };
+
+  /** Network benchmarks: the org's niche choice, the series and the metrics it proposes (IN-87, IN-88). */
+  readonly benchmarks = {
+    /**
+     * Niche cohort quantiles beside your own values. `series: true` adds each row's course over
+     * `from`..`to` (default the last 90 days, at most 730) by `interval` day, week or month.
+     */
+    get: (
+      q: {
+        orgId?: string;
+        propertyId?: string;
+        series?: boolean;
+        from?: string;
+        to?: string;
+        interval?: "day" | "week" | "month";
+      } = {},
+    ) =>
+      this.request<Benchmarks>("GET", "/network-insights/benchmarks", {
+        query: { ...q, series: q.series ? "1" : undefined },
+      }),
+    /** The series as CSV text (date, metric, cohort, cohort_size, own, standing, p25, p50, p75, p90). */
+    csv: (
+      q: {
+        orgId?: string;
+        propertyId?: string;
+        from?: string;
+        to?: string;
+        interval?: "day" | "week" | "month";
+      } = {},
+    ) => this.#text("/network-insights/benchmarks", { ...q, format: "csv" }),
+    /**
+     * Sets the consent and the niche choice: `perProperty` contributes one value per niche root,
+     * `nichePropertyId` names the property whose niche stands for the org (null clears it).
+     */
+    contribute: (o: {
+      orgId?: string;
+      enabled: boolean;
+      perProperty?: boolean;
+      nichePropertyId?: string | null;
+    }) =>
+      this.request<{ contributing: boolean; perProperty: boolean; nichePropertyId: string | null }>(
+        "POST",
+        "/network-insights/contribute",
+        { body: { ...o, orgId: this.#org(o.orgId) } },
+      ),
+    /** Your metric proposals with status and reviewer's note, and the metrics the network computes. */
+    metrics: (o: { orgId?: string } = {}) =>
+      this.request<{
+        proposals: BenchmarkMetricProposal[];
+        active: {
+          name: string;
+          label: string;
+          source: "built_in" | "shared";
+          definition: BenchmarkMetricDefinition | null;
+        }[];
+      }>("GET", "/network-insights/metrics", { query: o }),
+    /** Proposes a metric: a rate, a mean or a median of hours over your events. Answers `pending`. */
+    proposeMetric: (o: {
+      orgId?: string;
+      name: string;
+      label: string;
+      definition: BenchmarkMetricDefinition;
+    }) =>
+      this.request<BenchmarkMetricProposal>("POST", "/network-insights/metrics", {
+        body: { ...o, orgId: this.#org(o.orgId) },
+      }),
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
