@@ -197,6 +197,8 @@ export type LookalikeOk = {
     low: number;
     high: number;
   }[];
+  /** Outcome sales_channels (site scope only, MK-74): where the similar visitors' purchases and sales happened, by the `channel` of the event (top 5, under the same floor of distinct neighbours as categories and brands). It is not channelPreference, which is the engagement channel (email, push). */
+  salesChannels?: LookalikeShare[];
   capacity?: LookalikeCapacity;
   /** Present and true when the answer repeats one given in the last 15 minutes for a near-identical visitor: the same numbers, and nothing was spent. */
   cached?: true;

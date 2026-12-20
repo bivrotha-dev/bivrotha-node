@@ -1079,6 +1079,44 @@ export interface CatalogItemOffers {
   status: CatalogItemStatus;
   offers: CatalogOffer[];
 }
+/** One availability change of `catalog.setAvailability` (MK-73). */
+export interface CatalogAvailabilityInput {
+  /** The catalog item id. */
+  id: string;
+  available: boolean;
+  /** Units left; left out keeps the stored stock. An item at 0 is not recommended. */
+  stock?: number;
+  /** Change this channel's listing only; the item follows its offers. Left out, the item and all its offers change. */
+  channel?: string;
+  /** With `channel`: only the listing with this id on the channel. */
+  externalId?: string;
+}
+/** What `catalog.setAvailability` answers. */
+export interface CatalogAvailabilityResult {
+  catalog: string;
+  /** Items that matched. */
+  updated: number;
+  /** Ids no item (or no offer on the channel) matched; nothing was created. */
+  unknown: string[];
+  /** After this instant recommend answers leave a sold item out. */
+  appliedAt: string | null;
+}
+/** What the numbers of a `catalog.putSignals` entry are (MK-76). */
+export type CatalogSignalSemantics = "lifetime" | "rolling_7d" | "rolling_30d" | "daily";
+/** Views and saves another system counted for one item (MK-76). */
+export interface CatalogSignalInput {
+  id: string;
+  /** Where the counts were taken; leave out for the item as a whole. */
+  channel?: string;
+  views?: number;
+  saves?: number;
+  /** When the counts were taken (ISO 8601), within the last 35 days. */
+  asOf: string;
+  /** `lifetime`: a running total (the first report counts 0, the difference counts after it); `daily`; `rolling_7d` and `rolling_30d` are divided by 7 or 30. */
+  semantics: CatalogSignalSemantics;
+  /** The counts are click-throughs, weighted twice a view. */
+  clicks?: boolean;
+}
 /** An owner record as `catalog.owners.list` returns it. */
 export interface CatalogOwner {
   catalog: string;
@@ -6349,6 +6387,55 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       },
     },
     /**
+     * Sets `available` (and optionally `stock`) of items, or of one channel's listing (MK-73), in chunks
+     * of 1000. Server credentials and a key with the scope `write:catalog`. The next recommend call
+     * leaves a sold item out; `unknown` holds ids the catalog does not hold (nothing is created).
+     */
+    setAvailability: async (
+      items: readonly CatalogAvailabilityInput[],
+      o: { catalog?: string } = {},
+    ): Promise<CatalogAvailabilityResult> => {
+      const catalog = o.catalog ?? "default";
+      const out: CatalogAvailabilityResult = { catalog, updated: 0, unknown: [], appliedAt: null };
+      if (this.#c.o.disabled) return out;
+      for (let i = 0; i < items.length; i += 1000) {
+        const r = await this.#c.send<Partial<CatalogAvailabilityResult>>(
+          "POST",
+          ROUTES.catalogAvailability,
+          { catalog, items: items.slice(i, i + 1000) },
+          uuid(),
+        );
+        out.updated += r?.updated ?? 0;
+        out.unknown.push(...(r?.unknown ?? []));
+        out.appliedAt = r?.appliedAt ?? out.appliedAt;
+      }
+      return out;
+    },
+    /**
+     * Reports views and saves another system counted (MK-76), in chunks of 1000: stored apart from
+     * your events and blended into `popular` and `trending` at the catalog's `externalSignalWeight`.
+     */
+    putSignals: async (
+      signals: readonly CatalogSignalInput[],
+      o: { catalog?: string } = {},
+    ): Promise<{ catalog: string; stored: number; unknown: string[] }> => {
+      const catalog = o.catalog ?? "default";
+      const out = { catalog, stored: 0, unknown: [] as string[] };
+      if (this.#c.o.disabled) return out;
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      for (let i = 0; i < signals.length; i += 1000) {
+        const r = await this.#c.send<{ stored?: number; unknown?: string[] }>(
+          "PUT",
+          `${base}/api/v1/catalogs/items/signals`,
+          { catalog, signals: signals.slice(i, i + 1000) },
+          uuid(),
+        );
+        out.stored += r?.stored ?? 0;
+        out.unknown.push(...(r?.unknown ?? []));
+      }
+      return out;
+    },
+    /**
      * Owner (seller) records of a catalog (MK-106): status, rating and attributes. A paused or
      * suspended owner's items stay in the catalog and are left out of every recommend answer from the
      * next call; `active` serves them again. Rules read the record as `owner.status`, `ownerRating` and
@@ -7639,7 +7726,9 @@ export type RecommendReasonCode =
   | "session"
   | "complements"
   | "query_match"
-  | "saved_search";
+  | "saved_search"
+  | "lookalike_attributes"
+  | "popular_elsewhere";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
