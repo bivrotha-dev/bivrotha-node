@@ -3017,6 +3017,47 @@ export function withEnvDefaults(o: ClientOptions): ClientOptions {
   return out;
 }
 
+/** The scopes of a group-bound token (MK-8). */
+export type GroupTokenScope =
+  | "group:read"
+  | "group:relationship"
+  | "group:relationship:write"
+  | "group:analytics"
+  | "group:audiences"
+  | "group:recommend";
+
+/** An amount of money: `amount` is a decimal string. */
+export interface GroupMoney {
+  currency: string;
+  amount: string;
+}
+
+/** One person's relationship with one group (GET /v1/groups/{group}/subjects/{subject}). */
+export interface GroupSubject {
+  groupId?: string;
+  /** The subject, echoed exactly as sent. */
+  subject: string;
+  known: boolean;
+  purpose?: string;
+  access?: { allowed: boolean; reason?: string };
+  firstSeen?: string | null;
+  lastSeen?: string | null;
+  events30d?: number;
+  items?: {
+    viewed: { itemId: string; count: number; lastAt: string | null }[];
+    saved: { itemId: string; count: number; lastAt: string | null }[];
+  };
+  offers?: { count: number; lastAt: string | null };
+  orders?: { count: number; firstAt: string | null; lastAt: string | null };
+  spend?: GroupMoney[];
+  returns?: { count: number; refunded: GroupMoney[] };
+  messages?: { count: number; lastAt: string | null };
+  categories?: { value: string; viewed: number; bought: number }[];
+  brands?: { value: string; viewed: number; bought: number }[];
+  audiences?: { id: string; name: string }[];
+  traits?: Record<string, unknown>;
+}
+
 export class Bivrotha<E extends EventMap = RegisteredEvents> {
   readonly #c: Core;
   readonly #s: ChildState;
@@ -4915,6 +4956,87 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     opts: { ttlSeconds?: number } = {},
   ): Promise<{ token: string; header: string; issuedAt: string; expiresAt: string }> {
     return this.#c.send("POST", ROUTES.visitorTokens, { subject, ...opts }, uuid());
+  }
+
+  /** Group-bound read tokens (MK-8): `groupTokens.mint({ group, scopes, ttlSeconds })`. */
+  readonly groupTokens = {
+    mint: (o: { group: string; scopes: GroupTokenScope[]; ttlSeconds?: number }) =>
+      this.mintGroupToken(
+        o.group,
+        o.scopes,
+        o.ttlSeconds === undefined ? {} : { ttlSeconds: o.ttlSeconds },
+      ),
+  };
+
+  /**
+   * Mints a read token bound to one group (MK-8), for a seller's page or app. Server credentials
+   * only; the organisation must have group tokens on (`group_tokens_disabled` otherwise). `ttlSeconds`
+   * is 60 to the organisation's ceiling (default 900). A token cannot be revoked alone: the
+   * organisation revokes all at once in its policy (`revokedBefore`).
+   */
+  mintGroupToken(
+    group: string,
+    scopes: GroupTokenScope[],
+    opts: { ttlSeconds?: number } = {},
+  ): Promise<{ token: string; group: string; scopes: GroupTokenScope[]; expiresAt: string }> {
+    return this.#c.send("POST", "/v1/group-tokens", { group, scopes, ...opts }, uuid());
+  }
+
+  /**
+   * One person's relationship with one group (MK-7), built only from events that name the group.
+   * A person without the read's `purpose` (default analytics) answers `known: true` with
+   * `access.allowed: false`; a person with no events at the group answers `known: false`.
+   */
+  groupSubject(
+    group: string,
+    subject: string,
+    opts: { purpose?: string } = {},
+  ): Promise<GroupSubject> {
+    const q = opts.purpose ? `?purpose=${encodeURIComponent(opts.purpose)}` : "";
+    return this.#c.send(
+      "GET",
+      `/v1/groups/${encodeURIComponent(group)}/subjects/${encodeURIComponent(subject)}${q}`,
+    );
+  }
+
+  /** The same for 1 to 100 people, answered in request order (101 is a 400 `too_many_subjects`). */
+  async groupSubjects(
+    group: string,
+    subjects: string[],
+    opts: { purpose?: string } = {},
+  ): Promise<GroupSubject[]> {
+    if (subjects.length < 1 || subjects.length > 100)
+      throw new RangeError("groupSubjects takes 1 to 100 subjects");
+    const r = await this.#c.send<{ results: GroupSubject[] }>(
+      "POST",
+      `/v1/groups/${encodeURIComponent(group)}/subjects/lookup`,
+      { subjects, ...opts },
+    );
+    return r.results;
+  }
+
+  /**
+   * Merges the traits a group keeps about a person (MK-7); `null` deletes a key. At most 16 KiB per
+   * pair. They are personal data: exported and erased with the person.
+   */
+  setGroupSubjectTraits(
+    group: string,
+    subject: string,
+    traits: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    return this.#c.send(
+      "PUT",
+      `/v1/groups/${encodeURIComponent(group)}/subjects/${encodeURIComponent(subject)}`,
+      { traits },
+    );
+  }
+
+  /** Deletes every trait a group keeps about a person. */
+  deleteGroupSubjectTraits(group: string, subject: string): Promise<unknown> {
+    return this.#c.send(
+      "DELETE",
+      `/v1/groups/${encodeURIComponent(group)}/subjects/${encodeURIComponent(subject)}`,
+    );
   }
 
   /**
