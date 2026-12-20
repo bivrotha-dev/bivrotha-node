@@ -3137,6 +3137,23 @@ export type GroupExportLine =
   | { table: string; row: Record<string, unknown> }
   | { done: true; counts: Record<string, number>; sha256: string };
 
+/** One benchmark of a group (GET /v1/groups/{group}/benchmarks): its standing among the groups of its kind. */
+export interface GroupBenchmark {
+  name: string;
+  metric: string;
+  day?: string;
+  status: "ok" | "cohort_too_small" | "no_value" | "opted_out";
+  cohort?: Record<string, string>;
+  /** Groups in the cohort, rounded down to a multiple of 5. */
+  groups?: number;
+  quartiles?: { p25: number; p50: number; p75: number };
+  own?: { value: number; percentile: number | null };
+}
+export interface GroupBenchmarks {
+  groupId: string;
+  benchmarks: GroupBenchmark[];
+}
+
 /** One person's relationship with one group (GET /v1/groups/{group}/subjects/{subject}). */
 export interface GroupSubject {
   groupId?: string;
@@ -3931,6 +3948,24 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       const q = groupListQuery(filter);
       if (this.#c.o.disabled) return { groups: [] } as GroupListResult;
       return this.#c.send<GroupListResult>("GET", `/v1/groups?${q}`);
+    },
+    /**
+     * Where a group stands among the groups of its kind (MK-15): its cohort, the cohort's quartiles
+     * and its percentile. With `name` the answer is that one `GroupBenchmark`; without it `{groupId, benchmarks[]}` lists them all. `status` is ok,
+     * cohort_too_small, no_value or opted_out. `day` (YYYY-MM-DD) picks a day; the latest by default.
+     */
+    benchmarks: (
+      group: string,
+      opts: { name?: string; day?: string } = {},
+    ): Promise<GroupBenchmark | GroupBenchmarks> => {
+      if (this.#c.o.disabled) return Promise.resolve({ groupId: group, benchmarks: [] });
+      const q = new URLSearchParams();
+      if (opts.name) q.set("name", opts.name);
+      if (opts.day) q.set("day", opts.day);
+      return this.#c.send<GroupBenchmark | GroupBenchmarks>(
+        "GET",
+        `/v1/groups/${encodeURIComponent(group)}/benchmarks${q.size ? `?${q}` : ""}`,
+      );
     },
   };
 
