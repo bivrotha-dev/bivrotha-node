@@ -6421,6 +6421,24 @@ export class Admin {
       this.request<Json>("GET", `/journeys/${enc(id)}/test-send/${enc(sendId)}`),
   };
 
+  /**
+   * Scores defined by a formula (MK-23): weighted terms over a trait, a computed trait, an audience
+   * or another score, with bands and an optional aspect the band fills. `put` creates or replaces by
+   * name (409 `name_taken` when a prediction has it); `values` is one subject's score, band and
+   * what each term contributed, with recent history.
+   */
+  readonly scores = {
+    list: () => this.#items<Json>("/scores"),
+    get: (name: string) => this.request<Json>("GET", `/scores/${enc(name)}`),
+    put: (name: string, body: Json) =>
+      this.request<Json>("PUT", `/scores/${enc(name)}`, { body }),
+    delete: (name: string) => this.request<void>("DELETE", `/scores/${enc(name)}`),
+    values: (name: string, subject: string, o: { limit?: number } = {}) =>
+      this.request<Json>("GET", `/scores/${enc(name)}/values`, {
+        query: { subject, ...(o.limit != null ? { limit: String(o.limit) } : {}) },
+      }),
+  };
+
   /** Predictive models, addressed by name. */
   readonly predictions = {
     list: () => this.#items<Json>("/predictions"),
