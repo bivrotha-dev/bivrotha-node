@@ -2522,6 +2522,78 @@ export interface TaxonomyProposal {
   reviewedAt: string | null;
   reviewNote: string | null;
 }
+export interface NetworkLedgerDay {
+  /** UTC date, YYYY-MM-DD. */
+  day: string;
+  propertyId: string;
+  /** Distinct people whose events wrote a network interest that day. */
+  subjectsContributing: number;
+  interestsWritten: { node: string; events: number; subjects: number | null }[];
+  nicheSeeded: number;
+  signalsWritten: number;
+  /** Events held back, by the first gate that held them. */
+  withheld: Record<
+    | "mode"
+    | "eventOptDown"
+    | "memberPolicy"
+    | "consent"
+    | "gpc"
+    | "blockedEvent"
+    | "blockedBranch"
+    | "unmapped"
+    | "cap"
+    | "sensitiveItem"
+    | "context"
+    | "noProfile"
+    | "sharedDevice",
+    number
+  >;
+}
+
+export interface NetworkContributions {
+  subject: string;
+  contributions: {
+    node: string;
+    weight: number;
+    at: string;
+    eventId: string | null;
+    propertyId: string | null;
+    purposes: string[];
+  }[];
+  lookalikePool: boolean;
+}
+
+export interface NetworkPrivacy {
+  kMin: number;
+  benchmarks: {
+    mechanism: string;
+    sensitivity: number;
+    epsilonPerRelease: number;
+    releasesPerDayPerMetric: number;
+    epsilonPerMetricPerDay: number;
+    composition: string;
+  };
+  lookalikes: { epsilonPerQuery: number; networkDailyEpsilon: number; kMin: number };
+  review: {
+    status: "none" | "reviewed";
+    reviewedAt: string | null;
+    reportUrl: string | null;
+    note: string;
+  };
+  spent30d?: { epsilon: number; byMetric: { metric: string; epsilon: number }[] };
+}
+
+export interface NetworkRetraction {
+  id: string;
+  scope: "property" | "org" | "subject";
+  propertyId: string | null;
+  requestedAt: string;
+  completedAt: string | null;
+  profiles: number;
+  signals: number;
+  auditSeq: number | null;
+}
+
 export interface TaxonomyNode {
   id: string;
   parent: string | null;
@@ -3537,6 +3609,28 @@ export class Admin {
       this.request<{ scannedDays: number; rows: number }>("POST", "/aspects/usage/scan", {
         body: { days },
       }),
+  };
+
+  /** What the org contributes to the network and what was taken back (IN-84, IN-85). */
+  readonly network = {
+    /**
+     * Per UTC day and property: people who contributed, interests written per node (people are
+     * null under 10) and events held back by gate. `from` and `to` are inclusive UTC dates
+     * (default the last 7 days, at most 92).
+     */
+    ledger: (q: { from?: string; to?: string; propertyId?: string; orgId?: string } = {}) =>
+      this.#items<NetworkLedgerDay>("/network/ledger", q),
+    /** What the org put in the network view of one person (the access export carries the same list). */
+    contributions: (subject: string, o: { orgId?: string } = {}) =>
+      this.request<NetworkContributions>("GET", "/network/contributions", {
+        query: { ...o, subject },
+      }),
+    /** The privacy parameters of what the network publishes; with an org, its `spent30d`. */
+    privacy: (o: { orgId?: string } = {}) =>
+      this.request<NetworkPrivacy>("GET", "/network/privacy", { query: o }),
+    /** Retractions, newest first: a property that went private, the org leaving, a person withdrawing. */
+    retractions: (o: { orgId?: string } = {}) =>
+      this.#items<NetworkRetraction>("/network/retractions", o),
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
