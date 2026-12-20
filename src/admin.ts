@@ -3501,8 +3501,17 @@ export class Admin {
     /** Publishes the next immutable version; keys in camelCase (canonical) or snake_case. */
     publish: (id: string, definition: Json) =>
       this.request<Json>("POST", `/journeys/${enc(id)}/publish`, { body: { definition } }),
-    setStatus: (id: string, status: string) =>
-      this.request<Json>("POST", `/journeys/${enc(id)}/status`, { body: { status } }),
+    /**
+     * Sets draft, live or paused. Going live takes `enrolExisting` (an audience entry that enrols
+     * on `enter` also enrols the members already in) and, for a paused journey, `onResume`:
+     * `continue` (default), `skip_missed` (the sends that fell due while paused are suppressed) or
+     * `shift` (every wait moves forward by the pause).
+     */
+    setStatus: (
+      id: string,
+      status: string,
+      opts: { enrolExisting?: boolean; onResume?: "continue" | "skip_missed" | "shift" } = {},
+    ) => this.request<Json>("POST", `/journeys/${enc(id)}/status`, { body: { status, ...opts } }),
     stats: (id: string) => this.request<Json>("GET", `/journeys/${enc(id)}/stats`),
   };
 
