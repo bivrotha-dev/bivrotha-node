@@ -114,3 +114,63 @@ export function verifyDsrEvidence(envelope: unknown, jwks: EvidenceJwks): Eviden
     auditHead: body.audit_head,
   };
 }
+
+/** The format string of a signed deletion record (a purged property or org, OP-20). */
+export const DELETION_RECORD_FORMAT = "bivrotha.deletion-record.v1";
+
+/** `envelope` of `GET /properties/{id}/deletion-record`: the engine's signature over the record. */
+export interface DeletionEnvelope {
+  format: typeof DELETION_RECORD_FORMAT;
+  kid: string;
+  alg: "ed25519";
+  /** base64url of the exact bytes that were signed (the JSON of `body`). */
+  signed: string;
+  /** base64url Ed25519 signature over `signed`. */
+  signature: string;
+  body: { record: Record<string, unknown>; audit_head: { seq: number; hash: string } | null };
+}
+
+export type DeletionRecordCheck =
+  | { ok: true; kid: string; record: Record<string, unknown>; auditHead: unknown }
+  | { ok: false; kid: string | null; reason: string };
+
+/**
+ * Checks a deletion record offline, like verifyDsrEvidence: the Ed25519 signature over the exact
+ * `signed` bytes with the key `kid` of the published key set, and that `body` is the parsed copy.
+ * Pass the record's `envelope`; a record the engine has not signed yet has `envelope: null` and is
+ * answered `not signed yet`. Never throws.
+ */
+export function verifyDeletionRecord(envelope: unknown, jwks: EvidenceJwks): DeletionRecordCheck {
+  if (envelope === null || envelope === undefined)
+    return { ok: false, kid: null, reason: "not signed yet" };
+  const e = envelope as Partial<DeletionEnvelope>;
+  const kid = typeof e.kid === "string" ? e.kid : null;
+  const bad = (reason: string): DeletionRecordCheck => ({ ok: false, kid, reason });
+  if (typeof envelope !== "object") return bad("not a deletion envelope");
+  if (e.format !== DELETION_RECORD_FORMAT) return bad("unsupported format");
+  if (e.alg !== "ed25519") return bad("unsupported algorithm");
+  if (typeof e.signed !== "string" || typeof e.signature !== "string" || !e.body)
+    return bad("not a deletion envelope");
+  const jwk = jwks.keys?.find((k) => k.kid === kid);
+  if (!jwk) return bad("unknown key");
+  try {
+    const ok = verify(
+      null,
+      Buffer.from(e.signed, "base64url"),
+      createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: jwk.x }, format: "jwk" }),
+      Buffer.from(e.signature, "base64url"),
+    );
+    if (!ok) return bad("signature mismatch");
+  } catch {
+    return bad("signature mismatch");
+  }
+  let signed: unknown;
+  try {
+    signed = JSON.parse(Buffer.from(e.signed, "base64url").toString("utf8"));
+  } catch {
+    return bad("signed bytes are not JSON");
+  }
+  if (!same(signed, e.body)) return bad("body differs from the signed bytes");
+  const body = signed as DeletionEnvelope["body"];
+  return { ok: true, kid: kid as string, record: body.record, auditHead: body.audit_head };
+}

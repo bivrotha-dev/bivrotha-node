@@ -178,11 +178,15 @@ export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
+  DELETION_RECORD_FORMAT,
   DSR_EVIDENCE_FORMAT,
+  type DeletionEnvelope,
+  type DeletionRecordCheck,
   type DsrEvidence,
   type DsrRecipient,
   type EvidenceCheck,
   type EvidenceJwks,
+  verifyDeletionRecord,
   verifyDsrEvidence,
 } from "./evidence.js";
 export { eventIdFrom } from "./event-id.js";
