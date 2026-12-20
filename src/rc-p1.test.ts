@@ -22,7 +22,7 @@ describe("recommend contract (RC-2, RC-3, RC-5, RC-6)", () => {
       fields: ["id", "title", "price", "currency"],
     };
     await client(f).recommend(req);
-    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual(req);
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({ ...req, timeoutMs: 950 });
   });
 
   it("the stated place still rides in context next to the lookalike keys", async () => {

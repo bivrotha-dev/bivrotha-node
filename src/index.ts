@@ -217,6 +217,12 @@ export {
 };
 
 export const SDK_VERSION = "0.4.0";
+
+/** What `recommend()` resolves: the answer, with the edge's own timing when it sent one. */
+type Recommended = RecommendResponse & { serverTiming?: ServerTiming };
+
+/** recommend()'s own timeout when neither the call nor the client sets one (RC-79). */
+const RECOMMEND_TIMEOUT_MS = 1000;
 /** `provenance.sdk` of every event this SDK builds. */
 const SDK_NAME = "bivrotha-node";
 
@@ -866,6 +872,19 @@ export interface ClientOptions extends InstrumentOptions {
    * with `If-None-Match`. `false` turns the cache off: every call asks the edge. Default true.
    */
   recommendCache?: boolean;
+  /**
+   * How long `recommend()` waits, in ms, unless the call sets `timeoutMs` (RC-79). Default 1000.
+   * One attempt, never retried; the request carries `timeoutMs` 50 ms shorter so the edge answers
+   * a slow engine with its non-personal list before this client gives up.
+   */
+  recommendTimeoutMs?: number;
+  /**
+   * `true` makes `recommend()` throw on a 429, a 5xx, a timeout and a network error. By default it
+   * resolves `{ items: [], fallback: "unavailable", personalized: false, error }` and reports the
+   * failure to `onError` (op `recommend`); a 400, 401, 403, 404, 413 or 421 always throws. A
+   * call's own `throwOnError` wins.
+   */
+  throwOnError?: boolean;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -1157,6 +1176,7 @@ class Core {
     stream = false,
     extraMs = 0,
     conditional?: { ifNoneMatch?: string | undefined },
+    once = false,
   ): Promise<Response> {
     // an absolute URL is a management API call: its path is the operation
     let urlPath = path.split("?")[0] ?? path;
@@ -1179,6 +1199,7 @@ class Core {
         stream,
         extraMs,
         conditional,
+        once,
       );
       call.end(res.status);
       return res;
@@ -1199,6 +1220,7 @@ class Core {
     stream: boolean,
     extraMs: number,
     conditional?: { ifNoneMatch?: string | undefined },
+    once = false,
   ): Promise<Response> {
     const o = this.o;
     const f = o.fetch ?? fetch;
@@ -1266,7 +1288,7 @@ class Core {
       // a network error has no answer to carry the id: the error names the one that was sent
       if (!err.requestId && sent) Object.assign(err, { requestId: sent.id });
       if (err instanceof WrongRegionError && !/^https?:\/\//.test(path)) this.#halt(err);
-      const willRetry = err.retryable && attempt < this.retry.maxRetries;
+      const willRetry = !once && err.retryable && attempt < this.retry.maxRetries;
       sent?.done({ status: err.status, requestId: err.requestId, error: err, willRetry });
       if (!willRetry) throw err;
       const backoff = Math.random() * Math.min(this.retry.maxMs, this.retry.baseMs * 2 ** attempt);
@@ -1354,16 +1376,24 @@ class Core {
 
   /**
    * GET /v1/recommend?<query> (RC-78). With the cache on, an answer is reused for the `max-age` the edge
-   * sent and then revalidated with its ETag: a 304 keeps the stored answer.
+   * sent and then revalidated with its ETag: a 304 keeps the stored answer. One attempt, ended by `signal`.
    */
-  async recommendGet(query: string): Promise<RecommendResponse> {
+  async recommendGet(query: string, signal?: AbortSignal): Promise<RecommendResponse> {
     const cache = this.o.recommendCache !== false;
     const key = query ? `${ROUTES.recommend}?${query}` : ROUTES.recommend;
     const have = cache ? this.#recs.get(key) : undefined;
     if (have && Date.now() < have.freshUntil) return have.body;
-    const res = await this.raw("GET", key, undefined, undefined, undefined, false, 0, {
-      ifNoneMatch: have?.etag,
-    });
+    const res = await this.raw(
+      "GET",
+      key,
+      undefined,
+      undefined,
+      signal,
+      false,
+      0,
+      { ifNoneMatch: have?.etag },
+      true,
+    );
     const maxAge = maxAgeOf(res.headers.get("cache-control"));
     if (res.status === 304 && have) {
       have.freshUntil = Date.now() + maxAge * 1000;
@@ -3579,14 +3609,75 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * edge sent and revalidates with `If-None-Match` (`recommendCache: false` turns that off). A
    * cached answer carries the same `recId` as when it was fetched. Answers that read nothing
    * personal are not billed as lookups.
+   *
+   * One attempt, never retried, ended after `timeoutMs` (default `recommendTimeoutMs`, 1000 ms). A
+   * 429, a 5xx, a timeout and a network error do not throw: the answer is `{ items: [], fallback:
+   * "unavailable", personalized: false, error: { status, code } }` and `onError` gets the failure
+   * (op `recommend`). A 400, 401, 403, 404, 413 or 421 throws, since it is a mistake in the
+   * integration. `throwOnError: true` (here or in the client options) throws for everything.
    */
-  recommend(req: RecommendRequest): Promise<RecommendResponse & { serverTiming?: ServerTiming }> {
-    if (this.#c.o.disabled) return Promise.resolve({ items: [] } as unknown as RecommendResponse);
+  async recommend(req: RecommendRequest): Promise<Recommended> {
+    const c = this.#c;
+    if (c.o.disabled) return { items: [] } as unknown as RecommendResponse;
+    const { timeoutMs, throwOnError, ...body } = req;
+    const wait = timeoutMs ?? c.o.recommendTimeoutMs ?? RECOMMEND_TIMEOUT_MS;
+    if (!Number.isInteger(wait) || wait < 20 || wait > 60_000)
+      throw new TypeError("timeoutMs must be an integer from 20 to 60000");
+    const strict = throwOnError ?? c.o.throwOnError === true;
+    // the edge answers 50 ms before this client gives up (RC-77); it takes 20..5000
+    const edgeMs =
+      wait - ABORT_MARGIN_MS >= 20 ? Math.min(wait - ABORT_MARGIN_MS, 5000) : undefined;
     // no subject: the answer is the same for everyone, so GET it and let the client cache keep it;
-    // a call with a deadline is a POST (timeoutMs rides in the body)
-    const query = req.timeoutMs === undefined ? recommendQuery(req) : undefined;
-    if (query !== undefined) return this.#c.recommendGet(query);
-    return this.#c.read<RecommendResponse>("POST", ROUTES.recommend, req, req.timeoutMs, true);
+    // a call that sets timeoutMs is a POST (the deadline rides in the body)
+    const query = timeoutMs === undefined ? recommendQuery(body) : undefined;
+    const ctl = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // One attempt, no retry. The race also ends a fetch that ignores the abort signal.
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        ctl.abort();
+        reject(new BivrothaError(0, `no answer within timeoutMs (${wait})`, "timeout"));
+      }, wait);
+    });
+    const run = async (): Promise<Recommended> => {
+      if (query !== undefined) return c.recommendGet(query, ctl.signal);
+      const res = await c.raw(
+        "POST",
+        ROUTES.recommend,
+        edgeMs === undefined ? body : { ...body, timeoutMs: edgeMs },
+        undefined,
+        ctl.signal,
+        false,
+        0,
+        undefined,
+        true,
+      );
+      return withReadMeta(JSON.parse(await res.text()) as RecommendResponse, res.headers);
+    };
+    const attempt = run();
+    attempt.catch(() => {}); // a call that lost the race to the timer must not reject unseen
+    try {
+      return await Promise.race([attempt, expired]);
+    } catch (e) {
+      // 400, 401, 403, 404, 413 and 421 are mistakes in the integration: always thrown
+      const err =
+        e instanceof BivrothaError
+          ? e
+          : new BivrothaError(0, e instanceof Error ? e.message : String(e), "network_error");
+      const outage =
+        err.status === 0 || err.status === 408 || err.status === 429 || err.status >= 500;
+      if (strict || !outage) throw e instanceof BivrothaError ? e : err;
+      c.report(err, { op: "recommend" });
+      return {
+        items: [],
+        fallback: "unavailable",
+        personalized: false,
+        error: { status: err.status, code: err.code },
+        ...(req.slot === undefined ? {} : { slot: req.slot }),
+      } as unknown as RecommendResponse;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -4891,10 +4982,19 @@ export interface RecommendRequest {
    */
   fields?: Array<RecommendField | RecommendAlwaysField>;
   /**
-   * Edge deadline in ms (20..3000). When the engine is slower the answer is the non-personal chain
-   * with `fallback: "deadline"` and `personalized: false`. The client gives up 50 ms after it.
+   * How long this call waits, in ms (20..60000; default the client's `recommendTimeoutMs`, 1000).
+   * The call is one attempt and ends at this time; the request asks the edge to answer 50 ms
+   * sooner, so a slow engine gives the non-personal list with `fallback: "deadline"` and
+   * `personalized: false` before this client gives up. A call that sets it is a POST, never the
+   * shared GET.
    */
   timeoutMs?: number;
+  /**
+   * `true` throws when the call fails (a BivrothaError for a status, a timeout or a network error).
+   * By default a 429, a 5xx, a timeout and a network error resolve an empty list with
+   * `fallback: "unavailable"` and `error`; a 400, 401, 403, 404, 413 or 421 always throws.
+   */
+  throwOnError?: boolean;
 }
 
 export interface RecommendedItem {
@@ -4999,7 +5099,11 @@ export interface RecommendResponse {
     /** lookalike: the index is still building. popular was served. */
     | "index_building"
     /** lookalike: the property has no lookalike index. popular was served. */
-    | "not_configured";
+    | "not_configured"
+    /** The call failed (429, 5xx, timeout, network) and the SDK resolved an empty list: see `error`. */
+    | "unavailable";
+  /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */
+  error?: { status: number; code: string };
   personalized: boolean;
   /** The request's scope, echoed. */
   scope?: { owner: string };

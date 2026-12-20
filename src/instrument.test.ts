@@ -105,7 +105,7 @@ it("a failed call carries the requestId on the error, a network failure the id t
     }) as typeof fetch,
     onCall: (c) => calls.push(c),
   });
-  const err = await bv.recommend({}).catch((e: unknown) => e);
+  const err = await bv.recommend({ throwOnError: true }).catch((e: unknown) => e);
   expect(err).toMatchObject({ status: 0, code: "network_error" });
   expect((err as { requestId?: string }).requestId).toBe(calls[0]?.requestId);
   expect(calls[0]).toMatchObject({ ok: false, status: 0, attempts: 1 });

@@ -71,6 +71,8 @@
 
 ### Changed
 
+- `recommend()` follows one rule for failures (RC-79). One attempt, never retried (the client's `retry` does not apply), its own timeout (the call's `timeoutMs` 20 to 60000, else the new option `recommendTimeoutMs`, default 1000 ms). A 429, a 5xx, a timeout and a network error no longer throw: the call resolves `{ items: [], fallback: "unavailable", personalized: false, error: { status, code } }` and the failure goes to `onError` (op `recommend`). A 400, 401, 403, 404, 413 and 421 still throw. `throwOnError: true` (client option or per call) restores throwing. The request carries `timeoutMs` 50 ms shorter than the SDK's own, and a call that sets `timeoutMs` is a POST. `RecommendResponse.fallback` gains `unavailable` and `error`. Behaviour change: a caller that relied on the exception for an outage sets `throwOnError`.
+
 - `alias()` is gated on personalization consent by default (it was analytics), matching what the engine checks. Without it nothing is sent and the call resolves `null`. An explicit purpose argument is still accepted; the docs stop showing it. Callers that granted only analytics must grant personalization to alias.
 - `Register`: a generated file (`bivrotha generate --live --format ts-augment
   --register=@bivrotha/node`, `bivrotha generate flags`) types `new Bivrotha()` with no type

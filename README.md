@@ -195,6 +195,9 @@ const feats = await bv.features("u_1", ["affinity:*", "intent"], { purpose: "per
 // { "affinity:commerce.fashion": 0.7, intent: 2 }; {} without personalization consent. See docs/guides/profiles.md#feature-keys-and-globs
 const { member, since } = await bv.segments.isMember("vip", "u_1");
 const { items } = await bv.recommend({ subject: "u_1", candidateIds: ["i1", "i2"], limit: 10 });
+// One attempt, never retried, 1000 ms (`recommendTimeoutMs` or the call's `timeoutMs`). A 429, a 5xx, a
+// timeout or a network error resolve { items: [], fallback: "unavailable", error } and call `onError`;
+// a 400, 401, 403, 404, 413 or 421 throws. `throwOnError: true` makes every failure throw.
 const { event } = await bv.events.get(eventId); // event.status: queued / stored / quarantined …
 
 // Preferences (stated values; inference never overwrites them)
