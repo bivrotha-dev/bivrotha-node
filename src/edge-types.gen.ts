@@ -127,14 +127,19 @@ export type LookalikeOk = {
     id?: string;
     share?: number;
   }[];
-  nextItems?: {
+  nextItems?: ({
     itemId?: string;
     score?: number;
-  }[];
+    /** item: the neighbours bought this very item. group: the neighbours bought other items of this item's product group (its productKey, else its brand and category cluster) and this item is available now. A catalog whose pairLevel is `item` answers item entries only. */
+    level?: "item" | "group";
+    /** The productKey of the group a level `group` item stands in for (not the variation group groupId of catalog items); absent for a cluster. */
+    groupId?: string;
+  })[];
   discountResponsiveness?: number;
   returnRate?: number;
   churnRisk?: number;
   channelPreference?: Record<string, number>;
+  /** The hour of the day (0-23) the similar visitors engaged most, in UTC. Compare it with `bestSendHourLocal`. */
   bestSendHour?: number;
   segmentRates?: {
     segmentId?: string;
@@ -155,6 +160,8 @@ export type LookalikeOk = {
     /** Laplace scale of `support`: mechanisms / epsilon. Null when exact. */
     supportScale: number | null;
   };
+  /** The hour of the day (0-23) the similar visitors engaged most on their own clocks, read in the time zone each event reported (`context.timezone`). Absent when too few of their engaging events named a zone; send at this hour in each recipient's own time (a journey's quiet hours with `timezone: profile` and `sendAt: best_hour` already do). Asked for and noised with `best_send_hour`. */
+  bestSendHourLocal?: number;
   /** Site scope, when the org's lookalike config names outcomeEvents and the request asks for event_rates (or for every outcome): the share of the similar visitors that sent each event in the horizon, with its 95% interval. An event sent by fewer than 10 of them is left out. */
   eventRates?: {
     event: string;
@@ -264,6 +271,8 @@ export type Preference = {
   setBy?: string;
   reasonText?: ReasonText;
   reasonCode?: ReasonCode;
+  /** The aspect key this preference is the stated value of, when it is one (`brand` is `commerce.favorite_brands`; a key written as `domain.field` is its own aspect). A stated preference and a stated aspect value are one record: the entry is the same whichever name was written or asked. */
+  aspect?: string;
   /** List preferences: value -> its detail. Expired entries are not shown. */
   entries?: Record<string, PreferenceEntry>;
   reasonKind?: ReasonKind;
@@ -271,7 +280,7 @@ export type Preference = {
 
 export type PreferenceDefinition = {
   key: string;
-  type: "string" | "number" | "boolean" | "string_list" | "enum" | "enum_list" | "price_band" | "price_band_list" | "number_range" | "object_list" | "topic_matrix" | "timestamp";
+  type: "string" | "number" | "boolean" | "string_list" | "enum" | "enum_list" | "price_band" | "price_band_list" | "number_range" | "object_list" | "topic_matrix" | "timestamp" | "size_map";
   /** What to call the key; empty when none is set (use the key with underscores as spaces). */
   label: string;
   /** BCP 47 language tag -> label. Look up the page language, then its language part (`de-AT` then `de`), then `label`. */

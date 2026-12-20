@@ -16954,6 +16954,8 @@ export type PostConnectorsRequest = {
       identify?: boolean;
       /** The data key whose object is written as profile traits. */
       traits?: string;
+      /** Only with `traits`: each key naming a preference definition of the tenant (or size, brand, category, price_band, condition, locale) is stored as the person's stated preference instead of a trait (IN-75). */
+      preferences?: boolean;
       /** Data keys whose values become interests. */
       interests?: Array<string>;
     } | null;
@@ -16964,6 +16966,8 @@ export type PostConnectorsRequest = {
   trustPersonId?: boolean;
   /** `stored` (the default): an event keeps only the purposes stored consent grants (`consent_ref` points at the receipt). `source_attested`: with nothing stored the sender's own purposes stand and a receipt of source `connector:<id>` is written. Approval-gated, shown in the audit log. */
   consentBasis?: "stored" | "source_attested";
+  /** Support chat integrations only (chatly, concierge): what the source may read with its own secret. `["panel"]` lets it read the person's panel with a signed `GET /v1/connectors/{entry}/panel` (IN-77). Off by default (`[]`); the list replaces the old one. */
+  reads?: Array<"panel">;
   /** The `envelope` connector only: the id of the catalog entry the source speaks for. */
   product?: string;
 };
@@ -16990,6 +16994,8 @@ export type PatchConnectorsByConnectorBySourceKeyRequest = {
       identify?: boolean;
       /** The data key whose object is written as profile traits. */
       traits?: string;
+      /** Only with `traits`: each key naming a preference definition of the tenant (or size, brand, category, price_band, condition, locale) is stored as the person's stated preference instead of a trait (IN-75). */
+      preferences?: boolean;
       /** Data keys whose values become interests. */
       interests?: Array<string>;
     } | null;
@@ -17000,6 +17006,8 @@ export type PatchConnectorsByConnectorBySourceKeyRequest = {
   trustPersonId?: boolean;
   /** `stored` (the default): an event keeps only the purposes stored consent grants (`consent_ref` points at the receipt). `source_attested`: with nothing stored the sender's own purposes stand and a receipt of source `connector:<id>` is written. Approval-gated, shown in the audit log. */
   consentBasis?: "stored" | "source_attested";
+  /** Support chat integrations only (chatly, concierge): what the source may read with its own secret. `["panel"]` lets it read the person's panel with a signed `GET /v1/connectors/{entry}/panel` (IN-77). Off by default (`[]`); the list replaces the old one. */
+  reads?: Array<"panel">;
 };
 
 export type PatchConnectorsByConnectorBySourceKeyResponse = {
@@ -17034,6 +17042,8 @@ export type GetConnectorsByConnectorBySourceKeyResponse = {
       identify?: boolean;
       /** The data key whose object is written as profile traits. */
       traits?: string;
+      /** Only with `traits`: each key naming a preference definition of the tenant (or size, brand, category, price_band, condition, locale) is stored as the person's stated preference instead of a trait (IN-75). */
+      preferences?: boolean;
       /** Data keys whose values become interests. */
       interests?: Array<string>;
     } | null;
@@ -17044,6 +17054,8 @@ export type GetConnectorsByConnectorBySourceKeyResponse = {
   trustPersonId?: boolean;
   /** `stored` (the default): an event keeps only the purposes stored consent grants (`consent_ref` points at the receipt). `source_attested`: with nothing stored the sender's own purposes stand and a receipt of source `connector:<id>` is written. Approval-gated, shown in the audit log. */
   consentBasis?: "stored" | "source_attested";
+  /** Support chat integrations only (chatly, concierge): what the source may read with its own secret. `["panel"]` lets it read the person's panel with a signed `GET /v1/connectors/{entry}/panel` (IN-77). Off by default (`[]`); the list replaces the old one. */
+  reads?: Array<"panel">;
   /** The private catalog entry the `envelope` connector's source speaks for. */
   product?: string;
 };
@@ -17747,6 +17759,8 @@ export type PostIntegrationsRequest = {
       identify?: boolean;
       /** The data key whose object is written as profile traits. */
       traits?: string;
+      /** Only with `traits`: each key naming a preference definition of the tenant (or size, brand, category, price_band, condition, locale) is stored as the person's stated preference instead of a trait (IN-75). */
+      preferences?: boolean;
       /** Data keys whose values become interests. */
       interests?: Array<string>;
     } | null;
@@ -17757,6 +17771,8 @@ export type PostIntegrationsRequest = {
   trustPersonId?: boolean;
   /** `stored` (the default): an event keeps only the purposes stored consent grants (`consent_ref` points at the receipt). `source_attested`: with nothing stored the sender's own purposes stand and a receipt of source `connector:<id>` is written. Approval-gated, shown in the audit log. */
   consentBasis?: "stored" | "source_attested";
+  /** Support chat integrations only (chatly, concierge): what the source may read with its own secret. `["panel"]` lets it read the person's panel with a signed `GET /v1/connectors/{entry}/panel` (IN-77). Off by default (`[]`); the list replaces the old one. */
+  reads?: Array<"panel">;
 };
 
 export type PostIntegrationsResponse = {

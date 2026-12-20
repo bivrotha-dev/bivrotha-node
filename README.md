@@ -754,6 +754,11 @@ exported symbol has no release.
 | `AdminOptions` | `apiVersion` | 0.4.0 |
 | `AnalyticsSettings` | `groupMinCohort` | unreleased |
 | `AnalyticsSettings` | `isDefault` | unreleased |
+| `AudienceExportOptions` | `columns` | unreleased |
+| `AudienceExportOptions` | `purpose` | unreleased |
+| `AudienceExportOptions` | `channel` | unreleased |
+| `AudienceExportOptions` | `format` | unreleased |
+| `AudienceExportOptions` | `dedupe` | unreleased |
 | `BatchOptions` | `stopOnError` | 0.4.0 |
 | `BatchOptions` | `atomic` | 0.4.0 |
 | `BatchOptions` | `dryRun` | unreleased |
@@ -765,6 +770,7 @@ exported symbol has no release.
 | `CatalogImportOptions` | `mode` | 0.4.0 |
 | `CatalogImportOptions` | `replaceId` | 0.4.0 |
 | `CatalogImportOptions` | `maxRejects` | 0.4.0 |
+| `CatalogImportOptions` | `effects` | unreleased |
 | `ClientOptions` | `schemaVersions` | 0.4.0 |
 | `ClientOptions` | `baseUrl` | 0.2.0 |
 | `ClientOptions` | `region` | 0.2.0 |
@@ -913,6 +919,7 @@ exported symbol has no release.
 | `SendOptions` | `timeoutMs` | 0.2.0 |
 | `SendOptions` | `seq` | 0.4.0 |
 | `SendOptions` | `replace` | 0.4.0 |
+| `SendOptions` | `revision` | unreleased |
 | `SendOptions` | `traceparent` | 0.4.0 |
 | `SendOptions` | `effects` | 0.4.0 |
 | `SendOptions` | `detection` | 0.4.0 |
