@@ -4,6 +4,7 @@
 
 ### Added
 
+- `aspects.proposals.{create,get,all,withdraw}` (PF-48): propose a change to the standard aspect map (a new aspect, new enum values, a merge or a relation) and read the reviewer's answer; `aspects.question(keys, locale)` (PF-57): the public question descriptors that ask for aspects. Types `AspectProposalInput`, `AspectProposal`, `AspectQuestion`.
 - Late events (EV-25): `Receipt` and `EventFate` carry `ageSeconds`, `late` and `skipped` (what the
   property's late-event rule kept the event out of: `journeys`, `destinations`). The admin event
   policy takes `lateEvents.journeysMaxAgeSeconds` and `lateEvents.destinationsMaxAgeSeconds`.

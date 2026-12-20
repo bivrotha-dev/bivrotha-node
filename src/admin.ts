@@ -647,6 +647,61 @@ export type CustomAspect = CustomAspectInput & {
   updatedAt: string;
 };
 
+/** A proposal to change the standard aspect map (POST /aspects/proposals). */
+export type AspectProposalInput =
+  | {
+      kind: "new_aspect";
+      /** `key` is `<domain>.<name>`, never in the domains `x` or `org`. */
+      aspect: CustomAspectInput & { key: string; description: string; sources: string[]; halfLifeDays: number | null };
+      reason: string;
+    }
+  | {
+      kind: "new_value";
+      key: string;
+      values: string[];
+      /** Spellings that mean one of the values. */
+      valueAliases?: Record<string, string>;
+      reason: string;
+    }
+  | { kind: "merge"; canonical: string; duplicates: string[]; reason: string }
+  | { kind: "relation"; from: string; type: string; to: string; weight?: number; reason: string };
+export type AspectProposal = {
+  id: string;
+  kind: AspectProposalInput["kind"];
+  status: "pending" | "accepted" | "rejected" | "duplicate" | "withdrawn";
+  /** What is proposed, its keys canonical. */
+  payload: Record<string, unknown>;
+  reason: string;
+  /** The reviewer's answer. */
+  answer: string | null;
+  /** The aspect the proposal became, or the one that already covers it. */
+  resolvedKey: string | null;
+  /** The release of the standard map that carried an accepted proposal. */
+  mapVersion: number | null;
+  createdAt: string;
+  decidedAt: string | null;
+};
+/** The question that asks for one aspect (GET /aspects/{key}/question). */
+export type AspectQuestion = {
+  key: string;
+  locale: string;
+  question: string;
+  help: string;
+  /** null for a compound type (array, map, object, range, entity_list). */
+  input: "checkbox" | "select" | "multiselect" | "number" | "date" | "datetime" | "text" | null;
+  options: { value: string; label: string }[] | null;
+  unit: string | null;
+  min: number | null;
+  max: number | null;
+  step: number | null;
+  multiple: boolean;
+  declarable: boolean;
+  reason?: "compound_type" | "not_declared";
+  consent: { purposes: string[]; requiresConsent: string[]; explicit: string | null };
+  /** `trait({ [key]: value })` stores the answer as stated. */
+  write: { call: "trait"; key: string };
+};
+
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 /** A long-running management operation (import, export, bulk request ...): GET /jobs/{id}. */
 export interface Job {
@@ -1782,6 +1837,31 @@ export class Admin {
         this.request<CustomAspect>("PATCH", `/aspects/custom/${enc(key)}`, { body: aspect }),
       delete: (key: string) => this.request<void>("DELETE", `/aspects/custom/${enc(key)}`),
     },
+    /** Proposals to change the standard map: a new aspect, new enum values, a merge or a relation (PF-48). */
+    proposals: {
+      /**
+       * Files one. The same change again returns the proposal that exists. 409 `aspect_exists`,
+       * `value_exists`, `relation_exists` or `proposal_limit`; 422 `invalid_aspect` or `invalid_proposal`.
+       */
+      create: (proposal: AspectProposalInput) =>
+        this.request<AspectProposal>("POST", "/aspects/proposals", { body: proposal }),
+      get: (id: string) => this.request<AspectProposal>("GET", `/aspects/proposals/${enc(id)}`),
+      /** Every proposal of the org (`status`: pending, accepted, rejected, duplicate, withdrawn), page by page. */
+      all: (q: { status?: AspectProposal["status"]; kind?: AspectProposal["kind"]; limit?: number } = {}) =>
+        this.paginate<AspectProposal>("/aspects/proposals", q),
+      /** Withdraws a pending one (409 `conflict` once decided). */
+      withdraw: (id: string) => this.request<AspectProposal>("DELETE", `/aspects/proposals/${enc(id)}`),
+    },
+    /**
+     * The questions that ask for up to 50 aspects (public: wording, input, options, consent and how
+     * to write the answer). An unsupported `locale` answers in `en`.
+     */
+    question: (keys: string | string[], locale?: string) =>
+      this.request<{ locale: string; requestedLocale?: string; items: AspectQuestion[] }>(
+        "GET",
+        "/aspects/questions",
+        { query: { keys: many(keys), locale } },
+      ),
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
