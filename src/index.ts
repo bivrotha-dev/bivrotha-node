@@ -49,6 +49,7 @@ import {
   WrongRegionError,
 } from "./errors.js";
 import { importEventId } from "./event-id.js";
+import { preferenceKeysParam } from "./preference-keys.js";
 import {
   type Decision,
   evaluateWith,
@@ -4050,22 +4051,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * such as `commerce.favorite_brands`: the short name and the aspect key of one fact answer the
      * same entry, which carries its `aspect` (PF-71).
      */
-    get: (subject: string, o: { keys?: string[] } = {}): Promise<Preferences> => {
-      if (o.keys !== undefined) {
-        if (o.keys.length < 1 || o.keys.length > 50)
-          throw new RangeError("preferences.get: keys takes 1..50 keys");
-        const bad = o.keys.find((k) => !/^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63})?$/.test(k));
-        if (bad !== undefined)
-          throw new RangeError(
-            `preferences.get: ${JSON.stringify(bad)} is not a preference key (a name, or an aspect key such as commerce.favorite_brands)`,
-          );
-      }
+    get: async (subject: string, o: { keys?: string[] } = {}): Promise<Preferences> => {
+      const keys = o.keys === undefined ? undefined : preferenceKeysParam(o.keys);
       return this.#c.o.disabled
-        ? Promise.resolve({ subject, preferences: {} })
+        ? { subject, preferences: {} }
         : this.#c.send(
             "GET",
             ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-              (o.keys ? `?keys=${encodeURIComponent([...new Set(o.keys)].join(","))}` : ""),
+              (keys ? `?keys=${encodeURIComponent(keys)}` : ""),
           );
     },
     /**
