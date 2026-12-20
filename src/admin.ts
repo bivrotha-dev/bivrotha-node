@@ -2089,7 +2089,7 @@ export class Admin {
       if (c.status === "ok" && c.result !== undefined) return c.result;
       if (c.status === "failed")
         throw new BivrothaError(502, c.error ?? "the warehouse check failed", "check_failed");
-      cur = { checkId: c.checkId, status: c.status };
+      cur = { checkId: c.checkId, status: c.status === "ok" ? "running" : c.status }; // ok without a result: read again
     }
     if (isPending(cur))
       throw new BivrothaError(
