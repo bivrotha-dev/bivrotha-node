@@ -434,6 +434,16 @@ export interface Property {
   nicheNode?: string | null;
   /** The system a size without one is read in on this property; null = none. */
   defaultSizeSystem?: SizeSystem | null;
+  /**
+   * The attributes that become this property's private interests: its own list, else the org's, else category and brand.
+   * @since unreleased
+   */
+  interestAttributes?: InterestAttribute[];
+  /**
+   * True when `interestAttributes` is not the property's own list.
+   * @since unreleased
+   */
+  interestAttributesInherited?: boolean;
   /** Absolute dashboard URL of the property (read-only). */
   dashboardUrl?: string;
   /** Sample network data on (dev and staging only): interests, lift and benchmarks marked `sample: true` (IN-92). */
@@ -2003,6 +2013,72 @@ export interface InterestAlias {
   /** The spellings that fold onto it (normalised). */
   from: string[];
 }
+/**
+ * One event attribute that becomes a private interest kind (PF-37).
+ * @since unreleased
+ */
+export interface InterestAttribute {
+  /** A top-level event attribute name, or a dotted path under `attributes`. */
+  attribute: string;
+  /** The node kind (`private/<kind>/<value>`); default the attribute's last segment. `size` is refused. */
+  kind?: string;
+  /** Ascending cut values (1 to 10) of a numeric attribute: the value becomes a band label such as `25-75`. */
+  bands?: number[];
+  /** Multiplies the signals this attribute builds (0 to 20, default 1). */
+  weight?: number;
+}
+/**
+ * What a purchase does to an interest (PF-34).
+ * @since unreleased
+ */
+export interface AfterPurchaseRule {
+  /** A network node (covers its descendants) or `private/<kind>/<value>`. */
+  node: string;
+  mode: "boost" | "neutral" | "satisfied";
+  /** `satisfied`: how long the interest stays out (1 to 365). */
+  days?: number;
+  /** `boost`: the factor (1 to 20). */
+  boost?: number;
+}
+/**
+ * How the org's interests are built (PF-33, PF-34, PF-37), every default filled in.
+ * @since unreleased
+ */
+export interface InterestSettings {
+  eventWeights: Record<string, number>;
+  defaultEventWeight: number;
+  halfLifeDays: Record<string, number>;
+  defaultPrivateHalfLifeDays: number;
+  purchaseEvents: string[];
+  afterPurchase: AfterPurchaseRule[];
+  defaultAfterPurchase: "boost" | "neutral";
+  interestAttributes: InterestAttribute[];
+  interestAttributesInherited: boolean;
+  defaults: {
+    baseWeight: number;
+    eventWeight: number;
+    privateHalfLifeDays: number;
+    scoreCap: number;
+    pruneBelow: number;
+  };
+  formula: string;
+  updatedAt: string | null;
+}
+/**
+ * A merge-patch of the interest settings: `eventWeights` and `halfLifeDays` merge by key (a null
+ * value removes the key), the other fields replace what is stored, null restores the default.
+ * @since unreleased
+ */
+export interface InterestSettingsPatch {
+  eventWeights?: Record<string, number | null>;
+  defaultEventWeight?: number | null;
+  halfLifeDays?: Record<string, number | null>;
+  defaultPrivateHalfLifeDays?: number | null;
+  purchaseEvents?: string[] | null;
+  afterPurchase?: AfterPurchaseRule[] | null;
+  defaultAfterPurchase?: "boost" | "neutral" | null;
+  interestAttributes?: InterestAttribute[] | null;
+}
 /** What a value becomes: see `interests.normalize`. */
 export interface InterestPreview {
   input: string;
@@ -3200,6 +3276,12 @@ export class Admin {
         scoreMoveMode?: "delta" | "band" | "percentile";
         scorePercentileDelta?: number;
         models?: Record<string, { scoreDelta?: number; bands?: number[] }>;
+        /** PF-106: thresholds by node-id prefix, the longest match wins; a null threshold never records the node. */
+        interestRules?: { prefix: string; threshold: number | null }[];
+        /** PF-106: `{<model>: delta}`; sets those models' score delta and keeps their bands. */
+        scoreDeltas?: Record<string, number>;
+        /** PF-106: change kinds the org does not record at all. */
+        kindsDisabled?: string[];
       }) =>
         this.request<Json>("PUT", "/profiles/changes/settings", {
           body: { orgId: this.#org(), ...patch },
@@ -3846,6 +3928,17 @@ export class Admin {
       apply: () => this.request<InterestApplyJob>("POST", "/interests/aliases/apply"),
       applyState: (jobId: string) =>
         this.request<InterestApplyJob>("GET", `/interests/aliases/apply/${enc(jobId)}`),
+    },
+    /**
+     * How the org's interests are built: event weights, private half-lives, what a purchase does to
+     * an interest and the event attributes that become private kinds. `set` is a merge-patch and
+     * applies to the next event; 422 `interest_attribute_reserved`, `interest_attribute_sensitive`
+     * or `too_many_interest_attributes` for a bad attribute list.
+     */
+    settings: {
+      get: () => this.request<InterestSettings>("GET", "/interests/settings"),
+      set: (patch: InterestSettingsPatch) =>
+        this.request<InterestSettings>("PUT", "/interests/settings", { body: patch }),
     },
     /** What each value normalises to, its canonical value and the nodes it would build. */
     normalize: (kind: string, values: string[]) =>
