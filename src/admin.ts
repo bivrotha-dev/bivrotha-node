@@ -1937,6 +1937,16 @@ export class Admin {
     revoke: (id: string) => this.request<void>("DELETE", `/keys/${encodeURIComponent(id)}`),
   };
 
+  /** Members of the org: the tokens that can act here (metadata only, never the token) and ending one for this org. */
+  readonly users = {
+    /** GET /users/{id}/tokens (getUsersByIdTokens). */
+    tokens: (id: string) =>
+      this.request<Array<Record<string, unknown>>>("GET", `/users/${encodeURIComponent(id)}/tokens`),
+    /** DELETE /users/{id}/tokens/{tokenId}; the id comes from `tokens`. */
+    endToken: (id: string, tokenId: string) =>
+      this.request<void>("DELETE", `/users/${encodeURIComponent(id)}/tokens/${encodeURIComponent(tokenId)}`),
+  };
+
   readonly audit = {
     /** One page of the org's audit log. action may be a prefix ending in "." (e.g. "key.").
      * log is "admin" (changes, the default) or "data" (reads and decisions by the engine); actorType
