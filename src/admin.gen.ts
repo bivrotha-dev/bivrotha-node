@@ -26738,6 +26738,44 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "aspect.custom_delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "aspect.custom_put";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "aspect.override";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -27191,6 +27229,25 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "billing.limit_increase_requested";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "billing.plan_change";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -27359,6 +27416,63 @@ export type WebhookEvent = {
     plan: string;
     /** true: use past the limit is billed; false: it is rejected */
     overage: boolean;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "billing.rate_limits_cleared";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "billing.rate_limits_set";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "billing.sla_claim";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
     [key: string]: unknown;
   };
   createdAt: string;
@@ -27620,6 +27734,44 @@ export type WebhookEvent = {
   /** hex chain hash of the entry before it */
   prevHash?: string;
 } | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.settings.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "catalog.vector.clear";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
   type: "changelog.published";
   entry: {
     /** stable id of the entry; also its feed guid */
@@ -27700,6 +27852,25 @@ export type WebhookEvent = {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
   type: "config.approval.request";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "config.change";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -27851,6 +28022,25 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "consent.cmp_keys.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "consent.member_policy.update";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -27871,6 +28061,82 @@ export type WebhookEvent = {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
   type: "consent.preference_centre.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.region_group.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.region_group.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.settings.activate";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "consent.settings.patch";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -27984,6 +28250,44 @@ export type WebhookEvent = {
     sunset: string | null;
     /** the deprecation policy */
     docs: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "destination.connect";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "destination.connect_session.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
     [key: string]: unknown;
   };
   createdAt: string;
@@ -28202,6 +28506,25 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "destination.test";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "dsr.access";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -28393,6 +28716,25 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "dsr.extended";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "dsr.opt_out";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -28561,6 +28903,25 @@ export type WebhookEvent = {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
   type: "events.exclude";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "events.quarantine_release";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -28932,6 +29293,63 @@ export type WebhookEvent = {
   /** hex chain hash of the entry before it */
   prevHash?: string;
 } | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "handoff.scope";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "identity.kind.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "identity.kind.put";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
   /** id of the change row */
   id: string | number;
   subject: string;
@@ -29015,6 +29433,44 @@ export type WebhookEvent = {
   /** deprecated: same as subject */
   subject_ref: string;
   [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "interests.alias_delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "interests.alias_set";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
@@ -29490,7 +29946,45 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "member.mfa_reset";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "member.remove";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "member.session_revoke";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -29746,6 +30240,25 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "org.settings.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "org.update";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -29901,7 +30414,102 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "profile_changes.settings";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "profiles.change_settings";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "profiles.panel_layout.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "profiles.state_rules_cleared";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "profiles.state_rules_set";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.app_clients.update";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -30000,6 +30608,44 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "property.origins_changed";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.pixel_without_origin";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "property.public_key_rotate";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -30009,6 +30655,25 @@ export type WebhookEvent = {
   detail: {
     /** how long the old key stays valid */
     overlapSeconds: number;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.test_data_cleared";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
     [key: string]: unknown;
   };
   createdAt: string;
@@ -30058,7 +30723,64 @@ export type WebhookEvent = {
   /** hex chain hash of the entry before it */
   prevHash?: string;
 } | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "property.write_proof";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
   [key: string]: unknown;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "recommend.evaluation";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "recommend.settings.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
@@ -30244,7 +30966,45 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "scim.group_mappings";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "scim.token_issue";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "scim.token_revoke";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -30300,6 +31060,25 @@ export type WebhookEvent = {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
   type: "sdk_config.save";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "security_policy.update";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -30434,7 +31213,102 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "service_account.federation.create";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "service_account.federation.delete";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "service_account.federation.exchange";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "service_account.token";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "service_account.token_revoke";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "service_account.update";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
   actor: string;
@@ -30557,6 +31431,25 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "sso.enforce";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "sso.remove";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -30654,6 +31547,63 @@ export type WebhookEvent = {
   detail: {
     /** where the credential was found */
     foundAt: string;
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "token.update";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "vault_key.check_failed";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "vault_key.set";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
     [key: string]: unknown;
   };
   createdAt: string;
