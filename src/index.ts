@@ -7200,6 +7200,7 @@ export type RecommendStrategy =
   | "upcoming"
   | "upcoming_for_you"
   | "visually_similar"
+  | "complements"
   | "for_query";
 
 /**
@@ -7234,7 +7235,8 @@ export type RecommendReasonCode =
   | "sponsored"
   | "bundle_with"
   | "good_price"
-  | "visually_similar";
+  | "visually_similar"
+  | "complements";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -7674,6 +7676,8 @@ export interface RecommendRequest {
     explore?: { share: number };
     /** RC-62: for_you and new_for_you: how much the person's recent items lift items that look like them, per vector space (0 to 1, default 0.3). */
     vectorBlend?: number;
+    /** RC-63, `complements`: the weights (0 to 1; 0 turns a term off) of the score: price 0.2, style 0.2, owner 0.1, coBuy 0.15. */
+    complements?: { weights?: { price?: number; style?: number; owner?: number; coBuy?: number } };
     /**
      * RC-68: demote (score x (1 - weight), default weight 0.8), or with `exclude` leave out, an item the
      * subject was shown `after` (1 to 50) times within `withinDays` (1 to 30) days and never clicked.
