@@ -52,7 +52,6 @@ import {
   SSEParser,
 } from "./flags.js";
 import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
-import { type ConsentSigner, signConsent } from "./consent-sign.js";
 import {
   type GroupListFilter,
   groupListQuery,
@@ -170,7 +169,6 @@ export { eventIdFrom } from "./event-id.js";
 export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
-export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
 export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
 export {
   ambiguousPurpose,
@@ -180,7 +178,12 @@ export {
   purposeName,
   purposeWire,
 } from "./purposes.js";
-export { type TraitOptions, type TraitSource, type TraitValue, traitValue } from "./trait.js";
+export {
+  type TraitSource,
+  type TraitValue,
+  type TraitValueOptions,
+  traitValue,
+} from "./trait.js";
 export {
   type ConstructEventOptions,
   constructEvent,
@@ -1231,9 +1234,8 @@ class Core {
         if (o.test && !/^https?:\/\//.test(path)) headers["x-bivrotha-test"] = "1";
         if (stream) headers.accept = "text/event-stream";
         if (conditional?.ifNoneMatch) headers["if-none-match"] = conditional.ifNoneMatch;
-        const payload = body !== undefined ? JSON.stringify(body) : undefined;
         const url = /^https?:\/\//.test(path) ? path : `${this.baseUrl}${path}`;
-        sent = call.begin(attempt, url, headers, payload);
+        sent = call.begin(attempt, url, headers, typeof payload === "string" ? payload : undefined);
         const timeout = stream ? undefined : AbortSignal.timeout((o.timeoutMs ?? 10_000) + extraMs);
         const sig = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
         const init: RequestInit & { dispatcher?: unknown } = {
@@ -2337,8 +2339,6 @@ export interface Receipt {
   purposes?: PurposeName[];
   /** Where they came from. */
   purposesSource?: "claimed" | "stored" | "region_default";
-  /** Why the event kept or lost purposes: where it was judged, which policy row, which basis (CS-7). */
-  consent?: ReceiptConsent;
   skewMs?: number;
   occurredAtClamped?: boolean;
   /** How old the event was on arrival: receivedAt minus occurredAt, in seconds (EV-25). */
@@ -2353,15 +2353,14 @@ export interface Receipt {
   /** Dry run: what the consent step would decide (EV-24). */
   engineConsent?: DryRunConsent;
   /**
-   * How the consent step judged the event; on a dry run it also carries the person-level case, the
+   * Why the event kept or lost purposes: where it was judged, which policy row, which basis (CS-7).
+   * On a dry run it also carries the person-level case, the
    * receipt that governs (server keys only) and the purposes the ledger allows (EV-86).
    */
-  consent?: {
-    basis?: string;
+  consent?: ReceiptConsent & {
     case?: ConsentCase;
     governingReceipt?: GoverningReceipt | null;
     purposesAllowed?: PurposeName[];
-    [k: string]: unknown;
   };
   /** Dry run with a server key: what identity would do (EV-24). Never sent to a public key. */
   identity?: DryRunIdentity;
@@ -2513,7 +2512,7 @@ const importQuery = (o: BatchOptions): string => {
 const defaultsBody = (o: BatchOptions) => (o.defaults ? { defaults: o.defaults } : {});
 
 /** The query of a waiting write. */
-const waitQuery = (o: WaitOptions): string =>
+const eventWaitQuery = (o: WaitOptions): string =>
   `?wait=processed${o.timeoutMs ? `&timeoutMs=${o.timeoutMs}` : ""}`;
 
 /** Extra request time a waiting write is given on top of the client's timeout. */
@@ -2595,14 +2594,22 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
-   * The limits the edge reported on its last answer: `rateLimit` (the tightest rate-limit bucket) and,
-   * for a server credential, `quota` (the plan's monthly limit, what is left and when it resets).
-   * Each is undefined until an answer carried it. Runs such as `importEvents` and `aliasBatch` wait for
-   * `rateLimit.resetSeconds` when the bucket is empty.
+   * Call it for every limit the edge enforces (GET /v1/limits) and, because the request carries this
+   * client's credential, `credential`: its scopes, mode, event policy (`oversize`) and how much of each
+   * rate bucket is left. Read once and kept for the life of the client; a wrong key rejects with a 401.
+   * Reading takes nothing from a bucket. A `flushAt` above 100 is kept to `serverBatch.maxEvents`.
+   *
+   * Read as a property it also holds what the edge reported on its last answer: `rateLimit` (the
+   * tightest rate-limit bucket) and, for a server credential, `quota` (the plan's monthly limit, what
+   * is left and when it resets). Each is undefined until an answer carried it. Runs such as
+   * `importEvents` and `aliasBatch` wait for `rateLimit.resetSeconds` when the bucket is empty.
    */
-  get limits(): { rateLimit?: RateLimitInfo; quota?: QuotaInfo } {
-    const { lastRateLimit: rateLimit, lastQuota: quota } = this.#c;
-    return { ...(rateLimit ? { rateLimit } : {}), ...(quota ? { quota } : {}) };
+  get limits(): (() => Promise<EdgeLimits>) & { readonly rateLimit?: RateLimitInfo; readonly quota?: QuotaInfo } {
+    const c = this.#c;
+    return Object.defineProperties(() => c.limits(), {
+      rateLimit: { get: () => c.lastRateLimit, enumerable: true },
+      quota: { get: () => c.lastQuota, enumerable: true },
+    });
   }
 
   /** A client for one visitor's choice. Shares the queue, token and caches with this one. */
@@ -2832,7 +2839,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     const w = o as WaitOptions;
     const r = await this.#c.send<Receipts>(
       "POST",
-      path + waitQuery(w),
+      path + eventWaitQuery(w),
       e,
       e.eventId,
       waitExtraMs(w),
@@ -4089,15 +4096,6 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     } while (cursor);
   }
 
-  /**
-   * Every limit the edge enforces (GET /v1/limits) and, because the request carries this client's
-   * credential, `credential`: its scopes, mode, event policy (`oversize`) and how much of each rate
-   * bucket is left. Read once and kept for the life of the client; a wrong key rejects with a 401.
-   * Reading takes nothing from a bucket. A `flushAt` above 100 is kept to `serverBatch.maxEvents`.
-   */
-  limits(): Promise<EdgeLimits> {
-    return this.#c.limits();
-  }
 
   /**
    * What the edge itself knows about this key (OP-71, GET /v1/whoami): its id, scopes, property,
