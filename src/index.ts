@@ -983,8 +983,28 @@ export interface CatalogOwner {
 }
 
 /** A recommendation catalog item (same shape as PUT /api/v1/catalogs/items). */
+/** MK-20: the lift of an action on its goal (POST /v1/recommend, strategy `next_best`). */
+export interface ExpectedLift {
+  ratio: number;
+  lo: number;
+  hi: number;
+  takers: number;
+  goal: string;
+}
+
+/** MK-20: an item of a catalog of kind `actions`. */
+export interface ActionItem extends CatalogItemInput {
+  title: string;
+}
+
 export interface CatalogItemInput {
   id: string;
+  /** MK-20, a catalog of kind `actions`: who the action is for, an audience-definition node. Written whole: leaving it out clears it. */
+  eligibleWhen?: Record<string, unknown>;
+  /** MK-20: when the action is done, so it is never returned again: `{ event, where? }`, `{ milestone }` or an audience-definition node. */
+  doneWhen?: Record<string, unknown>;
+  /** MK-20: the event the action should lead to; `next_best` ranks by how much more often the people who took it reached it. */
+  goal?: string;
   /** RC-62: vectors in the catalog's declared client spaces, by space name (exactly the space's dimension), `null` removes one. `upsert` sends 200 items per request when any item carries them (a request body is capped at 8 MB). */
   vectors?: Record<string, number[] | null>;
   title?: string;
@@ -7225,6 +7245,7 @@ export type RecommendStrategy =
   | "upcoming"
   | "upcoming_for_you"
   | "visually_similar"
+  | "next_best"
   | "for_query";
 
 /**
@@ -7259,7 +7280,8 @@ export type RecommendReasonCode =
   | "sponsored"
   | "bundle_with"
   | "good_price"
-  | "visually_similar";
+  | "visually_similar"
+  | "next_best";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -8009,6 +8031,8 @@ export interface RecommendWhyNot {
 
 export interface RecommendedItem {
   id: string;
+  /** `next_best`: how much more often the people who took this action reached its goal than similar people who did not, with the 95% interval. Observational, not a promise; present only with at least 50 takers and `lo` above 1. */
+  expectedLift?: ExpectedLift;
   /** Same as id (for clients of the pre-1.0 response). */
   itemId: string;
   /** Orders items within one answer; use `relevance` for thresholds. */
