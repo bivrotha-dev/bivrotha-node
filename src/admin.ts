@@ -6134,8 +6134,17 @@ export class Admin {
       this.request<Audience>("GET", `/audiences/${encodeURIComponent(id)}`, {
         query: { org: this.#o.orgId },
       }),
-    create: (b: { name: string; definition: AudienceDefinition; [k: string]: unknown }) =>
-      this.request<Audience>("POST", "/audiences", { query: { org: this.#o.orgId }, body: b }),
+    /**
+     * Saves an audience: `definition`, or (MK-62) `template` (an id from `GET /audiences/templates`)
+     * with its `params`, never both. Either way an absent value reads as `unknown` unless the
+     * definition says `absent` (MK-103).
+     */
+    create: (
+      b: { name: string; [k: string]: unknown } & (
+        | { definition: AudienceDefinition; template?: never; params?: never }
+        | { template: string; params?: Record<string, unknown>; definition?: never }
+      ),
+    ) => this.request<Audience>("POST", "/audiences", { query: { org: this.#o.orgId }, body: b }),
     update: (
       id: string,
       b: { name: string; definition: AudienceDefinition; [k: string]: unknown },
