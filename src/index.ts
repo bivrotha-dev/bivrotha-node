@@ -14,6 +14,7 @@ import type {
   Preferences,
   PreferencesCleared,
   Profile as EdgeProfile,
+  ProfileWhyNot,
 } from "./edge-types.gen.js";
 import { warnDeprecated } from "./deprecation.js";
 import {
@@ -3569,6 +3570,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       explain?: boolean | "display";
       /** With `explain: "display"`: the language of `reasonText` (BCP 47; en, es, fr, de, it, pt, nl, ja; default en). */
       locale?: string;
+      /** With `explain: true`: also `reasonText` and `reasonKind` on each explained value, in this locale (PF-103). */
+      explainLocale?: string;
+      /**
+       * With `explain: true` and `keys: ["interest.<node>"]`: a page of that interest's evidence. Pass
+       * `explainMath.next` of the last page as `explainAfter`; `explainLimit` is 1..100 (default 20) (PF-101).
+       */
+      explainAfter?: string;
+      explainLimit?: number;
       /** Edge deadline in ms (20..3000): past it the answer is `{known: false, fallback: "deadline"}`. */
       timeoutMs?: number;
       afterEvent?: string;
@@ -3584,6 +3593,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (sel.keys) q.set("keys", sel.keys);
     if (opts.explain) q.set("explain", opts.explain === "display" ? "display" : "1");
     if (opts.locale) q.set("locale", opts.locale);
+    if (opts.explainLocale) q.set("explainLocale", opts.explainLocale);
+    if (opts.explainAfter) q.set("explainAfter", opts.explainAfter);
+    if (opts.explainLimit !== undefined) {
+      if (!Number.isInteger(opts.explainLimit) || opts.explainLimit < 1 || opts.explainLimit > 100)
+        throw new RangeError("profile: explainLimit is an integer 1..100");
+      q.set("explainLimit", String(opts.explainLimit));
+    }
     for (const [k, v] of sectionOptionParams(opts)) q.set(k, v);
     const path = ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`;
     // a wait for an event is never conditional: the point is to see what changed
@@ -3620,6 +3636,28 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       if (e instanceof BivrothaError && e.status === 404) return { known: false };
       throw e;
     }
+  }
+
+  /**
+   * Why `key` has no value for the subject (PF-100). `key` is `<section>.<name>`: `interest.<node>`,
+   * `segment.<id or name>`, `trait.<key>`, `prediction.<model>`, `computed.<name>` or
+   * `preference.<key>`. Every reason that applies is listed, the primary first: consent, held_out,
+   * disabled_aspect, quarantined, type_rejected, decayed, below_threshold, never_observed. A present
+   * key answers `present: true` and no reasons. Needs a secret key: the answer names held events.
+   */
+  async whyNot(
+    subject: string,
+    key: string,
+    opts: { purpose?: Purpose } = {},
+  ): Promise<ProfileWhyNot> {
+    if (typeof key !== "string" || !/^[a-z]+\.[^*]{1,252}$/.test(key))
+      throw new RangeError("whyNot: key is <section>.<name> (interest.<node>, trait.<key>, ...)");
+    const purpose = opts.purpose ?? "personalization";
+    const q = new URLSearchParams({ key, purpose: purposeName(purpose) ?? purpose });
+    return this.#c.send<ProfileWhyNot>(
+      "GET",
+      `${ROUTES.profileWhyNot.replace("{subject}", encodeURIComponent(subject))}?${q}`,
+    );
   }
 
   /** Groups (GET /v1/groups), filtered by kind, trait or member; page with `cursor`. */
@@ -5253,6 +5291,8 @@ export interface ProfileOptions extends SectionOptions {
   explain?: boolean | "display";
   /** With `explain: "display"`: the language of `reasonText` (BCP 47; en, es, fr, de, it, pt, nl, ja; default en). */
   locale?: string;
+  /** With `explain: true`: also `reasonText` and `reasonKind` on each explained value, in this locale (PF-103). */
+  explainLocale?: string;
   /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
   afterEvent?: string;
   /** With `afterEvent`: the longest wait in ms (default 500, at most 2000). */
@@ -5260,7 +5300,7 @@ export interface ProfileOptions extends SectionOptions {
 }
 
 /** One stated or inferred preference (generated from the edge OpenAPI). */
-export type { Preference } from "./edge-types.gen.js";
+export type { Preference, ProfileWhyNot, WhyNotReason } from "./edge-types.gen.js";
 
 /** The group's own profile (MK-4): what the group is, as opposed to the roll-up of its members. */
 export interface GroupOwnProfile {

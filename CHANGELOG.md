@@ -4,6 +4,7 @@
 
 ### Added
 
+- Why a value is missing, and how a score adds up (PF-100, PF-101, PF-103): `whyNot(subject, key, {purpose})` lists every reason a key has no value (consent, held_out, disabled_aspect, quarantined, type_rejected, decayed, below_threshold, never_observed; `ProfileWhyNot`); `profile(subject, {explain: true, keys: ["interest.<node>"], explainAfter, explainLimit})` pages the evidence of one interest next to `explainMath`; `explainLocale` adds `reasonText` and `reasonKind` to each explained value.
 - Bulk traits (EV-75): `traitsBatch(rows, opts)` writes traits for many accounts through `POST /v1/traits/batch`, 1000 rows per request with its own Idempotency-Key, and adds up the counters (`TraitRow`, `TraitsBatchOptions`). Property scope (EV-76): the trait options take `scope: "property"` (`TraitScope`), and `profile(subject, { property: "self" | id })` reads each trait as that property holds it; every trait in the document names the property its value came from in `propertyId`.
 - `Surface` is any word of 1 to 32 characters (a-z, 0-9, `_`, `-`); `RecommendRequest.surface` names where the answer is shown (MK-86).
 - `aspects.proposals.{create,get,all,withdraw}` (PF-48): propose a change to the standard aspect map (a new aspect, new enum values, a merge or a relation) and read the reviewer's answer; `aspects.question(keys, locale)` (PF-57): the public question descriptors that ask for aspects. Types `AspectProposalInput`, `AspectProposal`, `AspectQuestion`.
