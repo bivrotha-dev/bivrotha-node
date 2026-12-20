@@ -641,6 +641,47 @@ export interface Audience {
   warnings?: { code: "matches_most_profiles"; estimate: number; profiles: number }[];
   [k: string]: unknown;
 }
+/**
+ * The privacy budget of a clean-room agreement: epsilon limit and used, and what one run is charged.
+ *
+ * @since unreleased
+ */
+export interface CollaborationBudget {
+  limit: number;
+  used: number;
+  perRunCost: number;
+}
+
+/**
+ * What a clean-room run would do now (`collaborations.dryRun`): nothing is spent or written.
+ *
+ * @since unreleased
+ */
+export interface CollaborationDryRun {
+  wouldRun: boolean;
+  blockedReason: string | null;
+  budget: { limit: number; used: number; cost: number; remainingAfter: number };
+  /** The overlap is under the cohort floor, so the run would release nothing. */
+  wouldSuppress: boolean;
+  kMin: number;
+}
+
+/**
+ * A clean-room run. `sample` marks a sandbox run over synthetic parties (no budget spent).
+ *
+ * @since unreleased
+ */
+export interface CollaborationRun {
+  id: string;
+  collaborationId: string;
+  status: string;
+  overlapCount: number | null;
+  /** `ja_...`: the matched set this org can activate, read at `audiences.get`. */
+  jointAudienceId: string | null;
+  sample?: boolean;
+  createdAt: string;
+}
+
 export interface CatalogItem {
   id: string;
   slot: string;
@@ -3319,6 +3360,32 @@ export class Admin {
     delete: (id: string) =>
       this.request<void>("DELETE", `/audiences/${encodeURIComponent(id)}`, {
         query: { org: this.#o.orgId },
+      }),
+  };
+
+  /** Clean-room agreements (docs/network.md#collaborations). */
+  readonly collaborations = {
+    get: (id: string) =>
+      this.request<{ id: string; budget: CollaborationBudget }>(
+        "GET",
+        `/collaborations/${encodeURIComponent(id)}`,
+      ),
+    /** A real run: spends privacy budget; allowed when any party of the agreement has the clean room. */
+    run: (id: string) =>
+      this.request<CollaborationRun>("POST", `/collaborations/${encodeURIComponent(id)}/runs`, {
+        body: {},
+      }),
+    /** What a run would do now; spends nothing and writes no run (at most 5 a day per agreement). */
+    dryRun: (id: string) =>
+      this.request<CollaborationDryRun>("POST", `/collaborations/${encodeURIComponent(id)}/runs`, {
+        query: { dryRun: "1" },
+        body: {},
+      }),
+    /** The template over synthetic parties, on any plan with collaborations; `sample` is true. */
+    sandbox: (id: string) =>
+      this.request<CollaborationRun>("POST", `/collaborations/${encodeURIComponent(id)}/runs`, {
+        query: { sandbox: "1" },
+        body: {},
       }),
   };
 
