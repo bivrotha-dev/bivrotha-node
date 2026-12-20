@@ -4502,7 +4502,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /**
    * Profile changes after `after` (audience entered, interest crossed, score moved, ...).
    * `names: "legacy"` returns the deprecated `segment_entered` / `segment_exited` kinds.
-   * `kinds` keeps only those kinds, such as `["consent_changed"]` (a person's consent changes).
+   * `kinds` keeps only those kinds, such as `["consent_changed"]` (a person's consent changes) or
+   * `["state_changed", "computed_crossed"]`; a name that is no change kind throws a 400 naming `kinds`.
    */
   changes(
     opts: {
@@ -6185,7 +6186,47 @@ export type ProfileChange = ChangeBase &
       }
     | { kind: "preference_changed"; detail: PreferenceChange }
     | { kind: "consent_changed"; detail: ConsentChange }
+    | { kind: "trait_changed"; detail: TraitChange }
+    | { kind: "state_changed"; detail: StateChange }
+    | { kind: "computed_crossed"; detail: ComputedCrossed }
+    | { kind: "profile_created"; detail: { profileId: string } }
   );
+
+/** A trait took a new value or was removed (`trait_changed`, PF-107). */
+export interface TraitChange {
+  key: string;
+  /** The value before; null when the trait was absent. */
+  from?: unknown;
+  /** The value after; null when the trait was removed. */
+  to?: unknown;
+  /** How the new value is known. */
+  method?: "declared" | "observed" | "inferred";
+  /** The event that made the change. */
+  eventId?: string;
+  /** A value over 1 KiB is left out of `from` or `to` and this is true. */
+  truncated?: boolean;
+}
+
+/** The org's intent or lifecycle of the profile moved (`state_changed`, PF-107). */
+export interface StateChange {
+  field: "intent" | "lifecycle";
+  from: string;
+  to: string;
+  /** When the new state began; null when not known. */
+  since?: string | null;
+}
+
+/** A computed trait passed a threshold of its `notify` list (`computed_crossed`, PF-107). */
+export interface ComputedCrossed {
+  trait: string;
+  value: number;
+  /** The value last seen for the profile: its last event, or the last crossing. */
+  previous?: number;
+  op: "gte" | "lte";
+  threshold: number;
+  /** The way the value moved across the threshold. */
+  direction: "up" | "down";
+}
 
 /**
  * A change as a webhook delivers it: the feed object plus `change_id` and `subject_ref`, the
