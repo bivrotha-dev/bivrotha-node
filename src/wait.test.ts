@@ -3,7 +3,13 @@ import { Bivrotha } from "./index.js";
 
 const reply = (status: number, b: unknown) => new Response(JSON.stringify(b), { status });
 const client = (f: typeof fetch) =>
-  new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", consent: ["analytics"], fetch: f });
+  new Bivrotha({
+    baseUrl: "https://e",
+    remoteConfig: false,
+    apiKey: "k",
+    consent: ["analytics"],
+    fetch: f,
+  });
 const call = (f: ReturnType<typeof vi.fn<typeof fetch>>, i = 0) => ({
   url: String(f.mock.calls[i]?.[0]),
   body: JSON.parse(String(f.mock.calls[i]?.[1]?.body ?? "null")),
@@ -65,9 +71,9 @@ describe("wait for processing (EV-19)", () => {
   });
 
   it("events.get takes waitMs", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async () =>
-      reply(200, { event: { id: "e1", status: "processed" } }),
-    );
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => reply(200, { event: { id: "e1", status: "processed" } }));
     await client(f).events.get("e1", { waitMs: 500 });
     expect(call(f).url).toBe("https://e/v1/events/e1?waitMs=500");
     await client(f).events.get("e1");

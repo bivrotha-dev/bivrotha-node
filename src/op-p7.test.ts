@@ -2,8 +2,8 @@
 // with status held is a 202 and is not retried.
 import { describe, expect, it, vi } from "vitest";
 import fragment from "../../conformance.d/op-p7.json" with { type: "json" };
-import { Bivrotha, BivrothaError } from "./index.js";
 import { QuotaExceededError } from "./errors.js";
+import { Bivrotha, BivrothaError } from "./index.js";
 
 const quotaBody = {
   error: "quota_exceeded",
@@ -32,7 +32,10 @@ const client = (f: typeof fetch, waits: number[] = []) =>
 describe("429 quota_exceeded (OP-45)", () => {
   it("exposes meter, scope, limit, used, resetsAt and upgradeUrl, and is not retryable", async () => {
     const e = await BivrothaError.from(
-      new Response(JSON.stringify(quotaBody), { status: 429, headers: { "retry-after": "1080000" } }),
+      new Response(JSON.stringify(quotaBody), {
+        status: 429,
+        headers: { "retry-after": "1080000" },
+      }),
     );
     expect(e).toBeInstanceOf(QuotaExceededError);
     expect(e).toMatchObject({
@@ -71,7 +74,9 @@ describe("429 quota_exceeded (OP-45)", () => {
     expect(waits).toEqual([]);
 
     const answers = [
-      new Response(JSON.stringify({ error: "rate_limited", retryable: true, retryAfter: 1 }), { status: 429 }),
+      new Response(JSON.stringify({ error: "rate_limited", retryable: true, retryAfter: 1 }), {
+        status: 429,
+      }),
       new Response(JSON.stringify({ events: [], nextCursor: null }), { status: 200 }),
     ];
     calls = 0;
@@ -94,9 +99,9 @@ type QuotaCase = {
   steps: { do: string; name?: string }[];
   expect: { requests: number; errors?: Record<string, unknown>[] };
 };
-const quotaCases = (fragment as unknown as { quotaStop: { cases: QuotaCase[] } }).quotaStop.cases.filter(
-  (c) => c.scopes.includes("server"),
-);
+const quotaCases = (
+  fragment as unknown as { quotaStop: { cases: QuotaCase[] } }
+).quotaStop.cases.filter((c) => c.scopes.includes("server"));
 
 describe("shared conformance suite: quotaStop (OP-45, OP-46)", () => {
   for (const c of quotaCases)

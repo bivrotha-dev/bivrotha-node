@@ -4,7 +4,24 @@
 
 /** The sections of a profile document. `audience` and `audiences` are accepted as `segments`. */
 export type ProfileSection =
-  | "traits" | "preferences" | "interests" | "segments" | "predictions" | "flags" | "consent" | "activity" | "identities" | "computed" | "groups" | "behavior" | "milestones" | "automation" | "aspects" | "affinities" | "state" | "freshness";
+  | "traits"
+  | "preferences"
+  | "interests"
+  | "segments"
+  | "predictions"
+  | "flags"
+  | "consent"
+  | "activity"
+  | "identities"
+  | "computed"
+  | "groups"
+  | "behavior"
+  | "milestones"
+  | "automation"
+  | "aspects"
+  | "affinities"
+  | "state"
+  | "freshness";
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
   "preferences",

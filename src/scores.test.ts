@@ -76,6 +76,9 @@ describe("Admin.predictions.scores", () => {
       "GET https://app/api/v1/predictions/scores?orgId=o1&name=m&subject=s&history=1&limit=5",
       "POST https://app/api/v1/predictions/scores/lookup?orgId=o1",
     ]);
-    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ name: "m", subjects: ["a", "b"] });
+    expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({
+      name: "m",
+      subjects: ["a", "b"],
+    });
   });
 });

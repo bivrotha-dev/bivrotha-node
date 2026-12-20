@@ -19,7 +19,9 @@ describe("traitValue (PF-13)", () => {
     expect(() => traitValue(1, { observedAt: "yesterday-ish" })).toThrow(RangeError);
   });
   it("travels inside traits() as the attribute value, and null removes", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response("{}", { status: 202 }));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response("{}", { status: 202 }));
     const bv = new Bivrotha({
       baseUrl: "https://e",
       apiKey: "sec",
@@ -47,12 +49,18 @@ describe("traitValue (PF-13)", () => {
 });
 
 describe("Admin.profiles traits and panel (PF-12, PF-16)", () => {
-  const admin = (f: typeof fetch) => new Admin({ token: "t", orgId: "o1", baseUrl: "https://m", fetch: f });
-  const ok = (b: unknown, status = 200) => async () => new Response(JSON.stringify(b), { status });
+  const admin = (f: typeof fetch) =>
+    new Admin({ token: "t", orgId: "o1", baseUrl: "https://m", fetch: f });
+  const ok =
+    (b: unknown, status = 200) =>
+    async () =>
+      new Response(JSON.stringify(b), { status });
 
   it("removeTrait sends DELETE with subject and key", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(ok({ status: "queued" }, 202));
-    expect(await admin(f).profiles.removeTrait("account:1", "store_count")).toEqual({ status: "queued" });
+    expect(await admin(f).profiles.removeTrait("account:1", "store_count")).toEqual({
+      status: "queued",
+    });
     const [url, init] = f.mock.calls[0] ?? [];
     expect(init?.method).toBe("DELETE");
     const u = new URL(String(url));
@@ -67,7 +75,9 @@ describe("Admin.profiles traits and panel (PF-12, PF-16)", () => {
       { subject: "a", history: [{ id: 2 }], nextCursor: "c1" },
       { subject: "a", history: [{ id: 1 }], nextCursor: null },
     ];
-    const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify(pages.shift())));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => new Response(JSON.stringify(pages.shift())));
     const a = admin(f);
     const seen: unknown[] = [];
     for await (const c of a.profiles.allTraitHistory("a", { key: "plan" })) seen.push(c);
@@ -80,7 +90,11 @@ describe("Admin.profiles traits and panel (PF-12, PF-16)", () => {
   it("panel joins include and traits; setPanelLayout PUTs the layout", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(ok({}));
     const a = admin(f);
-    await a.profiles.panel("account:1", { include: ["computed", "groups"], traits: ["plan"], top: 3 });
+    await a.profiles.panel("account:1", {
+      include: ["computed", "groups"],
+      traits: ["plan"],
+      top: 3,
+    });
     const q = new URL(String(f.mock.calls[0]?.[0])).searchParams;
     expect(q.get("include")).toBe("computed,groups");
     expect(q.get("traits")).toBe("plan");

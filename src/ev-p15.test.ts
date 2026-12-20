@@ -53,9 +53,11 @@ describe("limits() (EV-39)", () => {
 
 describe("server batches (EV-42)", () => {
   it("flushAt above 100 sends up to serverBatch.maxEvents events, gzipped", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async (u) =>
-      String(u).endsWith("/v1/limits") ? json(LIMITS) : json({ accepted: 1 }, 202),
-    );
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (u) =>
+        String(u).endsWith("/v1/limits") ? json(LIMITS) : json({ accepted: 1 }, 202),
+      );
     const c = mk(f, { flushAt: 1000, flushIntervalMs: 3_600_000 });
     for (let i = 0; i < 1000; i++) await c.track("page_view", { n: i }, { accountId: `u${i}` });
     await c.flush();
@@ -68,9 +70,13 @@ describe("server batches (EV-42)", () => {
   });
 
   it("keeps to 100 when the edge states no server batch", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async (u) =>
-      String(u).endsWith("/v1/limits") ? json({ maxBatchEvents: 100 }) : json({ accepted: 1 }, 202),
-    );
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (u) =>
+        String(u).endsWith("/v1/limits")
+          ? json({ maxBatchEvents: 100 })
+          : json({ accepted: 1 }, 202),
+      );
     const c = mk(f, { flushAt: 1000, flushIntervalMs: 3_600_000 });
     for (let i = 0; i < 250; i++) await c.track("page_view", { n: i }, { accountId: `u${i}` });
     await c.flush();

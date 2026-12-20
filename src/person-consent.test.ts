@@ -6,7 +6,8 @@ import { Bivrotha } from "./index.js";
 describe("shared conformance suite: person-level consent", () => {
   for (const c of section.personConsent.cases) {
     it(c.name, async () => {
-      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] = [];
+      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] =
+        [];
       const queue = [...c.exchanges];
       const f: typeof fetch = async (u, init) => {
         const url = new URL(String(u));

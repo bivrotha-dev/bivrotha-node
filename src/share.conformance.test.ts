@@ -37,7 +37,8 @@ for (const c of cases) {
     expect(init?.method).toBe(c.request.method);
     expect(u.pathname).toBe(`/api/v1${c.request.path}`);
     expect(Object.fromEntries(u.searchParams)).toEqual(c.request.query);
-    if (c.request.body !== undefined) expect(JSON.parse(String(init?.body))).toEqual(c.request.body);
+    if (c.request.body !== undefined)
+      expect(JSON.parse(String(init?.body))).toEqual(c.request.body);
     const h = (init?.headers ?? {}) as Record<string, string>;
     for (const [k, v] of Object.entries(c.request.headers ?? {})) expect(h[k]).toBe(v);
   });

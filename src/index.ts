@@ -7,15 +7,7 @@ import {
   sdkVersionNotice,
 } from "./config.js";
 import { type ConsentSigner, signConsent } from "./consent-sign.js";
-import type {
-  LookalikeResponse,
-  LookalikeScoreOk,
-  LookalikeScoreResponse,
-  Preferences,
-  PreferencesCleared,
-  Profile as EdgeProfile,
-} from "./edge-types.gen.js";
-import { warnDeprecated } from "./deprecation.js";
+import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
 import {
   ABORT_MARGIN_MS,
   checkTimeoutMs,
@@ -24,6 +16,15 @@ import {
   withReadMeta,
   withTimeoutMs,
 } from "./deadline.js";
+import { warnDeprecated } from "./deprecation.js";
+import type {
+  Profile as EdgeProfile,
+  LookalikeResponse,
+  LookalikeScoreOk,
+  LookalikeScoreResponse,
+  Preferences,
+  PreferencesCleared,
+} from "./edge-types.gen.js";
 import { envDefault, envTest } from "./env.js";
 import {
   AliasConflictError,
@@ -50,21 +51,20 @@ import {
   type Decision,
   evaluateWith,
   type Flag,
-  type FlagsDocument,
   FlagStore,
+  type FlagsDocument,
   FlagUsage,
   SSEParser,
 } from "./flags.js";
-import { applied, type ConsentScope, type ConsentWait, waitQuery } from "./consent-wait.js";
+import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import {
   type GroupListFilter,
   groupListQuery,
-  type SectionOptions,
   type ProfileFreshness,
+  type SectionOptions,
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
-import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { maxAgeOf, RecommendCache, recommendQuery } from "./recommend-get.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
@@ -177,14 +177,17 @@ export type PreferenceWarning = {
 };
 
 export type { RemoteConfig, SdkStatus } from "./config.js";
-export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
+export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
+export type { ReadMeta, ServerTiming } from "./deadline.js";
+export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
+export { eventIdFrom } from "./event-id.js";
 export {
   DELETION_RECORD_FORMAT,
-  DSR_EVIDENCE_FORMAT,
   type DeletionEnvelope,
   type DeletionRecordCheck,
+  DSR_EVIDENCE_FORMAT,
   type DsrEvidence,
   type DsrRecipient,
   type EvidenceCheck,
@@ -192,11 +195,8 @@ export {
   verifyDeletionRecord,
   verifyDsrEvidence,
 } from "./evidence.js";
-export { eventIdFrom } from "./event-id.js";
-export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export * from "./flags.js";
 export { type Money, money } from "./money.js";
-export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./consent-wait.js";
 export {
   ambiguousPurpose,
   PURPOSES,
@@ -1885,7 +1885,14 @@ export interface HiddenItemsPage {
 /** The fields every document read carries, typed from the edge schema (PF-6, PF-7, PF-8, PF-11). */
 type DocumentMeta = Pick<
   ProfileDocument,
-  "etag" | "consistent" | "consistency" | "scope" | "property" | "aspects" | "affinities" | "maturity"
+  | "etag"
+  | "consistent"
+  | "consistency"
+  | "scope"
+  | "property"
+  | "aspects"
+  | "affinities"
+  | "maturity"
 >;
 
 export interface Profile extends DocumentMeta {
@@ -1923,7 +1930,13 @@ export interface Profile extends DocumentMeta {
   >;
   interests?: Record<
     string,
-    number | { score: number; source?: string; nodeKind?: "network" | "private"; context?: "buy" | "sell" | "source" }
+    | number
+    | {
+        score: number;
+        source?: string;
+        nodeKind?: "network" | "private";
+        context?: "buy" | "sell" | "source";
+      }
   >;
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
@@ -3751,31 +3764,31 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       !this.allowed("personalization")
         ? Promise.resolve({ ok: false })
         : this.#c.o.disabled
-        ? Promise.resolve({})
-        : this.#c.send(
-            "PATCH",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
-            {
-              add: {
-                [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
-                  typeof e === "string"
-                    ? e
-                    : {
-                        ...e,
-                        ...(e.expiresAt instanceof Date
-                          ? { expiresAt: e.expiresAt.toISOString() }
-                          : {}),
-                        ...(e.addedAt instanceof Date
-                          ? { addedAt: e.addedAt.toISOString() }
-                          : {}),
-                      },
-                ),
+          ? Promise.resolve({})
+          : this.#c.send(
+              "PATCH",
+              ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+                (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+              {
+                add: {
+                  [key]: (Array.isArray(entries) ? entries : [entries]).map((e) =>
+                    typeof e === "string"
+                      ? e
+                      : {
+                          ...e,
+                          ...(e.expiresAt instanceof Date
+                            ? { expiresAt: e.expiresAt.toISOString() }
+                            : {}),
+                          ...(e.addedAt instanceof Date
+                            ? { addedAt: e.addedAt.toISOString() }
+                            : {}),
+                        },
+                  ),
+                },
+                ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
               },
-              ...(opts.ttlDays ? { ttlDays: opts.ttlDays } : {}),
-            },
-            uuid(),
-          ),
+              uuid(),
+            ),
     /** Removes values from a list preference. Needs the personalization purpose (`ok: false` without it). */
     remove: (
       subject: string,
@@ -3786,14 +3799,14 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       !this.allowed("personalization")
         ? Promise.resolve({ ok: false })
         : this.#c.o.disabled
-        ? Promise.resolve({})
-        : this.#c.send(
-            "PATCH",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
-              (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
-            { remove: { [key]: Array.isArray(values) ? values : [values] } },
-            uuid(),
-          ),
+          ? Promise.resolve({})
+          : this.#c.send(
+              "PATCH",
+              ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+                (opts.actor ? `?actor=${encodeURIComponent(opts.actor)}` : ""),
+              { remove: { [key]: Array.isArray(values) ? values : [values] } },
+              uuid(),
+            ),
     /** A page of the subject's hide list (`hidden_items`), newest first. */
     hiddenItems: (
       subject: string,
@@ -3959,9 +3972,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   lookup(
     subjects: string[],
     opts: ProfileOptions & { timeoutMs?: number } = {},
-  ): Promise<
-    LookupResult & ReadMeta
-  > {
+  ): Promise<LookupResult & ReadMeta> {
     const { include, keys, timeoutMs, ...rest } = opts;
     sectionOptionParams(opts); // the same range checks, before the call
     return this.#c.read(
@@ -4550,7 +4561,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           "PUT",
           ROUTES.consent.replace("{subject}", encodeURIComponent(subject)) + waitQuery(wait),
           {
-            ...(purposes.length || !("gpc" in o || "saleShareOptOut" in o || "ageBand" in o) ? { grant } : {}),
+            ...(purposes.length || !("gpc" in o || "saleShareOptOut" in o || "ageBand" in o)
+              ? { grant }
+              : {}),
             ...(denied ? { deny: denied } : {}),
             ...rest,
             ...proof,
@@ -4854,9 +4867,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       opts?: Purpose | SendOptions,
     ): Promise<Receipt | null> => {
       if (!eventId)
-        throw new BivrothaError(0, "replace needs the eventId of the stored event", "invalid_event", [
-          { path: "eventId", rule: "required" },
-        ]);
+        throw new BivrothaError(
+          0,
+          "replace needs the eventId of the stored event",
+          "invalid_event",
+          [{ path: "eventId", rule: "required" }],
+        );
       const o = this.#opts(opts);
       if (!this.allowed(o.purpose) || this.#c.o.disabled) return null;
       const e = this.#prepare(this.#envelope(event, props, who, { ...o, eventId }));
@@ -4894,7 +4910,6 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       cursor = page.nextCursor ?? undefined;
     } while (cursor);
   }
-
 
   /**
    * What the edge itself knows about this key (OP-71, GET /v1/whoami): its id, scopes, property,

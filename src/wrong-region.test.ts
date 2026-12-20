@@ -1,7 +1,7 @@
 // The server cases of the `wrongRegion` section of sdk/conformance.json (CS-56).
 import { describe, expect, it, vi } from "vitest";
 import whole from "../../conformance.json";
-import { Bivrotha, BivrothaError, WrongRegionError } from "./index.js";
+import { Bivrotha, type BivrothaError, WrongRegionError } from "./index.js";
 
 type Case = {
   name: string;

@@ -42,11 +42,13 @@ describe("client", () => {
   });
 
   it("defaults the base URL from the region", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async (u) =>
-      String(u).endsWith("/v1/status")
-        ? json({ endpoints: { eu: "https://edge-eu.bivrotha.com" } })
-        : json({}),
-    );
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async (u) =>
+        String(u).endsWith("/v1/status")
+          ? json({ endpoints: { eu: "https://edge-eu.bivrotha.com" } })
+          : json({}),
+      );
     await mk(f, { baseUrl: undefined, region: "eu" }).segments.isMember("s", "u");
     expect(String(f.mock.calls[0]?.[0])).toBe("https://edge.bivrotha.com/v1/status");
     expect(String(f.mock.calls[1]?.[0])).toBe(
@@ -253,7 +255,13 @@ describe("client", () => {
       items: [],
     };
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json(res));
-    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "k",
+      consent: ["analytics"],
+      fetch: f,
+    });
     const body = { subject: "s1", slot: "home", strategy: "similar", itemId: "a" } as const;
     expect(await c.recommend(body)).toEqual(res);
     expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/recommend");
@@ -535,7 +543,9 @@ describe("webhook", () => {
 
 describe("bvk_ keys", () => {
   it("require a propertyId", () => {
-    expect(() => new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_x" })).toThrow(/propertyId/);
+    expect(
+      () => new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_x" }),
+    ).toThrow(/propertyId/);
   });
 });
 
@@ -559,7 +569,13 @@ describe("consent", () => {
     const f = vi
       .fn<typeof fetch>()
       .mockImplementation(async () => json({ status: "accepted", effects: [] }));
-    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "sec", propertyId: "p1", fetch: f });
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      remoteConfig: false,
+      apiKey: "sec",
+      propertyId: "p1",
+      fetch: f,
+    });
     await c.consent.get("a b");
     await c.consent.set("u1", ["analytics"], { deny: ["PURPOSE_ADVERTISING"] });
     await c.consent.revoke("u1", ["advertising"], { erase: true });
@@ -601,7 +617,9 @@ describe("changeStream", () => {
     await expect(mk(f).changeStream().next()).rejects.toBeInstanceOf(BivrothaError);
   });
   it("sends the kinds it was asked for, on the feed and on the stream (CS-22)", async () => {
-    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ changes: [], next: "0" }));
+    const f = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => json({ changes: [], next: "0" }));
     await mk(f).changes({ subject: "acct-9", kinds: ["consent_changed", "preference_changed"] });
     expect(String(f.mock.calls[0]?.[0])).toBe(
       "https://e/v1/profiles/changes?kinds=consent_changed%2Cpreference_changed&subject=acct-9",
@@ -609,13 +627,11 @@ describe("changeStream", () => {
     await mk(f).changes({});
     expect(String(f.mock.calls[1]?.[0])).not.toContain("kinds");
     const ch = JSON.stringify({ id: 7, subject: "acct-9", kind: "consent_changed", detail: {} });
-    const g = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        new Response(`id: 7\nevent: change\ndata: ${ch}\n\n`, {
-          headers: { "content-type": "text/event-stream" },
-        }),
-      );
+    const g = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(`id: 7\nevent: change\ndata: ${ch}\n\n`, {
+        headers: { "content-type": "text/event-stream" },
+      }),
+    );
     for await (const c of mk(g).changeStream({ kinds: ["consent_changed"] })) {
       expect(c.kind).toBe("consent_changed");
       break;

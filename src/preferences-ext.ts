@@ -66,7 +66,10 @@ export class PreferenceLinks {
     values: Record<string, unknown>,
     consent?: PreferenceConsent,
   ): Promise<Record<string, unknown>> {
-    return this.#call("PUT", this.#url(subject, group), { values, ...(consent ? { consent } : {}) });
+    return this.#call("PUT", this.#url(subject, group), {
+      values,
+      ...(consent ? { consent } : {}),
+    });
   }
 
   /** One group's stored values; `*` lists every group the subject has answers for. */

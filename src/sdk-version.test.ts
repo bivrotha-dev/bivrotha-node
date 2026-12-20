@@ -50,7 +50,8 @@ for (const c of cases) {
     const sink = (m: string) => void lines.push(m);
     const bv = new Bivrotha({
       baseUrl: "https://e",
-      apiKey: "bvk_k", propertyId: "p",
+      apiKey: "bvk_k",
+      propertyId: "p",
       fetch: f,
       logger: { warn: sink, info: sink, error: () => {} },
       remoteConfig: { refreshMs: 0 },
@@ -72,7 +73,12 @@ for (const c of cases) {
 }
 
 it("sdkStatus is typed and cheap before any config", () => {
-  const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "bvk_k", propertyId: "p", remoteConfig: false });
+  const bv = new Bivrotha({
+    baseUrl: "https://e",
+    apiKey: "bvk_k",
+    propertyId: "p",
+    remoteConfig: false,
+  });
   expect(bv.sdkStatus()).toEqual({
     name: NAME,
     version: SDK_VERSION,
