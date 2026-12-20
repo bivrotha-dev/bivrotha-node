@@ -4408,6 +4408,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       const session = o.mode === "replace" && items.length > 1000;
       // a 409 replace_session_open or replace_would_delete_too_much reaches the caller unchanged
       const scope = o.mode === "replace" && o.owner ? { owner: o.owner } : {};
+      const force = o.mode === "replace" && o.force ? { force: true } : {}; // else 400 force_needs_replace
       let replaceId: string | undefined;
       if (session) {
         const r = await this.#c.send<{ replaceId: string }>(
@@ -4427,7 +4428,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             catalog,
             mode: o.mode ?? "upsert",
             items: items.slice(i, i + 1000),
-            ...(replaceId ? { replaceId } : { ...scope, ...(o.force ? { force: true } : {}) }),
+            ...(replaceId ? { replaceId } : { ...scope, ...force }),
           };
           const r = await this.#c.send<{
             upserted?: number;
@@ -4442,7 +4443,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           const c = await this.#c.send<{ deleted: number }>(
             "POST",
             `${url}/replace/commit`,
-            { catalog, replaceId, ...(o.force ? { force: true } : {}) },
+            { catalog, replaceId, ...force },
             uuid(),
           );
           deleted = c.deleted;
