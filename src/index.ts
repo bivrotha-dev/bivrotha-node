@@ -193,6 +193,7 @@ export { type ConsentScope, type ConsentWait, ConsentWaitTimeoutError } from "./
 export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { parseDelivery, type WebhookDelivery } from "./delivery.js";
 export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
+export { eventIdFrom } from "./event-id.js";
 export {
   type EnvelopeResult,
   MAX_ENVELOPE_BATCH,

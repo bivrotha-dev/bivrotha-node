@@ -76,15 +76,14 @@ export class ProfileExport implements AsyncIterable<ExportedProfile> {
         },
       });
       this.asOf = page.asOf;
+      // before yielding: a caller that stops inside the page still resumes after it
+      this.next = page.next;
+      this.done = !page.next;
       for (const d of page.profiles) {
         this.count++;
         yield d;
       }
-      this.next = page.next;
-      if (!page.next) {
-        this.done = true;
-        return;
-      }
+      if (this.done) return;
     }
   }
 }

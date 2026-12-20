@@ -52,7 +52,11 @@ describe("shared conformance suite: age band", () => {
     await bv.track("page_view", {}, { accountId: "a1", ageBand: "13_15" });
     await bv.flush();
     expect(seen).toHaveLength(1);
-    expect(seen[0]!.body.events[0].subject).toMatchObject({ accountId: "a1", ageBand: "13_15" });
+    // one event goes as itself, several as a batch
+    expect((seen[0]!.body.events?.[0] ?? seen[0]!.body).subject).toMatchObject({
+      accountId: "a1",
+      ageBand: "13_15",
+    });
   });
 
   it("consent.set with an adult band sends no grant", async () => {

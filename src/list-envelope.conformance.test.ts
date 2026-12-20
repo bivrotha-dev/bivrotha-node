@@ -30,7 +30,7 @@ describe("shared conformance suite: list envelope", () => {
           path: url.pathname,
           query: Object.fromEntries(url.searchParams),
         });
-        accepts.push((init?.headers as Record<string, string>).accept);
+        accepts.push((init?.headers as Record<string, string>)?.accept);
         return new Response(JSON.stringify(ex?.response), { status: ex?.status ?? 500 });
       };
       const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });

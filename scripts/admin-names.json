@@ -906,5 +906,6 @@
   "putWarehouseConnectionsById": "warehouse.replaceConnections",
   "putWarehouseModelsById": "warehouse.replaceModels",
   "putWebhooksEventNames": "webhooks.replaceEventNames",
-  "rekeyIdentity": "identity.rekey"
+  "rekeyIdentity": "identity.rekey",
+  "getRightsPreferencesHost": "rights.preferencesHost"
 }

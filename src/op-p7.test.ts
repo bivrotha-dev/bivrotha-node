@@ -110,7 +110,10 @@ describe("shared conformance suite: quotaStop (OP-45, OP-46)", () => {
       const f = vi.fn<typeof fetch>(async () => {
         const a = answers.shift();
         return a
-          ? new Response(JSON.stringify(a.body ?? null), { status: a.status, headers: a.headers })
+          ? new Response(JSON.stringify(a.body ?? null), {
+              status: a.status,
+              ...(a.headers ? { headers: a.headers } : {}),
+            })
           : new Response(null, { status: 202 });
       });
       const errors: unknown[] = [];
@@ -129,6 +132,8 @@ describe("shared conformance suite: quotaStop (OP-45, OP-46)", () => {
       for (const s of c.steps) {
         if (s.do === "track") await bv.track(s.name ?? "e", {}, { accountId: "u" });
         else if (s.do === "flush") await bv.flush();
+        else if (s.do === "advance")
+          continue; // a server client holds no queue, so time changes nothing
         else throw new Error(`unknown step ${s.do}`);
       }
       expect(f).toHaveBeenCalledTimes(c.expect.requests);

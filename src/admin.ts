@@ -10,6 +10,7 @@ import {
   type AdminApi,
   adminApi,
   adminOpOf,
+  type DeleteUsersByIdResponse,
   type DryRun,
   type GetAspectsByKeyResponse,
   type GetAspectsChangesResponse,
@@ -2536,7 +2537,8 @@ export class Admin {
    * signatures; this is every operation, under the stable names of `x-sdk-name`.
    */
   get api(): AdminApi {
-    return (this.#api ??= adminApi(this));
+    this.#api ??= adminApi(this);
+    return this.#api;
   }
 
   /**
@@ -2913,17 +2915,26 @@ export class Admin {
   /** Members of the org: the tokens that can act here (metadata only, never the token) and ending one for this org. */
   readonly users = {
     /** GET /users/{id}/tokens (getUsersByIdTokens). */
-    tokens: (id: string) =>
+    tokens: (id: string, orgId?: string) =>
       this.request<Array<Record<string, unknown>>>(
         "GET",
         `/users/${encodeURIComponent(id)}/tokens`,
+        {
+          query: { orgId: this.#org(orgId) },
+        },
       ),
     /** DELETE /users/{id}/tokens/{tokenId}; the id comes from `tokens`. */
-    endToken: (id: string, tokenId: string) =>
+    endToken: (id: string, tokenId: string, orgId?: string) =>
       this.request<void>(
         "DELETE",
         `/users/${encodeURIComponent(id)}/tokens/${encodeURIComponent(tokenId)}`,
+        { query: { orgId: this.#org(orgId) } },
       ),
+    /** DELETE /users/{id}: removes the member from the org and answers what it ended and reassigned. */
+    remove: (id: string, orgId?: string) =>
+      this.request<DeleteUsersByIdResponse>("DELETE", `/users/${encodeURIComponent(id)}`, {
+        query: { orgId: this.#org(orgId) },
+      }),
   };
 
   readonly audit = {

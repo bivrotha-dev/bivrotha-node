@@ -32,7 +32,7 @@ it("unsubscribeToken posts the topic and channel with the server secret", async 
     "https://e/v1/profiles/account%3A1/preferences/unsubscribe-token",
   );
   const init = f.mock.calls[0]?.[1];
-  expect((init?.headers as Record<string, string>)["x-bivrotha-secret"]).toBe("sec");
+  expect((init?.headers as Record<string, string>)?.["x-bivrotha-secret"]).toBe("sec");
   expect(JSON.parse(String(init?.body))).toEqual({ channel: "email", topic: "promotions" });
 });
 

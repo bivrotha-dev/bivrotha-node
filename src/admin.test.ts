@@ -602,7 +602,7 @@ it("rights.viewToken posts the subject and org to /rights/view-token (CS-50)", a
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
   const r = await a.rights.viewToken({ subject: "account:42", ttlSeconds: 600, locale: "fr" });
   expect(r.viewToken).toBe("t.s");
-  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/rights/view-token");
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/rights/view-token?orgId=o1");
   expect(f.mock.calls[0]?.[1]?.method).toBe("POST");
   expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toEqual({
     subject: "account:42",
@@ -644,7 +644,7 @@ it("asks for the list envelope on lists and callAdmin GETs, not on other calls (
   const page = { items: [{ id: "k" }], total: 1, nextCursor: null };
   const f = vi.fn<typeof fetch>(async () => ok(page));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f });
-  const accept = (i: number) => (f.mock.calls[i]?.[1]?.headers as Record<string, string>).accept;
+  const accept = (i: number) => (f.mock.calls[i]?.[1]?.headers as Record<string, string>)?.accept;
   expect(await a.keys.list()).toEqual([{ id: "k" }]);
   await a.request("GET", "/audit/actions");
   await a.request("GET", "/keys", { op: "getKeys" });

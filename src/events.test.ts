@@ -464,7 +464,7 @@ describe("import receipts, dry run, importId and gzip (EV-95, EV-98)", () => {
     await c.importEvents(small, { gzip: true });
     await c.importEvents(big, { gzip: false });
     const enc = (i: number) =>
-      (f.mock.calls[i]?.[1]?.headers as Record<string, string>)["content-encoding"];
+      (f.mock.calls[i]?.[1]?.headers as Record<string, string>)?.["content-encoding"];
     expect([enc(0), enc(1), enc(2), enc(3)]).toEqual([undefined, "gzip", "gzip", undefined]);
     const sent = f.mock.calls[2]?.[1]?.body as ArrayBuffer;
     expect(JSON.parse(gunzipSync(Buffer.from(sent)).toString()).events).toHaveLength(1);

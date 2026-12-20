@@ -144,7 +144,7 @@ describe("shared conformance suite: edgeLimits", () => {
       const answers = [503, 200]; // one retry: the key stays the same
       const f: typeof fetch = async (u, init) => {
         paths.push(new URL(String(u)).pathname);
-        keys.push((init?.headers as Record<string, string>)["idempotency-key"]);
+        keys.push((init?.headers as Record<string, string>)?.["idempotency-key"]);
         return new Response(JSON.stringify({ results: [], counts: {}, token: "t" }), {
           status: answers.shift() ?? 200,
         });

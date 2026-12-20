@@ -459,7 +459,13 @@ export function renderCliNames(ops, names, aliases) {
     "export const API_NAMES: Record<string, readonly [string, string]> = {",
     ...rows
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([n, o]) => `  ${key(n)}: [${JSON.stringify(o.method)}, ${JSON.stringify(o.path)}],`),
+      .map(([n, o]) => {
+        const m = JSON.stringify(o.method);
+        const p = JSON.stringify(o.path);
+        const one = `  ${key(n)}: [${m}, ${p}],`;
+        // wrapped at 100 columns as the formatter would, so the generated file passes `biome ci`
+        return one.length <= 100 ? one : `  ${key(n)}: [\n    ${m},\n    ${p},\n  ],`;
+      }),
     "};",
     "",
   ].join("\n");

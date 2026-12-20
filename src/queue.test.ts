@@ -130,7 +130,17 @@ describe("durable queue (DX-38)", () => {
       const a = mk(down, { queueStore: fileQueueStore({ dir }) });
       for (const n of ["p1", "p2", "p3"]) await a.track("purchase", { n });
       await a.shutdown();
-      const lines = (await readFile(join(dir, "bivrotha-outbox.jsonl"), "utf8")).trim().split("\n");
+      // the start-up drain may already have taken part of the file; what it has not handed out stays
+      // in .draining and is read first by the next take, so the outbox is both files
+      const read = (name: string) =>
+        readFile(join(dir, name), "utf8").then(
+          (t) => t.trim().split("\n").filter(Boolean),
+          () => [] as string[],
+        );
+      const lines = [
+        ...(await read("bivrotha-outbox.jsonl.draining")),
+        ...(await read("bivrotha-outbox.jsonl")),
+      ];
       expect(lines).toHaveLength(3);
 
       const up = memoryEdge();
