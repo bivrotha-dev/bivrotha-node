@@ -40,6 +40,7 @@ import {
   AliasConflictError,
   type AliasConflictInfo,
   BivrothaError,
+  CursorExpiredError,
   type FieldError,
   type Fix,
   InvalidCursorError,
@@ -53,6 +54,7 @@ import {
   type QuotaInfo,
   RateLimitError,
   type RateLimitInfo,
+  type ResyncFrom,
   ServerOnlyError,
   WrongRegionError,
 } from "./errors.js";
@@ -289,6 +291,7 @@ export {
   AliasConflictError,
   type AliasConflictInfo,
   BivrothaError,
+  CursorExpiredError,
   type FieldError,
   type Fix,
   InvalidCursorError,
@@ -300,6 +303,7 @@ export {
   type QuotaInfo,
   RateLimitError,
   type RateLimitInfo,
+  type ResyncFrom,
   ServerOnlyError,
   WrongRegionError,
 };
@@ -1205,6 +1209,16 @@ export function uuid7(now = Date.now()): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** A JSON object from text; `{}` when the text is not one (a stream event with a damaged body). */
+function parseJsonObject(text: string): Record<string, unknown> {
+  try {
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
 const unref = (t: unknown) => (t as { unref?: () => void } | undefined)?.unref?.();
 const env = (k: string): string | undefined => {
   try {
@@ -4706,6 +4720,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * `names: "legacy"` returns the deprecated `segment_entered` / `segment_exited` kinds.
    * `kinds` keeps only those kinds, such as `["consent_changed"]` (a person's consent changes) or
    * `["state_changed", "computed_crossed"]`; a name that is no change kind throws a 400 naming `kinds`.
+   * The feed keeps 7 days: an `after` older than that throws a {@link CursorExpiredError} (410
+   * `cursor_expired`) whose `resyncFrom.after` is where to continue once the state is read again.
+   * `oldestAvailable` in the answer is the oldest row still kept.
    */
   changes(
     opts: {
@@ -4715,7 +4732,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       names?: "current" | "legacy";
       kinds?: string[];
     } = {},
-  ): Promise<{ changes: ProfileChange[]; next: string }> {
+  ): Promise<{
+    changes: ProfileChange[];
+    next: string;
+    oldestAvailable?: { id: number; at: string } | null;
+  }> {
     const q = new URLSearchParams();
     if (opts.names) q.set("names", opts.names);
     if (opts.kinds?.length) q.set("kinds", opts.kinds.join(","));
@@ -4731,16 +4752,19 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * Last-Event-ID) with jittered backoff, until `signal` aborts. Auth errors (4xx) throw.
    * `names: "legacy"` returns the deprecated `segment_entered` / `segment_exited` kinds.
    * `kinds` streams only those kinds, such as `["consent_changed"]`.
+   *
+   * A cursor older than the 7 days the feed keeps ends the stream with a `cursor_expired` event. By
+   * default that throws a {@link CursorExpiredError}; read the state of the people you follow again and
+   * start over from `error.resyncFrom.after`. With `onExpired: "resync"` the stream continues from
+   * `resyncFrom.after` by itself and yields one {@link ChangeGap} where the lost changes were.
    */
+  changeStream(opts?: ChangeStreamParams & { onExpired?: "throw" }): AsyncGenerator<ProfileChange>;
+  changeStream(
+    opts: ChangeStreamParams & { onExpired: "resync" },
+  ): AsyncGenerator<ProfileChange | ChangeGap>;
   async *changeStream(
-    opts: {
-      after?: string;
-      subject?: string;
-      names?: "current" | "legacy";
-      kinds?: string[];
-      signal?: AbortSignal;
-    } = {},
-  ): AsyncGenerator<ProfileChange> {
+    opts: ChangeStreamParams & { onExpired?: "throw" | "resync" } = {},
+  ): AsyncGenerator<ProfileChange | ChangeGap> {
     if (this.#c.o.disabled) return;
     const sleep = this.#c.o.sleep ?? defaultSleep;
     const dec = new TextDecoder();
@@ -4768,6 +4792,38 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           const { done, value } = await reader.read();
           if (done) break;
           for (const ev of p.push(dec.decode(value, { stream: true }))) {
+            if (ev.event === "cursor_expired") {
+              const body = parseJsonObject(ev.data) as {
+                message?: string;
+                resyncFrom?: unknown;
+                retentionDays?: unknown;
+              };
+              const err = new CursorExpiredError(
+                410,
+                body.message ?? "cursor_expired",
+                "cursor_expired",
+                [],
+                undefined,
+                undefined,
+                undefined,
+                false,
+                body.resyncFrom,
+                body.retentionDays,
+              );
+              if (opts.onExpired !== "resync") {
+                await reader.cancel().catch(() => {});
+                throw err;
+              }
+              const gap: ChangeGap = {
+                kind: "gap",
+                from: after ?? "0",
+                to: err.resyncFrom.after,
+                at: err.resyncFrom.at,
+              };
+              after = err.resyncFrom.after;
+              yield gap;
+              continue;
+            }
             if (ev.event !== "change") continue;
             const ch = JSON.parse(ev.data) as ProfileChange;
             after = ev.id || String(ch.id);
@@ -6600,6 +6656,34 @@ export interface SuppressionAddedEvent {
   /** `api`, `import` or `connector:<catalog id>` (the automatic feed). */
   source: string;
   createdAt: string;
+}
+
+/**
+ * What `changeStream()` takes besides `onExpired` (see there).
+ * @since unreleased
+ */
+export interface ChangeStreamParams {
+  after?: string;
+  subject?: string;
+  names?: "current" | "legacy";
+  kinds?: string[];
+  signal?: AbortSignal;
+}
+
+/**
+ * Yielded once by `changeStream({ onExpired: "resync" })` where changes were lost: the cursor was
+ * older than the 7 days the feed keeps. Read the state of the people you follow again for the time
+ * before `at`; the stream goes on after `to`.
+ * @since unreleased
+ */
+export interface ChangeGap {
+  kind: "gap";
+  /** The cursor the stream had (`"0"` when it started with none). */
+  from: string;
+  /** The cursor it continues from: the highest change id that was removed. */
+  to: string;
+  /** Time of the oldest change still kept (RFC 3339). */
+  at: string;
 }
 
 /** One change of the profile feed, stream or a webhook, discriminated on `kind`. */

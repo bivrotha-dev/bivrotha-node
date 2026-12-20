@@ -155,6 +155,8 @@ export class BivrothaError extends Error {
       burst?: unknown;
       retryAfterMs?: unknown;
       details?: unknown;
+      resyncFrom?: unknown;
+      retentionDays?: unknown;
       region?: unknown;
       edgeRegion?: unknown;
       endpoint?: unknown;
@@ -202,6 +204,8 @@ export class BivrothaError extends Error {
       const [s, m, , ...rest] = args;
       return withFix(new InvalidCursorError(s, m, "invalid_cursor", ...rest));
     }
+    if (res.status === 410 && code === "cursor_expired")
+      return withFix(new CursorExpiredError(...args, j.resyncFrom, j.retentionDays));
     if (code === "server_only") return withFix(new ServerOnlyError(...args));
     if (res.status === 421 && code === "wrong_region") {
       return withFix(
@@ -503,6 +507,47 @@ export class AliasConflictError extends BivrothaError {
   ) {
     super(status, message, code, fields, requestId, retryAfter, docs, retryable);
     this.details = details && typeof details === "object" ? (details as AliasConflictInfo) : {};
+  }
+}
+
+/**
+ * Where to continue after a change-feed cursor expired (PF-108).
+ * @since unreleased
+ */
+export interface ResyncFrom {
+  /** Pass as `after`: the highest change id that was removed, so the next read returns every row still kept. */
+  after: string;
+  /** Time of the oldest row still kept (RFC 3339); changes before it are gone. */
+  at: string;
+}
+
+/**
+ * 410 cursor_expired from `changes()` or the stream: the cursor is older than the 7 days of changes
+ * the feed keeps, so changes after it were removed. Read the state of the people you follow again,
+ * then continue from `resyncFrom.after` (or use `changeStream({ onExpired: "resync" })`).
+ * @since unreleased
+ */
+export class CursorExpiredError extends BivrothaError {
+  override readonly name: string = "CursorExpiredError";
+  readonly resyncFrom: ResyncFrom;
+  /** How long the feed keeps changes, in days. */
+  readonly retentionDays: number;
+  constructor(
+    status: number,
+    message: string,
+    code: string,
+    fields: FieldError[],
+    requestId: string | undefined,
+    retryAfter: number | undefined,
+    docs: string | undefined,
+    retryable: boolean | undefined,
+    resyncFrom?: unknown,
+    retentionDays?: unknown,
+  ) {
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable);
+    const r = (resyncFrom ?? {}) as Partial<ResyncFrom>;
+    this.resyncFrom = { after: String(r.after ?? "0"), at: String(r.at ?? "") };
+    this.retentionDays = typeof retentionDays === "number" ? retentionDays : 7;
   }
 }
 
