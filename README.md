@@ -723,6 +723,7 @@ exported symbol has no release.
 | Type | Option | Since |
 |---|---|---|
 | `AdminOptions` | `baseUrl` | 0.2.0 |
+| `AdminOptions` | `statusUrl` | ? |
 | `AdminOptions` | `token` | 0.2.0 |
 | `AdminOptions` | `orgId` | 0.2.0 |
 | `AdminOptions` | `fetch` | 0.2.0 |

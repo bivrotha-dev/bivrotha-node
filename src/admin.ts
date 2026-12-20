@@ -36,6 +36,12 @@ export { BatchNotAtomicError, type BatchRoute };
 export interface AdminOptions extends InstrumentOptions {
   /** Default BIVROTHA_API_URL, else https://app.bivrotha.com. */
   baseUrl?: string;
+  /**
+   * The status host (OP-68), which runs apart from the service and answers while it is down. The
+   * public `admin.status` reads (summary, incidents, maintenance, probes, SLO history) go there,
+   * without your token. Default BIVROTHA_STATUS_URL; unset, they ask `baseUrl`.
+   */
+  statusUrl?: string;
   /** Default BIVROTHA_TOKEN (the CLI and MCP server read the same variable). */
   token?: string;
   /** Sent as ?orgId (and ?org on audience routes) on every call. Default BIVROTHA_ORG. */
@@ -1490,6 +1496,19 @@ export interface StatusItem {
   emergency: boolean;
   reviewDueAt: string | null;
 }
+/** The status page document (GET /status): the keys every consumer reads; more are added over time. */
+export interface StatusSummary {
+  status: "operational" | "under_maintenance" | "degraded" | "partial_outage" | "major_outage";
+  updatedAt: string;
+  version: string;
+  build: string;
+  deployedAt: string;
+  components: { id: string; name: string; level: string; uptime90d: number }[];
+  slos: { id: string; name: string; objective: number; attainmentMonth: number }[];
+  active: StatusItem[];
+  maintenance: { upcoming: StatusItem[]; inProgress: StatusItem[] };
+  [key: string]: unknown;
+}
 /** Whether a status incident touched this org (GET /status/incidents/{id}/impact). */
 export interface IncidentImpact {
   incidentId: string;
@@ -1907,6 +1926,8 @@ type RequestOptions = {
   op?: string;
   /** A GET of a list: ask for the `{items, total, nextCursor}` envelope (`callAdmin` calls always do). */
   list?: boolean;
+  /** Another origin for a public read: no token and no orgId are sent to it (the status host). */
+  publicBase?: string;
 };
 /** The window of a data-flow record: dates (`to` is exclusive) or RFC 3339 times. */
 export type FlowQuery = { from?: string; to?: string };
@@ -1980,8 +2001,20 @@ export class Admin {
       );
     const orgId = o.orgId ?? envDefault("ORG");
     const baseUrl = o.baseUrl ?? envDefault("API_URL") ?? "https://app.bivrotha.com";
-    this.#o = { ...o, token, ...(orgId ? { orgId } : {}), baseUrl: baseUrl.replace(/\/+$/, "") };
+    const statusUrl = o.statusUrl ?? envDefault("STATUS_URL");
+    this.#o = {
+      ...o,
+      token,
+      ...(orgId ? { orgId } : {}),
+      ...(statusUrl ? { statusUrl: statusUrl.replace(/\/+$/, "") } : {}),
+      baseUrl: baseUrl.replace(/\/+$/, ""),
+    };
     this.#ins = new Instrument(o, () => crypto.randomUUID(), "admin");
+  }
+
+  /** Where a public status read goes: the status host when one is set, else the API host with the usual call. */
+  #statusRead(): { publicBase?: string } {
+    return this.#o.statusUrl ? { publicBase: this.#o.statusUrl } : {};
   }
 
   #api: AdminApi | undefined;
@@ -2012,13 +2045,19 @@ export class Admin {
   ): Promise<unknown> {
     const q = new URLSearchParams();
     const dry = o.dryRun ? { dryRun: "1" } : {};
-    for (const [k, v] of Object.entries({ orgId: this.#o.orgId, ...o.query, ...dry })) {
+    const own = o.publicBase === undefined;
+    for (const [k, v] of Object.entries({
+      ...(own ? { orgId: this.#o.orgId } : {}),
+      ...o.query,
+      ...dry,
+    })) {
       if (v !== undefined && v !== "") q.set(k, String(v));
     }
     const qs = q.toString();
-    const url = `${this.#o.baseUrl}/api/v1${path}${qs ? `?${qs}` : ""}`;
+    const url = `${o.publicBase ?? this.#o.baseUrl}/api/v1${path}${qs ? `?${qs}` : ""}`;
     const headers: Record<string, string> = {
-      authorization: `Bearer ${this.#o.token}`,
+      // the management token goes to the API host only, never to the status host
+      ...(own ? { authorization: `Bearer ${this.#o.token}` } : {}),
       accept: method === "GET" && (o.list || o.op) ? LIST_ACCEPT : "application/json",
       ...(this.#o.apiVersion ? { "api-version": this.#o.apiVersion } : {}),
       ...(o.body !== undefined ? { "content-type": "application/json" } : {}),
@@ -3960,28 +3999,41 @@ export class Admin {
     get: (id: string) => this.request<SupportTicket>("GET", `/support/tickets/${enc(id)}`),
   };
 
-  /** Public status (OPS-1, OP-67): the external prober's windows and each SLO's monthly attainment. */
+  /**
+   * Public status (OPS-1, OP-67, OP-68): the page, its history, the external prober's windows and
+   * each SLO's monthly attainment. With `statusUrl` (or BIVROTHA_STATUS_URL) the reads go to the
+   * status host, which answers while the service is down; they carry no token either way.
+   */
   readonly status = {
+    /** The status page as JSON: overall status, components, SLOs, open incidents, maintenance. */
+    summary: () =>
+      this.request<StatusSummary>("GET", "/status", this.#statusRead()),
+    /** Incidents and maintenance, newest first (`days` 1..365, default 90). */
+    incidents: (q: { days?: number; kind?: "incident" | "maintenance"; component?: string; region?: string } = {}) =>
+      this.request<{ incidents: StatusItem[] }>("GET", "/status/incidents", {
+        ...this.#statusRead(),
+        query: { ...q },
+      }),
     /** Probe results in 5-minute (default), hourly or daily windows. */
     probes: (q: ProbesQuery = {}) =>
       this.request<{ bucket: string; from: string; to: string; windows: ProbeWindow[] }>(
         "GET",
         "/status/probes",
-        { query: { ...q } },
+        { ...this.#statusRead(), query: { ...q } },
       ),
     /** One SLO's attainment per month, oldest first (`months` 1..24, default 12). */
     sloHistory: (id: string, months?: number) =>
       this.request<{ id: string; objective: number; history: SloMonth[] }>(
         "GET",
         `/status/slos/${enc(id)}/history`,
-        { query: { months } },
+        { ...this.#statusRead(), query: { months } },
       ),
     /** Scheduled maintenance windows overlapping `from`..`to` (default now, 30 days). */
     maintenance: (q: { from?: string; to?: string } = {}) =>
       this.request<{ from: string; to: string; maintenance: StatusItem[] }>(
         "GET",
         "/status/maintenance",
-        { query: { ...q } },
+        { ...this.#statusRead(), query: { ...q } },
       ),
     /** Did this incident touch the org: 404 `incident_not_found`, 410 `impact_expired`. */
     incidentImpact: (id: string) =>

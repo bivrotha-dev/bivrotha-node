@@ -4,6 +4,7 @@
 
 ### Added
 
+- Status host (OP-68): the `statusUrl` option (default `BIVROTHA_STATUS_URL`) sends the public `admin.status` reads to the status host, which runs apart from the service and answers while it is down; those calls carry no token and no org. New `admin.status.summary()` and `admin.status.incidents({ days, kind, component, region })`; `probes`, `sloHistory` and `maintenance` use the status host too. Type `StatusSummary`; `ENV_NAMES` lists `STATUS_URL`.
 - Bulk traits (EV-75): `traitsBatch(rows, opts)` writes traits for many accounts through `POST /v1/traits/batch`, 1000 rows per request with its own Idempotency-Key, and adds up the counters (`TraitRow`, `TraitsBatchOptions`). Property scope (EV-76): the trait options take `scope: "property"` (`TraitScope`), and `profile(subject, { property: "self" | id })` reads each trait as that property holds it; every trait in the document names the property its value came from in `propertyId`.
 - `Surface` is any word of 1 to 32 characters (a-z, 0-9, `_`, `-`); `RecommendRequest.surface` names where the answer is shown (MK-86).
 - `aspects.proposals.{create,get,all,withdraw}` (PF-48): propose a change to the standard aspect map (a new aspect, new enum values, a merge or a relation) and read the reviewer's answer; `aspects.question(keys, locale)` (PF-57): the public question descriptors that ask for aspects. Types `AspectProposalInput`, `AspectProposal`, `AspectQuestion`.
