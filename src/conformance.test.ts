@@ -339,6 +339,10 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.clearDomain(String(a.domain));
           case "aspects.collisions":
             return admin.aspects.collisions();
+          case "aspects.usage":
+            return admin.aspects.usage(q as never);
+          case "aspects.scanUsage":
+            return admin.aspects.scanUsage(Number(a.days));
           case "aspects.clearOverride":
             return admin.aspects.clearOverride(String(a.key));
           case "paginate": {

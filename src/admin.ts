@@ -715,6 +715,53 @@ export type AspectCollision = {
   shielded: boolean;
   findings: number;
 };
+/** What GET /aspects/usage takes (PF-38). */
+export type AspectUsageQuery = {
+  propertyId?: string;
+  /** Only this event name. */
+  event?: string;
+  /** Only fields mapped to this aspect key. */
+  key?: string;
+  /** Only fields at least one event of which ended this way. */
+  outcome?: AspectUsageOutcome;
+  /** The window in days, ending today: 1 to 90, default 30. */
+  days?: number;
+  /** 1 to 200, default 50. */
+  limit?: number;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string;
+};
+/** What became of the values of a field read as an aspect (GET /aspects/usage). */
+export type AspectUsageOutcome =
+  | "accepted"
+  | "coerced"
+  | "consent_dropped"
+  | "explicit_consent_dropped"
+  | "type_rejected"
+  | "disabled"
+  | "ignored_mode"
+  | "ignored_schema_field"
+  | "matched_history";
+/** One field of your events that was read as an aspect, with how many events ended each way. */
+export type AspectUsageRow = {
+  /** `$.<key>` or `$.<domain>.<field>`. */
+  path: string;
+  aspectKey: string;
+  via: "key" | "alias" | "domain_object" | "annotation";
+  eventName: string;
+  propertyId: string;
+  outcomes: Record<AspectUsageOutcome, number>;
+  events: number;
+  firstSeen: string;
+  lastSeen: string;
+};
+/** One page of GET /aspects/usage. */
+export type AspectUsagePage = {
+  items: AspectUsageRow[];
+  total: number;
+  nextCursor: string | null;
+  since: string;
+};
 /** What `aspects.get` walks: the relation graph around the aspect. */
 export type AspectGraphQuery = {
   /** Relation hops: 1 (default) or 2; anything else is a 400. */
@@ -2141,6 +2188,14 @@ export class Admin {
       this.request<void>("DELETE", `/aspects/domains/${enc(domain)}/override`),
     /** Fields you send that share a name with an aspect key or domain, and whether your schema shields them. */
     collisions: () => this.request<{ items: AspectCollision[] }>("GET", "/aspects/collisions"),
+    /** Which fields of your events were read as which aspects, and what became of their values (PF-38). */
+    usage: (q: AspectUsageQuery = {}) =>
+      this.request<AspectUsagePage>("GET", "/aspects/usage", { query: q }),
+    /** Counts the aspect fields of the events stored over the last `days` days (1 to 90) into the usage report. */
+    scanUsage: (days = 30) =>
+      this.request<{ scannedDays: number; rows: number }>("POST", "/aspects/usage/scan", {
+        body: { days },
+      }),
   };
 
   /** The network taxonomy and the org's proposals to extend it (PF-29). */
