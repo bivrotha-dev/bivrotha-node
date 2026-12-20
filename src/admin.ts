@@ -153,7 +153,32 @@ export interface RequestLogRow {
   durationMs: number;
   at: string;
   source: "api" | "edge";
+  /** The access token that made the call; null for a dashboard session and for an edge key. */
+  tokenId?: string | null;
+  /** The call used a deprecated route, query parameter or body field. */
+  deprecated?: boolean;
+  /** The `API-Version` the caller sent; null when it sent none. */
+  apiVersion?: string | null;
   [k: string]: unknown;
+}
+
+/** One group of the report of deprecated calls (`requests.deprecated`, OP-92). */
+export interface DeprecatedCall {
+  method: string;
+  /** The matched route pattern, e.g. `/api/v1/segments`. */
+  route: string;
+  /** What replaces it; the deprecation policy page when only a parameter or field is deprecated. */
+  successor: string;
+  /** YYYY-MM-DD after which it may be removed. */
+  sunset: string;
+  /** The access token; null for a dashboard session or an edge key. */
+  tokenId: string | null;
+  /** The token's name; null once revoked. */
+  tokenName: string | null;
+  count: number;
+  firstAt: string;
+  lastAt: string;
+  source: "api" | "edge";
 }
 
 /** Filters of `requests.list`; every one narrows the answer. */
@@ -4340,6 +4365,16 @@ export class Admin {
       this.request<{ requests: RequestLogRow[]; nextCursor: string | null }>("GET", "/requests", {
         query: { ...q, ...(orgId ? { orgId } : {}) },
       }),
+    /**
+     * The calls of the last 30 days (or since `since`) that used a deprecated route, parameter or
+     * field, grouped by route and token, most calls first (GET /requests?deprecated=1, OP-92).
+     */
+    deprecated: ({ orgId, since }: { orgId?: string; since?: string } = {}) =>
+      this.request<{ deprecated: DeprecatedCall[]; since: string; retentionDays: number }>(
+        "GET",
+        "/requests",
+        { query: { deprecated: "1", ...(since ? { since } : {}), ...(orgId ? { orgId } : {}) } },
+      ),
     /** Counts, errors and p50/p95 latency per `hour` (default) or `5m` bucket, grouped by `groupBy`. */
     stats: (
       q: {
