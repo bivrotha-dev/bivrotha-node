@@ -5546,6 +5546,17 @@ export interface RecommendFilters {
   excludeSeen?: boolean;
   excludePurchased?: boolean;
   excludeIds?: string[];
+  /**
+   * Keep only items the person viewed, saved or made an offer on within `seenWithinDays`. Needs
+   * consent: with no subject or no consent the answer is empty (`fallback` `no_subject` or
+   * `no_consent`) and `fallbacks` defaults to `[]`. Allowed with `back_in_stock`, `price_dropped`,
+   * `newest`, `popular` and `trending`.
+   */
+  interactedOnly?: ("viewed" | "saved" | "offered")[];
+  /** How far back a view, save or offer counts (1 to 365, default 30). */
+  seenWithinDays?: number;
+  /** How far back a purchase counts for `excludePurchased` (1 to 400, default 365). */
+  purchasedWithinDays?: number;
   /** Re-rank mode: drop candidate ids the catalog does not hold (removed reason `unknown`). */
   knownOnly?: boolean;
   /** The same switch as `knownOnly`. */
@@ -5892,6 +5903,8 @@ export interface RecommendedItem {
     matched?: string[];
     /** `followed_owner`: the owner of this item that the subject follows. */
     owner?: string;
+    /** `back_in_stock` and `price_dropped`: how the person touched the item (the strongest wins). */
+    interaction?: "offered" | "saved" | "viewed";
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
