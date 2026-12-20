@@ -4,6 +4,8 @@
 
 ### Added
 
+- Flag rules: the local evaluator takes the `known` and `unknown` condition operators (MK-20), matching like `exists` and `not_exists`.
+
 - Referral section (MK-58): `ProfileSection` and the list of section names take `referral`, so `include: ["referral"]` returns who referred the person and what the people they referred did (server credentials only).
 - Profile relations (IN-78): `client.relations.set(subject, name, target, { source, expiresAt })` records a directed relation between two people (`referred_by`) with `PUT /v1/profiles/{subject}/relations/{name}` (server credentials; the first relation of a name stays). The signed-envelope field `attribution_id` replaces the envelope's `network_id`, which is still read.
 - Risk flags (MK-102): `client.riskFlag(action, key, who, input, opts)` moves a risk flag of a person with the events `risk_flag_set`, `risk_flag_corroborated` and `risk_flag_cleared` (action `set`, `corroborate` or `clear`; `RiskFlagInput` takes `reason`, `ref`, `corroboratedByEventId` and `all`), sent under the purpose security; `riskFlagAttrs` builds the attributes and `RISK_FLAG_EVENTS` maps the actions to the event names. `Admin.profiles.flagKeys` lists, sets and removes the keys' inert setting, and `Admin.identity.relations` relates people who must never merge.
