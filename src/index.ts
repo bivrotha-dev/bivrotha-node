@@ -2061,8 +2061,18 @@ export interface Profile extends DocumentMeta {
         source?: string;
         nodeKind?: "network" | "private";
         context?: "buy" | "sell" | "source";
+        /** The newest signal of a first-party interest; null for a network interest (use `recency`). */
+        lastSignalAt?: string | null;
+        /** How long ago the newest signal was: `7d`, `30d`, `90d` or `older` (PF-36). */
+        recency?: "7d" | "30d" | "90d" | "older" | null;
+        /** The half-life the interest decays with, in days (PF-33). */
+        halfLifeDays?: number;
+        /** When decay alone takes it under the org's threshold; null when it already is (PF-35). */
+        belowThresholdAt?: string | null;
       }
   >;
+  /** Interests a purchase set aside (PF-34): the node and when it comes back. */
+  suppressedInterests?: { node: string; until: string; reason: "purchase"; eventId?: string | null }[];
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
   flags?: Record<string, string>;
@@ -3174,6 +3184,29 @@ export interface GroupMoney {
   amount: string;
 }
 
+/** One line of a group export (MK-13): the manifest, a row of a table, or the closing line. */
+export type GroupExportLine =
+  | { manifest: Record<string, unknown> & { format: string; groupId: string } }
+  | { table: string; row: Record<string, unknown> }
+  | { done: true; counts: Record<string, number>; sha256: string };
+
+/** One benchmark of a group (GET /v1/groups/{group}/benchmarks): its standing among the groups of its kind. */
+export interface GroupBenchmark {
+  name: string;
+  metric: string;
+  day?: string;
+  status: "ok" | "cohort_too_small" | "no_value" | "opted_out";
+  cohort?: Record<string, string>;
+  /** Groups in the cohort, rounded down to a multiple of 5. */
+  groups?: number;
+  quartiles?: { p25: number; p50: number; p75: number };
+  own?: { value: number; percentile: number | null };
+}
+export interface GroupBenchmarks {
+  groupId: string;
+  benchmarks: GroupBenchmark[];
+}
+
 /** One person's relationship with one group (GET /v1/groups/{group}/subjects/{subject}). */
 export interface GroupSubject {
   groupId?: string;
@@ -3879,6 +3912,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       locale?: string;
       /** With `explain: true`: also `reasonText` and `reasonKind` on each explained value, in this locale (PF-103). */
       explainLocale?: string;
+      /** With the interests section: drop network interests whose newest signal is older than this bucket (PF-36). */
+      networkRecency?: "7d" | "30d" | "90d";
       /**
        * With `explain: true` and `keys: ["interest.<node>"]`: a page of that interest's evidence. Pass
        * `explainMath.next` of the last page as `explainAfter`; `explainLimit` is 1..100 (default 20) (PF-101).
@@ -3901,6 +3936,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (opts.explain) q.set("explain", opts.explain === "display" ? "display" : "1");
     if (opts.locale) q.set("locale", opts.locale);
     if (opts.explainLocale) q.set("explainLocale", opts.explainLocale);
+    if (opts.networkRecency) {
+      if (!["7d", "30d", "90d"].includes(opts.networkRecency))
+        throw new RangeError('profile: networkRecency is "7d", "30d" or "90d"');
+      q.set("networkRecency", opts.networkRecency);
+    }
     if (opts.explainAfter) q.set("explainAfter", opts.explainAfter);
     if (opts.explainLimit !== undefined) {
       if (!Number.isInteger(opts.explainLimit) || opts.explainLimit < 1 || opts.explainLimit > 100)
@@ -3995,6 +4035,24 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       const q = groupListQuery(filter);
       if (this.#c.o.disabled) return { groups: [] } as GroupListResult;
       return this.#c.send<GroupListResult>("GET", `/v1/groups?${q}`);
+    },
+    /**
+     * Where a group stands among the groups of its kind (MK-15): its cohort, the cohort's quartiles
+     * and its percentile. With `name` the answer is that one `GroupBenchmark`; without it `{groupId, benchmarks[]}` lists them all. `status` is ok,
+     * cohort_too_small, no_value or opted_out. `day` (YYYY-MM-DD) picks a day; the latest by default.
+     */
+    benchmarks: (
+      group: string,
+      opts: { name?: string; day?: string } = {},
+    ): Promise<GroupBenchmark | GroupBenchmarks> => {
+      if (this.#c.o.disabled) return Promise.resolve({ groupId: group, benchmarks: [] });
+      const q = new URLSearchParams();
+      if (opts.name) q.set("name", opts.name);
+      if (opts.day) q.set("day", opts.day);
+      return this.#c.send<GroupBenchmark | GroupBenchmarks>(
+        "GET",
+        `/v1/groups/${encodeURIComponent(group)}/benchmarks${q.size ? `?${q}` : ""}`,
+      );
     },
   };
 
@@ -5630,6 +5688,50 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     );
   }
 
+  /**
+   * Everything held about one group as the lines of its export file (MK-13): `{manifest}`, then
+   * `{table,row}` per row, then `{done:true,counts,sha256}`. `subject` limits it to one person in
+   * the group. Streams, so a large store is not held in memory. A stream that ends without the
+   * `done` line throws (the file was cut short). Server credentials only. Erase the group's data
+   * with a `POST /dsr` of `kind: delete` and a `group` (management API).
+   */
+  async *exportGroup(
+    group: string,
+    opts: { subject?: string; signal?: AbortSignal } = {},
+  ): AsyncGenerator<GroupExportLine> {
+    const q = opts.subject ? `?subject=${encodeURIComponent(opts.subject)}` : "";
+    const res = await this.#c.raw(
+      "GET",
+      `/v1/groups/${encodeURIComponent(group)}/export${q}`,
+      undefined,
+      undefined,
+      opts.signal,
+      true,
+    );
+    if (!res.body) throw new BivrothaError(0, "group export: empty body", "network_error");
+    const dec = new TextDecoder();
+    const reader = res.body.getReader();
+    let rest = "";
+    let done = false;
+    const lines = function* (text: string): Generator<GroupExportLine> {
+      for (const l of text.split("\n")) if (l.trim()) yield JSON.parse(l) as GroupExportLine;
+    };
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      rest += end ? dec.decode() : dec.decode(value, { stream: true });
+      const cut = end ? rest.length : rest.lastIndexOf("\n") + 1;
+      const whole = rest.slice(0, cut);
+      rest = rest.slice(cut);
+      for (const line of lines(whole)) {
+        if ("done" in line) done = true;
+        yield line;
+      }
+      if (end) break;
+    }
+    if (!done)
+      throw new BivrothaError(0, "group export ended without its done line", "network_error");
+  }
+
   /** Deletes every trait a group keeps about a person. */
   deleteGroupSubjectTraits(group: string, subject: string): Promise<unknown> {
     return this.#c.send(
@@ -5976,6 +6078,11 @@ export interface ProfileOptions extends SectionOptions {
   locale?: string;
   /** With `explain: true`: also `reasonText` and `reasonKind` on each explained value, in this locale (PF-103). */
   explainLocale?: string;
+  /**
+   * With the interests section: drop network interests whose newest signal is older than this bucket (PF-36).
+   * @since unreleased
+   */
+  networkRecency?: "7d" | "30d" | "90d";
   /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
   afterEvent?: string;
   /** With `afterEvent`: the longest wait in ms (default 500, at most 2000). */
@@ -5992,6 +6099,8 @@ export interface GroupOwnProfile {
   audiences: { id: string; name: string }[];
   predictions: { model: string; score: number }[];
   interests: { node: string; score: number }[];
+  /** PF-25: the events that name the group: how many in all and when the last one came. */
+  activity?: { eventsTotal: number; lastSeen: string | null };
 }
 
 export interface GroupMember {
@@ -6000,7 +6109,19 @@ export interface GroupMember {
 }
 
 /** The sections of a group read (`include`); without it every section is answered. */
-export type GroupSection = "traits" | "aspects" | "members" | "rollup" | "attributed" | "profile";
+export type GroupSection =
+  | "traits"
+  | "aspects"
+  | "members"
+  | "rollup"
+  | "attributed"
+  | "profile"
+  // PF-25: parts of the group's own profile, each as a top-level member of the answer
+  | "computed"
+  | "interests"
+  | "audiences"
+  | "predictions"
+  | "activity";
 
 /** A trait of a group that was stored but not as sent (`aspect_person_only`, or the rule of a changed value). */
 export interface GroupWriteWarning {
@@ -6039,6 +6160,21 @@ export type GroupRead = Record<string, unknown> & {
   groupsIncluded?: number;
   nextCursor?: string | null;
   profile?: GroupOwnProfile | null;
+  /** PF-25, with `include=computed`: the group's own computed traits (`unit: "group"`), by name. */
+  computed?: Record<string, unknown>;
+  /** PF-25, with `include=interests`: from the events that name the group, not its members'. */
+  interests?: { node: string; score: number }[];
+  /** PF-25, with `include=audiences`: the audiences of groups it is in. */
+  audiences?: { id: string; name: string }[];
+  /** PF-25, with `include=predictions`: the scores of models with `unit: "group"`. */
+  predictions?: { model: string; score: number }[];
+  /** PF-25, with `include=activity`: the events that name the group, counted over 7 and 30 days. */
+  activity?: {
+    eventsTotal: number;
+    events7d: number;
+    events30d: number;
+    lastSeen: string | null;
+  };
 };
 
 interface ChangeBase {
@@ -6279,6 +6415,7 @@ export type RecommendStrategy =
   | "from_followed"
   | "ending_soon"
   | "more_from_owner"
+  | "bundle_with"
   | "for_query";
 
 /**
@@ -6309,7 +6446,8 @@ export type RecommendReasonCode =
   | "ending_soon"
   | "more_from_owner"
   | "exploration"
-  | "sponsored";
+  | "sponsored"
+  | "bundle_with";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -6426,6 +6564,8 @@ export interface RecommendFilters {
   departments?: string[];
   genders?: CatalogItemGender[];
   inStock?: boolean;
+  /** `bundle_with`: how many items the bundle needs (1 to 100); the answer's `bundle.missing` says how many the owner is short, and the default limit rises to it. */
+  minItems?: number;
   excludeSeen?: boolean;
   /** Default true. `false` lets an anchor that also ranks stay in `viewed_together` and `bought_together`. */
   excludeAnchors?: boolean;
@@ -6620,6 +6760,8 @@ export interface RecommendRequest {
   itemId?: string;
   /** Anchor items (at most 50), each an id or `{id, weight}`; replace `itemId` (sending both is a 400 naming `itemId`) and, as anchors, `seenIds`. `similar` averages over them; the pair strategies multiply each anchor's counts by its weight. */
   itemIds?: Array<string | { id: string; weight?: number }>;
+  /** `bundle_with`: the items in the cart, besides or instead of `itemId` (at most 100). The bundle is of the owner of `itemId`, else the owner most of them share. They are left out of the answer. */
+  cartItemIds?: string[];
   segmentId?: string;
   /** Where the answer is shown (MK-86): the word of `context.surface`, for example `email`. */
   surface?: string;
@@ -6888,6 +7030,8 @@ export interface RecommendedItem {
     itemId?: string;
     signal?: "vector" | "catalog";
     matched?: string[];
+    /** `followed_owner`: what the person follows that this item came from. */
+    target?: { type: "seller" | "store" | "owner" | "brand" | "category"; id: string };
     /** `followed_owner`: the owner of this item that the subject follows. */
     owner?: string;
     /** `back_in_stock` and `price_dropped`: how the person touched the item (the strongest wins). */
@@ -7059,6 +7203,8 @@ export interface RecommendResponse {
   toppedUp?: number;
   /** `fallback: "below_min"`: how many items were found. */
   available?: number;
+  /** `bundle_with`: the owner every item is from and how full the bundle is. */
+  bundle?: { owner: string; anchorCount: number; minItems: number; missing: number; available: number };
   /** `"spend_cap"`: the org's spend cap is reached with `onCap: "non_personal"`: the answer read no profile and was not counted (OP-38). */
   reason?: "spend_cap";
   /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */

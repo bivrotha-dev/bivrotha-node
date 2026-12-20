@@ -437,6 +437,16 @@ export interface Property {
   nicheNode?: string | null;
   /** The system a size without one is read in on this property; null = none. */
   defaultSizeSystem?: SizeSystem | null;
+  /**
+   * The attributes that become this property's private interests: its own list, else the org's, else category and brand.
+   * @since unreleased
+   */
+  interestAttributes?: InterestAttribute[];
+  /**
+   * True when `interestAttributes` is not the property's own list.
+   * @since unreleased
+   */
+  interestAttributesInherited?: boolean;
   /** Absolute dashboard URL of the property (read-only). */
   dashboardUrl?: string;
   /** Sample network data on (dev and staging only): interests, lift and benchmarks marked `sample: true` (IN-92). */
@@ -1280,6 +1290,60 @@ export type AspectUsagePage = {
   nextCursor: string | null;
   since: string;
 };
+/**
+ * What GET /aspects/coverage takes (PF-56).
+ *
+ * @since unreleased
+ */
+export type AspectCoverageQuery = {
+  /** Comma-separated domains to keep, such as `demographics,account`. */
+  domain?: string;
+  /** Only aspects some profile holds or some event was dropped for in the last 30 days. */
+  held?: boolean;
+  /** Only aspects whose shown `profiles` is at least this (a withheld count never matches). */
+  minProfiles?: number;
+  /** `aspect`, `domain`, `profiles`, `medianConfidence` or `dropped`, `-` for descending; default `-profiles`. */
+  sort?: string;
+  limit?: number;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string;
+};
+/**
+ * What an aspect holds across the org's profiles (one item of GET /aspects/coverage).
+ *
+ * @since unreleased
+ */
+export type AspectCoverage = {
+  aspect: string;
+  label: string;
+  domain: string;
+  sensitivity: "standard" | "personal" | "sensitive" | "special";
+  /** Profiles holding a live value at the last run; null when `suppressed`. */
+  profiles: number | null;
+  /** `profiles` / `profilesTotal`; null when `suppressed`. */
+  share: number | null;
+  /** Profiles by how the value is known; null when `suppressed`. */
+  bySource: { declared: number; observed: number; inferred: number } | null;
+  /** The middle confidence of the held values; null when none is held or `suppressed`. */
+  medianConfidence: number | null;
+  /** Events dropped in the last 30 days, by reason; given even when `suppressed`. */
+  dropped30d: { consent: number; explicitConsent: number; type: number; disabled: number };
+  /** Held by fewer than `kMin` profiles (50 when sensitive or special): the counts are withheld. */
+  suppressed: boolean;
+};
+/**
+ * One page of GET /aspects/coverage; `computedAt` null with no items = the first run has not happened.
+ *
+ * @since unreleased
+ */
+export type AspectCoveragePage = {
+  computedAt: string | null;
+  profilesTotal: number | null;
+  kMin: number;
+  items: AspectCoverage[];
+  total: number;
+  nextCursor: string | null;
+};
 /** What `aspects.get` walks: the relation graph around the aspect. */
 export type AspectGraphQuery = {
   /** Relation hops: 1 (default) or 2; anything else is a 400. */
@@ -1662,6 +1726,60 @@ export interface CreatedPublicLink {
   pageUrl: string;
   expiresAt: string;
   passcodeProtected: boolean;
+  /** Set on a bound link (`bvs_`): `shares.revoke` with it takes this link away alone. */
+  shareId?: string;
+  embedUrl?: string;
+  bind?: ShareBind;
+  kMin?: number;
+  label?: string | null;
+}
+/**
+ * What a bound link fixes. The reader's query string cannot change it. A report kind that cannot
+ * take a key answers 422 `bind_not_supported`: attribution takes `propertyId`, `touchType`,
+ * `touchId`; every other kind takes `group`, `propertyId`, `filters`.
+ */
+export interface ShareBind {
+  group?: string;
+  propertyId?: string;
+  filters?: { dim: string; op: string; value?: unknown }[];
+  /** Attribution: the touch's channel. */
+  touchType?: string;
+  /** Attribution: the touch's campaign, e.g. a partner id. */
+  touchId?: string;
+}
+/** One live link of a report or dashboard (GET /analytics/reports/{id}/shares); never the token. */
+export interface ShareLink {
+  /** A uuid, or `unbound` for the report's own single link. */
+  shareId: string;
+  kind: "report" | "dashboard";
+  targetId: string;
+  bind: ShareBind;
+  /** Null for the single link, which has no floor of its own. */
+  kMin: number | null;
+  label: string | null;
+  createdBy: string | null;
+  createdAt: string | null;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  passcodeProtected: boolean;
+  expired: boolean;
+}
+/** The org's analytics settings (GET /analytics/settings). */
+export interface AnalyticsSettings {
+  /** The fewest people a group-scoped answer may be about (2..1000, default 10). */
+  groupMinCohort: number;
+  /** True until the org sets it. */
+  isDefault: boolean;
+}
+/** Parameters of a filtered or touch-bound analytics read (`Admin.analyticsRead`). */
+export interface AnalyticsReadQuery {
+  /** Repeatable `<dimension>:<op>:<value>`, e.g. `group:eq:store-1` (at most 10). */
+  filter?: string[];
+  /** Attribution: only conversions credited to a touch of this channel. */
+  touchType?: string;
+  /** Attribution: only conversions credited to a touch of this campaign. */
+  touchId?: string;
+  [param: string]: string | number | string[] | undefined;
 }
 export interface ShareOptions {
   /** 1..365 days, and at most the org's `publicLinkMaxDays`; default 90. */
@@ -1685,6 +1803,15 @@ export interface ShareOptions {
   cacheTtlSeconds?: number;
   /** Id of an approved config approval when the org gates `reports.share` (x-config-approval). */
   approval?: string;
+  /**
+   * Makes a bound link (`bvs_`) instead of the single one: the report or dashboard runs with this
+   * bind merged last. The other links stay.
+   */
+  bind?: ShareBind;
+  /** Bound link: the fewest people a figure may be about (5..1000, default 10). */
+  kMin?: number;
+  /** Bound link: shown on the page as `Showing: <label>`. */
+  label?: string;
 }
 /**
  * An asynchronous analytics query (AJ-102): GET /analytics/jobs/{id}.
@@ -2017,6 +2144,84 @@ export interface InterestAlias {
   to: string;
   /** The spellings that fold onto it (normalised). */
   from: string[];
+}
+/**
+ * One event attribute that becomes a private interest kind (PF-37).
+ * @since unreleased
+ */
+export interface InterestAttribute {
+  /** A top-level event attribute name, or a dotted path under `attributes`. */
+  attribute: string;
+  /** The node kind (`private/<kind>/<value>`); default the attribute's last segment. `size` is refused. */
+  kind?: string;
+  /** Ascending cut values (1 to 10) of a numeric attribute: the value becomes a band label such as `25-75`. */
+  bands?: number[];
+  /** Multiplies the signals this attribute builds (0 to 20, default 1). */
+  weight?: number;
+}
+/**
+ * What a purchase does to an interest (PF-34).
+ * @since unreleased
+ */
+export interface AfterPurchaseRule {
+  /** A network node (covers its descendants) or `private/<kind>/<value>`. */
+  node: string;
+  mode: "boost" | "neutral" | "satisfied";
+  /** `satisfied`: how long the interest stays out (1 to 365). */
+  days?: number;
+  /** `boost`: the factor (1 to 20). */
+  boost?: number;
+}
+/**
+ * How the org's interests are built (PF-33, PF-34, PF-37), every default filled in.
+ * @since unreleased
+ */
+export interface InterestSettings {
+  /** @since unreleased */
+  eventWeights: Record<string, number>;
+  /** @since unreleased */
+  defaultEventWeight: number;
+  /** @since unreleased */
+  halfLifeDays: Record<string, number>;
+  /** @since unreleased */
+  defaultPrivateHalfLifeDays: number;
+  /** @since unreleased */
+  purchaseEvents: string[];
+  /** @since unreleased */
+  afterPurchase: AfterPurchaseRule[];
+  /** @since unreleased */
+  defaultAfterPurchase: "boost" | "neutral";
+  /** @since unreleased */
+  interestAttributes: InterestAttribute[];
+  /** @since unreleased */
+  interestAttributesInherited: boolean;
+  /** @since unreleased */
+  defaults: {
+    baseWeight: number;
+    eventWeight: number;
+    privateHalfLifeDays: number;
+    scoreCap: number;
+    pruneBelow: number;
+  };
+  /** @since unreleased */
+  formula: string;
+  /** @since unreleased */
+  updatedAt: string | null;
+}
+/**
+ * A merge-patch of the interest settings: `eventWeights` and `halfLifeDays` merge by key (a null
+ * value removes the key), the other fields replace what is stored, null restores the default.
+ * @since unreleased
+ */
+export interface InterestSettingsPatch {
+  eventWeights?: Record<string, number | null>;
+  defaultEventWeight?: number | null;
+  halfLifeDays?: Record<string, number | null>;
+  defaultPrivateHalfLifeDays?: number | null;
+  purchaseEvents?: string[] | null;
+  afterPurchase?: AfterPurchaseRule[] | null;
+  defaultAfterPurchase?: "boost" | "neutral" | null;
+  interestAttributes?: InterestAttribute[] | null;
 }
 /** What a value becomes: see `interests.normalize`. */
 export interface InterestPreview {
@@ -2432,7 +2637,7 @@ export interface TaxonomyNode {
   sensitive: boolean;
 }
 
-type Query = Record<string, string | number | undefined>;
+type Query = Record<string, string | number | string[] | undefined>;
 type RequestOptions = {
   query?: Query;
   body?: unknown;
@@ -2567,7 +2772,9 @@ export class Admin {
       ...o.query,
       ...dry,
     })) {
-      if (v !== undefined && v !== "") q.set(k, String(v));
+      // a list is a repeated parameter (`filter=a&filter=b`)
+      if (Array.isArray(v)) for (const x of v) q.append(k, x);
+      else if (v !== undefined && v !== "") q.set(k, String(v));
     }
     const qs = q.toString();
     const url = `${o.publicBase ?? this.#o.baseUrl}/api/v1${path}${qs ? `?${qs}` : ""}`;
@@ -2992,17 +3199,75 @@ export class Admin {
             ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
             ...(o.frameAncestors !== undefined ? { frameAncestors: o.frameAncestors } : {}),
             ...(o.cacheTtlSeconds !== undefined ? { cacheTtlSeconds: o.cacheTtlSeconds } : {}),
+            ...(o.bind !== undefined ? { bind: o.bind } : {}),
+            ...(o.kMin !== undefined ? { kMin: o.kMin } : {}),
+            ...(o.label !== undefined ? { label: o.label } : {}),
           },
           headers: o.approval ? { "x-config-approval": o.approval } : {},
         },
       ),
-    /** Revokes one link. */
-    revoke: (kind: "report" | "dashboard", id: string) =>
+    /** The live links of one report or dashboard, the single link first; never a token (data.export). */
+    forTarget: (kind: "report" | "dashboard", id: string) =>
+      this.request<ShareLink[]>(
+        "GET",
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/shares`,
+      ),
+    /**
+     * Mints one bound link per entry of `binds` (up to 1000, a store each) with the same floor,
+     * expiry and passcode, in one call and one approval. Tokens are shown once.
+     */
+    batch: (
+      kind: "report" | "dashboard",
+      id: string,
+      binds: ShareBind[],
+      o: Omit<ShareOptions, "bind" | "label"> = {},
+    ) =>
+      this.request<{
+        links: Pick<CreatedPublicLink, "shareId" | "token" | "url" | "pageUrl" | "embedUrl" | "bind">[];
+        kMin: number;
+        expiresAt: string;
+      }>("POST", `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share/batch`, {
+        body: {
+          binds,
+          ...(o.expiresInDays !== undefined ? { expiresInDays: o.expiresInDays } : {}),
+          ...(o.expiresAt !== undefined ? { expiresAt: o.expiresAt } : {}),
+          ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
+          ...(o.frameAncestors !== undefined ? { frameAncestors: o.frameAncestors } : {}),
+          ...(o.cacheTtlSeconds !== undefined ? { cacheTtlSeconds: o.cacheTtlSeconds } : {}),
+          ...(o.kMin !== undefined ? { kMin: o.kMin } : {}),
+        },
+        headers: o.approval ? { "x-config-approval": o.approval } : {},
+      }),
+    /**
+     * Revokes one link. With `shareId` (from `create` or `forTarget`) only that bound link stops
+     * working at once and the others stay; without it the single link is revoked.
+     */
+    revoke: (kind: "report" | "dashboard", id: string, shareId?: string) =>
       this.request<void>(
         "DELETE",
-        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share`,
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share${
+          shareId ? `s/${enc(shareId)}` : ""
+        }`,
       ),
   };
+
+  /** The org's analytics settings: the smallest group-scoped cohort (MK-10). */
+  readonly analyticsSettings = {
+    get: () => this.request<AnalyticsSettings>("GET", "/analytics/settings"),
+    /** Sets the fewest people a group-scoped answer may be about (2..1000; org.manage). */
+    set: (groupMinCohort: number) =>
+      this.request<AnalyticsSettings>("PUT", "/analytics/settings", { body: { groupMinCohort } }),
+  };
+
+  /**
+   * One analytics read (`series`, `funnel`, `retention`, `breakdown`, `paths`, `time-to-convert`,
+   * `ltv`, `content`, `attribution`) with the route's own parameters. `filter` is sent once per
+   * entry; `touchType` and `touchId` bind attribution to a channel or a partner. A scope with fewer
+   * people than the minimum cohort answers `{ insufficientData: true, minCohort, result: null }`.
+   */
+  analyticsRead(route: string, q: AnalyticsReadQuery = {}) {
+    return this.request<unknown>("GET", `/analytics/${route}`, { query: q });
+  }
 
   /**
    * Large analytics queries (AJ-102). `start` queues a query as a job (range up to the org's
@@ -3231,6 +3496,12 @@ export class Admin {
         scoreMoveMode?: "delta" | "band" | "percentile";
         scorePercentileDelta?: number;
         models?: Record<string, { scoreDelta?: number; bands?: number[] }>;
+        /** PF-106: thresholds by node-id prefix, the longest match wins; a null threshold never records the node. */
+        interestRules?: { prefix: string; threshold: number | null }[];
+        /** PF-106: `{<model>: delta}`; sets those models' score delta and keeps their bands. */
+        scoreDeltas?: Record<string, number>;
+        /** PF-106: change kinds the org does not record at all. */
+        kindsDisabled?: string[];
       }) =>
         this.request<Json>("PUT", "/profiles/changes/settings", {
           body: { orgId: this.#org(), ...patch },
@@ -3440,6 +3711,18 @@ export class Admin {
     /** Which fields of your events were read as which aspects, and what became of their values (PF-38). */
     usage: (q: AspectUsageQuery = {}) =>
       this.request<AspectUsagePage>("GET", "/aspects/usage", { query: q }),
+    /**
+     * Which aspects the org holds (PF-56): per aspect the profiles with a live value by source, the
+     * median confidence and the events dropped in 30 days. Counts of an aspect held by too few
+     * profiles are null (`suppressed`). `computedAt` null: the first 6-hourly run has not happened.
+     */
+    coverage: (q: AspectCoverageQuery = {}) =>
+      this.request<AspectCoveragePage>("GET", "/aspects/coverage", {
+        query: { ...q, held: q.held === undefined ? undefined : String(q.held) },
+      }),
+    /** Queues a coverage run now (a background job; read it with `jobs.get`); one already queued is returned. */
+    refreshCoverage: () =>
+      this.request<{ jobId: string; status: string }>("POST", "/aspects/coverage/refresh"),
     /** Counts the aspect fields of the events stored over the last `days` days (1 to 90) into the usage report. */
     scanUsage: (days = 30) =>
       this.request<{ scannedDays: number; rows: number }>("POST", "/aspects/usage/scan", {
@@ -3877,6 +4160,17 @@ export class Admin {
       apply: () => this.request<InterestApplyJob>("POST", "/interests/aliases/apply"),
       applyState: (jobId: string) =>
         this.request<InterestApplyJob>("GET", `/interests/aliases/apply/${enc(jobId)}`),
+    },
+    /**
+     * How the org's interests are built: event weights, private half-lives, what a purchase does to
+     * an interest and the event attributes that become private kinds. `set` is a merge-patch and
+     * applies to the next event; 422 `interest_attribute_reserved`, `interest_attribute_sensitive`
+     * or `too_many_interest_attributes` for a bad attribute list.
+     */
+    settings: {
+      get: () => this.request<InterestSettings>("GET", "/interests/settings"),
+      set: (patch: InterestSettingsPatch) =>
+        this.request<InterestSettings>("PUT", "/interests/settings", { body: patch }),
     },
     /** What each value normalises to, its canonical value and the nodes it would build. */
     normalize: (kind: string, values: string[]) =>

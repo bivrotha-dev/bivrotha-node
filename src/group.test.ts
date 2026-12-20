@@ -52,3 +52,12 @@ describe("group relationship and tokens (MK-7, MK-8)", () => {
     });
   });
 });
+
+describe("group benchmarks (MK-15)", () => {
+  it("reads the standing of one group by benchmark name", async () => {
+    const c = bv(200, { name: "sell_through", metric: "m", status: "ok" });
+    const r = await c.groups.benchmarks("store 9", { name: "sell_through", day: "2026-12-19" });
+    expect("name" in r && r.status).toBe("ok");
+    expect(seen[0]).toMatchObject({ method: "GET", path: "/v1/groups/store%209/benchmarks" });
+  });
+});

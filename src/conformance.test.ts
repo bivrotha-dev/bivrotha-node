@@ -356,6 +356,10 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.usage(q as never);
           case "aspects.scanUsage":
             return admin.aspects.scanUsage(Number(a.days));
+          case "aspects.coverage":
+            return admin.aspects.coverage(q as never);
+          case "aspects.refreshCoverage":
+            return admin.aspects.refreshCoverage();
           case "aspects.clearOverride":
             return admin.aspects.clearOverride(String(a.key));
           case "paginate": {
@@ -462,6 +466,10 @@ describe("shared conformance suite: management", () => {
             return admin.interests.aliases.apply();
           case "interests.aliases.applyState":
             return admin.interests.aliases.applyState(String(a.jobId));
+          case "interests.settings.get":
+            return admin.interests.settings.get();
+          case "interests.settings.set":
+            return admin.interests.settings.set(a as never);
           case "interests.normalize":
             return admin.interests.normalize(String(a.kind), a.values as string[]);
           case "profileChangeSettings.get":

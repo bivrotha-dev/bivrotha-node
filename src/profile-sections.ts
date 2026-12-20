@@ -22,7 +22,8 @@ export type ProfileSection =
   | "affinities"
   | "state"
   | "freshness"
-  | "completeness";
+  | "completeness"
+  | "follows";
 export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "traits",
   "preferences",
@@ -43,6 +44,7 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "state",
   "freshness",
   "completeness",
+  "follows",
 ];
 
 /** What the API caps: a bigger value is a 400 naming the field, so the SDK refuses it first. */
