@@ -2355,7 +2355,7 @@ export interface SearchGaps {
  */
 export type GroupSide =
   | { groupId: string; members: number; rows: { event: string; value: number; perMember: number }[] }
-  | { groupId: string; members: number; suppressed: true };
+  | { groupId: string; members: null; suppressed: true };
 /**
  * The answer of POST /analytics/groups/compare.
  *
