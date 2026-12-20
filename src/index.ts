@@ -4776,7 +4776,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.send("POST", ROUTES.predictionScoresLookup, { name, subjects });
   }
 
-  /** How similar a subject or context is to a seed (segment, audience, list, `best_customers`). */
+  /**
+   * How similar a subject or context is to a seed (segment, audience, list, `best_customers`).
+   * Seeds with an exclude group (RC-102) also answer `similarity` and `excludeSimilarity`; the
+   * score is their difference.
+   */
   lookalikeScore(
     seed: string,
     options: LookalikeScoreOptions = {},
