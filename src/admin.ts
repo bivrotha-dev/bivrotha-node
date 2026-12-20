@@ -1660,6 +1660,60 @@ export interface CreatedPublicLink {
   pageUrl: string;
   expiresAt: string;
   passcodeProtected: boolean;
+  /** Set on a bound link (`bvs_`): `shares.revoke` with it takes this link away alone. */
+  shareId?: string;
+  embedUrl?: string;
+  bind?: ShareBind;
+  kMin?: number;
+  label?: string | null;
+}
+/**
+ * What a bound link fixes. The reader's query string cannot change it. A report kind that cannot
+ * take a key answers 422 `bind_not_supported`: attribution takes `propertyId`, `touchType`,
+ * `touchId`; every other kind takes `group`, `propertyId`, `filters`.
+ */
+export interface ShareBind {
+  group?: string;
+  propertyId?: string;
+  filters?: { dim: string; op: string; value?: unknown }[];
+  /** Attribution: the touch's channel. */
+  touchType?: string;
+  /** Attribution: the touch's campaign, e.g. a partner id. */
+  touchId?: string;
+}
+/** One live link of a report or dashboard (GET /analytics/reports/{id}/shares); never the token. */
+export interface ShareLink {
+  /** A uuid, or `unbound` for the report's own single link. */
+  shareId: string;
+  kind: "report" | "dashboard";
+  targetId: string;
+  bind: ShareBind;
+  /** Null for the single link, which has no floor of its own. */
+  kMin: number | null;
+  label: string | null;
+  createdBy: string | null;
+  createdAt: string | null;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  passcodeProtected: boolean;
+  expired: boolean;
+}
+/** The org's analytics settings (GET /analytics/settings). */
+export interface AnalyticsSettings {
+  /** The fewest people a group-scoped answer may be about (2..1000, default 10). */
+  groupMinCohort: number;
+  /** True until the org sets it. */
+  isDefault: boolean;
+}
+/** Parameters of a filtered or touch-bound analytics read (`Admin.analyticsRead`). */
+export interface AnalyticsReadQuery {
+  /** Repeatable `<dimension>:<op>:<value>`, e.g. `group:eq:store-1` (at most 10). */
+  filter?: string[];
+  /** Attribution: only conversions credited to a touch of this channel. */
+  touchType?: string;
+  /** Attribution: only conversions credited to a touch of this campaign. */
+  touchId?: string;
+  [param: string]: string | number | string[] | undefined;
 }
 export interface ShareOptions {
   /** 1..365 days, and at most the org's `publicLinkMaxDays`; default 90. */
@@ -1683,6 +1737,15 @@ export interface ShareOptions {
   cacheTtlSeconds?: number;
   /** Id of an approved config approval when the org gates `reports.share` (x-config-approval). */
   approval?: string;
+  /**
+   * Makes a bound link (`bvs_`) instead of the single one: the report or dashboard runs with this
+   * bind merged last. The other links stay.
+   */
+  bind?: ShareBind;
+  /** Bound link: the fewest people a figure may be about (5..1000, default 10). */
+  kMin?: number;
+  /** Bound link: shown on the page as `Showing: <label>`. */
+  label?: string;
 }
 /**
  * An asynchronous analytics query (AJ-102): GET /analytics/jobs/{id}.
@@ -2430,7 +2493,7 @@ export interface TaxonomyNode {
   sensitive: boolean;
 }
 
-type Query = Record<string, string | number | undefined>;
+type Query = Record<string, string | number | string[] | undefined>;
 type RequestOptions = {
   query?: Query;
   body?: unknown;
@@ -2565,7 +2628,9 @@ export class Admin {
       ...o.query,
       ...dry,
     })) {
-      if (v !== undefined && v !== "") q.set(k, String(v));
+      // a list is a repeated parameter (`filter=a&filter=b`)
+      if (Array.isArray(v)) for (const x of v) q.append(k, x);
+      else if (v !== undefined && v !== "") q.set(k, String(v));
     }
     const qs = q.toString();
     const url = `${o.publicBase ?? this.#o.baseUrl}/api/v1${path}${qs ? `?${qs}` : ""}`;
@@ -2990,17 +3055,75 @@ export class Admin {
             ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
             ...(o.frameAncestors !== undefined ? { frameAncestors: o.frameAncestors } : {}),
             ...(o.cacheTtlSeconds !== undefined ? { cacheTtlSeconds: o.cacheTtlSeconds } : {}),
+            ...(o.bind !== undefined ? { bind: o.bind } : {}),
+            ...(o.kMin !== undefined ? { kMin: o.kMin } : {}),
+            ...(o.label !== undefined ? { label: o.label } : {}),
           },
           headers: o.approval ? { "x-config-approval": o.approval } : {},
         },
       ),
-    /** Revokes one link. */
-    revoke: (kind: "report" | "dashboard", id: string) =>
+    /** The live links of one report or dashboard, the single link first; never a token (data.export). */
+    forTarget: (kind: "report" | "dashboard", id: string) =>
+      this.request<ShareLink[]>(
+        "GET",
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/shares`,
+      ),
+    /**
+     * Mints one bound link per entry of `binds` (up to 1000, a store each) with the same floor,
+     * expiry and passcode, in one call and one approval. Tokens are shown once.
+     */
+    batch: (
+      kind: "report" | "dashboard",
+      id: string,
+      binds: ShareBind[],
+      o: Omit<ShareOptions, "bind" | "label"> = {},
+    ) =>
+      this.request<{
+        links: Pick<CreatedPublicLink, "shareId" | "token" | "url" | "pageUrl" | "embedUrl" | "bind">[];
+        kMin: number;
+        expiresAt: string;
+      }>("POST", `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share/batch`, {
+        body: {
+          binds,
+          ...(o.expiresInDays !== undefined ? { expiresInDays: o.expiresInDays } : {}),
+          ...(o.expiresAt !== undefined ? { expiresAt: o.expiresAt } : {}),
+          ...(o.passcode !== undefined ? { passcode: o.passcode } : {}),
+          ...(o.frameAncestors !== undefined ? { frameAncestors: o.frameAncestors } : {}),
+          ...(o.cacheTtlSeconds !== undefined ? { cacheTtlSeconds: o.cacheTtlSeconds } : {}),
+          ...(o.kMin !== undefined ? { kMin: o.kMin } : {}),
+        },
+        headers: o.approval ? { "x-config-approval": o.approval } : {},
+      }),
+    /**
+     * Revokes one link. With `shareId` (from `create` or `forTarget`) only that bound link stops
+     * working at once and the others stay; without it the single link is revoked.
+     */
+    revoke: (kind: "report" | "dashboard", id: string, shareId?: string) =>
       this.request<void>(
         "DELETE",
-        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share`,
+        `/analytics/${kind === "report" ? "reports" : "dashboards"}/${enc(id)}/share${
+          shareId ? `s/${enc(shareId)}` : ""
+        }`,
       ),
   };
+
+  /** The org's analytics settings: the smallest group-scoped cohort (MK-10). */
+  readonly analyticsSettings = {
+    get: () => this.request<AnalyticsSettings>("GET", "/analytics/settings"),
+    /** Sets the fewest people a group-scoped answer may be about (2..1000; org.manage). */
+    set: (groupMinCohort: number) =>
+      this.request<AnalyticsSettings>("PUT", "/analytics/settings", { body: { groupMinCohort } }),
+  };
+
+  /**
+   * One analytics read (`series`, `funnel`, `retention`, `breakdown`, `paths`, `time-to-convert`,
+   * `ltv`, `content`, `attribution`) with the route's own parameters. `filter` is sent once per
+   * entry; `touchType` and `touchId` bind attribution to a channel or a partner. A scope with fewer
+   * people than the minimum cohort answers `{ insufficientData: true, minCohort, result: null }`.
+   */
+  analyticsRead(route: string, q: AnalyticsReadQuery = {}) {
+    return this.request<unknown>("GET", `/analytics/${route}`, { query: q });
+  }
 
   /**
    * Large analytics queries (AJ-102). `start` queues a query as a job (range up to the org's

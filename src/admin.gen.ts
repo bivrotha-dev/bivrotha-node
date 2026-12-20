@@ -41285,7 +41285,7 @@ export type PostSecurityLeakReportsRequest = {
 
 export type PostSecurityLeakReportsResponse = {
   /** null when the value is no credential of ours */
-  kind: "secret_key" | "personal_access_token" | "scim_token" | "webhook_secret" | "relay_token" | "feed_hook_token" | "report_share_token" | "dashboard_share_token" | "invitation_token" | "visitor_token" | "public_key" | null;
+  kind: "secret_key" | "personal_access_token" | "scim_token" | "webhook_secret" | "relay_token" | "feed_hook_token" | "report_share_token" | "dashboard_share_token" | "bound_share_token" | "invitation_token" | "visitor_token" | "public_key" | null;
   action: "revoked" | "rotated" | "unshared" | "reported" | "none";
   foundAt: string;
 };
