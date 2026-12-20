@@ -356,6 +356,10 @@ describe("shared conformance suite: management", () => {
             return admin.aspects.usage(q as never);
           case "aspects.scanUsage":
             return admin.aspects.scanUsage(Number(a.days));
+          case "aspects.coverage":
+            return admin.aspects.coverage(q as never);
+          case "aspects.refreshCoverage":
+            return admin.aspects.refreshCoverage();
           case "aspects.clearOverride":
             return admin.aspects.clearOverride(String(a.key));
           case "paginate": {
