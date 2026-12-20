@@ -421,6 +421,12 @@ describe("shared conformance suite: management", () => {
             return admin.sensitiveTerms(a as { version?: number });
           case "sensitivity.check":
             return admin.checkSensitivity(a as never);
+          case "eventSensitiveTerms.get":
+            return admin.eventSensitiveTerms(a as { version?: number });
+          case "sensitivity.checkBatch":
+            return admin.checkSensitivityBatch(a as never);
+          case "catalogSensitivity.get":
+            return admin.catalogSensitivity(a as { catalog?: string });
           case "schemaSettings.put":
             return admin.schemaSettings.put(a as never);
           case "integration.verify":
