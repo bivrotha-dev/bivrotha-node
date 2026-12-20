@@ -2419,6 +2419,63 @@ export interface AudienceFromReport {
   size: number | null;
   source: ReportCell & { mode: "snapshot" | "live" };
 }
+/**
+ * One row of the unmet-demand report (GET /analytics/search-gaps, MK-35).
+ *
+ * @since unreleased
+ */
+export interface SearchGapRow {
+  category: string | null;
+  /** The top taxonomy node of the category in the org's catalogs. */
+  node: string | null;
+  brand: string | null;
+  size: string | null;
+  searches: number;
+  gapSearches: number;
+  gapShare: number;
+  previousGapSearches: number;
+  changePct: number | null;
+  /** With `includeQueries`: the raw texts at least `k` distinct people typed. */
+  queries?: { query: string; searches: number }[];
+}
+/**
+ * The answer of GET /analytics/search-gaps.
+ *
+ * @since unreleased
+ */
+export interface SearchGaps {
+  from: string;
+  to: string;
+  threshold: number;
+  k: number;
+  rows: SearchGapRow[];
+  /** Rows with gap searches that fewer than `k` people made. */
+  suppressed: number;
+}
+/**
+ * One side of POST /analytics/groups/compare (MK-55): the events of a group's members per member, or
+ * `suppressed` when the group has fewer members than `kMin`.
+ *
+ * @since unreleased
+ */
+export type GroupSide =
+  | { groupId: string; members: number; rows: { event: string; value: number; perMember: number }[] }
+  | { groupId: string; members: null; suppressed: true };
+/**
+ * The answer of POST /analytics/groups/compare.
+ *
+ * @since unreleased
+ */
+export interface GroupComparison {
+  from: string;
+  to: string;
+  measure: "count" | "uniques";
+  kMin: number;
+  a: GroupSide;
+  b: GroupSide;
+  /** a over b per member, and (a - b) / b; empty while a side is suppressed. */
+  diff: { event: string; ratio: number | null; lift: number | null }[];
+}
 /** One event name of the catalogue (GET /analytics/events). */
 export interface AnalyticsEventRow {
   name: string;
@@ -4639,6 +4696,42 @@ export class Admin {
     } = {},
   ) {
     return this.request<SubscriptionMetrics>("GET", "/analytics/subscriptions", { query: q });
+  }
+
+  /**
+   * Unmet demand (MK-35): the searches that found at most `threshold` results, by category, brand
+   * and size, each row about at least `k` distinct people. `includeQueries` lists the raw texts at
+   * least `k` people typed.
+   */
+  analyticsSearchGaps(
+    q: {
+      from?: string;
+      to?: string;
+      threshold?: number;
+      by?: string;
+      k?: number;
+      limit?: number;
+      includeQueries?: boolean;
+      propertyId?: string;
+    } = {},
+  ) {
+    return this.request<SearchGaps>("GET", "/analytics/search-gaps", { query: q });
+  }
+
+  /**
+   * Two groups side by side (MK-55): the events of each group's members, per member. A side with
+   * fewer members than `kMin` (never under the org's smallest group cohort) is `suppressed`.
+   */
+  analyticsCompareGroups(b: {
+    a: string;
+    b: string;
+    events: string[];
+    from: string;
+    to: string;
+    measure?: "count" | "uniques";
+    kMin?: number;
+  }) {
+    return this.request<GroupComparison>("POST", "/analytics/groups/compare", { body: b });
   }
 
   /**
