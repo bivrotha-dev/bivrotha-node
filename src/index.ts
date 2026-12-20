@@ -871,6 +871,20 @@ export interface CatalogItemInput {
   material?: string | string[];
   department?: string;
   gender?: CatalogItemGender;
+  /** The variation group of the item (the sizes or colors of one product share it): a collapsing recommend answer holds one member per group, the one in the person's stated size. At most 256 characters. */
+  groupId?: string;
+  /** Every image in display order, at most 10 http(s) URLs; the first is the primary `image` (a different `image` is a 400). An item with only `image` has `[image]`. */
+  images?: string[];
+  /** Width of the primary image in pixels (1 to 20000). */
+  imageWidth?: number;
+  /** Height of the primary image in pixels (1 to 20000). */
+  imageHeight?: number;
+  /** The item is recommended from this instant on (ISO 8601); before it recommend skips it. `null` on a patch removes it. Must be before `availableUntil`. */
+  availableFrom?: string | null;
+  /** The item is recommended until this instant, exclusive (ISO 8601); after it recommend skips it and `ending_soon` ranks by it. `null` on a patch removes it. */
+  availableUntil?: string | null;
+  /** Per BCP 47 tag (at most 50), the `title`, `url` and `image` to show in that locale; a recommend request with `locale` picks the exact tag, else the language. Sending it replaces the whole object. */
+  translations?: Record<string, { title?: string; url?: string; image?: string }>;
   available?: boolean;
   stock?: number;
   /** Default `active`: a PUT that leaves it out puts a sold item back on sale; `catalog.patch` is the safe way to change it. */
@@ -886,9 +900,26 @@ export interface CatalogItemInput {
   updatedAt?: string;
   /** Your own change counter: a write with a lower version than the stored one is skipped. */
   version?: number;
+  /** Shared node ids, and your own `private/<key>/<value>` nodes. Without a shared node the item is mapped from its category, title and brand (RC-41). */
   taxonomy?: Record<string, number>;
   /** Items that share it are the same product (a GTIN, an MPN or a style code, 1 to 256 characters); co-signals survive a sale (RC-60). */
   productKey?: string;
+}
+
+/** What `catalog.preview` says of one item (RC-41). */
+export interface CatalogMapPreview {
+  id: string;
+  taxonomy: Record<string, number>;
+  taxonomySource: "manual" | "mapped" | "auto";
+  /** No shared node was found. */
+  unmapped: boolean;
+  matches: {
+    node: string;
+    label: string;
+    weight: number;
+    via: "label" | "parent" | "category_map" | "synonym" | "value_map";
+    words: { word: string; from: string; weight: number }[];
+  }[];
 }
 
 /**
@@ -4874,7 +4905,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.send("POST", ROUTES.predictionScoresLookup, { name, subjects });
   }
 
-  /** How similar a subject or context is to a seed (segment, audience, list, `best_customers`). */
+  /**
+   * How similar a subject or context is to a seed (segment, audience, list, `best_customers`).
+   * Seeds with an exclude group (RC-102) also answer `similarity` and `excludeSimilarity`; the
+   * score is their difference.
+   */
   lookalikeScore(
     seed: string,
     options: LookalikeScoreOptions = {},
@@ -5116,13 +5151,22 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         force?: boolean;
         /** replace session only: abort another open session of the same scope and take its place */
         takeover?: boolean;
+        /** replace only (RC-Q3): also delete the signal rows of the deleted items; always uses a replace session */
+        purgeSignals?: boolean;
       } = {},
-    ): Promise<{ upserted: number; deleted?: number; skipped?: CatalogSkipped[] }> => {
+    ): Promise<{
+      upserted: number;
+      /** Accepted items identical to the stored ones: counted in `upserted`, not written (RC-46). */
+      unchanged?: number;
+      deleted?: number;
+      purged?: { pairs: number; popularity: number; interactions: number };
+      skipped?: CatalogSkipped[];
+    }> => {
       if (this.#c.o.disabled || items.length === 0) return { upserted: 0 };
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const url = `${base}/api/v1/catalogs/items`;
       const catalog = o.catalog ?? "default";
-      const session = o.mode === "replace" && items.length > 1000;
+      const session = o.mode === "replace" && (items.length > 1000 || o.purgeSignals === true);
       // a 409 replace_session_open or replace_would_delete_too_much reaches the caller unchanged
       const scope = o.mode === "replace" && o.owner ? { owner: o.owner } : {};
       const force = o.mode === "replace" && o.force ? { force: true } : {}; // else 400 force_needs_replace
@@ -5137,7 +5181,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         replaceId = r.replaceId;
       }
       let upserted = 0;
+      let unchanged: number | undefined;
       let deleted: number | undefined;
+      let purged: { pairs: number; popularity: number; interactions: number } | undefined;
       const skipped: CatalogSkipped[] = [];
       try {
         for (let i = 0; i < items.length; i += 1000) {
@@ -5149,21 +5195,27 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           };
           const r = await this.#c.send<{
             upserted?: number;
+            unchanged?: number;
             deleted?: number;
             skipped?: CatalogSkipped[];
           }>("PUT", url, body, uuid());
           upserted += r?.upserted ?? 0;
+          if (r?.unchanged !== undefined) unchanged = (unchanged ?? 0) + r.unchanged;
           if (r?.deleted !== undefined) deleted = r.deleted;
           if (r?.skipped) skipped.push(...r.skipped);
         }
         if (replaceId) {
-          const c = await this.#c.send<{ deleted: number }>(
+          const c = await this.#c.send<{
+            deleted: number;
+            purged?: { pairs: number; popularity: number; interactions: number };
+          }>(
             "POST",
             `${url}/replace/commit`,
-            { catalog, replaceId, ...force },
+            { catalog, replaceId, ...force, ...(o.purgeSignals ? { purgeSignals: true } : {}) },
             uuid(),
           );
           deleted = c.deleted;
+          purged = c.purged;
         }
       } catch (e) {
         if (replaceId) {
@@ -5174,7 +5226,9 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       return {
         upserted,
+        ...(unchanged === undefined ? {} : { unchanged }),
         ...(deleted === undefined ? {} : { deleted }),
+        ...(purged ? { purged } : {}),
         ...(skipped.length ? { skipped } : {}),
       };
     },
@@ -5215,10 +5269,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * Deletes catalog items (RC-37): by `ids` (chunks of 1000), or every item matching `filter`
      * (`owner`, `category`, `brand`, `available`, `taxonomySource`, `updatedBefore`; at least one).
      * With `dryRun` nothing is deleted and `wouldDelete` is the count a real delete would remove.
+     * With `purgeSignals` (ids only, RC-Q3) the co-visit, co-buy, popularity and view/purchase rows of
+     * the ids are deleted too and the answer carries `purged`; use it for an id that will be reused for
+     * something else (409 `item_in_other_catalog` when another catalog holds one of the ids).
      */
     delete: async (
       o:
-        | { catalog?: string; ids: readonly string[] }
+        | { catalog?: string; ids: readonly string[]; purgeSignals?: boolean }
         | {
             catalog?: string;
             filter: {
@@ -5226,12 +5283,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
               category?: string;
               brand?: string;
               available?: boolean;
-              taxonomySource?: "auto" | "manual" | "none";
+              taxonomySource?: "auto" | "manual" | "mapped" | "none";
               updatedBefore?: string;
             };
             dryRun?: boolean;
           },
-    ): Promise<{ catalog: string; deleted?: number; wouldDelete?: number }> => {
+    ): Promise<{
+      catalog: string;
+      deleted?: number;
+      wouldDelete?: number;
+      purged?: { pairs: number; popularity: number; interactions: number };
+    }> => {
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const catalog = o.catalog ?? "default";
       const url = `${base}/api/v1/catalogs/items`;
@@ -5243,16 +5305,58 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           uuid(),
         );
       let deleted = 0;
+      const purged = { pairs: 0, popularity: 0, interactions: 0 };
       for (let i = 0; i < o.ids.length; i += 1000) {
-        const r = await this.#c.send<{ deleted?: number }>(
+        const r = await this.#c.send<{ deleted?: number; purged?: typeof purged }>(
           "DELETE",
           url,
-          { catalog, ids: o.ids.slice(i, i + 1000) },
+          {
+            catalog,
+            ids: o.ids.slice(i, i + 1000),
+            ...(o.purgeSignals ? { purgeSignals: true } : {}),
+          },
           uuid(),
         );
         deleted += r?.deleted ?? 0;
+        purged.pairs += r?.purged?.pairs ?? 0;
+        purged.popularity += r?.purged?.popularity ?? 0;
+        purged.interactions += r?.purged?.interactions ?? 0;
       }
-      return { catalog, deleted };
+      return { catalog, deleted, ...(o.purgeSignals ? { purged } : {}) };
+    },
+    /**
+     * What up to 100 items would be mapped to, with the nodes, weights and the rule or words behind
+     * each (RC-41). Nothing is stored.
+     */
+    preview: (items: readonly CatalogItemInput[]): Promise<{ items: CatalogMapPreview[] }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      return this.#c.send("POST", `${base}/api/v1/catalogs/items/preview`, { items }, uuid());
+    },
+    /**
+     * Maps a catalog's items again with the current category map and synonyms (RC-41), page by page
+     * until the catalog is done. Items you gave a taxonomy are left alone.
+     */
+    remap: async (
+      o: { catalog?: string; limit?: number } = {},
+    ): Promise<{ catalog: string; remapped: number; changed: number }> => {
+      const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
+      const catalog = o.catalog ?? "default";
+      let remapped = 0;
+      let changed = 0;
+      let cursor: string | null | undefined;
+      do {
+        const r: { remapped: number; changed: number; nextCursor: string | null } =
+          await this.#c.send(
+            "POST",
+            `${base}/api/v1/catalogs/remap`,
+            { catalog, ...(o.limit ? { limit: o.limit } : {}), ...(cursor ? { cursor } : {}) },
+            uuid(),
+          );
+        remapped += r.remapped;
+        changed += r.changed;
+        cursor = r.nextCursor;
+      } while (cursor);
+      return { catalog, remapped, changed };
     },
     /**
      * Queues an import of a file at an https url into a catalog (RC-27) and answers the job at
@@ -6173,6 +6277,8 @@ export type RecommendStrategy =
   | "recently_updated"
   | "lookalike"
   | "from_followed"
+  | "ending_soon"
+  | "more_from_owner"
   | "for_query";
 
 /**
@@ -6199,7 +6305,11 @@ export type RecommendReasonCode =
   | "candidate"
   | "stated_preference"
   | "interest"
-  | "followed_owner";
+  | "followed_owner"
+  | "ending_soon"
+  | "more_from_owner"
+  | "exploration"
+  | "sponsored";
 
 /** A catalog field `fields` may select; `price` brings `previousPrice` and `currency` with it. */
 export type RecommendField =
@@ -6227,7 +6337,13 @@ export type RecommendField =
   | "color"
   | "material"
   | "department"
-  | "gender";
+  | "gender"
+  | "groupId"
+  | "images"
+  | "imageWidth"
+  | "imageHeight"
+  | "availableFrom"
+  | "availableUntil";
 
 /** Answered with every item whatever `fields` selects; naming one changes nothing. */
 export type RecommendAlwaysField =
@@ -6311,6 +6427,8 @@ export interface RecommendFilters {
   genders?: CatalogItemGender[];
   inStock?: boolean;
   excludeSeen?: boolean;
+  /** Default true. `false` lets an anchor that also ranks stay in `viewed_together` and `bought_together`. */
+  excludeAnchors?: boolean;
   excludePurchased?: boolean;
   excludeIds?: string[];
   /**
@@ -6478,7 +6596,9 @@ export interface RecommendRequest {
   /**
    * The language of `reason.text`: a BCP 47 tag (en, es, fr, de, it, pt, nl, ja ship; `pt-BR` reads as
    * `pt`, anything else as `en`). The texts are the org's explanation templates (MK-98). Without it
-   * the default English texts are returned. Not the item `filters.locale`.
+   * the default English texts are returned. It also picks the item's `translations` (RC-34): the exact
+   * tag, else the language (`es-MX` reads `es`), else the item's own title, url and image; the item's
+   * `locale` then names the tag served. `filters.locale` does the same when this is not sent.
    */
   locale?: string;
   /**
@@ -6496,8 +6616,10 @@ export interface RecommendRequest {
   slot?: string;
   catalog?: string;
   strategy?: RecommendStrategy;
-  /** Anchor item for similar, viewed_together and bought_together. */
+  /** Anchor item for similar, viewed_together, bought_together and more_from_owner. */
   itemId?: string;
+  /** Anchor items (at most 50), each an id or `{id, weight}`; replace `itemId` (sending both is a 400 naming `itemId`) and, as anchors, `seenIds`. `similar` averages over them; the pair strategies multiply each anchor's counts by its weight. */
+  itemIds?: Array<string | { id: string; weight?: number }>;
   segmentId?: string;
   /** Where the answer is shown (MK-86): the word of `context.surface`, for example `email`. */
   surface?: string;
@@ -6524,6 +6646,36 @@ export interface RecommendRequest {
     boost?: Array<RecommendRule | RecommendPreferenceListRule>;
     bury?: Array<RecommendRule | RecommendPreferenceListRule>;
     diversity?: { field: string; max: number };
+    /**
+     * `groupId` (default): one item per variation group (items sharing `groupId`): the pinned member,
+     * else the in-stock one in the subject's stated size, else the best scored. `none`: every member.
+     * Re-rank (`candidateIds`) is never thinned unless `groupId` is sent; thinned ids are `removed` with
+     * reason `collapsed`.
+     */
+    collapse?: "groupId" | "none";
+    /** Fills `ceil(limit x share)` positions with catalog items the strategy did not rank (reason `exploration`, `exploration: true`). `share` is 0 to 0.5. */
+    explore?: { share: number };
+    /**
+     * RC-68: demote (score x (1 - weight), default weight 0.8), or with `exclude` leave out, an item the
+     * subject was shown `after` (1 to 50) times within `withinDays` (1 to 30) days and never clicked.
+     * Needs the org's `impressionMemory` and the subject's consent; otherwise the answer's `warnings`
+     * has `fatigue_inactive`. A pinned item is never fatigued.
+     */
+    fatigue?: { after: number; withinDays: number; weight?: number; exclude?: boolean };
+  };
+  /**
+   * RC-69: paid candidates placed at fixed 1-based `positions` among the organic items. A candidate
+   * passes what an organic item passes and reaches `minRelevance` (default 0.3); the best `max` by
+   * relevance (ties: higher `bid`, then id) are placed with `sponsored: true` and reason `sponsored`.
+   * The bid is never returned. A slot may store positions, minRelevance and max.
+   */
+  sponsored?: {
+    /** At most 200. */
+    candidates?: Array<{ id: string; bid?: number }>;
+    /** At most 10, each at most `limit`. */
+    positions?: number[];
+    minRelevance?: number;
+    max?: number;
   };
   /**
    * Re-rank mode (needs `candidateIds` or `candidates`): blend your order with the personal ranking,
@@ -6745,8 +6897,12 @@ export interface RecommendedItem {
   };
   /** The stated preference keys that lifted this item (a preference rule matched). */
   preferences?: string[];
+  /** `true` on an item `rules.explore` added; its `reason.code` is `exploration`. */
+  exploration?: boolean;
   /** `true` on an item `topUp` added from a fallback strategy; its `reason.code` says which. */
   fallback?: boolean;
+  /** `true` on an item placed by `sponsored` (RC-69): show the Sponsored label. */
+  sponsored?: boolean;
   /** Blended answers: the component (strategy) that supplied this item. */
   strategy?: RecommendStrategy;
   /** With `links`: the url to put in the email or message. Followed, it records the click and goes to the item (or a similar one when it is gone). */
@@ -6783,6 +6939,18 @@ export interface RecommendedItem {
   gender?: CatalogItemGender;
   /** With `fields=productKey`. */
   productKey?: string;
+  /** The variation group of the item: a collapsing answer holds one member per group. */
+  groupId?: string;
+  /** Every image in display order (at most 10); the first is the primary image. */
+  images?: string[];
+  /** Width of the primary image in pixels. */
+  imageWidth?: number;
+  /** Height of the primary image in pixels. */
+  imageHeight?: number;
+  /** The item is served from this instant (ISO 8601). */
+  availableFrom?: string;
+  /** The item is served until this instant, exclusive (ISO 8601); `ending_soon` ranks by it. */
+  availableUntil?: string;
 }
 
 /**
@@ -6800,6 +6968,8 @@ export interface RecommendationShownProps {
   variant?: string;
   itemIds?: string[];
   viewedItemIds?: string[];
+  /** The sponsored items of the list (RC-69), kept out of `itemIds` so the report counts them as their own line. */
+  sponsoredItemIds?: string[];
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
   /** The answer's `signalLevel` (RC-60). */
@@ -6817,10 +6987,28 @@ export interface RecommendationClickedProps {
   strategy?: string;
   variant?: string;
   position?: number;
+  /** `true` when the item was a sponsored placement (RC-69). */
+  sponsored?: boolean;
   /** The `searchId` of the search that produced the list (RC-72). */
   searchId?: string;
   /** The `reason.level` of the item (RC-60). */
   level?: SignalLevel;
+}
+
+/**
+ * Attributes of `recommendation_dismissed` (RC-68): the person said "not interested". Scope `item`
+ * (default) adds the item to their `not_interested` list, `brand` adds its brand to `hidden_brands`.
+ * It needs no consent or purpose: it is the person's own choice.
+ *
+ * @since unreleased
+ */
+export interface RecommendationDismissedProps {
+  recId: string;
+  itemId: string;
+  slot?: string;
+  strategy?: string;
+  variant?: string;
+  scope?: "item" | "brand";
 }
 
 export interface RecommendResponse {
@@ -6904,8 +7092,23 @@ export interface RecommendResponse {
       | "avoided"
       | "over_budget"
       | "preference"
+      | "not_live"
+      | "collapsed"
+      | "fatigued"
       | "filtered";
   }>;
+  /** `sponsored` sent (RC-69): how many candidates were eligible and placed, and why the others were dropped. */
+  sponsored?: {
+    requested: number;
+    eligible: number;
+    placed: number;
+    dropped: Array<{
+      id: string;
+      reason: "unknown_item" | "filtered" | "hidden" | "below_relevance" | "no_position";
+    }>;
+  };
+  /** `fatigue_inactive`: `rules.fatigue` did nothing (no impression memory, no subject or no consent). */
+  warnings?: Array<"fatigue_inactive">;
   flagKey?: string;
   variant?: string;
   exposed?: boolean;
