@@ -61,6 +61,7 @@ import {
 import { eventIdFrom, importEventId } from "./event-id.js";
 import { preferenceKeysParam } from "./preference-keys.js";
 import { type RefundInput, refundAttrs } from "./refund.js";
+import { type TouchInput, touchAttrs } from "./touch.js";
 import {
   type Decision,
   evaluateWith,
@@ -250,6 +251,7 @@ export {
   type RefundMoney,
   refundAttrs,
 } from "./refund.js";
+export { TOUCH_ID_MAX, type TouchInput, touchAttrs } from "./touch.js";
 export * from "./flags.js";
 export { dedupeAttrs } from "./dedupe.js";
 export { type Money, money, roundHalfEven } from "./money.js";
@@ -3832,6 +3834,26 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...send,
       ...(eventId ? { eventId } : {}),
     });
+  }
+
+  /**
+   * Records a touch of a declared touch type (MK-53): a `touch` event naming the type and the id of
+   * a partner, a referral or affiliate code, a creator link. Attribution credits it like a marketing
+   * touch for the type's lookback, and the person's first touch of the type is kept as the traits
+   * `acquired.<type>.id`. The id is at most 256 characters and never a person. Throws a TypeError on
+   * a bad type or id; the edge stores a touch of an undeclared type with the warning
+   * `unknown_touch_type`. Resolves false (nothing queued) when this client may not send for the purpose.
+   */
+  async touch(
+    type: string,
+    id: string,
+    input: TouchInput = {},
+    who: Subject = {},
+    opts?: Purpose | SendOptions,
+  ): Promise<boolean> {
+    const send: SendOptions = typeof opts === "string" ? { purpose: opts } : (opts ?? {});
+    const attrs = touchAttrs(type, id, input) as E[keyof E & string];
+    return this.track("touch" as keyof E & string, attrs, who, send);
   }
 
   /**
