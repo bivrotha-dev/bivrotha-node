@@ -4830,7 +4830,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     /**
      * Whether a subject is in a segment, and since when. An audience evaluated per group
      * (`definition.parameter: "group"`) needs `group`: the answer is about that group, and a call
-     * without it rejects with 400 `group_required` (400 `not_parameterised` for any other audience
+     * without it rejects with 422 `group_required` (400 `not_parameterised` for any other audience
      * given a group).
      */
     isMember: async (
