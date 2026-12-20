@@ -2432,7 +2432,7 @@ export interface TaxonomyNode {
   sensitive: boolean;
 }
 
-type Query = Record<string, string | number | undefined>;
+type Query = Record<string, string | number | string[] | undefined>;
 type RequestOptions = {
   query?: Query;
   body?: unknown;
@@ -2567,7 +2567,8 @@ export class Admin {
       ...o.query,
       ...dry,
     })) {
-      if (v !== undefined && v !== "") q.set(k, String(v));
+      if (Array.isArray(v)) for (const x of v) q.append(k, x);
+      else if (v !== undefined && v !== "") q.set(k, String(v));
     }
     const qs = q.toString();
     const url = `${o.publicBase ?? this.#o.baseUrl}/api/v1${path}${qs ? `?${qs}` : ""}`;
@@ -4383,7 +4384,51 @@ export class Admin {
       status: string,
       opts: { enrolExisting?: boolean; onResume?: "continue" | "skip_missed" | "shift" } = {},
     ) => this.request<Json>("POST", `/journeys/${enc(id)}/status`, { body: { status, ...opts } }),
-    stats: (id: string) => this.request<Json>("GET", `/journeys/${enc(id)}/stats`),
+    /**
+     * Per-step sends and, with a goal (the journey's own, or `goal=<event>`), the arms against each
+     * other. `splits` has the people, finished and converted of each arm of each split step with
+     * every arm after the first read against the first; `globalHoldout` is the people the org-wide
+     * holdout kept out. `from`, `to`, `grain`, `windowSecs` and `version` narrow it.
+     */
+    stats: (id: string, query: Query = {}) =>
+      this.request<Json>("GET", `/journeys/${enc(id)}/stats`, { query }),
+    /**
+     * The org's journey settings: `frequencyCap`, `quietHours`, `channelDefaults`, `testSubjects`,
+     * and the org-wide holdout (`globalHoldout`, `holdoutExempt`).
+     */
+    settings: () => this.request<Json>("GET", "/journeys/settings"),
+    /**
+     * Changes the org's journey settings; a field left out keeps its stored value.
+     * `globalHoldout: {pct, categories?}` keeps that share of the people (1 to 50) out of every
+     * journey's sends (`null` removes it), `holdoutExempt` lists subjects no holdout applies to, and
+     * `rotateHoldout: true` draws a new group (the old one is released and the comparison restarts).
+     */
+    putSettings: (body: {
+      frequencyCap?: Json | Json[] | null;
+      journeyEvents?: boolean;
+      quietHours?: Json | null;
+      channelDefaults?: Json | null;
+      testSubjects?: string[];
+      globalHoldout?: { pct: number; categories?: string[] } | null;
+      holdoutExempt?: string[];
+      rotateHoldout?: boolean;
+    }) => this.request<Json>("PUT", "/journeys/settings", { body }),
+    /**
+     * The org-wide holdout against the people messaged, for up to five goal events: conversions,
+     * revenue, lift with its interval and p-value. `from` / `to` bound when people entered a
+     * journey (default the last 30 days), `windowSecs` how long after entry a goal counts, `category`
+     * narrows to journeys that send it.
+     */
+    holdoutStats: (query: {
+      goal: string | string[];
+      from?: string;
+      to?: string;
+      windowSecs?: number;
+      category?: string;
+    }) =>
+      this.request<Json>("GET", "/journeys/holdout/stats", {
+        query: { ...query, goal: Array.isArray(query.goal) ? query.goal : [query.goal] },
+      }),
     /**
      * Who is in the journey, newest entry first: `status` (`active` or `done`), `step`, `holdout`
      * (`"true"` or `"false"`), `subject`, `limit`, `cursor`. Each row says where the person is and, for a finished one,
