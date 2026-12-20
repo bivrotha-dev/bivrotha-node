@@ -13,6 +13,7 @@
   `ADMIN_API_NAMES` and `AdminApi` come from `@bivrotha/node/admin-gen`. The hand-written groups
   (`admin.keys`, ...) keep their signatures. `gen-admin.mjs --check` fails, printing both names, when a
   pinned name would change.
+- List envelope (DX-87): the list calls of `Admin` (`flags.list`, `keys.list`, `properties.list`, `callAdmin` for every GET and the other `list` helpers) send `Accept: application/vnd.bivrotha.list+json` and read every page of the `{items, total, nextCursor}` answer by following `nextCursor` (a `limit` or `cursor` in the query keeps it to one page); a server that answers the array is read as before. In `admin.gen.ts` a list operation's response type is its envelope.
 
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test

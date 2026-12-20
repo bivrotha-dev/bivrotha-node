@@ -92,6 +92,40 @@ describe("gen-admin", () => {
     expect(src).toContain("    response: P;");
   });
 
+  it("types a list as its envelope (DX-87)", () => {
+    const list = {
+      paths: {
+        "/flags": {
+          get: {
+            operationId: "getFlags",
+            responses: {
+              200: {
+                content: {
+                  "application/json": { schema: { type: "array", items: { type: "string" } } },
+                  "application/vnd.bivrotha.list+json": {
+                    schema: {
+                      type: "object",
+                      required: ["items", "total", "nextCursor"],
+                      properties: {
+                        items: { type: "array", items: { type: "string" } },
+                        total: { type: ["integer", "null"] },
+                        nextCursor: { type: ["string", "null"] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const [op] = operationsOf(list);
+    expect(op?.response).toContain("items: Array<string>;");
+    expect(op?.response).toContain("total: number | null;");
+    expect(op?.response).toContain("nextCursor: string | null;");
+  });
+
   it("renders admin.api from x-sdk-name: the name table, the typed shape and adminApi()", () => {
     const src = renderAdmin(spec);
     expect(src).toContain('  "properties.get": "getPropertiesId",');

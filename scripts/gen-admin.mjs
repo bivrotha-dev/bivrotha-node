@@ -85,7 +85,8 @@ function responseType(op) {
   for (const [status, r] of Object.entries(op.responses ?? {})) {
     if (!/^2\d\d$/.test(status)) continue;
     if (status === "204") return "void";
-    const json = r?.content?.["application/json"];
+    // DX-87: a list is typed as its envelope, the form every call of this client asks for
+    const json = r?.content?.["application/vnd.bivrotha.list+json"] ?? r?.content?.["application/json"];
     if (json) return tsOf(json.schema, "    ");
     return r?.content ? "string" : "void";
   }
