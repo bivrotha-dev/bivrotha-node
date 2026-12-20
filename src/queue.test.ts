@@ -1,5 +1,12 @@
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { Bivrotha } from "./index.js";
+import whole from "../../conformance.json";
+import { Bivrotha, type Envelope, type QueueStore } from "./index.js";
+import { fileQueueStore } from "./queue-file.js";
+import { redisQueueStore } from "./queue-redis.js";
+import { memoryEdge } from "./testing.js";
 
 const ok = () => new Response("{}", { status: 202 });
 const body = (c: unknown[] | undefined) =>
@@ -102,4 +109,171 @@ describe("background queue", () => {
     expect(body(sent[0]).events[0].attributes).toEqual({ n: 1 });
     await c.shutdown();
   });
+});
+
+describe("durable queue (DX-38)", () => {
+  const mk = (edge: ReturnType<typeof memoryEdge>, o: Record<string, unknown> = {}) =>
+    new Bivrotha({
+      ...base,
+      baseUrl: "https://edge.test",
+      fetch: edge.fetch,
+      flushAt: 2,
+      flushIntervalMs: 60_000,
+      ...o,
+    });
+
+  it("keeps an outage's events in a file and a second client sends each once", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "bv-outbox-"));
+    try {
+      const down = memoryEdge();
+      down.failNext(503, 40);
+      const a = mk(down, { queueStore: fileQueueStore({ dir }) });
+      for (const n of ["p1", "p2", "p3"]) await a.track("purchase", { n });
+      await a.shutdown();
+      const lines = (await readFile(join(dir, "bivrotha-outbox.jsonl"), "utf8")).trim().split("\n");
+      expect(lines).toHaveLength(3);
+
+      const up = memoryEdge();
+      const b = mk(up, { queueStore: fileQueueStore({ dir }) });
+      await b.flush();
+      await b.shutdown();
+      const ids = up.events.map((e) => e.eventId);
+      expect(ids.sort()).toEqual(lines.map((l) => (JSON.parse(l) as Envelope).eventId).sort());
+      expect(new Set(ids).size).toBe(3);
+      await expect(stat(join(dir, "bivrotha-outbox.jsonl"))).rejects.toThrow();
+      await expect(stat(join(dir, "bivrotha-outbox.jsonl.draining"))).rejects.toThrow();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("replays a leftover .draining file first and refuses past maxBytes", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "bv-outbox-"));
+    try {
+      const store = fileQueueStore({ dir, maxBytes: 600 });
+      const e = (n: number) => ({ eventId: `e${n}`, eventName: "x", attributes: {} }) as Envelope;
+      await store.push([e(1), e(2), e(3)]);
+      expect(await store.size?.()).toBe(3);
+      expect((await store.take(1)).map((x) => x.eventId)).toEqual(["e1"]);
+      await store.push([e(4)]);
+      expect((await store.take(10)).map((x) => x.eventId)).toEqual(["e2", "e3"]);
+      expect((await store.take(10)).map((x) => x.eventId)).toEqual(["e4"]);
+      expect(await store.take(10)).toEqual([]);
+      await expect(store.push(Array.from({ length: 20 }, (_, i) => e(i)))).rejects.toThrow(
+        /outbox full/,
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("works against a Redis-shaped client", async () => {
+    const list: string[] = [];
+    const store = redisQueueStore(
+      {
+        rpush: async (_k, ...v) => list.push(...v),
+        lpop: async (_k, n) => (list.length ? list.splice(0, n) : null),
+        llen: async () => list.length,
+      },
+      { maxLen: 3 },
+    );
+    const e = (n: number) => ({ eventId: `e${n}` }) as Envelope;
+    await store.push([e(1), e(2)]);
+    await expect(store.push([e(3), e(4)])).rejects.toThrow(/outbox full/);
+    expect(await store.size?.()).toBe(2);
+    expect((await store.take(5)).map((x) => x.eventId)).toEqual(["e1", "e2"]);
+    expect(await store.take(5)).toEqual([]);
+  });
+
+  it("hands onDrop the exact envelopes on overflow, a 400 and a refused push", async () => {
+    const onDrop = vi.fn();
+    const edge = memoryEdge();
+    const c = mk(edge, { maxQueueSize: 1, flushAt: 100, onDrop, onError: () => {} });
+    await c.track("a", {});
+    await c.track("b", {});
+    expect(onDrop).toHaveBeenCalledTimes(1);
+    expect(onDrop.mock.calls[0]?.[0]).toHaveLength(1);
+    expect(onDrop.mock.calls[0]?.[0][0].eventName).toBe("b");
+    expect(onDrop.mock.calls[0]?.[1]).toBe("queue_full");
+    await c.shutdown();
+
+    const bad = memoryEdge();
+    bad.failNext(400);
+    const stored = vi.fn(async () => {});
+    const store: QueueStore = { push: stored, take: async () => [] };
+    const d = mk(bad, { onDrop, onError: () => {}, queueStore: store, flushAt: 1 });
+    onDrop.mockClear();
+    await d.track("c", {});
+    await d.flush();
+    expect(stored).not.toHaveBeenCalled(); // a 400 would fail again on every replay
+    expect(onDrop).toHaveBeenCalledWith(
+      [expect.objectContaining({ eventName: "c" })],
+      "send_failed",
+      expect.objectContaining({ status: 400 }),
+    );
+
+    const down = memoryEdge();
+    down.failNext(503, 40);
+    onDrop.mockClear();
+    const full: QueueStore = {
+      push: async () => {
+        throw new Error("full");
+      },
+      take: async () => [],
+    };
+    const f = mk(down, { onDrop, onError: () => {}, queueStore: full, flushAt: 1 });
+    await f.track("d", {});
+    await f.shutdown();
+    expect(onDrop).toHaveBeenCalledWith(
+      [expect.objectContaining({ eventName: "d" })],
+      "send_failed",
+      expect.any(Error),
+    );
+  });
+});
+
+// The `durableQueue` section of the one conformance file (DX-38): sdk/conformance.json.
+// The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
+interface FateCase {
+  name: string;
+  status: number;
+  body?: unknown;
+  fate: "stored" | "dropped";
+}
+
+describe("durable queue conformance", () => {
+  const cases = (whole as unknown as { durableQueue: { cases: FateCase[] } }).durableQueue.cases;
+  for (const c of cases) {
+    it(c.name, async () => {
+      const stored: Envelope[][] = [];
+      const store: QueueStore = {
+        push: async (b) => void stored.push(b),
+        take: async () => [],
+      };
+      const dropped: [Envelope[], string][] = [];
+      const fetchImpl: typeof fetch = async () => {
+        if (c.status === 0) throw new TypeError("fetch failed");
+        return new Response(JSON.stringify(c.body ?? {}), { status: c.status });
+      };
+      const bv = new Bivrotha({
+        ...base,
+        baseUrl: "https://e",
+        fetch: fetchImpl,
+        flushAt: 1,
+        retry: { maxRetries: 0 },
+        queueStore: store,
+        onDrop: (events, reason) => dropped.push([events, reason]),
+        onError: () => {},
+      });
+      await bv.track("a", {});
+      await bv.shutdown();
+      if (c.fate === "stored") {
+        expect(stored).toHaveLength(1);
+        expect(dropped).toEqual([]);
+      } else {
+        expect(stored).toEqual([]);
+        expect(dropped.map((d) => d[1])).toEqual(["send_failed"]);
+      }
+    });
+  }
 });

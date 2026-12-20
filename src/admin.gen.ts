@@ -21963,6 +21963,2856 @@ export function callAdmin<K extends AdminOperationId>(
     : admin.request(method, path, o);
 }
 
+/** Group.method name of every management operation, to its operationId (the `admin.api` surface). */
+export const ADMIN_API_NAMES = {
+  "account.export": "getAccountExport",
+  "agents.consent": "getAgentsConsent",
+  "agents.events": "getAgentsEvents",
+  "agents.me": "getAgentsMe",
+  "agents.preview": "postAgentsPreview",
+  "agents.tokens": "postAgentsTokens",
+  "analytics.attribution": "getAnalyticsAttribution",
+  "analytics.breakdown": "getAnalyticsBreakdown",
+  "analytics.content": "getAnalyticsContent",
+  "analytics.createDashboards": "postAnalyticsDashboards",
+  "analytics.createMonitors": "postAnalyticsMonitors",
+  "analytics.createReports": "postAnalyticsReports",
+  "analytics.dashboards": "getAnalyticsDashboards",
+  "analytics.dashboardsShare": "postAnalyticsDashboardsByIdShare",
+  "analytics.deleteDashboards": "deleteAnalyticsDashboardsById",
+  "analytics.deleteDashboardsShare": "deleteAnalyticsDashboardsByIdShare",
+  "analytics.deleteMonitors": "deleteAnalyticsMonitorsById",
+  "analytics.deleteReports": "deleteAnalyticsReportsById",
+  "analytics.deleteReportsShare": "deleteAnalyticsReportsByIdShare",
+  "analytics.events": "getAnalyticsEvents",
+  "analytics.funnel": "getAnalyticsFunnel",
+  "analytics.getDashboards": "getAnalyticsDashboardsById",
+  "analytics.getMonitors": "getAnalyticsMonitorsById",
+  "analytics.getReports": "getAnalyticsReportsById",
+  "analytics.ltv": "getAnalyticsLtv",
+  "analytics.monitors": "getAnalyticsMonitors",
+  "analytics.monitorsAlerts": "getAnalyticsMonitorsByIdAlerts",
+  "analytics.paths": "getAnalyticsPaths",
+  "analytics.query": "postAnalyticsQuery",
+  "analytics.reports": "getAnalyticsReports",
+  "analytics.reportsRun": "getAnalyticsReportsByIdRun",
+  "analytics.reportsShare": "postAnalyticsReportsByIdShare",
+  "analytics.retention": "getAnalyticsRetention",
+  "analytics.series": "getAnalyticsSeries",
+  "analytics.shared": "getAnalyticsSharedByToken",
+  "analytics.timeToConvert": "getAnalyticsTimeToConvert",
+  "analytics.updateDashboards": "patchAnalyticsDashboardsById",
+  "analytics.updateMonitors": "patchAnalyticsMonitorsById",
+  "analytics.updateReports": "patchAnalyticsReportsById",
+  "aspects.deleteOverride": "deleteAspectsByKeyOverride",
+  "aspects.domains": "getAspectsDomains",
+  "aspects.get": "getAspectsByKey",
+  "aspects.list": "getAspects",
+  "aspects.replaceOverride": "putAspectsByKeyOverride",
+  "assistant.createDrafts": "postAssistantDrafts",
+  "assistant.createDraftsById": "postAssistantDraftsById",
+  "assistant.drafts": "getAssistantDrafts",
+  "assistant.getDrafts": "getAssistantDraftsById",
+  "audiences.catalog": "getAudiencesCatalog",
+  "audiences.cohort": "postAudiencesCohort",
+  "audiences.create": "postAudiences",
+  "audiences.createDestinations": "postAudiencesByIdDestinations",
+  "audiences.createMembers": "postAudiencesByIdMembers",
+  "audiences.delete": "deleteAudiencesById",
+  "audiences.deleteDestinations": "deleteAudiencesByIdDestinationsByDestId",
+  "audiences.deleteMembers": "deleteAudiencesByIdMembersBySubject",
+  "audiences.destinations": "getAudiencesByIdDestinations",
+  "audiences.export": "getAudiencesExport",
+  "audiences.funnel": "postAudiencesFunnel",
+  "audiences.get": "getAudiencesById",
+  "audiences.getMembers": "getAudiencesByIdMembersBySubject",
+  "audiences.list": "getAudiences",
+  "audiences.lookalike": "postAudiencesByIdLookalike",
+  "audiences.members": "getAudiencesByIdMembers",
+  "audiences.preview": "postAudiencesPreview",
+  "audiences.recommend": "postAudiencesRecommend",
+  "audiences.replaceCatalog": "putAudiencesCatalog",
+  "audiences.replaceMembers": "putAudiencesByIdMembersBySubject",
+  "audiences.schema": "getAudiencesSchema",
+  "audiences.update": "putAudiencesById",
+  "audit.list": "getAudit",
+  "auditExport.create": "postAuditExport",
+  "auditExport.list": "getAuditExport",
+  "auth.device": "postAuthDevice",
+  "auth.deviceToken": "postAuthDeviceToken",
+  "batch.run": "postBatch",
+  "billing.create": "postBilling",
+  "billing.deleteIdentity": "deleteBillingIdentity",
+  "billing.identity": "getBillingIdentity",
+  "billing.invoices": "getBillingInvoices",
+  "billing.list": "getBilling",
+  "billing.replaceIdentity": "putBillingIdentity",
+  "billing.webhook": "postBillingWebhook",
+  "catalogs.createFeeds": "postCatalogsFeeds",
+  "catalogs.delete": "deleteCatalogs",
+  "catalogs.deleteFeeds": "deleteCatalogsFeeds",
+  "catalogs.deleteItems": "deleteCatalogsItems",
+  "catalogs.deleteItemsReplace": "deleteCatalogsItemsReplace",
+  "catalogs.deleteSlots": "deleteCatalogsSlots",
+  "catalogs.feeds": "getCatalogsFeeds",
+  "catalogs.feedsColumns": "getCatalogsFeedsColumns",
+  "catalogs.feedsHook": "postCatalogsFeedsHook",
+  "catalogs.feedsRotateToken": "postCatalogsFeedsRotateToken",
+  "catalogs.feedsRun": "postCatalogsFeedsRun",
+  "catalogs.items": "getCatalogsItems",
+  "catalogs.itemsReplace": "postCatalogsItemsReplace",
+  "catalogs.itemsReplaceCommit": "postCatalogsItemsReplaceCommit",
+  "catalogs.list": "getCatalogs",
+  "catalogs.replaceFeeds": "putCatalogsFeeds",
+  "catalogs.replaceItems": "putCatalogsItems",
+  "catalogs.replaceSlots": "putCatalogsSlots",
+  "catalogs.slots": "getCatalogsSlots",
+  "catalogs.update": "putCatalogs",
+  "catalogs.updateFeeds": "patchCatalogsFeeds",
+  "changelog.feed": "getChangelogFeedXml",
+  "changelog.list": "getChangelog",
+  "collaborations.create": "postCollaborations",
+  "collaborations.createRuns": "postCollaborationsByIdRuns",
+  "collaborations.createWorkspaces": "postCollaborationsWorkspaces",
+  "collaborations.decision": "postCollaborationsByIdDecision",
+  "collaborations.get": "getCollaborationsById",
+  "collaborations.getWorkspaces": "getCollaborationsWorkspacesById",
+  "collaborations.invitesAccept": "postCollaborationsInvitesAccept",
+  "collaborations.list": "getCollaborations",
+  "collaborations.runs": "getCollaborationsByIdRuns",
+  "collaborations.workspaces": "getCollaborationsWorkspaces",
+  "collaborations.workspacesInvites": "postCollaborationsWorkspacesByIdInvites",
+  "computedTraits.delete": "deleteComputedTraits",
+  "computedTraits.list": "getComputedTraits",
+  "computedTraits.update": "putComputedTraits",
+  "config.approvals": "getConfigApprovals",
+  "config.createApprovals": "postConfigApprovals",
+  "config.createApprovalsById": "postConfigApprovalsById",
+  "config.getApprovals": "getConfigApprovalsById",
+  "config.policy": "getConfigPolicy",
+  "config.replacePolicy": "putConfigPolicy",
+  "config.replaceState": "putConfigState",
+  "config.state": "getConfigState",
+  "connectors.catalog": "getConnectorsCatalog",
+  "connectors.create": "postConnectors",
+  "connectors.delete": "deleteConnectorsByConnectorBySourceKey",
+  "connectors.get": "getConnectorsByConnector",
+  "connectors.getByConnectorBySourceKey": "getConnectorsByConnectorBySourceKey",
+  "connectors.list": "getConnectors",
+  "connectors.update": "patchConnectorsByConnectorBySourceKey",
+  "consent.analytics": "getConsentAnalytics",
+  "consent.deleteTombstones": "deleteConsentTombstones",
+  "consent.memberPolicy": "getConsentMemberPolicy",
+  "consent.preferenceCentre": "getConsentPreferenceCentre",
+  "consent.purposes": "getConsentPurposes",
+  "consent.replaceMemberPolicy": "putConsentMemberPolicy",
+  "consent.replacePreferenceCentre": "putConsentPreferenceCentre",
+  "consent.replaceSettings": "putConsentSettings",
+  "consent.settings": "getConsentSettings",
+  "consent.subject": "getConsentSubject",
+  "consent.tombstones": "getConsentTombstones",
+  "dataHealth.list": "getDataHealth",
+  "debug.traces": "getDebugTraces",
+  "destinations.catalog": "getDestinationsCatalog",
+  "destinations.create": "postDestinations",
+  "destinations.delete": "deleteDestinationsById",
+  "destinations.deliveries": "getDestinationsByIdDeliveries",
+  "destinations.get": "getDestinationsById",
+  "destinations.list": "getDestinations",
+  "destinations.replace": "putDestinationsById",
+  "destinations.replay": "postDestinationsByIdReplay",
+  "destinations.test": "postDestinationsByIdTest",
+  "destinations.update": "patchDestinationsById",
+  "dsr.create": "postDsr",
+  "dsr.get": "getDsrById",
+  "dsr.list": "getDsr",
+  "events.create": "postEvents",
+  "events.createRefunds": "postEventsRefunds",
+  "events.delete": "deleteEvents",
+  "events.fate": "getEventsFateById",
+  "events.list": "getEvents",
+  "events.policy": "getEventsPolicy",
+  "events.refunds": "getEventsRefunds",
+  "events.replacePolicy": "putEventsPolicy",
+  "events.revenue": "getEventsRevenue",
+  "events.tail": "getEventsTail",
+  "events.vocabulary": "getEventsVocabulary",
+  "experiments.create": "postExperiments",
+  "experiments.delete": "deleteExperimentsById",
+  "experiments.get": "getExperimentsById",
+  "experiments.list": "getExperiments",
+  "experiments.results": "getExperimentsByIdResults",
+  "experiments.start": "postExperimentsByIdStart",
+  "experiments.stop": "postExperimentsByIdStop",
+  "experiments.update": "patchExperimentsById",
+  "flags.delete": "deleteFlags",
+  "flags.deleteByKey": "deleteFlagsByKey",
+  "flags.get": "getFlagsByKey",
+  "flags.kill": "postFlagsKill",
+  "flags.list": "getFlags",
+  "flags.replace": "putFlagsByKey",
+  "flags.update": "putFlags",
+  "handoff.list": "getHandoff",
+  "handoff.update": "putHandoff",
+  "hostnames.create": "postHostnames",
+  "hostnames.delete": "deleteHostnamesByHostname",
+  "hostnames.get": "getHostnamesByHostname",
+  "hostnames.list": "getHostnames",
+  "identity.alias": "postIdentityAlias",
+  "identity.create": "postIdentity",
+  "identity.createRules": "postIdentityRules",
+  "identity.debug": "getIdentityDebug",
+  "identity.deleteExternal": "deleteIdentityExternal",
+  "identity.deleteRules": "deleteIdentityRules",
+  "identity.external": "getIdentityExternal",
+  "identity.getRules": "getIdentityRulesByVersion",
+  "identity.list": "getIdentity",
+  "identity.replaceExternal": "putIdentityExternal",
+  "identity.replaceRules": "putIdentityRules",
+  "identity.rules": "getIdentityRules",
+  "identity.unmerge": "postIdentityUnmerge",
+  "integrations.create": "postIntegrations",
+  "integrations.list": "getIntegrations",
+  "invitations.accept": "postInvitationsAccept",
+  "invitations.create": "postInvitations",
+  "invitations.delete": "deleteInvitationsById",
+  "invitations.get": "getInvitationsById",
+  "invitations.list": "getInvitations",
+  "jobs.cancel": "postJobsByIdCancel",
+  "jobs.get": "getJobsById",
+  "jobs.list": "getJobs",
+  "journeys.create": "postJourneys",
+  "journeys.createById": "postJourneysById",
+  "journeys.delete": "deleteJourneysById",
+  "journeys.dryRun": "postJourneysByIdDryRun",
+  "journeys.get": "getJourneysById",
+  "journeys.list": "getJourneys",
+  "journeys.publish": "postJourneysByIdPublish",
+  "journeys.replaceSettings": "putJourneysSettings",
+  "journeys.schema": "getJourneysSchema",
+  "journeys.settings": "getJourneysSettings",
+  "journeys.stats": "getJourneysByIdStats",
+  "journeys.status": "postJourneysByIdStatus",
+  "journeys.update": "patchJourneysById",
+  "keys.create": "postKeys",
+  "keys.delete": "deleteKeysById",
+  "keys.get": "getKeysById",
+  "keys.list": "getKeys",
+  "keys.rotate": "postKeysByIdRotate",
+  "keys.update": "patchKeysById",
+  "knownIssues.list": "getKnownIssues",
+  "labels.get": "getLabelsByKindById",
+  "labels.list": "getLabels",
+  "labels.update": "patchLabelsByKindById",
+  "learn.create": "postLearn",
+  "legal.assurance": "getLegalAssurance",
+  "legal.createDpa": "postLegalDpa",
+  "legal.dpa": "getLegalDpa",
+  "legal.subprocessors": "getLegalSubprocessors",
+  "licenses.create": "postLicenses",
+  "licenses.get": "getLicensesById",
+  "licenses.list": "getLicenses",
+  "limits.list": "getLimits",
+  "listings.create": "postListings",
+  "listings.get": "getListingsById",
+  "listings.list": "getListings",
+  "listings.update": "patchListingsById",
+  "lookalike.backtests": "getLookalikeBacktests",
+  "lookalike.backtestsSeries": "getLookalikeBacktestsSeries",
+  "lookalike.config": "getLookalikeConfig",
+  "lookalike.createBacktests": "postLookalikeBacktests",
+  "lookalike.createSeeds": "postLookalikeSeeds",
+  "lookalike.deleteSeeds": "deleteLookalikeSeedsById",
+  "lookalike.getBacktests": "getLookalikeBacktestsById",
+  "lookalike.index": "getLookalikeIndex",
+  "lookalike.list": "getLookalike",
+  "lookalike.query": "postLookalikeQuery",
+  "lookalike.rebuild": "postLookalikeRebuild",
+  "lookalike.replaceConfig": "putLookalikeConfig",
+  "lookalike.seeds": "getLookalikeSeeds",
+  "lookalike.tune": "postLookalikeTune",
+  "mappings.list": "getMappings",
+  "mappings.update": "putMappings",
+  "network.lift": "getNetworkLift",
+  "network.list": "getNetwork",
+  "network.members": "getNetworkMembers",
+  "network.taxonomy": "getNetworkTaxonomy",
+  "networkInsights.benchmarks": "getNetworkInsightsBenchmarks",
+  "networkInsights.contribute": "postNetworkInsightsContribute",
+  "networkInsights.contribution": "getNetworkInsightsContribution",
+  "oauth.token": "postOauthToken",
+  "observability.channels": "getObservabilityChannels",
+  "observability.createChannels": "postObservabilityChannels",
+  "observability.deleteChannels": "deleteObservabilityChannels",
+  "observability.deliveries": "getObservabilityDeliveries",
+  "observability.getChannels": "getObservabilityChannelsById",
+  "observability.tail": "getObservabilityTail",
+  "openapi.get": "getOpenapiJson",
+  "orgs.create": "postOrgs",
+  "orgs.delete": "deleteOrgsById",
+  "orgs.get": "getOrgsById",
+  "orgs.list": "getOrgs",
+  "orgs.update": "patchOrgsById",
+  "orgs.verification": "postOrgsByIdVerification",
+  "predictions.create": "postPredictions",
+  "predictions.delete": "deletePredictions",
+  "predictions.deleteByName": "deletePredictionsByName",
+  "predictions.get": "getPredictionsByName",
+  "predictions.list": "getPredictions",
+  "predictions.scores": "getPredictionsScores",
+  "predictions.update": "putPredictionsByName",
+  "preferences.definitions": "getPreferencesDefinitions",
+  "preferences.deleteDefinitions": "deletePreferencesDefinitions",
+  "preferences.replaceDefinitions": "putPreferencesDefinitions",
+  "profiles.changes": "getProfilesChanges",
+  "profiles.deleteGroups": "deleteProfilesGroups",
+  "profiles.deletePreferences": "deleteProfilesPreferences",
+  "profiles.export": "getProfilesExport",
+  "profiles.groups": "getProfilesGroups",
+  "profiles.groupsList": "getProfilesGroupsList",
+  "profiles.list": "getProfiles",
+  "profiles.lookup": "postProfilesLookup",
+  "profiles.panel": "getProfilesPanel",
+  "profiles.preferences": "getProfilesPreferences",
+  "profiles.replaceGroups": "putProfilesGroups",
+  "profiles.replacePreferences": "putProfilesPreferences",
+  "properties.create": "postProperties",
+  "properties.createVerify": "postPropertiesByIdVerify",
+  "properties.delete": "deletePropertiesById",
+  "properties.get": "getPropertiesById",
+  "properties.list": "getProperties",
+  "properties.network": "getPropertiesByIdNetwork",
+  "properties.publicKeyRotate": "postPropertiesByIdPublicKeyRotate",
+  "properties.replace": "putPropertiesById",
+  "properties.replaceNetwork": "putPropertiesByIdNetwork",
+  "properties.update": "patchPropertiesById",
+  "properties.verify": "getPropertiesByIdVerify",
+  "recommend.create": "postRecommend",
+  "recommend.report": "getRecommendReport",
+  "recommend.strategies": "getRecommendStrategies",
+  "reference.get": "getReferenceMd",
+  "requests.list": "getRequests",
+  "retention.delete": "deleteRetention",
+  "retention.list": "getRetention",
+  "retention.update": "putRetention",
+  "rights.create": "postRights",
+  "rights.createPortal": "postRightsPortal",
+  "rights.deletePreferences": "deleteRightsPreferences",
+  "rights.get": "getRightsById",
+  "rights.list": "getRights",
+  "rights.portal": "getRightsPortal",
+  "rights.preferences": "getRightsPreferences",
+  "rights.preferencesBranding": "getRightsPreferencesBranding",
+  "rights.preferencesOptOut": "postRightsPreferencesOptOut",
+  "rights.replacePreferences": "putRightsPreferences",
+  "rights.verify": "postRightsVerify",
+  "roles.create": "postRoles",
+  "roles.delete": "deleteRolesByName",
+  "roles.get": "getRolesByName",
+  "roles.list": "getRoles",
+  "schemas.compatibility": "getSchemasCompatibility",
+  "schemas.createCompatibility": "postSchemasCompatibility",
+  "schemas.delete": "deleteSchemas",
+  "schemas.deleteByEvent": "deleteSchemasByEvent",
+  "schemas.get": "getSchemasByEvent",
+  "schemas.list": "getSchemas",
+  "schemas.replaceSettings": "putSchemasSettings",
+  "schemas.settings": "getSchemasSettings",
+  "schemas.update": "putSchemas",
+  "schemas.vocabulary": "postSchemasVocabulary",
+  "scim.createTokens": "postScimTokens",
+  "sdkConfig.list": "getSdkConfig",
+  "sdkConfig.update": "putSdkConfig",
+  "segments.create": "postSegments",
+  "segments.get": "getSegmentsById",
+  "segments.list": "getSegments",
+  "serviceAccounts.create": "postServiceAccounts",
+  "serviceAccounts.createTokens": "postServiceAccountsByIdTokens",
+  "serviceAccounts.delete": "deleteServiceAccountsById",
+  "serviceAccounts.get": "getServiceAccountsById",
+  "serviceAccounts.list": "getServiceAccounts",
+  "sources.create": "postSources",
+  "sources.delete": "deleteSourcesById",
+  "sources.get": "getSourcesById",
+  "sources.list": "getSources",
+  "sources.replace": "putSourcesById",
+  "sources.rotate": "postSourcesByIdRotate",
+  "sources.stats": "getSourcesByIdStats",
+  "sources.update": "patchSourcesById",
+  "sso.delete": "deleteSso",
+  "sso.list": "getSso",
+  "sso.update": "putSso",
+  "status.createIncidents": "postStatusIncidents",
+  "status.createSubscriptions": "postStatusSubscriptions",
+  "status.deleteSubscriptions": "deleteStatusSubscriptionsById",
+  "status.feed": "getStatusFeedXml",
+  "status.incidents": "getStatusIncidents",
+  "status.list": "getStatus",
+  "status.subscriptions": "getStatusSubscriptions",
+  "suite.create": "postSuite",
+  "suite.list": "getSuite",
+  "taxonomy.create": "postTaxonomy",
+  "taxonomy.list": "getTaxonomy",
+  "tokens.create": "postTokens",
+  "tokens.delete": "deleteTokensById",
+  "tokens.get": "getTokensById",
+  "tokens.list": "getTokens",
+  "tokens.update": "patchTokensById",
+  "transformations.create": "postTransformations",
+  "transformations.delete": "deleteTransformationsById",
+  "transformations.get": "getTransformationsById",
+  "transformations.list": "getTransformations",
+  "transformations.test": "postTransformationsByIdTest",
+  "transformations.update": "putTransformationsById",
+  "transformations.versions": "getTransformationsByIdVersions",
+  "transformations.versionsActivate": "postTransformationsByIdVersionsByVersionActivate",
+  "types.get": "getTypesTs",
+  "usage.list": "getUsage",
+  "users.create": "postUsers",
+  "users.delete": "deleteUsersById",
+  "users.get": "getUsersById",
+  "users.list": "getUsers",
+  "users.update": "patchUsersById",
+  "warehouse.connections": "getWarehouseConnections",
+  "warehouse.createConnections": "postWarehouseConnections",
+  "warehouse.createExports": "postWarehouseExports",
+  "warehouse.createModels": "postWarehouseModels",
+  "warehouse.deleteConnections": "deleteWarehouseConnectionsById",
+  "warehouse.deleteExports": "deleteWarehouseExportsById",
+  "warehouse.deleteModels": "deleteWarehouseModels",
+  "warehouse.deleteModelsById": "deleteWarehouseModelsById",
+  "warehouse.exports": "getWarehouseExports",
+  "warehouse.getConnections": "getWarehouseConnectionsById",
+  "warehouse.getExports": "getWarehouseExportsById",
+  "warehouse.getModels": "getWarehouseModelsById",
+  "warehouse.getRuns": "getWarehouseRunsById",
+  "warehouse.models": "getWarehouseModels",
+  "warehouse.modelsRun": "postWarehouseModelsByIdRun",
+  "warehouse.replaceConnections": "putWarehouseConnectionsById",
+  "warehouse.replaceModels": "putWarehouseModelsById",
+  "warehouse.runs": "getWarehouseRuns",
+  "warehouse.updateExports": "patchWarehouseExportsById",
+  "warehouse.updateModels": "patchWarehouseModels",
+  "webhooks.create": "postWebhooks",
+  "webhooks.createRelay": "postWebhooksRelay",
+  "webhooks.createRelayByToken": "postWebhooksRelayByToken",
+  "webhooks.delete": "deleteWebhooksById",
+  "webhooks.deleteRelay": "deleteWebhooksRelay",
+  "webhooks.deliveries": "getWebhooksByIdDeliveries",
+  "webhooks.deliveriesRedeliver": "postWebhooksByIdDeliveriesByDeliveryIdRedeliver",
+  "webhooks.eventTypes": "getWebhooksEventTypes",
+  "webhooks.get": "getWebhooksById",
+  "webhooks.list": "getWebhooks",
+  "webhooks.relay": "getWebhooksRelay",
+  "webhooks.replaceEventNames": "putWebhooksEventNames",
+  "webhooks.replay": "postWebhooksByIdReplay",
+  "webhooks.test": "postWebhooksByIdTest",
+  "webhooks.update": "patchWebhooksById",
+} as const;
+
+type AdminCall<K extends AdminOperationId> = {
+  (args: Args<K> & { dryRun: true }): Promise<DryRun<AdminOperations[K]["response"]>>;
+  (...args: AdminOperations[K]["path"] extends Record<string, never> ? [args?: Args<K>] : [args: Args<K>]): Promise<
+    AdminOperations[K]["response"]
+  >;
+};
+
+/** Every management operation as `admin.api.<group>.<method>(args)`, typed from the OpenAPI document. */
+export interface AdminApi {
+  account: {
+    /**
+     * GET /account/export: Full account export as NDJSON (application/x-ndjson): a manifest line, {table,row} per row for every tenant table with credentials removed, then {done,counts}
+     * operationId: getAccountExport
+     */
+    export: AdminCall<"getAccountExport">;
+  };
+  agents: {
+    /**
+     * GET /agents/consent: Stored consent for one subject (query `subject`, required): newest unrevoked receipt wins; no receipt = unknown, treated as denied
+     * operationId: getAgentsConsent
+     */
+    consent: AdminCall<"getAgentsConsent">;
+    /**
+     * GET /agents/events: Recent accepted events (purposes and attribute names, never values) and rejected ones (reason, detail). Optional query: event, subject, eventId, minutes (1-1440, default 60), limit (1-200, default 50).
+     * operationId: getAgentsEvents
+     */
+    events: AdminCall<"getAgentsEvents">;
+    /**
+     * GET /agents/me: The calling token: user, agent label, read-only and sandbox flags, orgs and grants
+     * operationId: getAgentsMe
+     */
+    me: AdminCall<"getAgentsMe">;
+    /**
+     * POST /agents/preview: Approximate size of an unsaved audience definition (k-gated)
+     * operationId: postAgentsPreview
+     */
+    preview: AdminCall<"postAgentsPreview">;
+    /**
+     * POST /agents/tokens: Create an agent token: a bearer token labelled as an agent in the audit log, optionally read-only (non-GET calls get 403 read_only_token) and optionally bound to a new sandbox org with a dev property and server key. Agent tokens cannot mint tokens.
+     * operationId: postAgentsTokens
+     */
+    tokens: AdminCall<"postAgentsTokens">;
+  };
+  analytics: {
+    /**
+     * GET /analytics/attribution: Conversions and revenue credited to UTM, click-id and referrer touches (first, last, linear, position-based)
+     * operationId: getAnalyticsAttribution
+     */
+    attribution: AdminCall<"getAnalyticsAttribution">;
+    /**
+     * GET /analytics/breakdown: Count or uniques of events grouped by one dimension (country, utm_source, attr.<key>, trait.<key>, flag.<key>, segment ...)
+     * operationId: getAnalyticsBreakdown
+     */
+    breakdown: AdminCall<"getAnalyticsBreakdown">;
+    /**
+     * GET /analytics/content: Best-performing content by audience: clicks per content item (e.g. post_id), stitched to the site visitor through click_ref (?bv_ref= on the landing URL), with conversions
+     * operationId: getAnalyticsContent
+     */
+    content: AdminCall<"getAnalyticsContent">;
+    /**
+     * POST /analytics/dashboards: Create a dashboard from saved reports of this org
+     * operationId: postAnalyticsDashboards
+     */
+    createDashboards: AdminCall<"postAnalyticsDashboards">;
+    /**
+     * POST /analytics/monitors: Alert when an event drops to zero or reaches factor x its usual volume (checked every 5 minutes)
+     * operationId: postAnalyticsMonitors
+     */
+    createMonitors: AdminCall<"postAnalyticsMonitors">;
+    /**
+     * POST /analytics/reports: Save a report: {kind:"query",query:{...}} or {kind:"series"|"funnel"|...,params:{...}}; dates may be relative (-30d, today). Optional schedule delivers to email or a chat/alerting webhook.
+     * operationId: postAnalyticsReports
+     */
+    createReports: AdminCall<"postAnalyticsReports">;
+    /**
+     * GET /analytics/dashboards: Dashboards (ordered groups of saved reports)
+     * operationId: getAnalyticsDashboards
+     */
+    dashboards: AdminCall<"getAnalyticsDashboards">;
+    /**
+     * POST /analytics/dashboards/{id}/share: Create or replace the dashboard's public read-only link (token shown once)
+     * operationId: postAnalyticsDashboardsByIdShare
+     */
+    dashboardsShare: AdminCall<"postAnalyticsDashboardsByIdShare">;
+    /**
+     * DELETE /analytics/dashboards/{id}: Delete a dashboard (its reports are kept)
+     * operationId: deleteAnalyticsDashboardsById
+     */
+    deleteDashboards: AdminCall<"deleteAnalyticsDashboardsById">;
+    /**
+     * DELETE /analytics/dashboards/{id}/share: Revoke the dashboard's public link
+     * operationId: deleteAnalyticsDashboardsByIdShare
+     */
+    deleteDashboardsShare: AdminCall<"deleteAnalyticsDashboardsByIdShare">;
+    /**
+     * DELETE /analytics/monitors/{id}: Delete a monitor
+     * operationId: deleteAnalyticsMonitorsById
+     */
+    deleteMonitors: AdminCall<"deleteAnalyticsMonitorsById">;
+    /**
+     * DELETE /analytics/reports/{id}: Delete a report
+     * operationId: deleteAnalyticsReportsById
+     */
+    deleteReports: AdminCall<"deleteAnalyticsReportsById">;
+    /**
+     * DELETE /analytics/reports/{id}/share: Revoke the report's public link
+     * operationId: deleteAnalyticsReportsByIdShare
+     */
+    deleteReportsShare: AdminCall<"deleteAnalyticsReportsByIdShare">;
+    /**
+     * GET /analytics/events: Event names with their totals (daily rollup), most frequent first
+     * operationId: getAnalyticsEvents
+     */
+    events: AdminCall<"getAnalyticsEvents">;
+    /**
+     * GET /analytics/funnel: Conversion through 2-5 ordered steps within windowSeconds of the first step (range <= 31 days)
+     * operationId: getAnalyticsFunnel
+     */
+    funnel: AdminCall<"getAnalyticsFunnel">;
+    /**
+     * GET /analytics/dashboards/{id}: One dashboard with its reports (deleted reports are skipped)
+     * operationId: getAnalyticsDashboardsById
+     */
+    getDashboards: AdminCall<"getAnalyticsDashboardsById">;
+    /**
+     * GET /analytics/monitors/{id}: Get a monitor by id (API-8)
+     * operationId: getAnalyticsMonitorsById
+     */
+    getMonitors: AdminCall<"getAnalyticsMonitorsById">;
+    /**
+     * GET /analytics/reports/{id}: One saved report
+     * operationId: getAnalyticsReportsById
+     */
+    getReports: AdminCall<"getAnalyticsReportsById">;
+    /**
+     * GET /analytics/ltv: Lifetime value: cumulative revenue per subject by first-seen day cohort (revenue attribute, or value/total on purchase events)
+     * operationId: getAnalyticsLtv
+     */
+    ltv: AdminCall<"getAnalyticsLtv">;
+    /**
+     * GET /analytics/monitors: Event volume monitors
+     * operationId: getAnalyticsMonitors
+     */
+    monitors: AdminCall<"getAnalyticsMonitors">;
+    /**
+     * GET /analytics/monitors/{id}/alerts: The monitor's fired alerts, newest first (up to 100)
+     * operationId: getAnalyticsMonitorsByIdAlerts
+     */
+    monitorsAlerts: AdminCall<"getAnalyticsMonitorsByIdAlerts">;
+    /**
+     * GET /analytics/paths: What subjects did next (or before) an event: the most common 1-3 step sequences
+     * operationId: getAnalyticsPaths
+     */
+    paths: AdminCall<"getAnalyticsPaths">;
+    /**
+     * POST /analytics/query: JSON analytics query: measure, up to 3 group-by dimensions, filters (range <= 92 days). ?format=csv for CSV.
+     * operationId: postAnalyticsQuery
+     */
+    query: AdminCall<"postAnalyticsQuery">;
+    /**
+     * GET /analytics/reports: Saved reports
+     * operationId: getAnalyticsReports
+     */
+    reports: AdminCall<"getAnalyticsReports">;
+    /**
+     * GET /analytics/reports/{id}/run: Run a saved report now and return its result (?format=csv)
+     * operationId: getAnalyticsReportsByIdRun
+     */
+    reportsRun: AdminCall<"getAnalyticsReportsByIdRun">;
+    /**
+     * POST /analytics/reports/{id}/share: Create or replace the report's public read-only link (token shown once)
+     * operationId: postAnalyticsReportsByIdShare
+     */
+    reportsShare: AdminCall<"postAnalyticsReportsByIdShare">;
+    /**
+     * GET /analytics/retention: New-subject cohorts by first-seen day and how many were active k days later
+     * operationId: getAnalyticsRetention
+     */
+    retention: AdminCall<"getAnalyticsRetention">;
+    /**
+     * GET /analytics/series: Count and unique subjects of one event per hour or day. Buckets newer than the rollup are counted live (partial: true, uniques null); sum points by bucket.
+     * operationId: getAnalyticsSeries
+     */
+    series: AdminCall<"getAnalyticsSeries">;
+    /**
+     * GET /analytics/shared/{token}: Public view of a shared report or dashboard (no session; the token is the credential). ?format=csv; for a dashboard add &report=<id>
+     * operationId: getAnalyticsSharedByToken
+     */
+    shared: AdminCall<"getAnalyticsSharedByToken">;
+    /**
+     * GET /analytics/time-to-convert: Seconds from each subject's first start event to its first goal event: p50, p90, mean, histogram
+     * operationId: getAnalyticsTimeToConvert
+     */
+    timeToConvert: AdminCall<"getAnalyticsTimeToConvert">;
+    /**
+     * PATCH /analytics/dashboards/{id}: Edit a dashboard (omitted fields are kept)
+     * operationId: patchAnalyticsDashboardsById
+     */
+    updateDashboards: AdminCall<"patchAnalyticsDashboardsById">;
+    /**
+     * PATCH /analytics/monitors/{id}: Edit, pause (paused: true) or resume a monitor; omitted fields are kept
+     * operationId: patchAnalyticsMonitorsById
+     */
+    updateMonitors: AdminCall<"patchAnalyticsMonitorsById">;
+    /**
+     * PATCH /analytics/reports/{id}: Edit a report (omitted fields are kept; schedule: null stops deliveries)
+     * operationId: patchAnalyticsReportsById
+     */
+    updateReports: AdminCall<"patchAnalyticsReportsById">;
+  };
+  aspects: {
+    /**
+     * DELETE /aspects/{key}/override: Remove this org's override of an aspect
+     * operationId: deleteAspectsByKeyOverride
+     */
+    deleteOverride: AdminCall<"deleteAspectsByKeyOverride">;
+    /**
+     * GET /aspects/domains: Aspect domains with their scope and aspect count
+     * operationId: getAspectsDomains
+     */
+    domains: AdminCall<"getAspectsDomains">;
+    /**
+     * GET /aspects/{key}: One aspect with its relations and the relation graph around it (depth 1 or 2)
+     * operationId: getAspectsByKey
+     */
+    get: AdminCall<"getAspectsByKey">;
+    /**
+     * GET /aspects: Standard aspects with this org's overrides; search, domain filter, paged
+     * operationId: getAspects
+     */
+    list: AdminCall<"getAspects">;
+    /**
+     * PUT /aspects/{key}/override: Override a standard aspect for this org: disable it, relabel it, or change its purposes or explicit consent (special categories stay site-only with explicit consent)
+     * operationId: putAspectsByKeyOverride
+     */
+    replaceOverride: AdminCall<"putAspectsByKeyOverride">;
+  };
+  assistant: {
+    /**
+     * POST /assistant/drafts: Draft an audience from a description (schema-only prompt, never live until approved)
+     * operationId: postAssistantDrafts
+     */
+    createDrafts: AdminCall<"postAssistantDrafts">;
+    /**
+     * POST /assistant/drafts/{id}: Approve (creates the segment) or reject a draft: humans with property.manage, or an agent token whose user has the approver role (never its own draft)
+     * operationId: postAssistantDraftsById
+     */
+    createDraftsById: AdminCall<"postAssistantDraftsById">;
+    /**
+     * GET /assistant/drafts: List natural-language audience drafts
+     * operationId: getAssistantDrafts
+     */
+    drafts: AdminCall<"getAssistantDrafts">;
+    /**
+     * GET /assistant/drafts/{id}: Get an audience draft by id (API-8)
+     * operationId: getAssistantDraftsById
+     */
+    getDrafts: AdminCall<"getAssistantDraftsById">;
+  };
+  audiences: {
+    /**
+     * GET /audiences/catalog: Engine taste rows of catalog items (?slot filters). Prefer GET /catalogs/items (rich items)
+     * operationId: getAudiencesCatalog
+     */
+    catalog: AdminCall<"getAudiencesCatalog">;
+    /**
+     * POST /audiences/cohort: Save an external tool's cohort as an audience: profiles with cohort_entered and no cohort_exited for that cohort (attributes.cohort) within windowDays
+     * operationId: postAudiencesCohort
+     */
+    cohort: AdminCall<"postAudiencesCohort">;
+    /**
+     * POST /audiences: Create an audience
+     * operationId: postAudiences
+     */
+    create: AdminCall<"postAudiences">;
+    /**
+     * POST /audiences/{id}/destinations: Add a webhook destination (audience_entered / audience_exited; segment_* deprecated)
+     * operationId: postAudiencesByIdDestinations
+     */
+    createDestinations: AdminCall<"postAudiencesByIdDestinations">;
+    /**
+     * POST /audiences/{id}/members: Bulk membership write (up to 1000 subjects): add puts subjects in by hand; remove takes them out and keeps them out of rule recomputation until added again
+     * operationId: postAudiencesByIdMembers
+     */
+    createMembers: AdminCall<"postAudiencesByIdMembers">;
+    /**
+     * DELETE /audiences/{id}: Delete an audience
+     * operationId: deleteAudiencesById
+     */
+    delete: AdminCall<"deleteAudiencesById">;
+    /**
+     * DELETE /audiences/{id}/destinations/{destId}: Remove an audience destination
+     * operationId: deleteAudiencesByIdDestinationsByDestId
+     */
+    deleteDestinations: AdminCall<"deleteAudiencesByIdDestinationsByDestId">;
+    /**
+     * DELETE /audiences/{id}/members/{subject}: Remove one subject and keep it out of rule recomputation until added again
+     * operationId: deleteAudiencesByIdMembersBySubject
+     */
+    deleteMembers: AdminCall<"deleteAudiencesByIdMembersBySubject">;
+    /**
+     * GET /audiences/{id}/destinations: Webhook destinations of an audience
+     * operationId: getAudiencesByIdDestinations
+     */
+    destinations: AdminCall<"getAudiencesByIdDestinations">;
+    /**
+     * GET /audiences/export: CSV of members consented for the audience's purpose (refused under the k-minimum)
+     * operationId: getAudiencesExport
+     */
+    export: AdminCall<"getAudiencesExport">;
+    /**
+     * POST /audiences/funnel: Save a funnel step as an audience: completed steps 1..reached in order (each within windowSeconds of the previous) and, below steps.length, not the next step
+     * operationId: postAudiencesFunnel
+     */
+    funnel: AdminCall<"postAudiencesFunnel">;
+    /**
+     * GET /audiences/{id}: One audience with size, 30-day history, last membership change and refresh mode
+     * operationId: getAudiencesById
+     */
+    get: AdminCall<"getAudiencesById">;
+    /**
+     * GET /audiences/{id}/members/{subject}: Whether one subject is a member, and since when
+     * operationId: getAudiencesByIdMembersBySubject
+     */
+    getMembers: AdminCall<"getAudiencesByIdMembersBySubject">;
+    /**
+     * GET /audiences: List audiences
+     * operationId: getAudiences
+     */
+    list: AdminCall<"getAudiences">;
+    /**
+     * POST /audiences/{id}/lookalike: Affinity rule for people like this audience (needs 50+ members); save via POST. Seeds from first-party interests; network: true adds network interests of consenting visitors (403 network_required unless a property is in network or collab mode)
+     * operationId: postAudiencesByIdLookalike
+     */
+    lookalike: AdminCall<"postAudiencesByIdLookalike">;
+    /**
+     * GET /audiences/{id}/members: Members whose consent grants ?purpose (default: the audience's), paged by ?cursor
+     * operationId: getAudiencesByIdMembers
+     */
+    members: AdminCall<"getAudiencesByIdMembers">;
+    /**
+     * POST /audiences/preview: Draft size estimate and 30-day backtested size curve (withheld under k), refresh mode, description, and up to 10 sample profile ids (callers with data.export only)
+     * operationId: postAudiencesPreview
+     */
+    preview: AdminCall<"postAudiencesPreview">;
+    /**
+     * POST /audiences/recommend: Deprecated: use POST /recommend. Accepts the old {subjectId, candidateIds} body and the new one
+     * operationId: postAudiencesRecommend
+     */
+    recommend: AdminCall<"postAudiencesRecommend">;
+    /**
+     * PUT /audiences/catalog: Upsert taste rows (1-1000); prefer PUT /catalogs/items (rich items, auto taxonomy)
+     * operationId: putAudiencesCatalog
+     */
+    replaceCatalog: AdminCall<"putAudiencesCatalog">;
+    /**
+     * PUT /audiences/{id}/members/{subject}: Add one subject to the audience by hand (lifts an earlier removal)
+     * operationId: putAudiencesByIdMembersBySubject
+     */
+    replaceMembers: AdminCall<"putAudiencesByIdMembersBySubject">;
+    /**
+     * GET /audiences/schema: JSON Schema of the audience definition language (public; no auth)
+     * operationId: getAudiencesSchema
+     */
+    schema: AdminCall<"getAudiencesSchema">;
+    /**
+     * PUT /audiences/{id}: Replace an audience
+     * operationId: putAudiencesById
+     */
+    update: AdminCall<"putAudiencesById">;
+  };
+  audit: {
+    /**
+     * GET /audit: Audit log as JSON pages (filters: action exact or prefix like key., actor, target, since, until; page with afterSeq and nextAfterSeq)
+     * operationId: getAudit
+     */
+    list: AdminCall<"getAudit">;
+  };
+  auditExport: {
+    /**
+     * POST /audit-export: Push the audit export to an https webhook
+     * operationId: postAuditExport
+     */
+    create: AdminCall<"postAuditExport">;
+    /**
+     * GET /audit-export: Audit log as NDJSON (entries, then a chain_proof line); afterSeq resumes
+     * operationId: getAuditExport
+     */
+    list: AdminCall<"getAuditExport">;
+  };
+  auth: {
+    /**
+     * POST /auth/device: Start a device login: returns device_code for the CLI and user_code to confirm
+     * operationId: postAuthDevice
+     */
+    device: AdminCall<"postAuthDevice">;
+    /**
+     * POST /auth/device/token: Poll a device login; returns a personal access token once it is approved
+     * operationId: postAuthDeviceToken
+     */
+    deviceToken: AdminCall<"postAuthDeviceToken">;
+  };
+  batch: {
+    /**
+     * POST /batch: Run up to 50 management requests in order with your credentials
+     * operationId: postBatch
+     */
+    run: AdminCall<"postBatch">;
+  };
+  billing: {
+    /**
+     * POST /billing: Change plan (owner). A first paid plan returns checkoutUrl: pay there and the plan changes when the payment provider confirms. Contract plans answer 409 plan_requires_contract; an org that pays through another org answers 409 billed_by_linked_org.
+     * operationId: postBilling
+     */
+    create: AdminCall<"postBilling">;
+    /**
+     * DELETE /billing/identity: Unlink: the org pays for itself again, on its own plan.
+     * operationId: deleteBillingIdentity
+     */
+    deleteIdentity: AdminCall<"deleteBillingIdentity">;
+    /**
+     * GET /billing/identity: Shared billing identity: the org this one pays through (null when it pays for itself), the payer and every org in its billing group. Accepts access tokens.
+     * operationId: getBillingIdentity
+     */
+    identity: AdminCall<"getBillingIdentity">;
+    /**
+     * GET /billing/invoices: Invoices, newest first; a past month is invoiced on first read after it closes
+     * operationId: getBillingInvoices
+     */
+    invoices: AdminCall<"getBillingInvoices">;
+    /**
+     * GET /billing: Plan, usage against quota, warnings before the cap and a month-end cost forecast. Accepts access tokens.
+     * operationId: getBilling
+     */
+    list: AdminCall<"getBilling">;
+    /**
+     * PUT /billing/identity: Link this org to pay through billingOrgId (org.manage on both). The org then uses the payer's plan; usage is pooled into the payer's quotas and invoice. When platform is a product with an inbound connector, its event source is created on the org's first property (on by default; autoConnect false skips it) and connected returns its signing secret once. 409 billing_link_self, billing_link_chain or billing_link_has_dependents.
+     * operationId: putBillingIdentity
+     */
+    replaceIdentity: AdminCall<"putBillingIdentity">;
+    /**
+     * POST /billing/webhook: Public: the payment provider's signed webhook (paid checkout, plan change, cancellation or lapse). 400 invalid_signature when the signature does not verify.
+     * operationId: postBillingWebhook
+     */
+    webhook: AdminCall<"postBillingWebhook">;
+  };
+  catalogs: {
+    /**
+     * POST /catalogs/feeds: Register a feed (JSON, CSV/TSV, product XML); hookToken is shown once
+     * operationId: postCatalogsFeeds
+     */
+    createFeeds: AdminCall<"postCatalogsFeeds">;
+    /**
+     * DELETE /catalogs: Delete a catalog (?name=) with its items and feeds
+     * operationId: deleteCatalogs
+     */
+    delete: AdminCall<"deleteCatalogs">;
+    /**
+     * DELETE /catalogs/feeds: Delete a feed (?id=)
+     * operationId: deleteCatalogsFeeds
+     */
+    deleteFeeds: AdminCall<"deleteCatalogsFeeds">;
+    /**
+     * DELETE /catalogs/items: Delete items by id
+     * operationId: deleteCatalogsItems
+     */
+    deleteItems: AdminCall<"deleteCatalogsItems">;
+    /**
+     * DELETE /catalogs/items/replace: Abort a replace session (?replaceId=); no item is deleted
+     * operationId: deleteCatalogsItemsReplace
+     */
+    deleteItemsReplace: AdminCall<"deleteCatalogsItemsReplace">;
+    /**
+     * DELETE /catalogs/slots: Delete a slot (?name=)
+     * operationId: deleteCatalogsSlots
+     */
+    deleteSlots: AdminCall<"deleteCatalogsSlots">;
+    /**
+     * GET /catalogs/feeds: Catalog feeds with their last run. A plain call answers the array; a listing call (limit, sort or filter) answers {items, ..., columns}, columns being the source column names per catalog field
+     * operationId: getCatalogsFeeds
+     */
+    feeds: AdminCall<"getCatalogsFeeds">;
+    /**
+     * GET /catalogs/feeds/columns: The column names a feed is read by, per catalog field (the same list as docs/reference/catalog-feed-columns)
+     * operationId: getCatalogsFeedsColumns
+     */
+    feedsColumns: AdminCall<"getCatalogsFeedsColumns">;
+    /**
+     * POST /catalogs/feeds/hook: Change hook: run the feed named by the X-Bivrotha-Feed-Token header (no session)
+     * operationId: postCatalogsFeedsHook
+     */
+    feedsHook: AdminCall<"postCatalogsFeedsHook">;
+    /**
+     * POST /catalogs/feeds/rotate-token: Issue a new change-hook token for feed ?id=, shown once; the old token stops working at once
+     * operationId: postCatalogsFeedsRotateToken
+     */
+    feedsRotateToken: AdminCall<"postCatalogsFeedsRotateToken">;
+    /**
+     * POST /catalogs/feeds/run: Run a feed now (?id=)
+     * operationId: postCatalogsFeedsRun
+     */
+    feedsRun: AdminCall<"postCatalogsFeedsRun">;
+    /**
+     * GET /catalogs/items: Page a catalog's items by id (?catalog=&cursor=&limit=), or one item (?id=)
+     * operationId: getCatalogsItems
+     */
+    items: AdminCall<"getCatalogsItems">;
+    /**
+     * POST /catalogs/items/replace: Open a multi-request replace: PUT /catalogs/items {mode: replace, replaceId} any number of times, then commit. Uncommitted sessions expire after 24 hours and delete nothing
+     * operationId: postCatalogsItemsReplace
+     */
+    itemsReplace: AdminCall<"postCatalogsItemsReplace">;
+    /**
+     * POST /catalogs/items/replace/commit: Commit a replace session: delete the catalog's items no request of it sent
+     * operationId: postCatalogsItemsReplaceCommit
+     */
+    itemsReplaceCommit: AdminCall<"postCatalogsItemsReplaceCommit">;
+    /**
+     * GET /catalogs: Catalogs with item counts
+     * operationId: getCatalogs
+     */
+    list: AdminCall<"getCatalogs">;
+    /**
+     * PUT /catalogs/feeds: Deprecated: replaces the feed (new id and hookToken). Use PATCH.
+     * operationId: putCatalogsFeeds
+     */
+    replaceFeeds: AdminCall<"putCatalogsFeeds">;
+    /**
+     * PUT /catalogs/items: Upsert 1-1000 items (taxonomy auto-mapped unless sent); mode replace deletes items not sent, or with replaceId stages them in a multi-request replace
+     * operationId: putCatalogsItems
+     */
+    replaceItems: AdminCall<"putCatalogsItems">;
+    /**
+     * PUT /catalogs/slots: Create or replace a slot; flagKey + variantStrategies bind an experiment
+     * operationId: putCatalogsSlots
+     */
+    replaceSlots: AdminCall<"putCatalogsSlots">;
+    /**
+     * GET /catalogs/slots: Slots: catalog, default strategy, filters, rules and experiment binding
+     * operationId: getCatalogsSlots
+     */
+    slots: AdminCall<"getCatalogsSlots">;
+    /**
+     * PUT /catalogs: Create or describe a catalog
+     * operationId: putCatalogs
+     */
+    update: AdminCall<"putCatalogs">;
+    /**
+     * PATCH /catalogs/feeds: Change feed ?id= in place: the id, the change-hook token and the run history stay (catalog cannot change)
+     * operationId: patchCatalogsFeeds
+     */
+    updateFeeds: AdminCall<"patchCatalogsFeeds">;
+  };
+  changelog: {
+    /**
+     * GET /changelog/feed.xml: Public: RSS 2.0 feed of the changelog, one item per entry
+     * operationId: getChangelogFeedXml
+     */
+    feed: AdminCall<"getChangelogFeedXml">;
+    /**
+     * GET /changelog: Dated changelog and deprecations of /api/v1
+     * operationId: getChangelog
+     */
+    list: AdminCall<"getChangelog">;
+  };
+  collaborations: {
+    /**
+     * POST /collaborations: Propose a collaboration: parties, purpose, agreed fields, window (expiry), output template, k floor (>= 50). The proposer's approval is implied. 409 for a party on the proposer's blocked sites
+     * operationId: postCollaborations
+     */
+    create: AdminCall<"postCollaborations">;
+    /**
+     * POST /collaborations/{id}/runs: Run the agreed template inside the window; `blocked` unless every party approved and still allows the purpose
+     * operationId: postCollaborationsByIdRuns
+     */
+    createRuns: AdminCall<"postCollaborationsByIdRuns">;
+    /**
+     * POST /collaborations/workspaces: Create a clean-room workspace (step 1 of the two-party flow)
+     * operationId: postCollaborationsWorkspaces
+     */
+    createWorkspaces: AdminCall<"postCollaborationsWorkspaces">;
+    /**
+     * POST /collaborations/{id}/decision: Approve, reject or revoke. Active once every party approved; a revoke or rejection closes it for good
+     * operationId: postCollaborationsByIdDecision
+     */
+    decision: AdminCall<"postCollaborationsByIdDecision">;
+    /**
+     * GET /collaborations/{id}: One collaboration (404 to non-parties)
+     * operationId: getCollaborationsById
+     */
+    get: AdminCall<"getCollaborationsById">;
+    /**
+     * GET /collaborations/workspaces/{id}: One clean-room workspace this org belongs to
+     * operationId: getCollaborationsWorkspacesById
+     */
+    getWorkspaces: AdminCall<"getCollaborationsWorkspacesById">;
+    /**
+     * POST /collaborations/invites/accept: The partner org accepts an invite token and joins the workspace
+     * operationId: postCollaborationsInvitesAccept
+     */
+    invitesAccept: AdminCall<"postCollaborationsInvitesAccept">;
+    /**
+     * GET /collaborations: Collaborations this org is a party to
+     * operationId: getCollaborations
+     */
+    list: AdminCall<"getCollaborations">;
+    /**
+     * GET /collaborations/{id}/runs: Template runs with their status and privacy budget used (the run audit)
+     * operationId: getCollaborationsByIdRuns
+     */
+    runs: AdminCall<"getCollaborationsByIdRuns">;
+    /**
+     * GET /collaborations/workspaces: Clean-room workspaces this org belongs to
+     * operationId: getCollaborationsWorkspaces
+     */
+    workspaces: AdminCall<"getCollaborationsWorkspaces">;
+    /**
+     * POST /collaborations/workspaces/{id}/invites: Invite a partner by email; the one-time token is returned once and expires in 7 days
+     * operationId: postCollaborationsWorkspacesByIdInvites
+     */
+    workspacesInvites: AdminCall<"postCollaborationsWorkspacesByIdInvites">;
+  };
+  computedTraits: {
+    /**
+     * DELETE /computed-traits: Remove a computed trait
+     * operationId: deleteComputedTraits
+     */
+    delete: AdminCall<"deleteComputedTraits">;
+    /**
+     * GET /computed-traits: Computed traits returned on every profile
+     * operationId: getComputedTraits
+     */
+    list: AdminCall<"getComputedTraits">;
+    /**
+     * PUT /computed-traits: Define or change a computed trait (count, sum, avg, min, max, first, last, unique_count, last_at, most_frequent over a window)
+     * operationId: putComputedTraits
+     */
+    update: AdminCall<"putComputedTraits">;
+  };
+  config: {
+    /**
+     * GET /config/approvals: Approval requests; filter with ?digest= and ?status=
+     * operationId: getConfigApprovals
+     */
+    approvals: AdminCall<"getConfigApprovals">;
+    /**
+     * POST /config/approvals: Request approval for a plan (idempotent per open digest)
+     * operationId: postConfigApprovals
+     */
+    createApprovals: AdminCall<"postConfigApprovals">;
+    /**
+     * POST /config/approvals/{id}: Approve or reject (a different person than the requester)
+     * operationId: postConfigApprovalsById
+     */
+    createApprovalsById: AdminCall<"postConfigApprovalsById">;
+    /**
+     * GET /config/approvals/{id}: Get an approval request by id (API-8)
+     * operationId: getConfigApprovalsById
+     */
+    getApprovals: AdminCall<"getConfigApprovalsById">;
+    /**
+     * GET /config/policy: Whether sensitive config changes need a second approver, and which kinds are sensitive
+     * operationId: getConfigPolicy
+     */
+    policy: AdminCall<"getConfigPolicy">;
+    /**
+     * PUT /config/policy: Set the approval policy (owners only)
+     * operationId: putConfigPolicy
+     */
+    replacePolicy: AdminCall<"putConfigPolicy">;
+    /**
+     * PUT /config/state: Record an apply; 409 approval_required|approval_not_approved|approval_digest_mismatch under an approval policy
+     * operationId: putConfigState
+     */
+    replaceState: AdminCall<"putConfigState">;
+    /**
+     * GET /config/state: Resources managed by a config file, with the digest of what the last apply wrote. Locked ones refuse dashboard-session edits with 409 managed_by_code
+     * operationId: getConfigState
+     */
+    state: AdminCall<"getConfigState">;
+  };
+  connectors: {
+    /**
+     * GET /connectors/catalog: Public (no sign-in): supported inbound connectors, their auth scheme and event mapping
+     * operationId: getConnectorsCatalog
+     */
+    catalog: AdminCall<"getConnectorsCatalog">;
+    /**
+     * POST /connectors: Register (or re-enable) an inbound connector source; secrets are sealed before storage
+     * operationId: postConnectors
+     */
+    create: AdminCall<"postConnectors">;
+    /**
+     * DELETE /connectors/{connector}/{sourceKey}: Disable an inbound connector source
+     * operationId: deleteConnectorsByConnectorBySourceKey
+     */
+    delete: AdminCall<"deleteConnectorsByConnectorBySourceKey">;
+    /**
+     * GET /connectors/{connector}: The org's sources of one connector
+     * operationId: getConnectorsByConnector
+     */
+    get: AdminCall<"getConnectorsByConnector">;
+    /**
+     * GET /connectors/{connector}/{sourceKey}: One inbound connector source (secrets are never returned)
+     * operationId: getConnectorsByConnectorBySourceKey
+     */
+    getByConnectorBySourceKey: AdminCall<"getConnectorsByConnectorBySourceKey">;
+    /**
+     * GET /connectors: Inbound connector sources (secrets are never returned)
+     * operationId: getConnectors
+     */
+    list: AdminCall<"getConnectors">;
+    /**
+     * PATCH /connectors/{connector}/{sourceKey}: Change a source's purposes and/or mapping (POST it again to rotate secrets)
+     * operationId: patchConnectorsByConnectorBySourceKey
+     */
+    update: AdminCall<"patchConnectorsByConnectorBySourceKey">;
+  };
+  consent: {
+    /**
+     * GET /consent/analytics: Accept rate by region, banner variant and scope; events that reached no profile (anonymous lane) by reason and country
+     * operationId: getConsentAnalytics
+     */
+    analytics: AdminCall<"getConsentAnalytics">;
+    /**
+     * DELETE /consent/tombstones: Lift a subject's tombstone, with a reason
+     * operationId: deleteConsentTombstones
+     */
+    deleteTombstones: AdminCall<"deleteConsentTombstones">;
+    /**
+     * GET /consent/member-policy: The org's member policy: purposes it may process at all (events outside it are dropped)
+     * operationId: getConsentMemberPolicy
+     */
+    memberPolicy: AdminCall<"getConsentMemberPolicy">;
+    /**
+     * GET /consent/preference-centre: Branding of the org's hosted preference centre and the origins that may frame it
+     * operationId: getConsentPreferenceCentre
+     */
+    preferenceCentre: AdminCall<"getConsentPreferenceCentre">;
+    /**
+     * GET /consent/purposes: The purpose vocabulary with legal meanings; short (analytics) and long (PURPOSE_ANALYTICS) names are accepted everywhere. Public.
+     * operationId: getConsentPurposes
+     */
+    purposes: AdminCall<"getConsentPurposes">;
+    /**
+     * PUT /consent/member-policy: Replace the org's allowed purposes (and licensing); applied within a minute
+     * operationId: putConsentMemberPolicy
+     */
+    replaceMemberPolicy: AdminCall<"putConsentMemberPolicy">;
+    /**
+     * PUT /consent/preference-centre: Replace the preference centre branding (title, logo, colours, theme, frameAncestors)
+     * operationId: putConsentPreferenceCentre
+     */
+    replacePreferenceCentre: AdminCall<"putConsentPreferenceCentre">;
+    /**
+     * PUT /consent/settings: Replace the region policies of the org (propertyId null) or of one property; the edge applies them within a minute
+     * operationId: putConsentSettings
+     */
+    replaceSettings: AdminCall<"putConsentSettings">;
+    /**
+     * GET /consent/settings: Region policies: opt-in or opt-out per region, default purposes, GPC/DNT handling, consentRef verification
+     * operationId: getConsentSettings
+     */
+    settings: AdminCall<"getConsentSettings">;
+    /**
+     * GET /consent/subject: A subject's stored consent: granted purposes and every receipt, revoked ones included
+     * operationId: getConsentSubject
+     */
+    subject: AdminCall<"getConsentSubject">;
+    /**
+     * GET /consent/tombstones: A subject's tombstone: whether it was erased, by what, and whether that still applies
+     * operationId: getConsentTombstones
+     */
+    tombstones: AdminCall<"getConsentTombstones">;
+  };
+  dataHealth: {
+    /**
+     * GET /data-health: Data health over 30 days for the org or one property: volume, quarantine, consent-drop, destination failure and schema violation rates, worst first
+     * operationId: getDataHealth
+     */
+    list: AdminCall<"getDataHealth">;
+  };
+  debug: {
+    /**
+     * GET /debug/traces: Live debugger traces (last 7 days, oldest first): every pipeline stage per event, filtered by subject and property
+     * operationId: getDebugTraces
+     */
+    traces: AdminCall<"getDebugTraces">;
+  };
+  destinations: {
+    /**
+     * GET /destinations/catalog: Public (no sign-in): every destination with its config JSON Schema, required consent purposes and data mapping. source=static when the live service is unreachable (no fields)
+     * operationId: getDestinationsCatalog
+     */
+    catalog: AdminCall<"getDestinationsCatalog">;
+    /**
+     * POST /destinations: Create a destination from a catalog entry, with an optional event filter and field mapping
+     * operationId: postDestinations
+     */
+    create: AdminCall<"postDestinations">;
+    /**
+     * DELETE /destinations/{id}: Delete a destination
+     * operationId: deleteDestinationsById
+     */
+    delete: AdminCall<"deleteDestinationsById">;
+    /**
+     * GET /destinations/{id}/deliveries: Delivery log, keyset-paged by the delivery service (limit 1..200, default 50; cursor, sort, search, filter[status]); legacy ?before=<deliveryId>
+     * operationId: getDestinationsByIdDeliveries
+     */
+    deliveries: AdminCall<"getDestinationsByIdDeliveries">;
+    /**
+     * GET /destinations/{id}: Get a configured destination by id (API-8)
+     * operationId: getDestinationsById
+     */
+    get: AdminCall<"getDestinationsById">;
+    /**
+     * GET /destinations: Catalog plus the org's destinations (config values are never returned, only digests)
+     * operationId: getDestinations
+     */
+    list: AdminCall<"getDestinations">;
+    /**
+     * PUT /destinations/{id}: Replace name, config, events and fieldMap (catalogId is immutable); rotate a webhook secret here
+     * operationId: putDestinationsById
+     */
+    replace: AdminCall<"putDestinationsById">;
+    /**
+     * POST /destinations/{id}/replay: Re-send the destination's events of [from, to) (max 31 days) with a fresh retry budget
+     * operationId: postDestinationsByIdReplay
+     */
+    replay: AdminCall<"postDestinationsByIdReplay">;
+    /**
+     * POST /destinations/{id}/test: Send one test event (a real sample with body {event:{name, attributes}}); logged and flagged test, consent gate bypassed
+     * operationId: postDestinationsByIdTest
+     */
+    test: AdminCall<"postDestinationsByIdTest">;
+    /**
+     * PATCH /destinations/{id}: Enable or disable
+     * operationId: patchDestinationsById
+     */
+    update: AdminCall<"patchDestinationsById">;
+  };
+  dsr: {
+    /**
+     * POST /dsr: Data-subject request by subject id: access (export), delete (erasure, all properties when propertyId is omitted) or opt_out
+     * operationId: postDsr
+     */
+    create: AdminCall<"postDsr">;
+    /**
+     * GET /dsr/{id}: Status and deadline of a data-subject request; signed evidence when complete; the export for access requests
+     * operationId: getDsrById
+     */
+    get: AdminCall<"getDsrById">;
+    /**
+     * GET /dsr: List data-subject requests, newest first (filter by status or overdue=true; page with cursor)
+     * operationId: getDsr
+     */
+    list: AdminCall<"getDsr">;
+  };
+  events: {
+    /**
+     * POST /events: Replay dead-lettered events by id after fixing the cause
+     * operationId: postEvents
+     */
+    create: AdminCall<"postEvents">;
+    /**
+     * POST /events/refunds: Refund a purchase in full (omit amount) or in part; 422 when it exceeds what is left (connector refunds naming the order count). A purchase not stored yet gets a pending refund
+     * operationId: postEventsRefunds
+     */
+    createRefunds: AdminCall<"postEventsRefunds">;
+    /**
+     * DELETE /events: Delete stored events by ?eventId, ?subject (any linked identifier: every key of the person's profile is covered) or ?from&to, narrowed by ?propertyId and ?eventName; ?dryRun=1 counts only. Usage, analytics, profiles and audiences built from them are recomputed
+     * operationId: deleteEvents
+     */
+    delete: AdminCall<"deleteEvents">;
+    /**
+     * GET /events/fate/{id}: What became of one event: its fate as the edge reports it
+     * operationId: getEventsFateById
+     */
+    fate: AdminCall<"getEventsFateById">;
+    /**
+     * GET /events: Quarantined and dead-lettered events
+     * operationId: getEvents
+     */
+    list: AdminCall<"getEvents">;
+    /**
+     * GET /events/policy: A property's event policy: schemaMode, piiMode, sampling and daily budgets per event name
+     * operationId: getEventsPolicy
+     */
+    policy: AdminCall<"getEventsPolicy">;
+    /**
+     * GET /events/refunds: Refunds recorded against purchases (?eventId to narrow)
+     * operationId: getEventsRefunds
+     */
+    refunds: AdminCall<"getEventsRefunds">;
+    /**
+     * PUT /events/policy: Replace a property's event policy; the edge applies it within ~30 seconds
+     * operationId: putEventsPolicy
+     */
+    replacePolicy: AdminCall<"putEventsPolicy">;
+    /**
+     * GET /events/revenue: Gross, refunded and net revenue per currency in [from, to) (?propertyId, ?subject: any identifier, for one person's lifetime value). Orders and gross count purchases; refunded takes manual and connector refunds of one order off once
+     * operationId: getEventsRevenue
+     */
+    revenue: AdminCall<"getEventsRevenue">;
+    /**
+     * GET /events/tail: Server-sent events of events as the edge takes them: status accepted, quarantined or test
+     * operationId: getEventsTail
+     */
+    tail: AdminCall<"getEventsTail">;
+    /**
+     * GET /events/vocabulary: Public standard event vocabulary (?version=v1): each event's required fields, registry fields and JSON Schema, plus the money type. No auth.
+     * operationId: getEventsVocabulary
+     */
+    vocabulary: AdminCall<"getEventsVocabulary">;
+  };
+  experiments: {
+    /**
+     * POST /experiments: Create a draft experiment on a flag: hypothesis, primary metric event, guardrails, design (sample size is computed)
+     * operationId: postExperiments
+     */
+    create: AdminCall<"postExperiments">;
+    /**
+     * DELETE /experiments/{id}: Delete an experiment that is not running (?orgId)
+     * operationId: deleteExperimentsById
+     */
+    delete: AdminCall<"deleteExperimentsById">;
+    /**
+     * GET /experiments/{id}: One experiment (?orgId)
+     * operationId: getExperimentsById
+     */
+    get: AdminCall<"getExperimentsById">;
+    /**
+     * GET /experiments: Experiments of an org (?orgId, optional ?propertyId, ?flagKey)
+     * operationId: getExperiments
+     */
+    list: AdminCall<"getExperiments">;
+    /**
+     * GET /experiments/{id}/results: Readout now (?orgId): exposed and converted per variant, lift, p-value, Bayesian interval, guardrails, decision
+     * operationId: getExperimentsByIdResults
+     */
+    results: AdminCall<"getExperimentsByIdResults">;
+    /**
+     * POST /experiments/{id}/start: Start (?orgId): enables the flag, records started_at; one running experiment per flag (409 otherwise)
+     * operationId: postExperimentsByIdStart
+     */
+    start: AdminCall<"postExperimentsByIdStart">;
+    /**
+     * POST /experiments/{id}/stop: Stop (?orgId) with an optional {ship} variant to roll out to everyone; stores the final result
+     * operationId: postExperimentsByIdStop
+     */
+    stop: AdminCall<"postExperimentsByIdStop">;
+    /**
+     * PATCH /experiments/{id}: Edit a draft experiment (?orgId); name and hypothesis stay editable later
+     * operationId: patchExperimentsById
+     */
+    update: AdminCall<"patchExperimentsById">;
+  };
+  flags: {
+    /**
+     * DELETE /flags: Delete a flag by ?key (?orgId&propertyId)
+     * operationId: deleteFlags
+     */
+    delete: AdminCall<"deleteFlags">;
+    /**
+     * DELETE /flags/{key}: Delete a flag
+     * operationId: deleteFlagsByKey
+     */
+    deleteByKey: AdminCall<"deleteFlagsByKey">;
+    /**
+     * GET /flags/{key}: Get a flag
+     * operationId: getFlagsByKey
+     */
+    get: AdminCall<"getFlagsByKey">;
+    /**
+     * POST /flags/kill: Kill switch: turn the flag off now and record why (?orgId&propertyId&key); SDKs serve the default on their next refresh
+     * operationId: postFlagsKill
+     */
+    kill: AdminCall<"postFlagsKill">;
+    /**
+     * GET /flags: Feature flags of a property (?orgId&propertyId); ruleset v2, see docs/flags.md
+     * operationId: getFlags
+     */
+    list: AdminCall<"getFlags">;
+    /**
+     * PUT /flags/{key}: Create or replace a flag (camelCase accepted; prod needs x-confirm-environment: prod)
+     * operationId: putFlagsByKey
+     */
+    replace: AdminCall<"putFlagsByKey">;
+    /**
+     * PUT /flags: Create or update a flag (?orgId&propertyId): typed values, ordered rules, environments, schedule. Prod properties need header x-confirm-environment: prod. 422 invalid_flag: <reason>
+     * operationId: putFlags
+     */
+    update: AdminCall<"putFlags">;
+  };
+  handoff: {
+    /**
+     * GET /handoff: Properties with their Network-ID handoff opt-in
+     * operationId: getHandoff
+     */
+    list: AdminCall<"getHandoff">;
+    /**
+     * PUT /handoff: Enable or disable Network-ID handoff for a property. `effect` says, in plain words, what the setting does to outbound and inbound links and what the visitor sees
+     * operationId: putHandoff
+     */
+    update: AdminCall<"putHandoff">;
+  };
+  hostnames: {
+    /**
+     * POST /hostnames: Register a custom hostname: CNAME it to cnameTarget, publish the verification records, then poll GET until status is active
+     * operationId: postHostnames
+     */
+    create: AdminCall<"postHostnames">;
+    /**
+     * DELETE /hostnames/{hostname}: Remove a custom hostname and its certificate
+     * operationId: deleteHostnamesByHostname
+     */
+    delete: AdminCall<"deleteHostnamesByHostname">;
+    /**
+     * GET /hostnames/{hostname}: One custom hostname, refreshed from the edge provider
+     * operationId: getHostnamesByHostname
+     */
+    get: AdminCall<"getHostnamesByHostname">;
+    /**
+     * GET /hostnames: Custom edge hostnames of the org with verification and certificate status
+     * operationId: getHostnames
+     */
+    list: AdminCall<"getHostnames">;
+  };
+  identity: {
+    /**
+     * POST /identity/alias: Join an anonymous id to an account (at login) and report whether profiles merged
+     * operationId: postIdentityAlias
+     */
+    alias: AdminCall<"postIdentityAlias">;
+    /**
+     * POST /identity: Merge or split an identity link, or reverse a decision
+     * operationId: postIdentity
+     */
+    create: AdminCall<"postIdentity">;
+    /**
+     * POST /identity/rules: Save a new identity rules version (applies to future observations only)
+     * operationId: postIdentityRules
+     */
+    createRules: AdminCall<"postIdentityRules">;
+    /**
+     * GET /identity/debug: Identity debugger: every linked id, the edge and rule behind it, each merge with its events
+     * operationId: getIdentityDebug
+     */
+    debug: AdminCall<"getIdentityDebug">;
+    /**
+     * DELETE /identity/external: Remove one external id mapping
+     * operationId: deleteIdentityExternal
+     */
+    deleteExternal: AdminCall<"deleteIdentityExternal">;
+    /**
+     * DELETE /identity/rules: Reset to the default rules, saved as a new version (history is kept)
+     * operationId: deleteIdentityRules
+     */
+    deleteRules: AdminCall<"deleteIdentityRules">;
+    /**
+     * GET /identity/external: Resolve an external tool's user id to its subject (namespace + externalId), list a person's tool ids (subject), or list a namespace
+     * operationId: getIdentityExternal
+     */
+    external: AdminCall<"getIdentityExternal">;
+    /**
+     * GET /identity/rules/{version}: One saved identity rules version (versions are append-only)
+     * operationId: getIdentityRulesByVersion
+     */
+    getRules: AdminCall<"getIdentityRulesByVersion">;
+    /**
+     * GET /identity: Resolve ?subject= to its identity graph; ?decisions=1 lists merge/split decisions. subject: an anonymous id, anon:<id>, account:<id>, person:<shared person id>, contact:<token>, network:<token>, a profile id, or ext:<namespace>:<id> (an external tool's user id, mapped at /identity/external). Unknown subjects answer 200 with known=false, never 404
+     * operationId: getIdentity
+     */
+    list: AdminCall<"getIdentity">;
+    /**
+     * PUT /identity/external: Map external tool user ids to subjects (one, or up to 1000 in `mappings`); upserts
+     * operationId: putIdentityExternal
+     */
+    replaceExternal: AdminCall<"putIdentityExternal">;
+    /**
+     * PUT /identity/rules: Same as POST: save a new identity rules version
+     * operationId: putIdentityRules
+     */
+    replaceRules: AdminCall<"putIdentityRules">;
+    /**
+     * GET /identity/rules: Active identity rules and the edge and rule behind each merge
+     * operationId: getIdentityRules
+     */
+    rules: AdminCall<"getIdentityRules">;
+    /**
+     * POST /identity/unmerge: Reverse one merge (id from the identity debugger), moving its events back
+     * operationId: postIdentityUnmerge
+     */
+    unmerge: AdminCall<"postIdentityUnmerge">;
+  };
+  integrations: {
+    /**
+     * POST /integrations: Connect an envelope integration or any platform with a webhook preset: registers its source, returns the ingest URL and the secret once
+     * operationId: postIntegrations
+     */
+    create: AdminCall<"postIntegrations">;
+    /**
+     * GET /integrations: Integration catalog by category, with whether this org has each one connected
+     * operationId: getIntegrations
+     */
+    list: AdminCall<"getIntegrations">;
+  };
+  invitations: {
+    /**
+     * POST /invitations/accept: Accept an invitation as the signed-in user (email must match)
+     * operationId: postInvitationsAccept
+     */
+    accept: AdminCall<"postInvitationsAccept">;
+    /**
+     * POST /invitations: Invite a person by email (emailed when SMTP is configured; acceptUrl is returned once)
+     * operationId: postInvitations
+     */
+    create: AdminCall<"postInvitations">;
+    /**
+     * DELETE /invitations/{id}: Revoke a pending invitation
+     * operationId: deleteInvitationsById
+     */
+    delete: AdminCall<"deleteInvitationsById">;
+    /**
+     * GET /invitations/{id}: Get an invitation by id (API-8)
+     * operationId: getInvitationsById
+     */
+    get: AdminCall<"getInvitationsById">;
+    /**
+     * GET /invitations: Invitations of the org
+     * operationId: getInvitations
+     */
+    list: AdminCall<"getInvitations">;
+  };
+  jobs: {
+    /**
+     * POST /jobs/{id}/cancel: Cancel a queued or running job
+     * operationId: postJobsByIdCancel
+     */
+    cancel: AdminCall<"postJobsByIdCancel">;
+    /**
+     * GET /jobs/{id}: One job: status, progress and its result or error
+     * operationId: getJobsById
+     */
+    get: AdminCall<"getJobsById">;
+    /**
+     * GET /jobs: Long-running management operations of the org, newest first
+     * operationId: getJobs
+     */
+    list: AdminCall<"getJobs">;
+  };
+  journeys: {
+    /**
+     * POST /journeys: Create a draft journey
+     * operationId: postJourneys
+     */
+    create: AdminCall<"postJourneys">;
+    /**
+     * POST /journeys/{id}: Publish the next immutable version ({definition}: triggers, waits, branches, sends, exits, caps, quiet hours, holdout) or set status ({status})
+     * operationId: postJourneysById
+     */
+    createById: AdminCall<"postJourneysById">;
+    /**
+     * DELETE /journeys/{id}: Delete a journey that is not live (409 pause_first); send history is kept
+     * operationId: deleteJourneysById
+     */
+    delete: AdminCall<"deleteJourneysById">;
+    /**
+     * POST /journeys/{id}/dry-run: Walk one subject through the journey (published version or a draft definition); sends nothing
+     * operationId: postJourneysByIdDryRun
+     */
+    dryRun: AdminCall<"postJourneysByIdDryRun">;
+    /**
+     * GET /journeys/{id}: Get a journey by id (API-8)
+     * operationId: getJourneysById
+     */
+    get: AdminCall<"getJourneysById">;
+    /**
+     * GET /journeys: List journeys with latest definition and send counts
+     * operationId: getJourneys
+     */
+    list: AdminCall<"getJourneys">;
+    /**
+     * POST /journeys/{id}/publish: Publish the next immutable version of a journey
+     * operationId: postJourneysByIdPublish
+     */
+    publish: AdminCall<"postJourneysByIdPublish">;
+    /**
+     * PUT /journeys/settings: Set (or with null remove) the org-wide frequency cap; sends over it are suppressed with reason org_frequency_cap
+     * operationId: putJourneysSettings
+     */
+    replaceSettings: AdminCall<"putJourneysSettings">;
+    /**
+     * GET /journeys/schema: JSON Schema of the journey definition plus the send channels (public; no auth)
+     * operationId: getJourneysSchema
+     */
+    schema: AdminCall<"getJourneysSchema">;
+    /**
+     * GET /journeys/settings: Org-wide journey settings: the frequency cap per person across every journey
+     * operationId: getJourneysSettings
+     */
+    settings: AdminCall<"getJourneysSettings">;
+    /**
+     * GET /journeys/{id}/stats: Per-step sends and suppressions; ?goal=<event> adds holdout lift and step conversion (goal events under any identifier of the person count)
+     * operationId: getJourneysByIdStats
+     */
+    stats: AdminCall<"getJourneysByIdStats">;
+    /**
+     * POST /journeys/{id}/status: Set a journey to draft, live or paused
+     * operationId: postJourneysByIdStatus
+     */
+    status: AdminCall<"postJourneysByIdStatus">;
+    /**
+     * PATCH /journeys/{id}: Update a journey: {definition} publishes the next version, {status} sets draft / live / paused
+     * operationId: patchJourneysById
+     */
+    update: AdminCall<"patchJourneysById">;
+  };
+  keys: {
+    /**
+     * POST /keys: Issue an API key; the secret is shown once. scopes (at least one required): full, ingest, read, read:features, read:recommend, read:segments
+     * operationId: postKeys
+     */
+    create: AdminCall<"postKeys">;
+    /**
+     * DELETE /keys/{id}: Revoke a key
+     * operationId: deleteKeysById
+     */
+    delete: AdminCall<"deleteKeysById">;
+    /**
+     * GET /keys/{id}: Get a key with its last use and IP allow list (never its secret)
+     * operationId: getKeysById
+     */
+    get: AdminCall<"getKeysById">;
+    /**
+     * GET /keys: List API keys with scopes, IP allow list and last use (hashes are never returned)
+     * operationId: getKeys
+     */
+    list: AdminCall<"getKeys">;
+    /**
+     * POST /keys/{id}/rotate: Rotate a key; the old key keeps working at the edge for overlapHours (alias graceHours; default 24)
+     * operationId: postKeysByIdRotate
+     */
+    rotate: AdminCall<"postKeysByIdRotate">;
+    /**
+     * PATCH /keys/{id}: Name, describe or label a key, or change its scopes, IP allow list or testMode
+     * operationId: patchKeysById
+     */
+    update: AdminCall<"patchKeysById">;
+  };
+  knownIssues: {
+    /**
+     * GET /known-issues: What does not work yet, and the workaround for each
+     * operationId: getKnownIssues
+     */
+    list: AdminCall<"getKnownIssues">;
+  };
+  labels: {
+    /**
+     * GET /labels/{kind}/{id}: Name, description and labels of one resource (flags: id is `<propertyId>/<key>`)
+     * operationId: getLabelsByKindById
+     */
+    get: AdminCall<"getLabelsByKindById">;
+    /**
+     * GET /labels: Resources of any kind whose labels match a selector
+     * operationId: getLabels
+     */
+    list: AdminCall<"getLabels">;
+    /**
+     * PATCH /labels/{kind}/{id}: Set the name (flags, connectors, properties, api-keys, alert-channels), the description and/or replace the labels of one resource; api-keys need keys.manage
+     * operationId: patchLabelsByKindById
+     */
+    update: AdminCall<"patchLabelsByKindById">;
+  };
+  learn: {
+    /**
+     * POST /learn: Approve a schema inferred by learn mode
+     * operationId: postLearn
+     */
+    create: AdminCall<"postLearn">;
+  };
+  legal: {
+    /**
+     * GET /legal/assurance: What security assurance exists, is planned or is not planned (CS-88)
+     * operationId: getLegalAssurance
+     */
+    assurance: AdminCall<"getLegalAssurance">;
+    /**
+     * POST /legal/dpa: Sign the current DPA version for the org (owners); recorded in the audit chain
+     * operationId: postLegalDpa
+     */
+    createDpa: AdminCall<"postLegalDpa">;
+    /**
+     * GET /legal/dpa: The org's DPA signatures and whether the current version is signed
+     * operationId: getLegalDpa
+     */
+    dpa: AdminCall<"getLegalDpa">;
+    /**
+     * GET /legal/subprocessors: Versioned sub-processor list referenced by the DPA (CON-10)
+     * operationId: getLegalSubprocessors
+     */
+    subprocessors: AdminCall<"getLegalSubprocessors">;
+  };
+  licenses: {
+    /**
+     * POST /licenses: License a published listing
+     * operationId: postLicenses
+     */
+    create: AdminCall<"postLicenses">;
+    /**
+     * GET /licenses/{id}: One license the org holds
+     * operationId: getLicensesById
+     */
+    get: AdminCall<"getLicensesById">;
+    /**
+     * GET /licenses: Licenses the org holds
+     * operationId: getLicenses
+     */
+    list: AdminCall<"getLicenses">;
+  };
+  limits: {
+    /**
+     * GET /limits: Public: every plan's quotas, prices, edge rate limits, and the traffic that is never billed (test mode, quarantined, consent-dropped). With a credential, also this token's rate limit and the other published API limits.
+     * operationId: getLimits
+     */
+    list: AdminCall<"getLimits">;
+  };
+  listings: {
+    /**
+     * POST /listings: Create a marketplace listing (403 org_not_verified until the org is verified)
+     * operationId: postListings
+     */
+    create: AdminCall<"postListings">;
+    /**
+     * GET /listings/{id}: Get a listing
+     * operationId: getListingsById
+     */
+    get: AdminCall<"getListingsById">;
+    /**
+     * GET /listings: With ?orgId, your listings (any status); without, the published marketplace catalogue
+     * operationId: getListings
+     */
+    list: AdminCall<"getListings">;
+    /**
+     * PATCH /listings/{id}: Publish or withdraw a listing (provider only)
+     * operationId: patchListingsById
+     */
+    update: AdminCall<"patchListingsById">;
+  };
+  lookalike: {
+    /**
+     * GET /lookalike/backtests: Recent backtests and tunes (newest first, 50 by default; limit 1..200 and cursor page within the newest 200 runs; auto=true keeps the weekly runs)
+     * operationId: getLookalikeBacktests
+     */
+    backtests: AdminCall<"getLookalikeBacktests">;
+    /**
+     * GET /lookalike/backtests/series: One backtest metric over time (oldest first), one point per run
+     * operationId: getLookalikeBacktestsSeries
+     */
+    backtestsSeries: AdminCall<"getLookalikeBacktestsSeries">;
+    /**
+     * GET /lookalike/config: Lookalike settings: k (>= 50), horizon, outcomes, network opt-in, block weights, DP
+     * operationId: getLookalikeConfig
+     */
+    config: AdminCall<"getLookalikeConfig">;
+    /**
+     * POST /lookalike/backtests: Start a backtest: context-only and full vectors vs actual conversion, optionally under other block weights (blockWeights or blockWeightsPreset; the live index is untouched); one at a time
+     * operationId: postLookalikeBacktests
+     */
+    createBacktests: AdminCall<"postLookalikeBacktests">;
+    /**
+     * POST /lookalike/seeds: Add a seed from an audience, uploaded list or predicate (>= 50 members)
+     * operationId: postLookalikeSeeds
+     */
+    createSeeds: AdminCall<"postLookalikeSeeds">;
+    /**
+     * DELETE /lookalike/seeds/{id}: Remove a seed (best_customers is built in)
+     * operationId: deleteLookalikeSeedsById
+     */
+    deleteSeeds: AdminCall<"deleteLookalikeSeedsById">;
+    /**
+     * GET /lookalike/backtests/{id}: One backtest or tune: result.modes (full, context_only, context_logistic), by_referrer and per-outcome metrics, or a tune's candidates, best and current
+     * operationId: getLookalikeBacktestsById
+     */
+    getBacktests: AdminCall<"getLookalikeBacktestsById">;
+    /**
+     * GET /lookalike/index: Site index: status, rows, coverage, recall@10, storage, last build, weak flag
+     * operationId: getLookalikeIndex
+     */
+    index: AdminCall<"getLookalikeIndex">;
+    /**
+     * GET /lookalike: Overview: lookalike settings, site index status and the org's sharing mode
+     * operationId: getLookalike
+     */
+    list: AdminCall<"getLookalike">;
+    /**
+     * POST /lookalike/query: What visitors like this one went on to do (same body as the edge's POST /v1/lookalike; outcomes: conversion, aov, revenue, ltv_band, categories, brands, sizes, next_items, discount_responsiveness, return_rate, churn_risk, channel_preference, best_send_hour, segment_rates)
+     * operationId: postLookalikeQuery
+     */
+    query: AdminCall<"postLookalikeQuery">;
+    /**
+     * POST /lookalike/rebuild: Queue a full rebuild of the site index
+     * operationId: postLookalikeRebuild
+     */
+    rebuild: AdminCall<"postLookalikeRebuild">;
+    /**
+     * PUT /lookalike/config: Update lookalike settings: a field left out keeps its value (blockWeights block by block, or a blockWeightsPreset); k below 50 is rejected (never clamped), networkOptIn needs a network or collab property; changed block weights queue an index rebuild (pendingRebuild)
+     * operationId: putLookalikeConfig
+     */
+    replaceConfig: AdminCall<"putLookalikeConfig">;
+    /**
+     * GET /lookalike/seeds: Seeds (incl. built-in best_customers) with size and similarity histogram
+     * operationId: getLookalikeSeeds
+     */
+    seeds: AdminCall<"getLookalikeSeeds">;
+    /**
+     * POST /lookalike/tune: Compare block weights: the current weights and each candidate scored on one sample; nothing is applied
+     * operationId: postLookalikeTune
+     */
+    tune: AdminCall<"postLookalikeTune">;
+  };
+  mappings: {
+    /**
+     * GET /mappings: Event-field to taxonomy-node mappings (`?event=` filters by event name); with list parameters, keyset-paged by the engine
+     * operationId: getMappings
+     */
+    list: AdminCall<"getMappings">;
+    /**
+     * PUT /mappings: Map an event field (JSON pointer) to a taxonomy node; how events become interests
+     * operationId: putMappings
+     */
+    update: AdminCall<"putMappings">;
+  };
+  network: {
+    /**
+     * GET /network/lift: Network lift (NET-7): recommendation CTR, conversion and revenue per shown item for the network arm vs a stable 10% holdout served first-party interests only. `lift` is network minus holdout with a 95% interval. ?from&to (default last 30 days) &slot
+     * operationId: getNetworkLift
+     */
+    lift: AdminCall<"getNetworkLift">;
+    /**
+     * GET /network: The org's network position: org mode (widest property mode), what each property shares and gets back, its controls, the consents involved and what the org is entitled to
+     * operationId: getNetwork
+     */
+    list: AdminCall<"getNetwork">;
+    /**
+     * GET /network/members: Public (no auth). Sites taking part in the network (verified domains of production network/collab properties); `leave` is the public page (/network) that lists them and removes a person from all of them
+     * operationId: getNetworkMembers
+     */
+    members: AdminCall<"getNetworkMembers">;
+    /**
+     * GET /network/taxonomy: Public (no auth). The network taxonomy nicheNode and mappings are chosen from; `version` changes with the tree (ETag, If-None-Match -> 304)
+     * operationId: getNetworkTaxonomy
+     */
+    taxonomy: AdminCall<"getNetworkTaxonomy">;
+  };
+  networkInsights: {
+    /**
+     * GET /network-insights/benchmarks: Niche cohort benchmarks computed in-house (DP quantiles, cohorts >= minCohort only) beside the org's own values: conversion_rate, events_per_subject, retention_30d, order_value (mean conversion revenue in USD). Each row's `cohort` is the niche root when that cohort is published, else `network`. 403 consent_required (with `consent`, `grant`, `docs`) until benchmark contribution is on. Quantiles shown scale with the contribution `tier` (NET-3); `nextTier` says what unlocks more
+     * operationId: getNetworkInsightsBenchmarks
+     */
+    benchmarks: AdminCall<"getNetworkInsightsBenchmarks">;
+    /**
+     * POST /network-insights/contribute: Grant or revoke the org's benchmark contribution consent (the consent network insights need). Owner only; audited
+     * operationId: postNetworkInsightsContribute
+     */
+    contribute: AdminCall<"postNetworkInsightsContribute">;
+    /**
+     * GET /network-insights/contribution: Metric values this org contributes. 403 consent_required until an org owner grants benchmark contribution (POST /network-insights/contribute); the error names the consent, the grant call and the docs
+     * operationId: getNetworkInsightsContribution
+     */
+    contribution: AdminCall<"getNetworkInsightsContribution">;
+  };
+  oauth: {
+    /**
+     * POST /oauth/token: OAuth 2.0 token: client_credentials (edge JWT) or authorization_code (MCP sign-in)
+     * operationId: postOauthToken
+     */
+    token: AdminCall<"postOauthToken">;
+  };
+  observability: {
+    /**
+     * GET /observability/channels: Alert channels. Webhook channels include signingSecret when the operator enables signing: verify X-Bivrotha-Signature t=<unix>,v1=<hex HMAC-SHA256(secret, t.body)>
+     * operationId: getObservabilityChannels
+     */
+    channels: AdminCall<"getObservabilityChannels">;
+    /**
+     * POST /observability/channels: Add an alert channel: email, or kind webhook with any observability / alerting tool's incoming-webhook URL (the tool's payload shape is picked from the host)
+     * operationId: postObservabilityChannels
+     */
+    createChannels: AdminCall<"postObservabilityChannels">;
+    /**
+     * DELETE /observability/channels: Remove an alert channel by ?id
+     * operationId: deleteObservabilityChannels
+     */
+    deleteChannels: AdminCall<"deleteObservabilityChannels">;
+    /**
+     * GET /observability/deliveries: Destination delivery log and queue lag
+     * operationId: getObservabilityDeliveries
+     */
+    deliveries: AdminCall<"getObservabilityDeliveries">;
+    /**
+     * GET /observability/channels/{id}: One alert channel (with signingSecret when signing is on)
+     * operationId: getObservabilityChannelsById
+     */
+    getChannels: AdminCall<"getObservabilityChannelsById">;
+    /**
+     * GET /observability/tail: Server-sent events of new delivery-log rows (Last-Event-ID resumes)
+     * operationId: getObservabilityTail
+     */
+    tail: AdminCall<"getObservabilityTail">;
+  };
+  openapi: {
+    /**
+     * GET /openapi.json: This OpenAPI document
+     * operationId: getOpenapiJson
+     */
+    get: AdminCall<"getOpenapiJson">;
+  };
+  orgs: {
+    /**
+     * POST /orgs: Create an organization
+     * operationId: postOrgs
+     */
+    create: AdminCall<"postOrgs">;
+    /**
+     * DELETE /orgs/{id}: Delete an org with no properties left (owners); 409 org_not_empty otherwise
+     * operationId: deleteOrgsById
+     */
+    delete: AdminCall<"deleteOrgsById">;
+    /**
+     * GET /orgs/{id}: Get an organization
+     * operationId: getOrgsById
+     */
+    get: AdminCall<"getOrgsById">;
+    /**
+     * GET /orgs: List organizations you belong to
+     * operationId: getOrgs
+     */
+    list: AdminCall<"getOrgs">;
+    /**
+     * PATCH /orgs/{id}: Update legal name, display name or jurisdictions (owners)
+     * operationId: patchOrgsById
+     */
+    update: AdminCall<"patchOrgsById">;
+    /**
+     * POST /orgs/{id}/verification: Request verification of the legal entity (owners)
+     * operationId: postOrgsByIdVerification
+     */
+    verification: AdminCall<"postOrgsByIdVerification">;
+  };
+  predictions: {
+    /**
+     * POST /predictions: Create a model from a {template} (likely_to_buy, likely_to_churn, ...) or edit a full {spec}; an edit retrains
+     * operationId: postPredictions
+     */
+    create: AdminCall<"postPredictions">;
+    /**
+     * DELETE /predictions: Retire a model by ?name (stops training; scores and drift history are kept)
+     * operationId: deletePredictions
+     */
+    delete: AdminCall<"deletePredictions">;
+    /**
+     * DELETE /predictions/{name}: Retire a model (history is kept)
+     * operationId: deletePredictionsByName
+     */
+    deleteByName: AdminCall<"deletePredictionsByName">;
+    /**
+     * GET /predictions/{name}: Get an active prediction model
+     * operationId: getPredictionsByName
+     */
+    get: AdminCall<"getPredictionsByName">;
+    /**
+     * GET /predictions: Active models with the model card: target, AUC, calibration, top factors, warnings
+     * operationId: getPredictions
+     */
+    list: AdminCall<"getPredictions">;
+    /**
+     * GET /predictions/scores: One subject's score (?name&subject); audiences use it as trait predicted.<name>
+     * operationId: getPredictionsScores
+     */
+    scores: AdminCall<"getPredictionsScores">;
+    /**
+     * PUT /predictions/{name}: Create or edit a model spec (camelCase accepted); an edit retrains
+     * operationId: putPredictionsByName
+     */
+    update: AdminCall<"putPredictionsByName">;
+  };
+  preferences: {
+    /**
+     * GET /preferences/definitions: Preference vocabulary: built-in keys plus this org's custom keys
+     * operationId: getPreferencesDefinitions
+     */
+    definitions: AdminCall<"getPreferencesDefinitions">;
+    /**
+     * DELETE /preferences/definitions: Remove a custom preference key
+     * operationId: deletePreferencesDefinitions
+     */
+    deleteDefinitions: AdminCall<"deletePreferencesDefinitions">;
+    /**
+     * PUT /preferences/definitions: Declare a custom preference key with a type and allowed values
+     * operationId: putPreferencesDefinitions
+     */
+    replaceDefinitions: AdminCall<"putPreferencesDefinitions">;
+  };
+  profiles: {
+    /**
+     * GET /profiles/changes: Profile change feed: audience entered/exited, interest crossed, score moved, preference changed. names=legacy returns the deprecated segment_entered/segment_exited kinds
+     * operationId: getProfilesChanges
+     */
+    changes: AdminCall<"getProfilesChanges">;
+    /**
+     * DELETE /profiles/groups: Delete a group and its memberships (member profiles stay)
+     * operationId: deleteProfilesGroups
+     */
+    deleteGroups: AdminCall<"deleteProfilesGroups">;
+    /**
+     * DELETE /profiles/preferences: Clear every stated preference of a subject
+     * operationId: deleteProfilesPreferences
+     */
+    deletePreferences: AdminCall<"deleteProfilesPreferences">;
+    /**
+     * GET /profiles/export: Export consent-gated profile documents, one per resolved profile (identity keys, features, preferences, segments or events), paged by `after` (pass back `next`)
+     * operationId: getProfilesExport
+     */
+    export: AdminCall<"getProfilesExport">;
+    /**
+     * GET /profiles/groups: Account or group profile: every member resolved through the identity graph and rolled up from its consent-gated document for `purpose` (default analytics). Unknown group: 200, known=false. `members` is one page (`after`, `limit`, pass back `nextMember`)
+     * operationId: getProfilesGroups
+     */
+    groups: AdminCall<"getProfilesGroups">;
+    /**
+     * GET /profiles/groups/list: Groups of the org by id, created by PUT /profiles/groups or by `group` events; page with `after` = `next`
+     * operationId: getProfilesGroupsList
+     */
+    groupsList: AdminCall<"getProfilesGroupsList">;
+    /**
+     * GET /profiles: Profile document for one subject (any identifier: anonymous id, account:<id>, email:<address>, hashed_email:<lower-case hex SHA-256 of the normalised email>, contact:<token>, person:<shared person id>, profile id, or ext:<namespace>:<id> for a mapped external tool id). `?person=<id>` instead of `subject` resolves the shared person id (the identity provider's account id) straight to its one profile
+     * operationId: getProfiles
+     */
+    list: AdminCall<"getProfiles">;
+    /**
+     * POST /profiles/lookup: Batch profile lookup, up to 100 subjects
+     * operationId: postProfilesLookup
+     */
+    lookup: AdminCall<"postProfilesLookup">;
+    /**
+     * GET /profiles/panel: Support chat side panel for one subject: plan, top interests, last actions, scores
+     * operationId: getProfilesPanel
+     */
+    panel: AdminCall<"getProfilesPanel">;
+    /**
+     * GET /profiles/preferences: Stored preferences of a subject; `history=1` lists who or what set each value
+     * operationId: getProfilesPreferences
+     */
+    preferences: AdminCall<"getProfilesPreferences">;
+    /**
+     * PUT /profiles/groups: Create or update a group: traits merge; `members` replaces the list, or `addMembers` / `removeMembers` change it (up to 5000 each per call; no total cap)
+     * operationId: putProfilesGroups
+     */
+    replaceGroups: AdminCall<"putProfilesGroups">;
+    /**
+     * PUT /profiles/preferences: Set preferences (null clears a key): stated by default, or what a model inferred or the network supplied (`source`, `confidence`); a stated value always wins
+     * operationId: putProfilesPreferences
+     */
+    replacePreferences: AdminCall<"putProfilesPreferences">;
+  };
+  properties: {
+    /**
+     * POST /properties: Create a property (non-private sharingMode or a dataRegion is CFG-8 gated)
+     * operationId: postProperties
+     */
+    create: AdminCall<"postProperties">;
+    /**
+     * POST /properties/{id}/verify: Verify domain ownership (DNS TXT or meta tag)
+     * operationId: postPropertiesByIdVerify
+     */
+    createVerify: AdminCall<"postPropertiesByIdVerify">;
+    /**
+     * DELETE /properties/{id}: Delete a property (409 property_has_active_keys until its keys are revoked)
+     * operationId: deletePropertiesById
+     */
+    delete: AdminCall<"deletePropertiesById">;
+    /**
+     * GET /properties/{id}: Get a property
+     * operationId: getPropertiesById
+     */
+    get: AdminCall<"getPropertiesById">;
+    /**
+     * GET /properties: List properties (archived ones only with ?archived=1)
+     * operationId: getProperties
+     */
+    list: AdminCall<"getProperties">;
+    /**
+     * GET /properties/{id}/network: The property's network controls (empty allow lists = everything)
+     * operationId: getPropertiesByIdNetwork
+     */
+    network: AdminCall<"getPropertiesByIdNetwork">;
+    /**
+     * POST /properties/{id}/public-key/rotate: Rotate the property's public bvp_ key; the old key keeps working for overlapHours (default 24, 0 = now)
+     * operationId: postPropertiesByIdPublicKeyRotate
+     */
+    publicKeyRotate: AdminCall<"postPropertiesByIdPublicKeyRotate">;
+    /**
+     * PUT /properties/{id}: Same as PATCH (kept for `bivrotha apply`)
+     * operationId: putPropertiesById
+     */
+    replace: AdminCall<"putPropertiesById">;
+    /**
+     * PUT /properties/{id}/network: Replace the property's network controls: taxonomy branches and events that may cross, sites it will not work with. 422 unknown_taxonomy_node names unknown branches
+     * operationId: putPropertiesByIdNetwork
+     */
+    replaceNetwork: AdminCall<"putPropertiesByIdNetwork">;
+    /**
+     * PATCH /properties/{id}: Update name, description, labels, sharing mode, environment, or archive it
+     * operationId: patchPropertiesById
+     */
+    update: AdminCall<"patchPropertiesById">;
+    /**
+     * GET /properties/{id}/verify: Get the domain verification challenge
+     * operationId: getPropertiesByIdVerify
+     */
+    verify: AdminCall<"getPropertiesByIdVerify">;
+  };
+  recommend: {
+    /**
+     * POST /recommend: Recommend items: the same body and response as the edge's POST /v1/recommend (see docs/recommendations.md)
+     * operationId: postRecommend
+     */
+    create: AdminCall<"postRecommend">;
+    /**
+     * GET /recommend/report: Click-through, conversion and revenue per slot, strategy and variant from recommendation_* events, with experiment lift
+     * operationId: getRecommendReport
+     */
+    report: AdminCall<"getRecommendReport">;
+    /**
+     * GET /recommend/strategies: Model cards: what each strategy uses and needs, its refresh, 30-day and offline quality
+     * operationId: getRecommendStrategies
+     */
+    strategies: AdminCall<"getRecommendStrategies">;
+  };
+  reference: {
+    /**
+     * GET /reference.md: Markdown reference generated from the route definitions
+     * operationId: getReferenceMd
+     */
+    get: AdminCall<"getReferenceMd">;
+  };
+  requests: {
+    /**
+     * GET /requests: Recent management API and edge requests by request id (x-request-id header or requestId in an error body); status=error|ok, source=api|edge, since=ISO time, limit<=500. Kept 30 days.
+     * operationId: getRequests
+     */
+    list: AdminCall<"getRequests">;
+  };
+  retention: {
+    /**
+     * DELETE /retention: Delete a retention policy
+     * operationId: deleteRetention
+     */
+    delete: AdminCall<"deleteRetention">;
+    /**
+     * GET /retention: Retention policies per event name and/or purpose (the shortest matching policy wins)
+     * operationId: getRetention
+     */
+    list: AdminCall<"getRetention">;
+    /**
+     * PUT /retention: Create or change the retention policy for one (eventName, purpose) pair
+     * operationId: putRetention
+     */
+    update: AdminCall<"putRetention">;
+  };
+  rights: {
+    /**
+     * POST /rights: Open a rights case on behalf of a data subject
+     * operationId: postRights
+     */
+    create: AdminCall<"postRights">;
+    /**
+     * POST /rights/portal: Public consumer rights request (always 202, so it cannot probe emails)
+     * operationId: postRightsPortal
+     */
+    createPortal: AdminCall<"postRightsPortal">;
+    /**
+     * DELETE /rights/preferences: Clear everything the person told one holding site (public, viewer token)
+     * operationId: deleteRightsPreferences
+     */
+    deletePreferences: AdminCall<"deleteRightsPreferences">;
+    /**
+     * GET /rights/{id}: A rights case with its status and completion evidence
+     * operationId: getRightsById
+     */
+    get: AdminCall<"getRightsById">;
+    /**
+     * GET /rights: Data-subject rights cases of the org
+     * operationId: getRights
+     */
+    list: AdminCall<"getRights">;
+    /**
+     * GET /rights/portal: Public probe: proves this host serves the rights API (`service` is always "bivrotha-rights"); the edge and the preference widget check it before using the host
+     * operationId: getRightsPortal
+     */
+    portal: AdminCall<"getRightsPortal">;
+    /**
+     * GET /rights/preferences: Hosted preference centre (public, `Authorization: Bearer <viewToken>`): every network site holding a profile linked to the verified email, with its stated preferences and inferred interests (null when that site could not be read)
+     * operationId: getRightsPreferences
+     */
+    preferences: AdminCall<"getRightsPreferences">;
+    /**
+     * GET /rights/preferences/branding: Public branding of one org's hosted preference centre (/preferences?org=) and the https origins allowed to frame it (CSP frame-ancestors)
+     * operationId: getRightsPreferencesBranding
+     */
+    preferencesBranding: AdminCall<"getRightsPreferencesBranding">;
+    /**
+     * POST /rights/preferences/opt-out: Leave every network site at once: an opt_out case, already verified by the viewer token (public)
+     * operationId: postRightsPreferencesOptOut
+     */
+    preferencesOptOut: AdminCall<"postRightsPreferencesOptOut">;
+    /**
+     * PUT /rights/preferences: Set stated preference values (null removes one) on one site holding the person's profile (public, viewer token)
+     * operationId: putRightsPreferences
+     */
+    replacePreferences: AdminCall<"putRightsPreferences">;
+    /**
+     * POST /rights/verify: Verify a consumer rights request with the emailed token (public). With the request's `email` (must match), `network` lists the member sites holding a network-linked profile for it (NET-11); `unknown` are members that could not be checked. `viewToken` (30 min) is the bearer token for the hosted preference centre routes, /rights/preferences
+     * operationId: postRightsVerify
+     */
+    verify: AdminCall<"postRightsVerify">;
+  };
+  roles: {
+    /**
+     * POST /roles: Create or replace a custom role; assign it as custom:<name>. You can only grant permissions you hold org-wide; never org.manage
+     * operationId: postRoles
+     */
+    create: AdminCall<"postRoles">;
+    /**
+     * DELETE /roles/{name}: Delete a custom role (409 role_in_use while a member holds it)
+     * operationId: deleteRolesByName
+     */
+    delete: AdminCall<"deleteRolesByName">;
+    /**
+     * GET /roles/{name}: One role: built-in (owner, admin, ...) or custom (custom:<name> or <name>)
+     * operationId: getRolesByName
+     */
+    get: AdminCall<"getRolesByName">;
+    /**
+     * GET /roles: Permission matrix plus one page of roles (built-in first, then the org's custom roles), paged in SQL
+     * operationId: getRoles
+     */
+    list: AdminCall<"getRoles">;
+  };
+  schemas: {
+    /**
+     * GET /schemas/compatibility: The schema evolution rules: each rule, its level (minor|major) and what it breaks
+     * operationId: getSchemasCompatibility
+     */
+    compatibility: AdminCall<"getSchemasCompatibility">;
+    /**
+     * POST /schemas/compatibility: Dry run of PUT /schemas: what a proposed schema changes and whether it is allowed
+     * operationId: postSchemasCompatibility
+     */
+    createCompatibility: AdminCall<"postSchemasCompatibility">;
+    /**
+     * DELETE /schemas: Delete all versions of ?event and their mappings (prefer DELETE /schemas/{event})
+     * operationId: deleteSchemas
+     */
+    delete: AdminCall<"deleteSchemas">;
+    /**
+     * DELETE /schemas/{event}: Delete all versions of an event schema and its mappings
+     * operationId: deleteSchemasByEvent
+     */
+    deleteByEvent: AdminCall<"deleteSchemasByEvent">;
+    /**
+     * GET /schemas/{event}: Get an event schema (latest, or ?version=)
+     * operationId: getSchemasByEvent
+     */
+    get: AdminCall<"getSchemasByEvent">;
+    /**
+     * GET /schemas: List the org's schemas, or one with ?event (&version, 0 = latest)
+     * operationId: getSchemas
+     */
+    list: AdminCall<"getSchemas">;
+    /**
+     * PUT /schemas/settings: Set an event's compatibility and sensitive fields (attribute -> purposes allowed to keep it; the edge drops it otherwise)
+     * operationId: putSchemasSettings
+     */
+    replaceSettings: AdminCall<"putSchemasSettings">;
+    /**
+     * GET /schemas/settings: Per-event compatibility (none|minor|major) and sensitive fields (?event to narrow)
+     * operationId: getSchemasSettings
+     */
+    settings: AdminCall<"getSchemasSettings">;
+    /**
+     * PUT /schemas: Register or evolve an event schema (fields in the registry format). 409 incompatible_change, with fields[] naming each breaking change, when the event's compatibility setting forbids it
+     * operationId: putSchemas
+     */
+    update: AdminCall<"putSchemas">;
+    /**
+     * POST /schemas/vocabulary: Register every vocabulary event the org has no schema for yet (?orgId&version=v1)
+     * operationId: postSchemasVocabulary
+     */
+    vocabulary: AdminCall<"postSchemasVocabulary">;
+  };
+  scim: {
+    /**
+     * POST /scim/tokens: Mint a SCIM bearer token for the IdP (shown once)
+     * operationId: postScimTokens
+     */
+    createTokens: AdminCall<"postScimTokens">;
+  };
+  sdkConfig: {
+    /**
+     * GET /sdk-config: Browser SDK remote config of a property (?orgId&propertyId): collection rules, kill switch, release channel
+     * operationId: getSdkConfig
+     */
+    list: AdminCall<"getSdkConfig">;
+    /**
+     * PUT /sdk-config: Replace the browser SDK remote config (?orgId&propertyId). Served by edge GET /v1/sdk-config within 30 s; prod properties need header x-confirm-environment: prod
+     * operationId: putSdkConfig
+     */
+    update: AdminCall<"putSdkConfig">;
+  };
+  segments: {
+    /**
+     * POST /segments: Save a builder audience with webhook destinations (alias of POST /audiences)
+     * operationId: postSegments
+     */
+    create: AdminCall<"postSegments">;
+    /**
+     * GET /segments/{id}: One segment (alias of GET /audiences/{id}): size, 30-day history, last change, refresh mode
+     * operationId: getSegmentsById
+     */
+    get: AdminCall<"getSegmentsById">;
+    /**
+     * GET /segments: Membership check by ?segment=<id>&subject=<ref> (engine lookup); alias of /audiences
+     * operationId: getSegments
+     */
+    list: AdminCall<"getSegments">;
+  };
+  serviceAccounts: {
+    /**
+     * POST /service-accounts: Create a service account; tokenDays also mints its first token (shown once)
+     * operationId: postServiceAccounts
+     */
+    create: AdminCall<"postServiceAccounts">;
+    /**
+     * POST /service-accounts/{id}/tokens: Mint an access token for a service account (shown once)
+     * operationId: postServiceAccountsByIdTokens
+     */
+    createTokens: AdminCall<"postServiceAccountsByIdTokens">;
+    /**
+     * DELETE /service-accounts/{id}: Remove a service account from the org (deleted with its tokens if in no other org)
+     * operationId: deleteServiceAccountsById
+     */
+    delete: AdminCall<"deleteServiceAccountsById">;
+    /**
+     * GET /service-accounts/{id}: Get a service account
+     * operationId: getServiceAccountsById
+     */
+    get: AdminCall<"getServiceAccountsById">;
+    /**
+     * GET /service-accounts: Service accounts (non-person members) of the org
+     * operationId: getServiceAccounts
+     */
+    list: AdminCall<"getServiceAccounts">;
+  };
+  sources: {
+    /**
+     * POST /sources: Create a source; its write-key secret is returned once
+     * operationId: postSources
+     */
+    create: AdminCall<"postSources">;
+    /**
+     * DELETE /sources/{id}: Delete a source (revokes its key)
+     * operationId: deleteSourcesById
+     */
+    delete: AdminCall<"deleteSourcesById">;
+    /**
+     * GET /sources/{id}: Get a source (its write key's metadata, never the secret)
+     * operationId: getSourcesById
+     */
+    get: AdminCall<"getSourcesById">;
+    /**
+     * GET /sources: List sources (write keys scoped source:<name>)
+     * operationId: getSources
+     */
+    list: AdminCall<"getSources">;
+    /**
+     * PUT /sources/{id}: Update a source's property and tags (name is immutable; the secret is unchanged)
+     * operationId: putSourcesById
+     */
+    replace: AdminCall<"putSourcesById">;
+    /**
+     * POST /sources/{id}/rotate: Rotate a source's key; the old key keeps working for overlapHours (default 24)
+     * operationId: postSourcesByIdRotate
+     */
+    rotate: AdminCall<"postSourcesByIdRotate">;
+    /**
+     * GET /sources/{id}/stats: Per-source volume and errors per day (?days=1..90, default 7), counted at the edge
+     * operationId: getSourcesByIdStats
+     */
+    stats: AdminCall<"getSourcesByIdStats">;
+    /**
+     * PATCH /sources/{id}: Update a source's property and tags (name is immutable; the secret is unchanged)
+     * operationId: patchSourcesById
+     */
+    update: AdminCall<"patchSourcesById">;
+  };
+  sso: {
+    /**
+     * DELETE /sso: Remove the organization's identity provider
+     * operationId: deleteSso
+     */
+    delete: AdminCall<"deleteSso">;
+    /**
+     * GET /sso: The organization's own identity provider, OIDC or SAML (null when none)
+     * operationId: getSso
+     */
+    list: AdminCall<"getSso">;
+    /**
+     * PUT /sso: Configure the organization's OIDC or SAML 2.0 identity provider (409 sso_domain_in_use). SAML: SP metadata at /api/oauth/sso/saml/{orgId}/metadata, ACS at .../acs
+     * operationId: putSso
+     */
+    update: AdminCall<"putSso">;
+  };
+  status: {
+    /**
+     * POST /status/incidents: Operator only (bearer STATUS_ADMIN_TOKEN): open an incident, or post an update with id
+     * operationId: postStatusIncidents
+     */
+    createIncidents: AdminCall<"postStatusIncidents">;
+    /**
+     * POST /status/subscriptions: Subscribe an https URL to incident.created and incident.updated; signed x-bivrotha-signature: sha256=<hmac>, secret returned once
+     * operationId: postStatusSubscriptions
+     */
+    createSubscriptions: AdminCall<"postStatusSubscriptions">;
+    /**
+     * DELETE /status/subscriptions/{id}: Remove an incident webhook
+     * operationId: deleteStatusSubscriptionsById
+     */
+    deleteSubscriptions: AdminCall<"deleteStatusSubscriptionsById">;
+    /**
+     * GET /status/feed.xml: Public: RSS 2.0 feed of incidents from the last 90 days
+     * operationId: getStatusFeedXml
+     */
+    feed: AdminCall<"getStatusFeedXml">;
+    /**
+     * GET /status/incidents: Public: incident history with every update (days 1..365, default 90). RSS at /status/feed.xml
+     * operationId: getStatusIncidents
+     */
+    incidents: AdminCall<"getStatusIncidents">;
+    /**
+     * GET /status: Public: overall status, components with 90-day uptime, published SLOs, open incidents
+     * operationId: getStatus
+     */
+    list: AdminCall<"getStatus">;
+    /**
+     * GET /status/subscriptions: Your incident webhooks
+     * operationId: getStatusSubscriptions
+     */
+    subscriptions: AdminCall<"getStatusSubscriptions">;
+  };
+  suite: {
+    /**
+     * POST /suite: Deprecated: use POST /integrations (`product` is accepted as `integration`)
+     * operationId: postSuite
+     */
+    create: AdminCall<"postSuite">;
+    /**
+     * GET /suite: Deprecated: envelope integrations only; use GET /integrations
+     * operationId: getSuite
+     */
+    list: AdminCall<"getSuite">;
+  };
+  taxonomy: {
+    /**
+     * POST /taxonomy: Propose a new taxonomy node; it is reviewed before it joins the network tree
+     * operationId: postTaxonomy
+     */
+    create: AdminCall<"postTaxonomy">;
+    /**
+     * GET /taxonomy: Network taxonomy as the engine holds it (includes the sensitive flag)
+     * operationId: getTaxonomy
+     */
+    list: AdminCall<"getTaxonomy">;
+  };
+  tokens: {
+    /**
+     * POST /tokens: Create a personal access token (bvpat_, shown once). readOnly limits it to GET
+     * operationId: postTokens
+     */
+    create: AdminCall<"postTokens">;
+    /**
+     * DELETE /tokens/{id}: Revoke a personal access token
+     * operationId: deleteTokensById
+     */
+    delete: AdminCall<"deleteTokensById">;
+    /**
+     * GET /tokens/{id}: Get one of your tokens
+     * operationId: getTokensById
+     */
+    get: AdminCall<"getTokensById">;
+    /**
+     * GET /tokens: List your personal access tokens (opaque ids; the token itself is never returned)
+     * operationId: getTokens
+     */
+    list: AdminCall<"getTokens">;
+    /**
+     * PATCH /tokens/{id}: Rename one of your tokens (scopes and read-only are fixed)
+     * operationId: patchTokensById
+     */
+    update: AdminCall<"patchTokensById">;
+  };
+  transformations: {
+    /**
+     * POST /transformations: Append a version of a transformation and activate it
+     * operationId: postTransformations
+     */
+    create: AdminCall<"postTransformations">;
+    /**
+     * DELETE /transformations/{id}: Deactivate a transformation (id is the name)
+     * operationId: deleteTransformationsById
+     */
+    delete: AdminCall<"deleteTransformationsById">;
+    /**
+     * GET /transformations/{id}: Get the active version of a transformation (id = name)
+     * operationId: getTransformationsById
+     */
+    get: AdminCall<"getTransformationsById">;
+    /**
+     * GET /transformations: List active transformations (latest version each)
+     * operationId: getTransformations
+     */
+    list: AdminCall<"getTransformations">;
+    /**
+     * POST /transformations/{id}/test: Run a stored version (or an unsaved draft) on a sample event; returns before/after, stores nothing
+     * operationId: postTransformationsByIdTest
+     */
+    test: AdminCall<"postTransformationsByIdTest">;
+    /**
+     * PUT /transformations/{id}: Append a new version (id is the name)
+     * operationId: putTransformationsById
+     */
+    update: AdminCall<"putTransformationsById">;
+    /**
+     * GET /transformations/{id}/versions: Versions of a transformation (id is the name), newest first, keyset-paged in SQL
+     * operationId: getTransformationsByIdVersions
+     */
+    versions: AdminCall<"getTransformationsByIdVersions">;
+    /**
+     * POST /transformations/{id}/versions/{version}/activate: Roll back or forward: make this version the active one
+     * operationId: postTransformationsByIdVersionsByVersionActivate
+     */
+    versionsActivate: AdminCall<"postTransformationsByIdVersionsByVersionActivate">;
+  };
+  types: {
+    /**
+     * GET /types.ts: TypeScript request/response types generated from the route definitions
+     * operationId: getTypesTs
+     */
+    get: AdminCall<"getTypesTs">;
+  };
+  usage: {
+    /**
+     * GET /usage: Events per property and event name, split into accepted, quarantined, droppedConsent and rejected; updates within seconds
+     * operationId: getUsage
+     */
+    list: AdminCall<"getUsage">;
+  };
+  users: {
+    /**
+     * POST /users: Add an existing user to an organization
+     * operationId: postUsers
+     */
+    create: AdminCall<"postUsers">;
+    /**
+     * DELETE /users/{id}: Remove a member from the organization; 409 last_owner for the only owner
+     * operationId: deleteUsersById
+     */
+    delete: AdminCall<"deleteUsersById">;
+    /**
+     * GET /users/{id}: One member's memberships in the organization (one row per property scope)
+     * operationId: getUsersById
+     */
+    get: AdminCall<"getUsersById">;
+    /**
+     * GET /users: List organization members
+     * operationId: getUsers
+     */
+    list: AdminCall<"getUsers">;
+    /**
+     * PATCH /users/{id}: Change a member's role or scope; 409 last_owner when it would leave no owner
+     * operationId: patchUsersById
+     */
+    update: AdminCall<"patchUsersById">;
+  };
+  warehouse: {
+    /**
+     * GET /warehouse/connections: Self-serve warehouse connections (secret values are never returned)
+     * operationId: getWarehouseConnections
+     */
+    connections: AdminCall<"getWarehouseConnections">;
+    /**
+     * POST /warehouse/connections: Create a connection; secrets (dsn, or sink keys) are sealed at once and only the warehouse worker opens them
+     * operationId: postWarehouseConnections
+     */
+    createConnections: AdminCall<"postWarehouseConnections">;
+    /**
+     * POST /warehouse/exports: Export events, profiles, audience membership or consent receipts on a schedule (consented subjects only)
+     * operationId: postWarehouseExports
+     */
+    createExports: AdminCall<"postWarehouseExports">;
+    /**
+     * POST /warehouse/models: Create a SQL model on a self-serve connection (connectionId, see /warehouse/connections). dsnEnv is a deprecated operator-only path, refused unless the operator enables it
+     * operationId: postWarehouseModels
+     */
+    createModels: AdminCall<"postWarehouseModels">;
+    /**
+     * DELETE /warehouse/connections/{id}: Delete a connection (409 while a model or export uses it)
+     * operationId: deleteWarehouseConnectionsById
+     */
+    deleteConnections: AdminCall<"deleteWarehouseConnectionsById">;
+    /**
+     * DELETE /warehouse/exports/{id}: Delete an export
+     * operationId: deleteWarehouseExportsById
+     */
+    deleteExports: AdminCall<"deleteWarehouseExportsById">;
+    /**
+     * DELETE /warehouse/models: Delete a model (?orgId&id)
+     * operationId: deleteWarehouseModels
+     */
+    deleteModels: AdminCall<"deleteWarehouseModels">;
+    /**
+     * DELETE /warehouse/models/{id}: Delete a warehouse sync model
+     * operationId: deleteWarehouseModelsById
+     */
+    deleteModelsById: AdminCall<"deleteWarehouseModelsById">;
+    /**
+     * GET /warehouse/exports: Scheduled exports to a warehouse or bucket, with the last run's outcome
+     * operationId: getWarehouseExports
+     */
+    exports: AdminCall<"getWarehouseExports">;
+    /**
+     * GET /warehouse/connections/{id}: Get a warehouse connection by id (API-8)
+     * operationId: getWarehouseConnectionsById
+     */
+    getConnections: AdminCall<"getWarehouseConnectionsById">;
+    /**
+     * GET /warehouse/exports/{id}: Get a scheduled export by id (API-8)
+     * operationId: getWarehouseExportsById
+     */
+    getExports: AdminCall<"getWarehouseExportsById">;
+    /**
+     * GET /warehouse/models/{id}: Get a warehouse sync model
+     * operationId: getWarehouseModelsById
+     */
+    getModels: AdminCall<"getWarehouseModelsById">;
+    /**
+     * GET /warehouse/runs/{id}: One sync run: rows read, added, changed, removed, rejected and why
+     * operationId: getWarehouseRunsById
+     */
+    getRuns: AdminCall<"getWarehouseRunsById">;
+    /**
+     * GET /warehouse/models: List warehouse sync models
+     * operationId: getWarehouseModels
+     */
+    models: AdminCall<"getWarehouseModels">;
+    /**
+     * POST /warehouse/models/{id}/run: Run a warehouse sync now (picked up within a minute)
+     * operationId: postWarehouseModelsByIdRun
+     */
+    modelsRun: AdminCall<"postWarehouseModelsByIdRun">;
+    /**
+     * PUT /warehouse/connections/{id}: Rotate credentials: the secrets object replaces the stored one
+     * operationId: putWarehouseConnectionsById
+     */
+    replaceConnections: AdminCall<"putWarehouseConnectionsById">;
+    /**
+     * PUT /warehouse/models/{id}: Replace a warehouse sync model; the watermark resets when the query, primary key or watermark column changes
+     * operationId: putWarehouseModelsById
+     */
+    replaceModels: AdminCall<"putWarehouseModelsById">;
+    /**
+     * GET /warehouse/runs: Sync history, newest first (?orgId, optional modelId)
+     * operationId: getWarehouseRuns
+     */
+    runs: AdminCall<"getWarehouseRuns">;
+    /**
+     * PATCH /warehouse/exports/{id}: Pause/resume (active) or run on the next poll (runNow)
+     * operationId: patchWarehouseExportsById
+     */
+    updateExports: AdminCall<"patchWarehouseExportsById">;
+    /**
+     * PATCH /warehouse/models: Run a model now (?orgId&id); the worker picks it up on its next poll
+     * operationId: patchWarehouseModels
+     */
+    updateModels: AdminCall<"patchWarehouseModels">;
+  };
+  webhooks: {
+    /**
+     * POST /webhooks: Subscribe an https endpoint to management events; the signing secret is returned once
+     * operationId: postWebhooks
+     */
+    create: AdminCall<"postWebhooks">;
+    /**
+     * POST /webhooks/relay: Create a relay: a public https URL whose deliveries stream to the CLI
+     * operationId: postWebhooksRelay
+     */
+    createRelay: AdminCall<"postWebhooksRelay">;
+    /**
+     * POST /webhooks/relay/{token}: Relay ingest (public; the URL token is the credential)
+     * operationId: postWebhooksRelayByToken
+     */
+    createRelayByToken: AdminCall<"postWebhooksRelayByToken">;
+    /**
+     * DELETE /webhooks/{id}: Delete a webhook
+     * operationId: deleteWebhooksById
+     */
+    delete: AdminCall<"deleteWebhooksById">;
+    /**
+     * DELETE /webhooks/relay: Close a relay and drop its stored deliveries
+     * operationId: deleteWebhooksRelay
+     */
+    deleteRelay: AdminCall<"deleteWebhooksRelay">;
+    /**
+     * GET /webhooks/{id}/deliveries: Queued and past deliveries of a webhook, newest first (status, attempts, next try)
+     * operationId: getWebhooksByIdDeliveries
+     */
+    deliveries: AdminCall<"getWebhooksByIdDeliveries">;
+    /**
+     * POST /webhooks/{id}/deliveries/{deliveryId}/redeliver: Send one delivery again (same event id, attempts start over)
+     * operationId: postWebhooksByIdDeliveriesByDeliveryIdRedeliver
+     */
+    deliveriesRedeliver: AdminCall<"postWebhooksByIdDeliveriesByDeliveryIdRedeliver">;
+    /**
+     * GET /webhooks/event-types: Every webhook event type Bivrotha sends, with a sample body and its JSON Schema
+     * operationId: getWebhooksEventTypes
+     */
+    eventTypes: AdminCall<"getWebhooksEventTypes">;
+    /**
+     * GET /webhooks/{id}: Get a webhook with its last delivery status
+     * operationId: getWebhooksById
+     */
+    get: AdminCall<"getWebhooksById">;
+    /**
+     * GET /webhooks: Management webhooks of the org
+     * operationId: getWebhooks
+     */
+    list: AdminCall<"getWebhooks">;
+    /**
+     * GET /webhooks/relay: List live relays, or with relayId stream a relay's deliveries (SSE)
+     * operationId: getWebhooksRelay
+     */
+    relay: AdminCall<"getWebhooksRelay">;
+    /**
+     * PUT /webhooks/event-names: Switch the org's data webhook endpoints between audience_* (current) and the deprecated segment_* (legacy) event names
+     * operationId: putWebhooksEventNames
+     */
+    replaceEventNames: AdminCall<"putWebhooksEventNames">;
+    /**
+     * POST /webhooks/{id}/replay: Queue again what a time window delivered, failed to deliver or missed
+     * operationId: postWebhooksByIdReplay
+     */
+    replay: AdminCall<"postWebhooksByIdReplay">;
+    /**
+     * POST /webhooks/{id}/test: Send a signed webhook.test event now and return the endpoint's answer
+     * operationId: postWebhooksByIdTest
+     */
+    test: AdminCall<"postWebhooksByIdTest">;
+    /**
+     * PATCH /webhooks/{id}: Change url, events or description; enabled:true re-enables
+     * operationId: patchWebhooksById
+     */
+    update: AdminCall<"patchWebhooksById">;
+  };
+}
+
+let adminApiGroups: Set<string> | undefined;
+/**
+ * `admin.api`: the whole management API by group and method. A group is built the first time it
+ * is read, so only the name table above is paid for. `callAdmin` and `ADMIN_OPERATIONS` stay.
+ */
+export function adminApi(t: AdminTransport): AdminApi {
+  const api: Record<string, unknown> = {};
+  const call = callAdmin as unknown as (t: AdminTransport, id: AdminOperationId, args: unknown) => Promise<unknown>;
+  adminApiGroups ??= new Set(Object.keys(ADMIN_API_NAMES).map((n) => n.slice(0, n.indexOf('.'))));
+  for (const group of adminApiGroups) {
+    Object.defineProperty(api, group, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const built = Object.fromEntries(
+          (Object.entries(ADMIN_API_NAMES) as [string, AdminOperationId][])
+            .filter(([name]) => name.startsWith(`${group}.`))
+            .map(([name, id]) => [name.slice(group.length + 1), (args: unknown = {}) => call(t, id, args)]),
+        );
+        Object.defineProperty(api, group, { value: built, enumerable: true });
+        return built;
+      },
+    });
+  }
+  return api as unknown as AdminApi;
+}
+
 let adminOpTable: [AdminOperationId, string, RegExp][] | undefined;
 /** The operationId of a management request (method and path relative to /api/v1); undefined when none matches. */
 export function adminOpOf(method: string, path: string): AdminOperationId | undefined {

@@ -565,3 +565,59 @@ it("rights.viewToken posts the subject and org to /rights/view-token (CS-50)", a
     orgId: "o1",
   });
 });
+
+it("admin.api.<group>.<method> is the whole typed surface under stable names (DX-42)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ items: [] }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
+  await a.api.sources.list({});
+  await a.api.sources.stats({ path: { id: "s/1" } });
+  await a.api.keys.rotate({ path: { id: "k1" }, query: { overlapHours: 2 } });
+  expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/sources?orgId=o1");
+  expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/sources/s%2F1/stats?orgId=o1");
+  expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/keys/k1/rotate?orgId=o1&overlapHours=2");
+  expect(f.mock.calls[2]?.[1]?.method).toBe("POST");
+  // the same object every time, and the same call as the flat form
+  expect(a.api).toBe(a.api);
+  const { callAdmin } = await import("./admin.gen.js");
+  await callAdmin(a, "getSourcesByIdStats", { path: { id: "s/1" } });
+  expect(String(f.mock.calls[3]?.[0])).toBe(String(f.mock.calls[1]?.[0]));
+});
+
+it("a missing path parameter is an error, not a request", () => {
+  const f = vi.fn<typeof fetch>(async () => ok({}));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f });
+  expect(() =>
+    (a.api.sources.stats as unknown as (x: unknown) => Promise<unknown>)({ path: {} }),
+  ).toThrow(/path parameter id required/);
+  expect(f).not.toHaveBeenCalled();
+});
+
+it("asks for the list envelope on lists and callAdmin GETs, not on other calls (DX-87)", async () => {
+  const page = { items: [{ id: "k" }], total: 1, nextCursor: null };
+  const f = vi.fn<typeof fetch>(async () => ok(page));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f });
+  const accept = (i: number) => (f.mock.calls[i]?.[1]?.headers as Record<string, string>).accept;
+  expect(await a.keys.list()).toEqual([{ id: "k" }]);
+  await a.request("GET", "/audit/actions");
+  await a.request("GET", "/keys", { op: "getKeys" });
+  expect(accept(0)).toBe("application/vnd.bivrotha.list+json, application/json;q=0.9");
+  expect(accept(1)).toBe("application/json");
+  expect(accept(2)).toBe("application/vnd.bivrotha.list+json, application/json;q=0.9");
+});
+
+it("a list call with a limit is one page; without, it follows nextCursor (DX-87)", async () => {
+  const pages = [
+    { items: [1], total: 2, nextCursor: "c" },
+    { items: [2], total: 2, nextCursor: null },
+  ];
+  const f = vi.fn<typeof fetch>(async () => ok(pages.shift()));
+  const a = new Admin({ token: "t", fetch: f });
+  expect(await a.notices.list({ limit: 1 })).toEqual([1]);
+  expect(f).toHaveBeenCalledTimes(1);
+  pages.unshift(
+    { items: [1], total: 2, nextCursor: "c" },
+    { items: [2], total: 2, nextCursor: null },
+  );
+  expect(await a.keys.list()).toEqual([1, 2]);
+  expect(String(f.mock.calls.at(-1)?.[0])).toContain("cursor=c");
+});
