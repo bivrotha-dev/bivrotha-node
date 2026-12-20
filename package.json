@@ -67,6 +67,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
+    "@types/node": "^24.0.0",
     "esbuild": "catalog:",
     "fastify": "^5.0.0",
     "typescript": "catalog:",

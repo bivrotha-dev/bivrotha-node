@@ -207,6 +207,8 @@ describe("shared conformance suite: recommendGet", () => {
       expect(await bv.recommend(c.call.body as never)).toEqual(c.result);
       expect(seen).toEqual([c.request]);
     });
+  }
+});
 
 describe("shared conformance suite: destinationDataFlow", () => {
   const flow = (whole as unknown as { destinationDataFlow: { cases: FlowCase[] } })
