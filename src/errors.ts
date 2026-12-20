@@ -239,7 +239,7 @@ export class BivrothaError extends Error {
         }),
       );
     }
-    if (code === "identity_conflict" || code === "identity_frozen")
+    if (code === "identity_conflict" || code === "identity_frozen" || code === "target_exists")
       return withFix(new AliasConflictError(...args, j.details));
     return withFix(new BivrothaError(...args));
   }
@@ -476,7 +476,7 @@ export interface AliasConflictInfo {
   cap?: number;
 }
 
-/** 409 identity_conflict or identity_frozen from alias; `details` says which ids and why. */
+/** 409 identity_conflict, identity_frozen or target_exists (account id change) from alias or rekey; `details` says which ids and why. */
 export class AliasConflictError extends BivrothaError {
   override readonly name: string = "AliasConflictError";
   readonly details: AliasConflictInfo;
