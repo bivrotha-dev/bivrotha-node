@@ -43,6 +43,7 @@ export const ROUTES = {
   whoami: "/v1/whoami",
   profileWearers: "/v1/profiles/{subject}/wearers",
   profileWearer: "/v1/profiles/{subject}/wearers/{wearer}",
+  profileFixtures: "/v1/profiles/fixtures",
   recommendBatch: "/v1/recommend/batch",
   profileContacts: "/v1/profiles/{subject}/contacts",
   profileContact: "/v1/profiles/{subject}/contacts/{id}",

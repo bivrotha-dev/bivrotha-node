@@ -547,6 +547,8 @@ export type Profile = {
     intent?: ProfileIntent;
     lifecycle?: ProfileLifecycle;
   };
+  /** True when the document was answered from a stored test profile (PUT /v1/profiles/fixtures) and not from events. */
+  fixture?: boolean;
   /** Section `freshness` (only when `include` names it; server credentials only): when each part of the document was last computed and when the engine's periodic jobs run next. A time is null when it is not known: the subject has no stored state, no job has run yet, or the read is denied (the schedule is shown, nothing about the person). See https://bivrotha.com/docs/freshness. */
   freshness?: {
     /** The profile state's last write: the person's last processed event. */

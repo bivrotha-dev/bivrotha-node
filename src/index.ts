@@ -437,6 +437,30 @@ export interface Wearer {
 export type WearerInput = Pick<Wearer, "label" | "relation" | "sizes" | "halfLifeDays">;
 
 /**
+ * One test profile (PF-123): the subject as a read names it, and its profile document (`preset` and sections).
+ * @since unreleased
+ */
+export interface ProfileFixture {
+  subject: string;
+  profile: { preset?: "cold" | "buyer" | "seller" | "buyer_and_seller" | "heavy" } & Record<string, unknown>;
+}
+/**
+ * One row of the list of test profiles, or with `subject` the stored document too.
+ * @since unreleased
+ */
+export interface ProfileFixtureInfo {
+  subject: string;
+  updatedAt: string;
+  bytes: number;
+  profile?: Record<string, unknown>;
+}
+/** One page of test profiles. @since unreleased */
+export interface ProfileFixturePage {
+  fixtures: ProfileFixtureInfo[];
+  nextCursor: string | null;
+}
+
+/**
  * Where an event came from (context.surface): 1 to 32 characters of a-z, 0-9, _ and -. Usual
  * values: web, app, ios, android, embed, extension, desktop, world, email, server, tv.
  */
@@ -1890,6 +1914,8 @@ type DocumentMeta = Pick<
 
 export interface Profile extends DocumentMeta {
   known?: boolean;
+  /** True when the document was answered from a stored test profile (`fixtures.put`), not from events. */
+  fixture?: boolean;
   /** The profile the subject resolves to. After a merge it is the kept profile's id. */
   profileId?: string | null;
   /**
@@ -3628,6 +3654,33 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       const q = groupListQuery(filter);
       if (this.#c.o.disabled) return { groups: [] } as GroupListResult;
       return this.#c.send<GroupListResult>("GET", `/v1/groups?${q}`);
+    },
+  };
+
+  /**
+   * Test profiles (PF-123, server credentials, development properties): a whole profile document for
+   * a subject, answered by every read of it with `fixture: true`. `put` takes one `{subject, profile}`
+   * or up to 100 as `fixtures`; a second put replaces the first. `get` with `subject` answers that
+   * profile (404 `fixture_not_found`), without it a page. `delete` takes `{subject}` or `{all: true}`.
+   * A production property answers 409 `fixtures_non_production`.
+   */
+  readonly fixtures = {
+    put: (input: ProfileFixture | { fixtures: ProfileFixture[] }): Promise<{ written: number; subjects: string[] }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ written: 0, subjects: [] })
+        : this.#c.send("PUT", ROUTES.profileFixtures, input),
+    get: (opts: { subject?: string; limit?: number; cursor?: string } = {}): Promise<ProfileFixturePage | ProfileFixtureInfo> => {
+      if (this.#c.o.disabled) return Promise.resolve({ fixtures: [], nextCursor: null });
+      const q = new URLSearchParams();
+      if (opts.subject) q.set("subject", opts.subject);
+      if (opts.limit) q.set("limit", String(opts.limit));
+      if (opts.cursor) q.set("cursor", opts.cursor);
+      return this.#c.send("GET", `${ROUTES.profileFixtures}${q.size ? `?${q}` : ""}`);
+    },
+    delete: (opts: { subject: string } | { all: true }): Promise<{ deleted: number }> => {
+      if (this.#c.o.disabled) return Promise.resolve({ deleted: 0 });
+      const q = new URLSearchParams("subject" in opts ? { subject: opts.subject } : { all: "1" });
+      return this.#c.send("DELETE", `${ROUTES.profileFixtures}?${q}`);
     },
   };
 
