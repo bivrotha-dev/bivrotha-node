@@ -6,7 +6,7 @@
  */
 export type TraitSource = "declared" | "observed" | "inferred";
 
-export interface TraitOptions {
+export interface TraitValueOptions {
   /** declared (the person or you stated it; the default for identify and traits), observed or inferred. */
   source?: TraitSource;
   /** When the value was true; decay runs from it. Default: the event's time. */
@@ -29,7 +29,7 @@ const SOURCES: readonly string[] = ["declared", "observed", "inferred"];
  * With no option the value is returned unchanged (a bare value already means declared). A null
  * value removes the trait: send null itself, not a wrapper.
  */
-export function traitValue(value: unknown, o: TraitOptions = {}): unknown {
+export function traitValue(value: unknown, o: TraitValueOptions = {}): unknown {
   if (o.source !== undefined && !SOURCES.includes(o.source)) {
     throw new RangeError(`trait source must be one of ${SOURCES.join(", ")}`);
   }

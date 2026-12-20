@@ -7,6 +7,7 @@ const client = (f: typeof fetch) =>
     baseUrl: "https://e",
     apiKey: "sec",
     propertyId: "p1",
+    remoteConfig: false,
     fetch: f,
     sleep: async () => {},
   });
@@ -179,7 +180,15 @@ describe("read cost and consistency (PF-9, PF-7, PF-113)", () => {
 describe("list preference entries (PF-73, PF-75)", () => {
   it("add and remove PATCH the preferences path; hiddenItems pages the hide list", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
-    const c = client(f);
+    const c = new Bivrotha({
+      baseUrl: "https://e",
+      apiKey: "sec",
+      propertyId: "p1",
+      remoteConfig: false,
+      consent: ["personalization"],
+      fetch: f,
+      sleep: async () => {},
+    });
     await c.preferences.add(
       "anon-1",
       "hidden_items",

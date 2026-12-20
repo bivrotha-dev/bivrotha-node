@@ -37,15 +37,15 @@ for (const c of cases) {
     const fixed = c.options.requestId;
     const bv = new Bivrotha({
       baseUrl: "https://e/",
-      apiKey: "k",
+      apiKey: "bvk_k", propertyId: "p",
       consent: ["analytics"],
       remoteConfig: false,
       flushAt: 1,
       retry: { maxRetries: 0 },
       logger: { warn: () => {} },
       fetch: f,
-      onError: (e) => errors.push(e),
-      onResponse: (r) => responses.push(r),
+      onError: (e: unknown) => errors.push(e),
+      onResponse: (r: ResponseInfo) => responses.push(r),
       ...(fixed ? { requestId: () => fixed } : {}),
     } as never);
     await bv.track("a", {}, { accountId: "u" });
@@ -56,7 +56,7 @@ for (const c of cases) {
     else expect(id).toBe(c.expect.sent);
     if (c.expect.error)
       expect((errors[0] as { requestId?: string }).requestId).toBe(c.expect.error.requestId);
-    else expect(errors).toHaveLength(0);
+    else if (c.answer.status < 400) expect(errors).toHaveLength(0); // a refused 4xx batch reaches onError (DX-81)
     if (c.expect.response) {
       expect(responses[0]).toMatchObject(c.expect.response);
       expect(responses[0]?.durationMs).toBeGreaterThanOrEqual(0);

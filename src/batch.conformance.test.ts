@@ -37,7 +37,7 @@ describe("shared conformance suite: batch", () => {
         });
       };
       const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
-      const { requests, ...flags } = c.call;
+      const { op: _op, requests, ...flags } = c.call as typeof c.call & { op?: string };
       const out = await admin.batch(requests, flags).then(
         (r) => ({ r }),
         (e: unknown) => ({ e }),

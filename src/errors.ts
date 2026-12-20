@@ -281,6 +281,7 @@ export class RateLimitError extends BivrothaError {
     requestId: string | undefined,
     retryAfter: number | undefined,
     docs: string | undefined,
+    retryable: boolean | undefined,
     detail: {
       scope?: string | undefined;
       limit?: number | undefined;
@@ -289,7 +290,7 @@ export class RateLimitError extends BivrothaError {
       rateLimit?: RateLimitInfo | undefined;
     } = {},
   ) {
-    super(status, message, code, fields, requestId, retryAfter, docs);
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable);
     if (detail.scope !== undefined) this.scope = detail.scope;
     if (detail.limit !== undefined) this.limit = detail.limit;
     if (detail.burst !== undefined) this.burst = detail.burst;
@@ -396,9 +397,10 @@ export class AliasConflictError extends BivrothaError {
     requestId: string | undefined,
     retryAfter: number | undefined,
     docs: string | undefined,
+    retryable: boolean | undefined,
     details?: unknown,
   ) {
-    super(status, message, code, fields, requestId, retryAfter, docs);
+    super(status, message, code, fields, requestId, retryAfter, docs, retryable);
     this.details = details && typeof details === "object" ? (details as AliasConflictInfo) : {};
   }
 }

@@ -8,7 +8,7 @@ const ok = async () => new Response(JSON.stringify({ accepted: 1, test: 1 }), { 
 const mk = (f: typeof fetch, o: Record<string, unknown> = {}) =>
   new Bivrotha({
     baseUrl: "https://e/",
-    apiKey: "k",
+    apiKey: "bvk_k", propertyId: "p",
     consent: ["analytics"],
     fetch: f,
     remoteConfig: false,
@@ -95,7 +95,7 @@ describe("shared conformance suite: testMode", () => {
       };
       const bv = new Bivrotha({
         baseUrl: "https://e",
-        apiKey: "k",
+        apiKey: "bvk_k", propertyId: "p",
         consent: ["analytics"],
         fetch: f,
         sleep: async () => {},

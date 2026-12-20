@@ -10,7 +10,7 @@ const sent = (f: ReturnType<typeof vi.fn<typeof fetch>>) => {
 describe("typed context and session id (EV-21, EV-22)", () => {
   it("passes a caller's typed context through untouched", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", consent: ["analytics"], fetch: f });
     const context = {
       surface: "ios" as const,
       sessionId: "s1",
@@ -28,7 +28,7 @@ describe("typed context and session id (EV-21, EV-22)", () => {
 
   it("sends no context at all when the caller gave none", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ accepted: 1 }));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", consent: ["analytics"], fetch: f });
     await c.track("purchase", { order_id: "o1" }, { accountId: "u1" });
     await c.flush();
     expect(sent(f).context).toBeUndefined();

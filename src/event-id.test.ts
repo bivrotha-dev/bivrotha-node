@@ -43,7 +43,7 @@ describe("eventIdFrom (EV-18)", () => {
 describe("importEventId (EV-Q2)", () => {
   const row = {
     event: "purchase",
-    occurredAt: "2026-03-01T12:00:00Z",
+    occurredAt: "2026-03-01T12:00:00.000Z",
     props: { b: 1, a: [1, { d: 4, c: 3 }] },
   };
   it("depends on what the row says and not on key order or Date versus string", () => {

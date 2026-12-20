@@ -22,7 +22,7 @@ describe("trace conformance", () => {
       const opts = c.traceparent === null ? {} : { traceparent: c.traceparent };
       if (c.requestHeader !== undefined) {
         const req = new Request("https://x/a", { headers: { traceparent: c.requestHeader } });
-        await nextRequest(t.client, req).track("e", {}, { anonymousId: "u" }, opts);
+        await nextRequest(t.client, req, { consent: () => ["analytics"] }).track("e", {}, { anonymousId: "u" }, opts);
       } else {
         await t.client.track("e", {}, { anonymousId: "u" }, opts);
       }
