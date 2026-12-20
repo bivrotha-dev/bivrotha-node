@@ -241,6 +241,8 @@ export type LookalikeOk = {
   sizesByGroup?: Record<string, LookalikeShare[]>;
   /** Outcome engagement: the share of the similar visitors that saved, made an offer on, added to cart or followed in the horizon, with the 95% interval. An action fewer neighbours than the support floor took is left out. */
   engagement?: Record<string, LookalikeEngagementRate>;
+  /** Outcome incentive_responsiveness: per incentive type, how much more the neighbours that converted used it than the org's own base rate (1 = as often). A type that fewer than the privacy floor of converters used, or that the org never used, is left out. */
+  incentiveResponsiveness?: Record<string, number>;
   /** With `explain` in site scope: the values you sent in the request (a UTM source, a country, a brand you viewed, ...) that at least 50 of the neighbours share, largest share first, at most 10. A value you did not send never appears, and nothing is named under 50 neighbours. A public-edge count is noised before it is compared with 50, so a value at the edge of 50 may be absent. Never in network scope. */
   explainValues?: LookalikeValueShare[];
 };
@@ -543,7 +545,8 @@ export type Profile = {
   predictions?: Record<string, {
     /** 0 to 1; null when status is not_scored. */
     score?: number | null;
-    source?: string;
+    /** `first_party`: a model Bivrotha trained, or a formula score. `external`: a score the org computed and uploaded (`PUT /api/v1/predictions/{name}/scores`); its `explain` is `{source: "external", card: {url}}`, never model inputs. */
+    source?: "first_party" | "external";
     scoredAt?: string;
     explain?: {
       /** Server credentials only. */
@@ -572,6 +575,31 @@ export type Profile = {
     percentile?: number;
     reasonText?: ReasonText;
     reasonCode?: ReasonCode;
+    /** The trait the score is also read under, `predicted.<model>`: what audiences, journeys and flag rules read. */
+    trait?: string;
+    /** The standard aspect the model fills with its score, or null. While the model is active the aspects section holds the same value with source `model`. */
+    aspect?: string | null;
+    /** What the model predicts, when it is not yes-or-no. */
+    objective?: "value" | "next_event" | "uplift" | "time_to_event" | "category";
+    /** value: the predicted amount; time_to_event: the days until the event (absent when the chance stays under one half within 90 days); uplift: the predicted uplift. `score` is its percentile / 100 (value, uplift) or, for time_to_event, the chance within 30 days. */
+    value?: number;
+    /** value with a revenue target: the currency of `value`. */
+    currency?: string;
+    /** time_to_event: the chance of the event within 7, 14, 30, 60 and 90 days (keys are the days). */
+    pWithin?: Record<string, number>;
+    /** time_to_event: the day the event is expected. */
+    date?: string;
+    /** next_event and category: the likeliest event or value. */
+    topClass?: string;
+    /** next_event: the probability of each event and of `none`. */
+    classes?: Record<string, number>;
+    /** category: the attribute the values belong to. */
+    attribute?: string;
+    /** category: the three likeliest values. */
+    top?: {
+      value?: string;
+      p?: number;
+    }[];
   }>;
   flags?: Record<string, {
     variant?: unknown;
@@ -586,6 +614,8 @@ export type Profile = {
     withdrawn?: boolean;
     receiptRef?: string | null;
     denied?: string[];
+    /** True while the person's stated preference `automated_decision_opt_out` is true (or the stated objection to profiling): no model, formula score or uploaded score covers them, their scores and score history are deleted, and `prediction` conditions are false for them. Every model then answers `status: not_scored`, `reason: opted_out`. Server view only. */
+    automatedDecisionOptOut?: boolean;
   };
   activity?: {
     firstSeen?: string | null;
@@ -624,7 +654,7 @@ export type Profile = {
     sharedWith?: number;
     [key: string]: unknown;
   })[];
-  /** The value of each computed trait. A keyed trait is an object {key: number}, top_k an array [{value, count, share}]; a money trait over several currencies with no `currency` has no value here (explain=1 names the figure per currency in computedExplain). An audience reads one key as `<trait>.<key>`. */
+  /** The value of each computed trait. A keyed trait is an object {key: number}, top_k an array [{value, count, share}]. A money aggregate (sum, avg, min, max, first or last over an amount) is {amount, currency} (a decimal string in the currency's minor units) when the trait sets `currency`, and an array of them, one per currency sorted by code, when it does not. A formula trait (`agg: expr`) has a value only while every operand has one and the divisor is not 0; computedExplain gives the formula and each operand's value and when it was observed. An audience reads one key as `<trait>.<key>`. */
   computed?: Record<string, unknown>;
   computedExplain?: Record<string, unknown>;
   /** explain=1, server credentials only. Per trait key: the value, who set it, and its history (the last 20 changes, newest first). */
@@ -652,6 +682,20 @@ export type Profile = {
   };
   /** Section `subscriptions`: the per-channel messaging state (IN-21). Only with `?subscriptions=1` and server credentials. */
   subscriptions?: ProfileSubscriptions;
+  /** Only with `include=relations`. A symmetric relation (the people this one is related to and never merged with) is returned only for a read with purpose=security (server credentials). A directed relation (`referred_by`, IN-78) is returned to any consented server read, each with `direction`; a browser key reads neither. Newest first, at most 500 symmetric ones. A relation past its `expiresAt` is left out. */
+  relations?: ({
+    /** True for a directed relation (IN-78) such as `referred_by`; false or absent for a symmetric one that never merges. */
+    directed?: boolean;
+    /** Only on a directed relation: `out` when this profile is the end it starts at (it was referred by `subject`), `in` when `subject` has the relation to this profile. */
+    direction?: "out" | "in";
+    kind: string;
+    subject: string;
+    createdAt: string;
+    /** The flow that recorded the relation (128 characters at most); empty when none was given. */
+    source: string;
+    /** When the relation ends; absent when it never does. */
+    expiresAt?: string;
+  })[];
   /** Section `milestones` (MK-18, off unless `include=milestones`): the first-time events the org defines. `stage` is the furthest milestone reached, `reached` lists them in stage order and `daysBetween` the whole days from each milestone to the next one reached. Also in `traits` as `milestones.<key>.reachedAt`, `milestones.stage` and `milestones.days.<a>_to_<b>`. */
   milestones?: {
     /** Key of the furthest milestone reached; null when none. */
@@ -689,6 +733,18 @@ export type Profile = {
     targetType: "seller" | "store" | "owner" | "brand" | "category";
     targetId: string;
   })[];
+  /** Only with `include=referral`, server credentials only (absent from a browser read). Who referred the person and what the people they referred did. `referredBy` is the person's own `referred_by` relation (the first referrer stays), `null` when there is none; its `subject` is the referrer written as an account id (`account:<id>`) or as the kind prefix it already has. `referred` holds the referral aspects of the person as a referrer, each read by its own purposes: `signedUp` (referrals_signed_up_count), `converted` (referrals_converted_count) and `revenue` (referred_revenue_total); 0 where the person has no value. */
+  referral?: {
+    referredBy: {
+      subject: string;
+      at: string;
+    } | null;
+    referred: {
+      signedUp: number;
+      converted: number;
+      revenue: number;
+    };
+  };
   /** Present when the read asked for an interest context other than buy. */
   interestContext?: "sell" | "source" | "all";
   /** Only with `include=risk_flags`, and holding values only for a read with purpose=security (server credentials); an empty list otherwise, and absent from a browser read. One entry per occurrence of a risk flag, oldest first: its key, its state (observed, corroborated or cleared) and when it reached each. */
@@ -700,16 +756,8 @@ export type Profile = {
     corroboratedByEventId?: string;
     clearedAt?: string;
   })[];
-  /** Only with `include=relations`, and holding values only for a read with purpose=security (server credentials); an empty list otherwise, and absent from a browser read. The people this one is related to and never merged with, newest first, at most 500. A relation past its `expiresAt` is left out. */
-  relations?: {
-    kind: string;
-    subject: string;
-    createdAt: string;
-    /** The flow that recorded the relation (128 characters at most); empty when none was given. */
-    source: string;
-    /** When the relation ends; absent when it never does. */
-    expiresAt?: string;
-  }[];
+  /** The rewards programmes other than the default one, `{<program>: {points_balance, points_expiring_next_30d, current_tier, ...}}`, read from the trait `loyalty.programs`. Present when the traits section is read and the person has a programme. A programme a group owns (`program: group:<id>`) is never here: it is shown by the relationship read of that group. */
+  loyaltyPrograms?: Record<string, Record<string, unknown>>;
   /** Present, with `personalized` false, when the call carried timeoutMs and the engine did not answer in time. The answer is the empty shape of the route, not a result; header X-Bivrotha-Fallback: deadline says the same. */
   fallback?: "deadline";
   /** False on a deadline answer. */
@@ -794,6 +842,36 @@ export type Profile = {
     lastEventAt?: string | null;
     source: "first_party";
   }>;
+  /** Section `value` (in the default read; never to a browser key): what the person has bought and had refunded, per currency. The currency with the most orders is the section's own, the others are in `otherCurrencies` and are never added together. A person with no purchase has `orders` 0 and a null `currency`. The same shape, empty, without consent for the read's purpose. Orders and amounts cover every property of the org, whatever `scope` says. */
+  value?: {
+    /** ISO 4217 code; null for a person with no purchase. */
+    currency?: string | null;
+    /** Purchases (events with a positive `revenue`). */
+    orders?: number;
+    /** Sum of the purchases, a decimal string. */
+    gross?: string;
+    /** What refunds took off those purchases, capped at each purchase. */
+    refunded?: string;
+    /** `gross` less `refunded`. */
+    net?: string;
+    firstOrderAt?: string | null;
+    lastOrderAt?: string | null;
+    /** The other currencies the person has bought in, most orders first. */
+    otherCurrencies?: ({
+      /** ISO 4217 code; null for a person with no purchase. */
+      currency?: string | null;
+      /** Purchases (events with a positive `revenue`). */
+      orders?: number;
+      /** Sum of the purchases, a decimal string. */
+      gross?: string;
+      /** What refunds took off those purchases, capped at each purchase. */
+      refunded?: string;
+      /** `gross` less `refunded`. */
+      net?: string;
+      firstOrderAt?: string | null;
+      lastOrderAt?: string | null;
+    })[];
+  };
   /** Echo of the `minConfidence` the read asked for. */
   minConfidence?: number;
   /** Section `completeness` (in the default read): for each completeness set the org defined (a computed trait with agg completeness), the share of its aspects the person has an answer for, 0 to 1. An aspect marked unknown counts as answered; one the org switched off, or the reader may not read, is left out. A set with no aspect left has no score. */
