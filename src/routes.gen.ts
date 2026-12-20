@@ -48,6 +48,8 @@ export const ROUTES = {
   refunds: "/v1/refunds",
   refund: "/v1/refunds/{id}",
   predictionScoresLookup: "/v1/predictions/scores/lookup",
+  catalogAvailability: "/v1/catalogs/availability",
+  catalogSignals: "/v1/catalogs/signals",
   embedTokens: "/v1/embed-tokens",
   whoami: "/v1/whoami",
   profileWearers: "/v1/profiles/{subject}/wearers",
