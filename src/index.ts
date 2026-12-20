@@ -57,6 +57,7 @@ import {
   WrongRegionError,
 } from "./errors.js";
 import { eventIdFrom, importEventId } from "./event-id.js";
+import { preferenceKeysParam } from "./preference-keys.js";
 import { type RefundInput, refundAttrs } from "./refund.js";
 import {
   type Decision,
@@ -4048,7 +4049,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * The aspects worth asking this person next, ranked by what the answer would add to the profile
    * (PF-119). Skips what is known or marked unknown by the person. `consent: "missing"` answers no
    * questions; pass `purposes` to ask before consent is stored. Write the answer with
-   * `preferences.set(subject, { aspects: { [key]: value } })`.
+   * `preferences.set(subject, { [key]: value })`: the aspect key is the preference key, one stated record (PF-71).
    */
   async nextQuestions(
     subject: string,
@@ -4152,13 +4153,21 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   readonly preferences = {
-    get: (subject: string): Promise<Preferences> =>
-      this.#c.o.disabled
-        ? Promise.resolve({ subject, preferences: {} })
+    /**
+     * The stored preferences. `keys` reads only those entries (1..50), each a name or an aspect key
+     * such as `commerce.favorite_brands`: the short name and the aspect key of one fact answer the
+     * same entry, which carries its `aspect` (PF-71).
+     */
+    get: async (subject: string, o: { keys?: string[] } = {}): Promise<Preferences> => {
+      const keys = o.keys === undefined ? undefined : preferenceKeysParam(o.keys);
+      return this.#c.o.disabled
+        ? { subject, preferences: {} }
         : this.#c.send(
             "GET",
-            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)),
-          ),
+            ROUTES.profilePreferences.replace("{subject}", encodeURIComponent(subject)) +
+              (keys ? `?keys=${encodeURIComponent(keys)}` : ""),
+          );
+    },
     /**
      * Stated preferences by default; inference never overwrites them (PREF-1). A server may record
      * what a model inferred or the network supplied with `source`, `confidence` and `actor` (who
