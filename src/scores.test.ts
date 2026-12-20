@@ -79,3 +79,43 @@ describe("Admin.predictions.scores", () => {
     expect(JSON.parse(String(f.mock.calls[2]?.[1]?.body))).toEqual({ name: "m", subjects: ["a", "b"] });
   });
 });
+
+describe("Admin.predictions.scores.list and history (AJ-65)", () => {
+  const page = (items: unknown[], next: string | null) =>
+    new Response(JSON.stringify({ items, total: 2, nextCursor: next }), { status: 200 });
+  it("follows nextCursor to the end and keeps the filters", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(page([{ subject: "a" }], "c1"))
+      .mockResolvedValueOnce(page([{ subject: "b" }], null));
+    const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+    const rows: unknown[] = [];
+    for await (const r of a.predictions.scores.list("m", { sort: "-score", minScore: 0.5, limit: 1 }))
+      rows.push(r);
+    expect(rows).toEqual([{ subject: "a" }, { subject: "b" }]);
+    expect(f.mock.calls.map(([u]) => String(u))).toEqual([
+      "https://app/api/v1/predictions/m/scores?orgId=o1&sort=-score&minScore=0.5&limit=1",
+      "https://app/api/v1/predictions/m/scores?orgId=o1&sort=-score&minScore=0.5&limit=1&cursor=c1",
+    ]);
+  });
+  it("reads one person's history", async () => {
+    const f = vi.fn<typeof fetch>(async () => page([{ score: 0.9 }], null));
+    const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+    const rows: unknown[] = [];
+    for await (const r of a.predictions.scores.history("m", "u1", { limit: 5 })) rows.push(r);
+    expect(rows).toEqual([{ score: 0.9 }]);
+    expect(String(f.mock.calls[0]?.[0])).toBe(
+      "https://app/api/v1/predictions/m/scores/history?orgId=o1&subject=u1&limit=5",
+    );
+  });
+  it("changeSettings sends the per-model rules", async () => {
+    const f = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
+    const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+    await a.profiles.changeSettings.set({ models: { churn: { bands: [0.3, 0.7] } } });
+    expect(f.mock.calls[0]?.[1]?.method).toBe("PUT");
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).toMatchObject({
+      models: { churn: { bands: [0.3, 0.7] } },
+    });
+  });
+});
+
