@@ -5010,7 +5010,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         /** replace session only: abort another open session of the same scope and take its place */
         takeover?: boolean;
       } = {},
-    ): Promise<{ upserted: number; deleted?: number; skipped?: CatalogSkipped[] }> => {
+    ): Promise<{
+      upserted: number;
+      /** Accepted items identical to the stored ones: counted in `upserted`, not written (RC-46). */
+      unchanged?: number;
+      deleted?: number;
+      skipped?: CatalogSkipped[];
+    }> => {
       if (this.#c.o.disabled || items.length === 0) return { upserted: 0 };
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const url = `${base}/api/v1/catalogs/items`;
@@ -5030,6 +5036,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         replaceId = r.replaceId;
       }
       let upserted = 0;
+      let unchanged: number | undefined;
       let deleted: number | undefined;
       const skipped: CatalogSkipped[] = [];
       try {
@@ -5042,10 +5049,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           };
           const r = await this.#c.send<{
             upserted?: number;
+            unchanged?: number;
             deleted?: number;
             skipped?: CatalogSkipped[];
           }>("PUT", url, body, uuid());
           upserted += r?.upserted ?? 0;
+          if (r?.unchanged !== undefined) unchanged = (unchanged ?? 0) + r.unchanged;
           if (r?.deleted !== undefined) deleted = r.deleted;
           if (r?.skipped) skipped.push(...r.skipped);
         }
@@ -5067,6 +5076,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       return {
         upserted,
+        ...(unchanged === undefined ? {} : { unchanged }),
         ...(deleted === undefined ? {} : { deleted }),
         ...(skipped.length ? { skipped } : {}),
       };
