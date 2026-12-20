@@ -1749,6 +1749,8 @@ describe("shared conformance suite: catalog writes", () => {
             return bv.catalog.preview(a.items as never);
           case "catalog.remap":
             return bv.catalog.remap(a as never);
+          case "catalog.demand":
+            return bv.catalog.demand(a as never);
           case "catalog.import":
             return bv.catalog.import(a as never);
           case "catalog.importStatus":
