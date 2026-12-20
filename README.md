@@ -753,6 +753,8 @@ exported symbol has no release.
 | `ClientOptions` | `compress` | ? |
 | `ClientOptions` | `flushIntervalMs` | 0.2.0 |
 | `ClientOptions` | `maxQueueSize` | 0.2.0 |
+| `ClientOptions` | `queueStore` | unreleased |
+| `ClientOptions` | `onDrop` | unreleased |
 | `ClientOptions` | `retry` | 0.2.0 |
 | `ClientOptions` | `maxRetries` | 0.2.0 |
 | `ClientOptions` | `dispatcher` | 0.2.0 |
@@ -788,6 +790,8 @@ exported symbol has no release.
 | `EdgeSdkConfig` | `slots` | 0.4.0 |
 | `EdgeSdkConfig` | `maxAccountsPerDevice` | 0.4.0 |
 | `EdgeSdkConfig` | `rightsPortal` | 0.4.0 |
+| `FileQueueOptions` | `dir` | unreleased |
+| `FileQueueOptions` | `maxBytes` | unreleased |
 | `FlagStoreOptions` | `load` | 0.3.0 |
 | `FlagStoreOptions` | `stream` | 0.3.0 |
 | `FlagStoreOptions` | `pollMs` | 0.3.0 |
@@ -807,6 +811,7 @@ exported symbol has no release.
 | `LocalFlagsOptions` | `pollMs` | 0.3.0 |
 | `LocalFlagsOptions` | `environment` | 0.3.0 |
 | `LocalFlagsOptions` | `exposures` | 0.3.0 |
+| `LocalFlagsOptions` | `usage` | unreleased |
 | `LocalFlagsOptions` | `lookup` | 0.4.0 |
 | `LocalFlagsOptions` | `onChange` | 0.3.0 |
 | `LocalFlagsOptions` | `onError` | 0.3.0 |
@@ -815,9 +820,16 @@ exported symbol has no release.
 | `MiddlewareOptions` | `trustProxy` | 0.2.0 |
 | `MiddlewareOptions` | `consent` | 0.2.0 |
 | `MiddlewareOptions` | `accountId` | 0.2.0 |
+| `ProfileAtOptions` | `purpose` | ? |
+| `ProfileAtOptions` | `include` | ? |
+| `ProfileAtOptions` | `keys` | ? |
+| `ProfileAtOptions` | `property` | ? |
 | `ProfileChangeSettings` | `interestThreshold` | ? |
 | `ProfileChangeSettings` | `scoreDelta` | ? |
 | `ProfileChangeSettings` | `updatedAt` | ? |
+| `RedisQueueOptions` | `key` | unreleased |
+| `RedisQueueOptions` | `maxLen` | unreleased |
+| `RemoteConfig` | `consent` | ? |
 | `RemoteConfig` | `enabled` | 0.3.0 |
 | `RemoteConfig` | `disabledEvents` | 0.3.0 |
 | `RemoteConfig` | `allowEvents` | 0.3.0 |
@@ -834,6 +846,7 @@ exported symbol has no release.
 | `SchemaSettings` | `subjectMatter` | 0.4.0 |
 | `SectionOptions` | `scope` | ? |
 | `SectionOptions` | `property` | unreleased |
+| `SectionOptions` | `interestContext` | ? |
 | `SectionOptions` | `interests` | 0.4.0 |
 | `SectionOptions` | `lastEvents` | 0.4.0 |
 | `SendOptions` | `actor` | 0.4.0 |
@@ -854,6 +867,9 @@ exported symbol has no release.
 | `SendOptions` | `excludeFrom` | unreleased |
 | `SendOptions` | `schemaVersion` | 0.4.0 |
 | `SendOptions` | `dedupeKey` | ? |
+| `ShareOptions` | `expiresInDays` | ? |
+| `ShareOptions` | `passcode` | ? |
+| `ShareOptions` | `approval` | ? |
 | `SlotConfig` | `catalog` | ? |
 | `SlotConfig` | `strategy` | ? |
 | `SlotConfig` | `filters` | ? |
