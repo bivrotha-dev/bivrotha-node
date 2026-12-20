@@ -212,6 +212,12 @@ export {
   traitValue,
 } from "./trait.js";
 export {
+  type EnvelopeResult,
+  MAX_ENVELOPE_BATCH,
+  type SignedEnvelope,
+  sendEnvelopes,
+} from "./envelopes.js";
+export {
   type ConstructEventOptions,
   constructEvent,
   signWebhook,
