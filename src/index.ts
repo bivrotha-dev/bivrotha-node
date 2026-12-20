@@ -2585,6 +2585,11 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.sdkStatus();
   }
 
+  /** Resolves once the first remote config load has finished (a kill switch then applies to queued events). */
+  configReady(): Promise<void> {
+    return this.#c.configReady();
+  }
+
   /**
    * The rate-limit state the edge reported on its last answer: the tightest bucket's capacity, what
    * is left, seconds to full and its scope. Undefined before the first call or when no header came.

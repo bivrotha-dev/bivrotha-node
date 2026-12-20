@@ -33,7 +33,7 @@ describe("shared conformance suite: replace", () => {
   const cases = (whole as unknown as { replace?: { cases: ReplaceCase[] } }).replace?.cases ?? [];
   for (const c of cases) {
     it(c.name, async () => {
-      const seen: { method?: string; path: string; query: Record<string, string> }[] = [];
+      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] = [];
       const bodies: { eventId: string; eventName: string; subject: Record<string, string> }[] = [];
       const queue = [...c.exchanges];
       const f: typeof fetch = async (u, init) => {

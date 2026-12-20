@@ -863,7 +863,7 @@ describe("shared conformance suite: exclude (MK-104)", () => {
   for (const c of (whole as unknown as { exclude: { cases: ExcludeCase[] } }).exclude.cases) {
     it(c.name, async () => {
       const seen: {
-        method?: string;
+        method?: string | undefined;
         path: string;
         query: Record<string, string>;
         body?: unknown;
@@ -1421,7 +1421,7 @@ interface TestLaneCase {
 describe("shared conformance suite: test lane (DX-93)", () => {
   for (const c of (whole as unknown as { testLane: { cases: TestLaneCase[] } }).testLane.cases) {
     it(c.name, async () => {
-      const seen: { method?: string; path: string; query: Record<string, string> }[] = [];
+      const seen: { method?: string | undefined; path: string; query: Record<string, string> }[] = [];
       const f: typeof fetch = async (u, init) => {
         const url = new URL(String(u));
         seen.push({

@@ -44,8 +44,8 @@ for (const c of cases) {
       retry: { maxRetries: 0 },
       logger: { warn: () => {} },
       fetch: f,
-      onError: (e) => errors.push(e),
-      onResponse: (r) => responses.push(r),
+      onError: (e: unknown) => errors.push(e),
+      onResponse: (r: ResponseInfo) => responses.push(r),
       ...(fixed ? { requestId: () => fixed } : {}),
     } as never);
     await bv.track("a", {}, { accountId: "u" });

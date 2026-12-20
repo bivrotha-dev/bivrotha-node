@@ -89,7 +89,7 @@ describe("shared conformance suite: edgeLimits", () => {
   for (const c of cases.filter((x) => x.kind === "quota")) {
     it(c.name, async () => {
       expect(parseQuota(new Headers(c.headers))).toEqual(c.expect ?? undefined);
-      const bv = client(async () => new Response("{}", { status: 200, headers: c.headers }));
+      const bv = client(async () => new Response("{}", { status: 200, ...(c.headers ? { headers: c.headers } : {}) }));
       expect(bv.limits.quota).toBeUndefined();
       await bv.whoami();
       expect(bv.limits.quota).toEqual(c.expect ?? undefined);

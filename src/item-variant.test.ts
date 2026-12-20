@@ -32,7 +32,10 @@ describe("variantForItem (item experiments)", () => {
       ],
     };
     const n = { control: 0, short: 0 } as Record<string, number>;
-    for (let i = 0; i < 1000; i++) n[variantForItem(flag, `sku-${1000 + i}`)]++;
+    for (let i = 0; i < 1000; i++) {
+      const v = variantForItem(flag, `sku-${1000 + i}`);
+      n[v] = (n[v] ?? 0) + 1;
+    }
     expect(n.control).toBeGreaterThan(430);
     expect(n.short).toBeGreaterThan(430);
   });
