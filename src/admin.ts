@@ -225,6 +225,55 @@ export interface OrgNotice {
   createdAt: string;
 }
 
+/** What DELETE /properties/{id} and DELETE /orgs/{id} answer: the 30 days to restore (OP-20). */
+export interface DeletedResource {
+  id: string;
+  deletedAt: string;
+  purgeAfter: string;
+  /** The last moment `restore` works (the same time as purgeAfter). */
+  restoreUntil: string;
+  /** true when `purge: "now"` removed the data at once. */
+  purged?: boolean;
+}
+
+/** `{jobId, kind}` of a queued reset or seed; follow it with `resetStatus` or `seedStatus`. */
+export interface PropertyJob {
+  jobId: string;
+  kind: "property.reset" | "property.seed";
+}
+
+/** `GET /properties/{id}/reset` and `/seed`: state of the latest job of that kind. */
+export interface PropertyJobState {
+  jobId: string | null;
+  state: "none" | "queued" | "running" | "done" | "failed" | "cancelled";
+  profilesDone: number;
+  eventsDone: number;
+  profiles: number | null;
+  days: number | null;
+  phase: string | null;
+  error: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+/** A purged property or org, signed by the engine (verify with `verifyDeletionRecord`). */
+export interface DeletionRecord {
+  id: string;
+  orgId: string;
+  targetKind: "property" | "org";
+  targetId: string;
+  name: string;
+  requestedBy: string | null;
+  requestedAt: string;
+  purgedAt: string;
+  counts: Record<string, unknown>;
+  auditHead: { seq: number; hash: string } | null;
+  keyId: string | null;
+  signature: string | null;
+  /** null until the engine has signed it (the next daily sweep retries). */
+  envelope: Record<string, unknown> | null;
+}
+
 /** One step of a property's readiness checklist. */
 export interface ReadinessStep {
   id: string;
@@ -1477,6 +1526,18 @@ export class Admin {
     /** Confirm the notice contacts as they are (owners; asked once a year). */
     confirmContacts: (orgId?: string) =>
       this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/contacts/confirm`),
+    /** Delete the org for 30 days (owners); its properties must be deleted first. */
+    delete: (orgId?: string) =>
+      this.request<DeletedResource>("DELETE", `/orgs/${encodeURIComponent(this.#org(orgId))}`),
+    /** Bring a deleted org back inside its 30 days (owners); its properties stay deleted. */
+    restore: (orgId?: string) =>
+      this.request<Org>("POST", `/orgs/${encodeURIComponent(this.#org(orgId))}/restore`),
+  };
+
+  /** The signed records of purged properties and orgs (OP-20). */
+  readonly deletionRecords = {
+    list: (q: { orgId?: string; limit?: number; cursor?: string } = {}) =>
+      this.request<DeletionRecord[]>("GET", "/deletion-records", { query: q }),
   };
 
   /** The deprecation, security and legal notices Bivrotha sent the org, newest first. */
@@ -1486,9 +1547,63 @@ export class Admin {
   };
 
   readonly properties = {
-    list: (q: { orgId?: string } = {}) =>
-      this.request<Property[]>("GET", "/properties", { query: q }),
+    /** `deleted: true` lists the properties inside their 30 days instead of the live ones. */
+    list: (q: { orgId?: string; deleted?: boolean } = {}) =>
+      this.request<Property[]>("GET", "/properties", {
+        query: { ...q, deleted: q.deleted ? "1" : undefined },
+      }),
     get: (id: string) => this.request<Property>("GET", `/properties/${encodeURIComponent(id)}`),
+    /**
+     * Delete a property for 30 days; `restore` brings it back. `purge: "now"` (owners) removes the
+     * data at once (the client sends the confirmation header).
+     */
+    delete: (id: string, o: { orgId?: string; purge?: "now" } = {}) =>
+      this.request<DeletedResource>("DELETE", `/properties/${encodeURIComponent(id)}`, {
+        query: { orgId: o.orgId, purge: o.purge },
+        ...(o.purge ? { headers: { "x-confirm-purge": id } } : {}),
+      }),
+    /** Bring a deleted property back inside its 30 days; its keys stay revoked. */
+    restore: (id: string, o: { orgId?: string } = {}) =>
+      this.request<Property>("POST", `/properties/${encodeURIComponent(id)}/restore`, {
+        query: o,
+      }),
+    /**
+     * Remove every event, profile and consent record of a non-production property. `confirm` is the
+     * property's name. Queues a job (`resetStatus` follows it); with `dryRun` answers the counts.
+     */
+    reset: (
+      id: string,
+      b: { confirm: string; dryRun?: boolean },
+      o: { orgId?: string } = {},
+    ) =>
+      this.request<PropertyJob | { dryRun: true; events: number; profiles: number; tables: object }>(
+        "POST",
+        `/properties/${encodeURIComponent(id)}/reset`,
+        { body: b, query: o },
+      ),
+    resetStatus: (id: string, o: { orgId?: string } = {}) =>
+      this.request<PropertyJobState>("GET", `/properties/${encodeURIComponent(id)}/reset`, {
+        query: o,
+      }),
+    /** Fill a non-production property with synthetic people and history (deterministic, unmetered). */
+    seed: (
+      id: string,
+      b: { profiles?: number; days?: number; vocabulary?: "v1"; seed?: number } = {},
+      o: { orgId?: string } = {},
+    ) =>
+      this.request<PropertyJob>("POST", `/properties/${encodeURIComponent(id)}/seed`, {
+        body: { vocabulary: "v1", ...b },
+        query: o,
+      }),
+    seedStatus: (id: string, o: { orgId?: string } = {}) =>
+      this.request<PropertyJobState>("GET", `/properties/${encodeURIComponent(id)}/seed`, {
+        query: o,
+      }),
+    /** The signed record of a purged property; 404 until it is purged. */
+    deletionRecord: (id: string, o: { orgId?: string } = {}) =>
+      this.request<DeletionRecord>("GET", `/properties/${encodeURIComponent(id)}/deletion-record`, {
+        query: o,
+      }),
     update: (
       id: string,
       b: { environment?: Environment; sharingMode?: SharingMode; nicheNode?: string | null },
