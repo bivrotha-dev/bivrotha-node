@@ -775,21 +775,6 @@ exported symbol has no release.
 | `ConstructEventOptions` | `event` | 0.4.0 |
 | `ConstructEventOptions` | `deliveryId` | 0.4.0 |
 | `ConstructEventOptions` | `strict` | 0.4.0 |
-| `EdgeSdkConfig` | `enabled` | 0.4.0 |
-| `EdgeSdkConfig` | `disabledEvents` | 0.2.0 |
-| `EdgeSdkConfig` | `disabledSdkVersions` | 0.4.0 |
-| `EdgeSdkConfig` | `allowEvents` | 0.2.0 |
-| `EdgeSdkConfig` | `denyEvents` | 0.2.0 |
-| `EdgeSdkConfig` | `sampling` | 0.4.0 |
-| `EdgeSdkConfig` | `redact` | 0.4.0 |
-| `EdgeSdkConfig` | `batch` | 0.4.0 |
-| `EdgeSdkConfig` | `endpoint` | 0.4.0 |
-| `EdgeSdkConfig` | `autocapture` | 0.4.0 |
-| `EdgeSdkConfig` | `plugins` | 0.4.0 |
-| `EdgeSdkConfig` | `purposes` | 0.4.0 |
-| `EdgeSdkConfig` | `slots` | 0.4.0 |
-| `EdgeSdkConfig` | `maxAccountsPerDevice` | 0.4.0 |
-| `EdgeSdkConfig` | `rightsPortal` | 0.4.0 |
 | `FileQueueOptions` | `dir` | unreleased |
 | `FileQueueOptions` | `maxBytes` | unreleased |
 | `FlagStoreOptions` | `load` | 0.3.0 |
@@ -875,7 +860,7 @@ exported symbol has no release.
 | `SlotConfig` | `filters` | 0.4.0 |
 | `SlotConfig` | `rules` | 0.4.0 |
 | `SlotConfig` | `limit` | 0.4.0 |
-| `TraitOptions` | `source` | 0.4.0 |
-| `TraitOptions` | `observedAt` | unreleased |
-| `TraitOptions` | `confidence` | 0.4.0 |
+| `TraitValueOptions` | `source` | ? |
+| `TraitValueOptions` | `observedAt` | ? |
+| `TraitValueOptions` | `confidence` | ? |
 <!-- since:options:end -->
