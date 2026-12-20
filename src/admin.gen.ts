@@ -2235,7 +2235,7 @@ export type GetAspectsCustomResponse = {
     origin: "org";
     label: string;
     description: string;
-    type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+    type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
     values: Array<string> | null;
     valueOrigin: {
       [key: string]: "org";
@@ -2277,7 +2277,7 @@ export type GetAspectsCustomListEnvelope = ListEnvelope & {
     origin: "org";
     label: string;
     description: string;
-    type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+    type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
     values: Array<string> | null;
     valueOrigin: {
       [key: string]: "org";
@@ -2315,7 +2315,7 @@ export type PostAspectsCustomRequest = {
   label: string;
   description?: string;
   /** One of the closed type list. It cannot change after create: delete and recreate. */
-  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
   /** The members of an enum or multi_enum aspect; required for those two, refused for the others. */
   values?: Array<string> | null;
   unit?: string | null;
@@ -2354,7 +2354,7 @@ export type PostAspectsCustomResponse = {
   origin: "org";
   label: string;
   description: string;
-  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
   values: Array<string> | null;
   valueOrigin: {
     [key: string]: "org";
@@ -2392,7 +2392,7 @@ export type GetAspectsCustomByKeyResponse = {
   origin: "org";
   label: string;
   description: string;
-  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
   values: Array<string> | null;
   valueOrigin: {
     [key: string]: "org";
@@ -2452,7 +2452,7 @@ export type PutAspectsCustomByKeyRequest = {
   label: string;
   description?: string;
   /** One of the closed type list. It cannot change after create: delete and recreate. */
-  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
   /** The members of an enum or multi_enum aspect; required for those two, refused for the others. */
   values?: Array<string> | null;
   unit?: string | null;
@@ -2491,7 +2491,7 @@ export type PutAspectsCustomByKeyResponse = {
   origin: "org";
   label: string;
   description: string;
-  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
   values: Array<string> | null;
   valueOrigin: {
     [key: string]: "org";
@@ -2526,7 +2526,7 @@ export type PatchAspectsCustomByKeyRequest = {
   label?: string;
   description?: string;
   /** One of the closed type list. It cannot change after create: delete and recreate. */
-  type?: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+  type?: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
   /** The members of an enum or multi_enum aspect; required for those two, refused for the others. */
   values?: Array<string> | null;
   unit?: string | null;
@@ -2565,7 +2565,7 @@ export type PatchAspectsCustomByKeyResponse = {
   origin: "org";
   label: string;
   description: string;
-  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+  type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
   values: Array<string> | null;
   valueOrigin: {
     [key: string]: "org";
@@ -2728,7 +2728,7 @@ export type PostAspectsProposalsRequest = {
     label: string;
     /** Says what the value is (30 characters at least). */
     description: string;
-    type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list";
+    type: "string" | "integer" | "number" | "boolean" | "date" | "datetime" | "enum" | "multi_enum" | "money" | "ratio" | "score" | "range" | "array" | "map" | "object" | "id" | "entity_list" | "size";
     /** Required for enum and multi_enum, refused for the others. */
     values?: Array<string> | null;
     unit?: string | null;
