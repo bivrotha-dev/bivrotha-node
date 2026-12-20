@@ -253,6 +253,21 @@ export {
   refundAttrs,
 } from "./refund.js";
 export { TOUCH_ID_MAX, type TouchInput, touchAttrs } from "./touch.js";
+export {
+  type DisputeInput,
+  type DisputeKind,
+  RETURN_EVENTS,
+  RETURN_REASONS,
+  type ReturnOutcome,
+  type ReturnReason,
+  type ReturnRequestedInput,
+  type ReturnResolvedInput,
+  type ReturnedLine,
+  disputeClosedAttrs,
+  disputeOpenedAttrs,
+  returnRequestedAttrs,
+  returnResolvedAttrs,
+} from "./returns.js";
 export * from "./flags.js";
 export { dedupeAttrs } from "./dedupe.js";
 export { type Money, money, roundHalfEven, type Units, units } from "./money.js";

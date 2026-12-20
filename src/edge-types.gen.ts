@@ -197,6 +197,8 @@ export type LookalikeOk = {
     low: number;
     high: number;
   }[];
+  /** The share of the neighbours who opened a dispute (`dispute_opened`) in the horizon. Released with `returnRate`: it is present when `returnRate` is asked for, with its own noise draw, so asking for returnRate spends two mechanisms of the privacy budget. */
+  disputeRate?: number;
   capacity?: LookalikeCapacity;
   /** Present and true when the answer repeats one given in the last 15 minutes for a near-identical visitor: the same numbers, and nothing was spent. */
   cached?: true;
