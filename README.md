@@ -527,6 +527,25 @@ edge.profiles.u_1 = { traits: { plan: "pro" } };
 edge.failNext(503);              // inject a failure
 ```
 
+### Recorded fixtures
+
+Record a real person once, replay them in every test (the server scrubs ids, contact details, free text and times unless you pass `--no-scrub`):
+
+```sh
+bivrotha events record --subject <any id of the person> --since 7d --out fixtures.json
+```
+
+```ts
+import { createTestClient, loadFixture, replay } from "@bivrotha/node/testing";
+
+const fixture = loadFixture("fixtures.json");
+const { client, edge } = createTestClient<Events>();
+edge.load(fixture);              // flags, profile, audiences and recommendations of the person
+await replay(client, fixture);   // their events, oldest first, with the recorded ids and times
+```
+
+`edge.load` serves the profile under `fixture.subject` (`subject_1` in a scrubbed file), puts the subject in each recorded audience and answers `recommend` per slot from `edge.recommendations`. `bivrotha dev --fixtures fixtures.json` serves the same file from the local edge.
+
 In CI without a test edge, `new Bivrotha({ disabled: true })` accepts every call and sends nothing.
 
 ## Webhooks
