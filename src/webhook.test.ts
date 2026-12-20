@@ -17,7 +17,7 @@ interface Case {
   name: string;
   secret: string;
   now: number;
-  signature: "v1" | "sha256" | "none" | "bad";
+  signature: "v1" | "v1_overlap" | "sha256" | "none" | "bad";
   skew?: number;
   tamper?: boolean;
   bare?: boolean;
@@ -47,6 +47,13 @@ async function legacySignature(secret: string, body: string): Promise<string> {
 async function signatureOf(c: Case): Promise<string | undefined> {
   if (c.signature === "none") return undefined;
   if (c.signature === "sha256") return legacySignature(c.secret, c.body);
+  if (c.signature === "v1_overlap") {
+    // a rotation overlap (IN-46): one v1 for the secret the receiver no longer holds, one for its own
+    const t = c.now + (c.skew ?? 0);
+    const other = await signWebhook("the old secret", c.body, t);
+    const own = await signWebhook(c.secret, c.body, t);
+    return `${other},v1=${own.split(",v1=")[1]}`;
+  }
   const secret = c.signature === "bad" ? "another secret" : c.secret;
   return signWebhook(secret, c.body, c.now + (c.skew ?? 0));
 }
