@@ -5277,10 +5277,17 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * With `purgeSignals` (ids only, RC-Q3) the co-visit, co-buy, popularity and view/purchase rows of
      * the ids are deleted too and the answer carries `purged`; use it for an id that will be reused for
      * something else (409 `item_in_other_catalog` when another catalog holds one of the ids).
+     * With `reason: "sold"` (ids only, MK-44) each delete is logged as a sale, which starts the
+     * journeys whose entry is a sold change; the default `removed` starts none.
      */
     delete: async (
       o:
-        | { catalog?: string; ids: readonly string[]; purgeSignals?: boolean }
+        | {
+            catalog?: string;
+            ids: readonly string[];
+            purgeSignals?: boolean;
+            reason?: "removed" | "sold";
+          }
         | {
             catalog?: string;
             filter: {
@@ -5319,6 +5326,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             catalog,
             ids: o.ids.slice(i, i + 1000),
             ...(o.purgeSignals ? { purgeSignals: true } : {}),
+            ...(o.reason === "sold" ? { reason: "sold" } : {}),
           },
           uuid(),
         );

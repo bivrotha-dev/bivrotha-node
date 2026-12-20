@@ -30,4 +30,13 @@ describe("catalog changes and effects (MK-44)", () => {
     expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).not.toHaveProperty("effects");
     expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body)).effects).toBe("profile_only");
   });
+
+  it("catalog.delete sends reason only when it is sold", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({ deleted: 1 }));
+    const c = new Bivrotha({ apiKey: "k", fetch: f });
+    await c.catalog.delete({ ids: ["a"] });
+    await c.catalog.delete({ ids: ["a"], reason: "sold" });
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body))).not.toHaveProperty("reason");
+    expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body)).reason).toBe("sold");
+  });
 });
