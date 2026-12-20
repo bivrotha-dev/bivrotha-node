@@ -5380,7 +5380,20 @@ export class Admin {
     list: (query: Query = {}) => this.#items<Json>("/journeys", query),
     get: (id: string, query: Query = {}) =>
       this.request<Json>("GET", `/journeys/${enc(id)}`, { query }),
+    /**
+     * Creates a draft journey: `{name}`. With `template: {key, destination, params?}` (a key of
+     * `templates()`) it also publishes version 1 built from that template, `destination` in every
+     * send step; the journey stays a draft until `setStatus(id, "live")`. 422 `invalid_definition`
+     * names an unknown key, a wrong parameter, or the rule the definition breaks.
+     */
     create: (body: Json) => this.request<Json>("POST", "/journeys", { body }),
+    /**
+     * The ten journey templates with each one's `requires`, `params` and default `definition`
+     * (public, like `schema()`): abandoned_cart, activation_day1_day3, trial_ending,
+     * plan_limit_reached, payment_failed, cancelled_rescue, winback_60d, saved_item_price_drop,
+     * saved_item_back_in_stock, followed_source_new_item.
+     */
+    templates: () => this.request<Json>("GET", "/journeys/templates"),
     /** @deprecated BV-DEP-0016: use `publish` for a definition and `setStatus` for a status (sunset 2027-12-31). */
     update: (id: string, body: Json) =>
       this.request<Json>("POST", `/journeys/${enc(id)}`, { body }),
