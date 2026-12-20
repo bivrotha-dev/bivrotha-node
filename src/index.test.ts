@@ -21,7 +21,8 @@ type Overrides = { [K in keyof ClientOptions]?: ClientOptions[K] | undefined };
 const mk = (f: typeof fetch, o: Overrides = {}) =>
   new Bivrotha({
     baseUrl: "https://e/",
-    apiKey: "k",
+    apiKey: "bvk_k",
+    propertyId: "p",
     consent: ["analytics"],
     fetch: f,
     sleep: noSleep,
@@ -191,7 +192,7 @@ describe("client", () => {
     const f = vi.fn<typeof fetch>(async (u) =>
       String(u).endsWith("/token") ? json({ access_token: "jwt", expires_in: 600 }) : json({}),
     );
-    const c = mk(f, { apiKey: undefined, clientId: "i", clientSecret: "s" });
+    const c = mk(f, { apiKey: undefined, propertyId: undefined, clientId: "i", clientSecret: "s" });
     await c.batch([{ event: "a" }]);
     await c.recommend({ subject: "u" });
     expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/token"))).toHaveLength(1);
@@ -252,7 +253,7 @@ describe("client", () => {
       items: [],
     };
     const f = vi.fn<typeof fetch>().mockImplementation(async () => json(res));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", consent: ["analytics"], fetch: f });
     const body = { subject: "s1", slot: "home", strategy: "similar", itemId: "a" } as const;
     expect(await c.recommend(body)).toEqual(res);
     expect(String(f.mock.calls[0]?.[0])).toBe("https://e/v1/recommend");
@@ -279,7 +280,7 @@ describe("client", () => {
 
   it("alias resolves null without consent and sends nothing", async () => {
     const f = vi.fn<typeof fetch>();
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", fetch: f });
     expect(await c.alias("anon-1", "acct-1")).toBeNull();
     expect(f).not.toHaveBeenCalled();
   });
@@ -533,7 +534,7 @@ describe("webhook", () => {
 
 describe("bvk_ keys", () => {
   it("require a propertyId", () => {
-    expect(() => new Bivrotha({ baseUrl: "https://e", apiKey: "bvk_x" })).toThrow(/propertyId/);
+    expect(() => new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "bvk_x" })).toThrow(/propertyId/);
   });
 });
 
@@ -557,7 +558,7 @@ describe("consent", () => {
     const f = vi
       .fn<typeof fetch>()
       .mockImplementation(async () => json({ status: "accepted", effects: [] }));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "sec", propertyId: "p1", fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "sec", propertyId: "p1", fetch: f });
     await c.consent.get("a b");
     await c.consent.set("u1", ["analytics"], { deny: ["PURPOSE_ADVERTISING"] });
     await c.consent.revoke("u1", ["advertising"], { erase: true });

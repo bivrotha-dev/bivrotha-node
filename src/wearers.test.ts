@@ -4,7 +4,7 @@ import { Bivrotha } from "./index.js";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
 const client = (f: typeof fetch) =>
-  new Bivrotha({ baseUrl: "https://e", apiKey: "sec", propertyId: "p1", fetch: f, sleep: async () => {} });
+  new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "sec", propertyId: "p1", fetch: f, sleep: async () => {} });
 
 describe("wearers and event context (PF-18, PF-19, PF-20)", () => {
   it("wearers list, set and remove use the one-wearer routes", async () => {
@@ -30,7 +30,7 @@ describe("wearers and event context (PF-18, PF-19, PF-20)", () => {
 
   it("track carries role, forSelf, recipient and wearer in context", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response("{}", { status: 202 }));
-    const c = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+    const c = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", consent: ["analytics"], fetch: f });
     await c.track(
       "item_viewed",
       { item_id: "i1" },
@@ -87,7 +87,7 @@ describe("shared conformance suite: eventContext", () => {
   for (const c of (whole as unknown as { eventContext: { cases: ContextCase[] } }).eventContext.cases) {
     it(c.name, async () => {
       const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response("{}", { status: 202 }));
-      const bv = new Bivrotha({ baseUrl: "https://e", apiKey: "k", consent: ["analytics"], fetch: f });
+      const bv = new Bivrotha({ baseUrl: "https://e", remoteConfig: false, apiKey: "k", consent: ["analytics"], fetch: f });
       await bv.track("e", {}, { anonymousId: "a1" }, { context: c.context });
       await bv.flush();
       const b = JSON.parse(String(f.mock.calls[0]?.[1]?.body));

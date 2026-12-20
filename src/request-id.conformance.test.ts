@@ -37,7 +37,7 @@ for (const c of cases) {
     const fixed = c.options.requestId;
     const bv = new Bivrotha({
       baseUrl: "https://e/",
-      apiKey: "k",
+      apiKey: "bvk_k", propertyId: "p",
       consent: ["analytics"],
       remoteConfig: false,
       flushAt: 1,
