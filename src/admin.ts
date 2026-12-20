@@ -3187,6 +3187,12 @@ export class Admin {
    */
   readonly profiles = {
     /**
+     * A person's journey history: every journey they are in or were in with each send and
+     * suppression (reason code and detail), their test sends, and the live journeys they are not in.
+     */
+    journeys: (subject: string) =>
+      this.request<Json>("GET", "/profiles/journeys", { query: { subject } }),
+    /**
      * What makes the profile change feed record a change: `get()`, and `set(patch)` (a field left
      * out keeps its value). `models` is `{<model>: {scoreDelta?, bands?}}`: with `bands` a
      * `score_moved` change is also recorded when the score crosses a cut and names `fromBand` and
@@ -4353,6 +4359,39 @@ export class Admin {
       opts: { enrolExisting?: boolean; onResume?: "continue" | "skip_missed" | "shift" } = {},
     ) => this.request<Json>("POST", `/journeys/${enc(id)}/status`, { body: { status, ...opts } }),
     stats: (id: string) => this.request<Json>("GET", `/journeys/${enc(id)}/stats`),
+    /**
+     * Who is in the journey, newest entry first: `status` (`active` or `done`), `step`, `holdout`
+     * (`"true"` or `"false"`), `subject`, `limit`, `cursor`. Each row says where the person is and, for a finished one,
+     * why it ended (`exitReason`, a code of `schema().x-reasons.exit`).
+     */
+    enrolments: (id: string, query: Query = {}) => this.request<Json>("GET", `/journeys/${enc(id)}/enrolments`, { query }),
+    /**
+     * Enrols a subject in a live journey by hand (409 `not_live`, 409 `already_enrolled`, 404
+     * `subject_not_found`). `step` starts elsewhere, `skipHoldout` treats the person whatever the
+     * holdout draw says, `enrolKey` is for a journey that keys its enrolments.
+     */
+    enrol: (
+      id: string,
+      body: { subject: string; step?: string; skipHoldout?: boolean; enrolKey?: string },
+    ) => this.request<Json>("POST", `/journeys/${enc(id)}/enrolments`, { body }),
+    /** Ends the person's running enrolments (exit reason `removed`); sends already queued are not recalled. */
+    unenrol: (id: string, subject: string) =>
+      this.request<Json>("DELETE", `/journeys/${enc(id)}/enrolments`, { query: { subject } }),
+    /** Ends one enrolment by its id. */
+    unenrolById: (id: string, enrolmentId: string) =>
+      this.request<Json>("DELETE", `/journeys/${enc(id)}/enrolments/${enc(enrolmentId)}`),
+    /**
+     * Sends one step of a published journey once to an allow-listed person (journey settings
+     * `testSubjects`, or `email:<address>` of a member of the org). Flagged `test` end to end and
+     * counted nowhere; consent still applies. Poll `testSendState` with the returned `sendId`.
+     */
+    testSend: (
+      id: string,
+      body: { step: string; subject: string; version?: number; data?: Json },
+    ) => this.request<Json>("POST", `/journeys/${enc(id)}/test-send`, { body }),
+    /** `pending`, `delivered`, `failed` or `suppressed`, with the reason code and detail. */
+    testSendState: (id: string, sendId: string) =>
+      this.request<Json>("GET", `/journeys/${enc(id)}/test-send/${enc(sendId)}`),
   };
 
   /** Predictive models, addressed by name. */
