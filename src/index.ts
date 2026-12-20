@@ -5108,10 +5108,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * Deletes catalog items (RC-37): by `ids` (chunks of 1000), or every item matching `filter`
      * (`owner`, `category`, `brand`, `available`, `taxonomySource`, `updatedBefore`; at least one).
      * With `dryRun` nothing is deleted and `wouldDelete` is the count a real delete would remove.
+     * With `purgeSignals` (ids only, RC-Q3) the co-visit, co-buy, popularity and view/purchase rows of
+     * the ids are deleted too and the answer carries `purged`; use it for an id that will be reused for
+     * something else (409 `item_in_other_catalog` when another catalog holds one of the ids).
      */
     delete: async (
       o:
-        | { catalog?: string; ids: readonly string[] }
+        | { catalog?: string; ids: readonly string[]; purgeSignals?: boolean }
         | {
             catalog?: string;
             filter: {
@@ -5124,7 +5127,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
             };
             dryRun?: boolean;
           },
-    ): Promise<{ catalog: string; deleted?: number; wouldDelete?: number }> => {
+    ): Promise<{
+      catalog: string;
+      deleted?: number;
+      wouldDelete?: number;
+      purged?: { pairs: number; popularity: number; interactions: number };
+    }> => {
       const base = (this.#c.o.managementUrl ?? "https://app.bivrotha.com").replace(/\/+$/, "");
       const catalog = o.catalog ?? "default";
       const url = `${base}/api/v1/catalogs/items`;
@@ -5136,16 +5144,24 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
           uuid(),
         );
       let deleted = 0;
+      const purged = { pairs: 0, popularity: 0, interactions: 0 };
       for (let i = 0; i < o.ids.length; i += 1000) {
-        const r = await this.#c.send<{ deleted?: number }>(
+        const r = await this.#c.send<{ deleted?: number; purged?: typeof purged }>(
           "DELETE",
           url,
-          { catalog, ids: o.ids.slice(i, i + 1000) },
+          {
+            catalog,
+            ids: o.ids.slice(i, i + 1000),
+            ...(o.purgeSignals ? { purgeSignals: true } : {}),
+          },
           uuid(),
         );
         deleted += r?.deleted ?? 0;
+        purged.pairs += r?.purged?.pairs ?? 0;
+        purged.popularity += r?.purged?.popularity ?? 0;
+        purged.interactions += r?.purged?.interactions ?? 0;
       }
-      return { catalog, deleted };
+      return { catalog, deleted, ...(o.purgeSignals ? { purged } : {}) };
     },
     /**
      * Queues an import of a file at an https url into a catalog (RC-27) and answers the job at
