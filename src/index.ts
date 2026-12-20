@@ -3385,15 +3385,19 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     // `bucketId` overrides the id the flag is hashed on; a necessary flag may have none, and then
     // only its fixed-variant rules and the kill switch decide.
     const who = opts.bucketId ?? subject;
-    const out = evaluateWith(f, {
-      subject: who,
-      personalization: granted,
-      segments: opts.segments,
-      traits: opts.traits,
-      preferences: opts.preferences,
-      bucket_id: opts.bucketId ?? opts.firstSeenId,
-      now: Date.now(),
-    });
+    const out = evaluateWith(
+      f,
+      {
+        subject: who,
+        personalization: granted,
+        segments: opts.segments,
+        traits: opts.traits,
+        preferences: opts.preferences,
+        bucket_id: opts.bucketId ?? opts.firstSeenId,
+        now: Date.now(),
+      },
+      flags, // prerequisites name other flags of the document (AJ-74)
+    );
     const d: Decision = { ...out, key, reason: out.exposure ? "evaluated" : "default" };
     if (opts.exposure !== false) this.#sendExposure(f, d, who, opts);
     return d;

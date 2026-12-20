@@ -4,6 +4,7 @@
 
 ### Added
 
+- Flags level 4: `prerequisites` (flags that must serve a listed variant to the same person before a flag's rules run) and `exclusion` (the range of an exclusion group a flag owns). The local evaluator reads the other flags of the document, records no exposure for a prerequisite, and serves the default when one is not met or a flag is outside its range. `evaluateWith(flag, ctx, flags)` takes the flag set, `evaluateIn(flags, key, ctx)` evaluates by key; `FLAGS_SDK_LEVEL` is 4, so a flag marked `min_sdk` 4 is served only by this release. Types `Prerequisite`, `Exclusion`, `FlagSet`; `MAX_PREREQUISITE_DEPTH`.
 - `testData.clear()` (DX-93): deletes the property's test lane, the profiles, events, audience
   memberships and journey instances that test-mode events created (`DELETE /v1/test-data`). Test
   events now run through the real pipeline under reserved `bvtest:` ids; type `TestDataCleared`.
