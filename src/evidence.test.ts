@@ -36,3 +36,16 @@ it("a null or foreign value is refused, not thrown on", () => {
   expect(verifyDsrEvidence(null, jwks)).toMatchObject({ ok: false });
   expect(verifyDsrEvidence({ format: "x" }, jwks)).toMatchObject({ ok: false });
 });
+
+// CS-48: the recipients of an erasure's evidence, from the shared conformance fragment.
+import recipients from "../../conformance.d/cs-p20.json";
+import type { DsrRecipient } from "./evidence.js";
+
+for (const c of recipients["dsr-recipients"].cases) {
+  it(c.name, () => {
+    const r = c.recipient as DsrRecipient;
+    const called = r.onErasure === "forward" && r.action !== "none" && r.status !== "skipped";
+    expect(called).toBe(c.expect.called);
+    if (r.onErasure === "none") expect(r.action).toBe("none");
+  });
+}

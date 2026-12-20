@@ -3,6 +3,28 @@ import { createPublicKey, verify } from "node:crypto";
 /** The format string of a signed DSR evidence envelope. */
 export const DSR_EVIDENCE_FORMAT = "bivrotha.dsr-evidence.v2";
 
+/**
+ * One recipient of the person's data in the evidence of an erasure or restriction (CS-48): who it
+ * is, what was done for it and how it ended. `kind`: `destination`, `audience_destination`,
+ * `warehouse_export`, `webhook`, `collaboration` or `licensed_output`. `action`: `vendor_delete_api`,
+ * `subject_erased_event`, `tombstone_row`, `signed_tombstone` or `none` (listed, not called).
+ */
+export interface DsrRecipient {
+  kind: string;
+  id: string;
+  name: string;
+  /** `delivery_log` (it was sent something) or `configuration` (it is set up to receive data). */
+  basis: "delivery_log" | "configuration";
+  onErasure: "forward" | "none";
+  action: string;
+  status: "sent" | "failed" | "skipped";
+  /** Why a recipient was skipped or failed (a short code); absent otherwise. */
+  reason?: string;
+  httpStatus?: number;
+  /** When the recipient was settled (RFC 3339). */
+  at: string;
+}
+
 /** What `GET /dsr/{id}` returns as `evidence` once the request is completed. */
 export interface DsrEvidence {
   format: typeof DSR_EVIDENCE_FORMAT;
@@ -18,6 +40,8 @@ export interface DsrEvidence {
       kind: string;
       completed_ms: number;
       subject_hash: string;
+      /** Every recipient the person's data went to and what was done for it (CS-48). */
+      recipients?: DsrRecipient[];
       [k: string]: unknown;
     };
     audit_head: { seq: number; hash: string } | null;

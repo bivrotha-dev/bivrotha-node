@@ -162,6 +162,7 @@ export { ENV_NAMES, type EnvName, envDefault, envTest } from "./env.js";
 export {
   DSR_EVIDENCE_FORMAT,
   type DsrEvidence,
+  type DsrRecipient,
   type EvidenceCheck,
   type EvidenceJwks,
   verifyDsrEvidence,
@@ -1723,6 +1724,18 @@ export interface ConsentPurposeState {
   subjectRef: string | null;
   scope: ConsentScope | null;
   noticeVersion: string | null;
+  /** True when the only answer is a grant older than the region's maxAgeDays; `value` is then `unset` (CS-19). */
+  expired?: boolean;
+  /** When the expired grant stopped counting. */
+  expiredAt?: string;
+  /** On a granted purpose under a region with maxAgeDays: when the answer stops counting. */
+  expiresAt?: string;
+  /** Whole days until expiresAt. */
+  expiresInDays?: number;
+  /** The purpose's answer was given under a notice a material one replaced: it no longer counts (CS-18). */
+  reconsent?: { reason: "notice_version_changed"; version: string; since: string };
+  /** The next material notice that will make the answer stale at invalidatesAt. */
+  pendingNotice?: { version: string; invalidatesAt: string };
 }
 
 /** The state per purpose, as `consent.get` and a waited write return it. */
@@ -1753,6 +1766,10 @@ export interface ConsentState {
   denied: PurposeName[];
   /** While `active`, advertising, research and clean_room use is refused whatever was granted. */
   saleShareOptOut: SaleShareOptOut | null;
+  /** Whether the person must be asked again: a grant they hold was given under a notice a material one replaced (CS-18). */
+  reconsent?: { required: boolean; byVersion?: string; since?: string };
+  /** The next material notice that will make a held grant stale. */
+  pendingNotice?: { version: string; invalidatesAt: string };
   /** The answer in force per scope, with the id it was recorded on. */
   answers: {
     scope: string;
@@ -4090,7 +4107,12 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       // scope "group:<id>" revokes that group's opt-in receipts only (no purposes, no erase)
       o: {
         erase?: boolean;
-        /** `property` revokes on this key's property only; `org` on every property (CS-13). */
+        /**
+         * `property` revokes on this key's property only; `org` on every property (CS-13). With
+         * `erase: true`, `property` erases the person from this key's property alone (events,
+         * identifiers, receipts, trait contributions) and keeps the profile for the org's other
+         * properties; `org` or none erases from every property (CS-38).
+         */
         scope?: ConsentScope | `group:${string}`;
         /** Revokes on every property of the org, whatever the default scope (CS-Q16). */
         allProperties?: boolean;
