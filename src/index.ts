@@ -64,8 +64,9 @@ import {
   sectionOptionParams,
   sectionSelection,
 } from "./profile-sections.js";
+import type { BivrothaClient } from "./client.gen.js";
 import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
-import { type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
+import { PURPOSES, type Purpose, type PurposeName, purposeName, purposeWire } from "./purposes.js";
 import { maxAgeOf, RecommendCache, recommendQuery } from "./recommend-get.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
@@ -176,6 +177,7 @@ export type PreferenceWarning = {
   suggestion?: string;
 };
 
+export type { BivrothaClient } from "./client.gen.js";
 export type { RemoteConfig, SdkStatus } from "./config.js";
 export type { ReadMeta, ServerTiming } from "./deadline.js";
 export { type ConsentSigner, consentReceiptMessage } from "./consent-sign.js";
@@ -3195,6 +3197,75 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     });
   }
 
+  /**
+   * The same client contract the browser and React Native clients have (`BivrothaClient`, DX-44),
+   * for one visitor: the subject is bound, so `flag(key)` is `flag(key, subject)`, `track(name,
+   * attrs)` sends for that subject and `consent` is what the visitor granted. `setConsent(purposes)`
+   * rebinds this same object to the new list (events already queued keep theirs). `on` has nothing
+   * to watch on a server and returns an unsubscriber that does nothing. The subject-per-call
+   * methods of this class are unchanged: they are the server shape.
+   */
+  client(r: {
+    subject: Subject;
+    consent: readonly Purpose[];
+    context?: Context;
+  }): BivrothaClient<E> {
+    const subjectId = r.subject.accountId ?? r.subject.anonymousId;
+    let bound = this.forRequest({
+      consent: r.consent,
+      subject: r.subject,
+      ...(r.context ? { context: r.context } : {}),
+    });
+    const track = async (event: string, attrs?: Props, opts?: SendOptions): Promise<void> => {
+      await bound.track(
+        event as keyof E & string,
+        (attrs ?? {}) as E[keyof E & string],
+        r.subject,
+        opts,
+      );
+    };
+    return {
+      track: track as unknown as BivrothaClient<E>["track"],
+      identify: async (ids, traits) => {
+        await bound.identify({
+          ...r.subject,
+          accountId: ids.accountId,
+          ...(traits ? { traits } : {}),
+        });
+      },
+      alias: async (previousId) => {
+        if (!r.subject.accountId) throw new TypeError("client().alias needs subject.accountId");
+        await bound.alias(previousId, r.subject.accountId);
+      },
+      group: async (groupId, traits) => {
+        await bound.group(groupId, traits ?? {}, r.subject);
+      },
+      flag: (key, o) => bound.flag(key, subjectId, { ...o }),
+      flagValue: (key, fallback, o) => bound.flagValue(key, subjectId, fallback, { ...o }),
+      features: async (patterns) =>
+        subjectId ? bound.features(subjectId, patterns, { purpose: "personalization" }) : {},
+      recommend: async (o) => {
+        if (!bound.allowed("personalization")) return [];
+        const res = await bound.recommend({ ...o, ...(subjectId ? { subject: subjectId } : {}) });
+        return res.items as unknown as Array<{ id: string; score?: number }>;
+      },
+      setConsent: (purposes) => {
+        bound = this.forRequest({
+          consent: purposes,
+          subject: r.subject,
+          ...(r.context ? { context: r.context } : {}),
+        });
+      },
+      consentState: () =>
+        Object.fromEntries(
+          PURPOSES.map((p) => [p, bound.allowed(p) ? "granted" : "denied"] as const),
+        ),
+      on: () => () => {},
+      flush: () => bound.flush(),
+      reset: () => {},
+    };
+  }
+
   #child(state: ChildState): Bivrotha<E> {
     nextChild = [this.#c, state];
     return new Bivrotha<E>(this.#c.o);
@@ -5600,6 +5671,67 @@ export interface ConsentChange {
   verified: boolean;
 }
 
+/**
+ * Why an audience membership changed (`cause` of audience_entered / audience_exited).
+ *
+ * @since unreleased
+ */
+export type MembershipCause =
+  | "event"
+  | "sweep"
+  | "scores"
+  | "preferences"
+  | "manual"
+  | "definition_change"
+  | "merge"
+  | "consent_withdrawn"
+  | "events_deleted"
+  | "expired"
+  | "backfill"
+  | "audience_deleted";
+
+/**
+ * The event behind a membership change, as the webhook carries it when the audience asks for it.
+ *
+ * @since unreleased
+ */
+export interface MembershipEvent {
+  id: string;
+  name: string;
+  occurred_at: string;
+  property_id: string | null;
+  /** The event's attributes. Left out when over 8 KB; `attributes_truncated` is then true. */
+  attributes?: Record<string, unknown>;
+  attributes_truncated?: boolean;
+}
+
+/**
+ * The body of an audience_entered / audience_exited webhook. `event` is present when an event
+ * caused the change and the audience's `webhook.event` is not false; `profile.traits` holds the
+ * trait paths the audience's `webhook.traits` names.
+ *
+ * @since unreleased
+ */
+export interface AudienceMembershipEvent {
+  audience_id: string;
+  audience_name?: string;
+  /** Deprecated copy of audience_id. */
+  segment_id: string;
+  profile_id: string | null;
+  subject_ref: string | null;
+  at: string;
+  seq?: number;
+  /** Why the membership changed. */
+  cause: MembershipCause;
+  /** The id of the event that caused it (cause `event`, `backfill`). */
+  event_id?: string;
+  event?: MembershipEvent;
+  reason?: string;
+  merged_into?: string;
+  merged_from?: string[];
+  profile: { features: Record<string, unknown>; traits?: Record<string, unknown> };
+}
+
 /** One change of the profile feed, stream or a webhook, discriminated on `kind`. */
 export type ProfileChange = ChangeBase &
   (
@@ -5609,6 +5741,10 @@ export type ProfileChange = ChangeBase &
           audienceId: string;
           /** @deprecated BV-DEP-0013: use audienceId */
           segmentId?: string;
+          /** Why the membership changed (AJ-30); absent on changes recorded before it existed. */
+          cause?: MembershipCause;
+          /** The id of the event that caused it, when one did. */
+          eventId?: string;
         };
         /** Deprecated name of an audience kind. */
         legacyKind?: "segment_entered" | "segment_exited";

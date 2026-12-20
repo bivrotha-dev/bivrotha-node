@@ -662,3 +662,17 @@ it("a list call with a limit is one page; without, it follows nextCursor (DX-87)
   expect(await a.keys.list()).toEqual([1, 2]);
   expect(String(f.mock.calls.at(-1)?.[0])).toContain("cursor=c");
 });
+
+it("installs one named pack of the vocabulary (EV-47)", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ vocabulary: "1.2.0", events: [] }));
+  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
+  await a.vocabulary.install({ pack: "marketplace", merge: true });
+  await a.vocabulary.install();
+  expect(String(f.mock.calls[0]?.[0])).toBe(
+    "https://app/api/v1/schemas/vocabulary?orgId=o1&version=v1&merge=true&pack=marketplace",
+  );
+  expect(f.mock.calls[0]?.[1]?.method).toBe("POST");
+  expect(String(f.mock.calls[1]?.[0])).toBe(
+    "https://app/api/v1/schemas/vocabulary?orgId=o1&version=v1",
+  );
+});

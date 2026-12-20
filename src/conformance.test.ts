@@ -382,7 +382,7 @@ describe("shared conformance suite: management", () => {
           case "recommend.bulk.download":
             return admin.recommend.bulk.download(String(a.id));
           case "vocabulary.install":
-            return admin.vocabulary.install(a as { version?: string; merge?: boolean });
+            return admin.vocabulary.install(a as { version?: string; merge?: boolean; pack?: string });
           case "identity.contacts.list":
             return admin.identity.contacts.list(String(a.subject));
           case "identity.contacts.remove":
