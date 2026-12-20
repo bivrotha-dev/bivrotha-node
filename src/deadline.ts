@@ -13,6 +13,13 @@ export interface ServerTiming {
  */
 export interface ReadMeta {
   fallback?: "deadline";
+  /**
+   * `"spend_cap"`: the org's spend cap is reached and its `onCap` is `non_personal` (OP-38): no profile was
+   * read, the answer is the empty or non-personal shape of the route (`personalized` is false) and the
+   * call is not counted as a lookup. With `block_reads` the same call throws `QuotaExceededError` with
+   * `scope: "spend_cap"`.
+   */
+  reason?: "spend_cap";
   serverTiming?: ServerTiming;
 }
 

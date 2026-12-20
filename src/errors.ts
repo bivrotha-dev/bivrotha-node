@@ -347,8 +347,10 @@ export class RateLimitError extends BivrothaError {
 }
 
 /**
- * 429 quota_exceeded (OP-45): the plan's monthly quota on `meter` is used up. `scope` is `plan` or
- * `dev_allowance`, `limit` the quota, `used` what was used, `resetsAt` when the meter starts again (the
+ * 429 quota_exceeded (OP-45): the plan's monthly quota on `meter` is used up. `scope` is `plan`,
+ * `dev_allowance`, `spend_cap` (the org's monthly spend cap), `property_budget` or `key_budget` (a lookup
+ * budget the org set on the property or key that called; another one still answers), `limit` the quota or
+ * budget, `used` what was used, `resetsAt` when the meter starts again (the
  * first instant of the next UTC month) and `upgradeUrl` the billing page. Never retried (`retryable` is
  * false): `retryAfter` is the seconds until `resetsAt`, for the caller to decide, not for a retry loop.
  */

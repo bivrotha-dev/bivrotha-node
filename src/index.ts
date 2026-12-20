@@ -4659,13 +4659,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       segmentId: string,
       subject: string,
       where: { country?: string; subdivision?: string; group?: string; timeoutMs?: number } = {},
-    ): Promise<{ member: boolean; since?: string; group?: string } & ReadMeta> => {
+    ): Promise<{ member: boolean; since?: string; group?: string; personalized?: boolean } & ReadMeta> => {
       if (this.#c.o.disabled) return { member: false };
       const q = new URLSearchParams();
       if (where.group) q.set("group", where.group);
       if (where.country) q.set("country", where.country);
       if (where.country && where.subdivision) q.set("subdivision", where.subdivision);
-      const r = await this.#c.read<{ member?: boolean; since?: string; group?: string }>(
+      const r = await this.#c.read<{ member?: boolean; since?: string; group?: string; personalized?: boolean }>(
         "GET",
         ROUTES.segmentMembership
           .replace("{segment}", encodeURIComponent(segmentId))
@@ -4678,6 +4678,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         ...(r?.since ? { since: r.since } : {}),
         ...(r?.group ? { group: r.group } : {}),
         ...(r?.fallback ? { fallback: r.fallback } : {}),
+        ...(r?.reason ? { reason: r.reason, personalized: false } : {}),
         ...(r?.serverTiming ? { serverTiming: r.serverTiming } : {}),
       };
     },
@@ -6576,6 +6577,8 @@ export interface RecommendResponse {
   toppedUp?: number;
   /** `fallback: "below_min"`: how many items were found. */
   available?: number;
+  /** `"spend_cap"`: the org's spend cap is reached with `onCap: "non_personal"`: the answer read no profile and was not counted (OP-38). */
+  reason?: "spend_cap";
   /** With `fallback: "unavailable"`: what failed. `status` 0 is a timeout (`timeout`) or a network error (`network_error`). */
   error?: { status: number; code: string };
   /** Present when `links` were asked for: when they stop working. */
