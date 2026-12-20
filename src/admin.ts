@@ -1018,6 +1018,11 @@ export interface AudienceCond {
   op: AudienceCmp;
   value?: Scalar | Scalar[];
 }
+/** A step of a sequence rule: an event and the conditions its event must meet. */
+export interface AudienceStep {
+  name: string;
+  where?: ({ path: string } & AudienceCond)[];
+}
 /** One rule of an audience definition; mirrors the segment AST v2 the API validates. */
 export type AudiencePredicate =
   | { type: "interest"; node: string; min_score: number }
@@ -1031,20 +1036,36 @@ export type AudiencePredicate =
       name: string;
       where?: ({ path: string } & AudienceCond)[];
       op?: AudienceCountCmp;
-      /** 0 to 1000000; at most 500 with `window_secs`. */
-      count: number;
-      /** Exactly one of `window_days` (1 to 366) and `window_secs` (60 to 2678400). */
+      /** 0 to 1000000; at most 500 with `window_secs`. Not sent with an `agg` other than `count`. */
+      count?: number;
+      /** Exactly one of `window_days` (1 to 366) and `window_secs` (60 to 2678400; not with an aggregate). */
       window_days?: number;
       window_secs?: number;
+      /** What is compared: `count` (default), or an aggregate of the event attribute `property` against `value`. */
+      agg?: "count" | "sum" | "avg" | "min" | "max" | "unique_count";
+      /** The event attribute (dotted path) an aggregate reads, e.g. `total.amount`. */
+      property?: string;
+      /** The number an aggregate is compared with. */
+      value?: number;
+      /** The person's earliest such event ever must fall inside the window ("the first sale this week"). */
+      first_ever?: boolean;
     }
   | ({ type: "trait"; path: string } & AudienceCond)
-  | { type: "computed"; name: string; op: AudienceCountCmp; value: number }
+  /** A number, or for a text trait (most_frequent, first or last of text) text; gt/gte/lt/lte need a number trait. */
+  | { type: "computed"; name: string; op: AudienceCountCmp; value: number | string | boolean }
+  | { type: "computed"; name: string; op: "contains"; value: string }
+  | { type: "computed"; name: string; op: "exists" | "not_exists" }
   | { type: "computed"; name: string; op: "within_last" | "within_next"; value: number }
   | { type: "computed"; name: string; op: "before" | "after"; value: string }
   | {
       type: "sequence";
-      first: string;
-      then: string;
+      /** An event name or a step; give `first` and `then`, or `steps`. */
+      first?: string | AudienceStep;
+      then?: string | AudienceStep;
+      /** 2 to 5 steps in order, instead of `first` and `then`; `then_absent` applies to the last. */
+      steps?: AudienceStep[];
+      /** Up to 3 event attributes whose values must be equal in every step (the same cart_id). */
+      match_on?: string[];
       then_absent?: boolean;
       /** Exactly one of `within_days` (0 to 366) and `within_secs` (1 to 2678400). */
       within_days?: number;
@@ -1057,7 +1078,9 @@ export type AudiencePredicate =
   /** MK-18: the person reached the milestone; `exists`, `not_exists` or a time operator on when. */
   | ({ type: "milestone"; key: string } & AudienceCond)
   | { type: "prediction"; model: string; op: AudienceCountCmp; value: number }
-  | { type: "lookalike"; seed: string; min_percentile: number };
+  | { type: "lookalike"; seed: string; min_percentile: number }
+  /** The person is (`member` true, default) or is not (false) in another audience of the organisation. */
+  | { type: "audience"; id: string; member?: boolean };
 /** A boolean tree of predicates, at most 16 levels deep. */
 export type AudienceNode =
   | { op: "and" | "or"; children: AudienceNode[] }
@@ -1128,6 +1151,10 @@ export interface Audience {
   refresh?: AudienceRefresh | null;
   /** GET only: why the stored definition would no longer pass validation, else null. */
   invalid?: { path: string; rule: string }[] | null;
+  /** GET only: the audiences this one reads through `audience` rules. */
+  dependsOn?: { id: string; name: string }[] | string[];
+  /** GET only: the replay of history behind the counters the rules read; `done` when it has finished. */
+  backfill?: { counter: string; event: string; done: boolean; processed: number }[];
   /** After a save: `matches_most_profiles` when a live journey or destination now targets nearly everyone. */
   warnings?: { code: "matches_most_profiles"; estimate: number; profiles: number }[];
   [k: string]: unknown;
