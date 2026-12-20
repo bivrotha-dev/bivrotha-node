@@ -2421,6 +2421,25 @@ export interface SlaClaim {
   amountUsd: number;
   status: "claimed" | "applied";
 }
+
+/** Who invoices are made out to (OP-50): `GET /billing/profile`. */
+export interface BillingProfile {
+  name: string | null;
+  email: string | null;
+  address: {
+    line1: string;
+    line2: string | null;
+    city: string;
+    region: string | null;
+    postalCode: string;
+    /** ISO 3166-1 alpha-2, upper case. */
+    country: string;
+  } | null;
+  /** VAT or similar; copied to the payment provider, which computes tax from it and the address. */
+  taxId: string | null;
+  /** Printed on every invoice issued after it is saved. */
+  poNumber: string | null;
+}
 /** A window of the external prober's results (GET /status/probes). */
 export interface ProbeWindow {
   component: string;
@@ -6164,6 +6183,30 @@ export class Admin {
      */
     claimSla: (period: string) =>
       this.request<SlaClaim>("POST", "/billing/sla/claims", { body: { period } }),
+    /**
+     * The billing details invoices are made out to (every field null when none were saved).
+     * `billedBy` names the org that pays when this org pays through another.
+     */
+    profile: () =>
+      this.request<BillingProfile & { billedBy: string | null }>("GET", "/billing/profile"),
+    /**
+     * Replaces the billing details (a field left out is cleared; owner only). They are copied to
+     * the payment provider, which computes tax from the address and tax id: `synced` is false
+     * before the first paid plan or when the provider could not be reached. Throws
+     * `billed_by_linked_org` (409).
+     */
+    setProfile: (p: Partial<BillingProfile>) =>
+      this.request<BillingProfile & { billedBy: null; synced: boolean }>(
+        "PUT",
+        "/billing/profile",
+        { body: p },
+      ),
+    /**
+     * A one-visit link to the payment provider's portal (payment methods, tax ids, the provider's
+     * invoices and their PDFs; owner only). Throws `no_billing_account` (409) before the first paid
+     * plan and `billed_by_linked_org` (409) for an org that pays through another.
+     */
+    portal: () => this.request<{ url: string }>("GET", "/billing/portal"),
   };
 
   /**
