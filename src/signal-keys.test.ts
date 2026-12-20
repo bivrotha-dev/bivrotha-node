@@ -11,11 +11,11 @@ const answer = {
 };
 
 describe("signal levels (RC-60)", () => {
-  it("lists the three levels nearest first", () => {
+  it("lists the four levels nearest first", () => {
     expect(SIGNAL_LEVELS).toEqual(["item", "product", "cluster", "group"]);
     expect(isSignalLevel("group")).toBe(true);
     expect(isSignalLevel("cluster")).toBe(true);
-    expect(isSignalLevel("group")).toBe(false);
+    expect(isSignalLevel("brand")).toBe(false);
   });
 
   it("the shown event takes the level of the answer, a click the level of its item", () => {

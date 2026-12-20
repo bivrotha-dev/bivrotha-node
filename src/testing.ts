@@ -853,9 +853,14 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
     },
   };
 
+  /** Routes that share their path with another one and answer one method only; tried first. */
+  const ONLY: Record<string, string> = { eventDelete: "DELETE" };
   /** Routes of routes.gen.ts as matchers; a literal path is tried before a templated one. */
   const table = (Object.entries(ROUTES) as [string, string][])
-    .sort((a, b) => a[1].split("{").length - b[1].split("{").length)
+    .sort(
+      (a, b) =>
+        a[1].split("{").length - b[1].split("{").length || Number(!ONLY[a[0]]) - Number(!ONLY[b[0]]),
+    )
     .map(([name, tpl]) => {
       const keys: string[] = [];
       const re = new RegExp(
@@ -872,7 +877,7 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
     if (fail) return json({ error: `http_${fail}`, message: "injected failure" }, fail);
     for (const { name, re, keys } of table) {
       const m = r.url.pathname.match(re);
-      if (!m) continue;
+      if (!m || (ONLY[name] && ONLY[name] !== r.method)) continue;
       const h = handlers[name];
       if (!h) return json({ error: "no_fixture", message: `route ${name} has no fixture` }, 501);
       const params = Object.fromEntries(

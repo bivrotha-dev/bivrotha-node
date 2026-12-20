@@ -111,7 +111,9 @@ describe("fixtures per route (DX-40)", () => {
     // and the dispatcher reaches each one by its path
     for (const [name, tpl] of Object.entries(ROUTES)) {
       const path = tpl.replace(/\{\w+\}/g, "x");
-      const res = await edge.fetch(`https://e${path}`, { method: "GET" });
+      // eventFate and eventDelete share a path: the method tells them apart
+      const method = name === "eventDelete" ? "DELETE" : "GET";
+      const res = await edge.fetch(`https://e${path}`, { method });
       expect(res.headers.get("x-bivrotha-fixture"), path).toBe(name);
       await res.body?.cancel();
     }
