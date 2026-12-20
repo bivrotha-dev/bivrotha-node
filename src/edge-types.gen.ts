@@ -155,6 +155,13 @@ export type LookalikeOk = {
     /** Laplace scale of `support`: mechanisms / epsilon. Null when exact. */
     supportScale: number | null;
   };
+  /** Site scope, when the org's lookalike config names outcomeEvents and the request asks for event_rates (or for every outcome): the share of the similar visitors that sent each event in the horizon, with its 95% interval. An event sent by fewer than 10 of them is left out. */
+  eventRates?: {
+    event: string;
+    rate: number;
+    low: number;
+    high: number;
+  }[];
   capacity?: LookalikeCapacity;
   /** Present and true when the answer repeats one given in the last 15 minutes for a near-identical visitor: the same numbers, and nothing was spent. */
   cached?: true;
@@ -166,6 +173,8 @@ export type LookalikeOk = {
   vectorAsOf?: string;
   /** `profile`: the stored vector of the named subject answered. `context`: the vector was built from the request (session events count only with consent). */
   vectorSource?: "profile" | "context";
+  /** With `explain` in site scope: the values you sent in the request (a UTM source, a country, a brand you viewed, ...) that at least 50 of the neighbours share, largest share first, at most 10. A value you did not send never appears, and nothing is named under 50 neighbours. A public-edge count is noised before it is compared with 50, so a value at the edge of 50 may be absent. Never in network scope. */
+  explainValues?: LookalikeValueShare[];
 };
 
 /** The answer of POST /v1/lookalike: one schema per status. Any status but ok carries no numbers. */
@@ -202,10 +211,27 @@ export type LookalikeScoreOk = {
   indexBuiltAt?: string;
   vectorAsOf?: string;
   vectorSource?: "profile" | "context";
+  /** With `explain`: the dimensions that carry the similarity to the seed, largest share first (at most 10). */
+  explain?: {
+    dimension: string;
+    contribution: number;
+  }[];
+  /** With `explain`: the values you sent that at least 50 of the seed's members share. */
+  explainValues?: LookalikeValueShare[];
 };
 
 /** The answer of POST /v1/lookalike/score: one schema per status. */
 export type LookalikeScoreResponse = LookalikeScoreOk | LookalikeScoreInsufficientSupport | LookalikeScoreNoConsent | LookalikeScoreIndexBuilding;
+
+/** A value the asker itself supplied that at least 50 of the neighbours share. Only values of the request (or of the asker's own stored profile) can appear, never anyone else's. */
+export type LookalikeValueShare = {
+  /** Where the value came from. */
+  dimension: "context.utm_source" | "context.utm_medium" | "context.utm_campaign" | "context.country" | "context.landing_category" | "commerce.brand" | "commerce.size" | "affinity.category";
+  /** The value, lower-cased. */
+  value: string;
+  /** The share of the neighbours that hold the value (of the seed's members on a score). A public-edge answer rounds it to 0.01. */
+  neighbourShare: number;
+};
 
 /** The organization does not have enough eligible profiles yet: no numbers are returned. Eligible profiles are people with activity in the last 365 days who granted the personalization_site purpose; 50 are needed. Treat this like index_building: no numbers, try again later. A client that does not know a status must treat it as 'no numbers'. */
 export type LookalikeWaitingForData = {
@@ -421,6 +447,10 @@ export type Profile = {
       /** The events behind the score: those its inputs count, up to scoredAt, newest 20. */
       events?: ExplainEvent[];
     };
+    /** The version of the model that wrote the score: 1 for the first training, one more for every successful retrain. Absent for a score written before versions, and when status is not_scored. */
+    modelVersion?: number;
+    /** When the model that wrote the score was last trained. */
+    modelTrainedAt?: string;
     /** Every active model is listed: scored, or not_scored with a reason. */
     status?: "scored" | "not_scored";
     /** Why the subject has no score from the model; present when status is not_scored. */
@@ -542,6 +572,11 @@ export type Profile = {
     /** share30d is at least 0.5 and there were at least 20 events. */
     mostlyAutomated?: boolean;
   };
+  /** Section `follows` (only when `include` names it): what the person follows, oldest first. Empty without the personalization purpose or when they follow nothing. A `followed` event adds one, an `unfollowed` event removes it. */
+  follows?: ({
+    targetType: "seller" | "store" | "owner" | "brand" | "category";
+    targetId: string;
+  })[];
   /** Present when the read asked for an interest context other than buy. */
   interestContext?: "sell" | "source" | "all";
   /** Present, with `personalized` false, when the call carried timeoutMs and the engine did not answer in time. The answer is the empty shape of the route, not a result; header X-Bivrotha-Fallback: deadline says the same. */
@@ -569,6 +604,7 @@ export type Profile = {
     /** Groups are capped at 100. */
     groups?: number;
   };
+  sizes?: ProfileSizes;
   /** Section `aspects` (only with include=aspects or keys=aspect.*; same purpose rule as traits, and a browser reads its own): the standard aspect values with how each is known. An observed value that has decayed under 0.05 is left out. */
   aspects?: Record<string, {
     value: unknown;
@@ -695,6 +731,18 @@ export type ProfileLifecycle = {
   since: string | null;
   explain?: ProfileStateExplain;
 };
+
+/** Sizes (PF-32), present with section `traits`. One entry per garment domain the person's events carried a size for, keyed by the aspect that holds it (`footwear.size_us`, `apparel.tshirt_size`, ...): the value of that aspect and where it comes from. A size is evidence, never an interest: no interest node starts with `private/size/`. With `explain=1` the trait itself also has `evidence`. */
+export type ProfileSizes = Record<string, {
+  /** The aspect's value: a number, an enum member or a `size` object ({system?, value}). */
+  value: unknown;
+  /** observed: the size most of the person's events carried (at least 3 events and 60 percent of them; taken back when its share falls under 40 percent); stated: the person said it, which an observation never replaces. */
+  source: "observed" | "stated";
+  /** How many events carried this size. Absent when the value is stated and no event carried it. */
+  count?: number;
+  /** How many events carried a size in this garment domain. */
+  of?: number;
+}>;
 
 /** explain=1: the rule that decided the value and the events it counted. */
 export type ProfileStateExplain = {
