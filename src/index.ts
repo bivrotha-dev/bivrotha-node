@@ -7404,7 +7404,14 @@ export interface RecommendFilters {
   priceVsReferenceMin?: number;
   /** Keep items priced at most this share of their `referencePrice` (0.8 = at least 20% under). */
   priceVsReferenceMax?: number;
+  /** Restrict: keep only items priced in this currency; nothing is converted. Not with `displayCurrency`. */
   currency?: string;
+  /** Convert: the buyer's ISO 4217 currency. `priceMin` and `priceMax` are amounts in it; items in any currency stay candidates and carry `displayPrice`. A currency without an exchange rate answers 400. Not with `currency`. */
+  displayCurrency?: string;
+  /** `price_dropped`: keep items whose price fell by at least this percent of the pre-drop price (0 to 100). */
+  minDropPercent?: number;
+  /** How recent the change must be, in days (1 to 365): `price_dropped` (default 30), `back_in_stock` and `new_for_you` (default 14). */
+  withinDays?: number;
   /** A category also covers the ones below it: `Shoes` matches `Shoes > Running` and `Shoes/Running`, not `Shoestring`. */
   categories?: string[];
   brands?: string[];
@@ -8066,6 +8073,14 @@ export interface RecommendedItem {
   price?: number;
   previousPrice?: number;
   currency?: string;
+  /** The price in `filters.displayCurrency`, rounded to its minor unit. Indicative (the daily reference rate, see `fxAsOf`); never a charge amount. */
+  displayPrice?: number;
+  /** The currency of `displayPrice`. */
+  displayCurrency?: string;
+  /** When the price last fell (the start of a drop streak). With `price`. */
+  priceDroppedAt?: string;
+  /** Percent under `previousPrice`, one decimal (30 = 30% off). With `price`, whenever `previousPrice` is above `price`. */
+  dropPercent?: number;
   /** With `fields: ["referencePrice"]`: the item's usual price in its currency, as sent or computed. */
   referencePrice?: number;
   /** With `fields: ["priceVsReference"]`: price / referencePrice (below 1 is under the usual price). */
@@ -8252,6 +8267,8 @@ export interface RecommendResponse {
   wearerConfidence?: number;
   /** `true` when the network's interests took part in the ranking (RC-Q9). */
   networkInterests?: boolean;
+  /** With `filters.displayCurrency`: when the exchange rates behind `displayPrice` were last refreshed (RFC 3339). */
+  fxAsOf?: string;
   /** Re-rank mode: candidates you sent that were left out, and why. */
   removed?: Array<{
     id: string;
