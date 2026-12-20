@@ -485,6 +485,22 @@ describe("shared conformance suite: management", () => {
             });
           case "readiness.get":
             return admin.properties.readiness(String(a.id));
+          case "properties.move":
+            return admin.properties.move(
+              String(a.id),
+              { toOrgId: String(a.toOrgId), history: a.history as "none" },
+              { orgId: String(a.orgId) },
+            );
+          case "moves.accept":
+            return admin.moves.accept(String(a.moveId), { orgId: String(a.orgId) });
+          case "properties.regionMove":
+            return admin.properties.regionMove(
+              String(a.id),
+              { toRegion: a.toRegion as "apac" },
+              { orgId: String(a.orgId) },
+            );
+          case "orgs.regionMigrationReport":
+            return admin.orgs.regionMigrationReport(a.to as "eu", String(a.orgId));
           case "limits.get":
             return admin.limits.get(String(a.orgId));
           case "limits.requestIncrease":
