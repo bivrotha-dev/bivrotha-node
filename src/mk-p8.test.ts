@@ -33,7 +33,7 @@ for (const c of file.boundShares.cases)
     const f = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
     const a = admin(f);
     // the call's fields as the fixture names them; each case sends the ones its op takes
-    const { op, kind, id, shareId, binds, o, route, q, groupMinCohort, ...rest } = c.call as {
+    const { op, kind, id, shareId, binds, o, route, q, groupMinCohort, ...rest } = c.call as unknown as {
       op: string;
       kind: "report" | "dashboard";
       id: string;

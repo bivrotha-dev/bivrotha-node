@@ -11,6 +11,8 @@ const bundle = async (contents, format) =>
       bundle: true,
       format,
       platform: "neutral",
+      // as a Workers bundler leaves them: the SDK reaches node: modules only inside the calls that need them
+      external: ["node:*"],
       write: false,
     })
   ).outputFiles[0].text;

@@ -35,10 +35,8 @@ export async function signConsent(
   s: ConsentSigner,
   r: Omit<Parameters<typeof consentReceiptMessage>[0], "receiptId" | "issuedAtMs">,
 ): Promise<{ receiptId: string; issuedAtMs: number; kid: string; signature: string }> {
-  // loaded here so importing the SDK never needs node:crypto (edge runtimes without it still work); the
-  // specifier is not a literal so a bundler for those runtimes does not try to resolve it
-  const crypto = "node:crypto";
-  const { createPrivateKey, randomUUID, sign } = (await import(crypto)) as typeof import("node:crypto");
+  // loaded here so importing the SDK never needs node:crypto (edge runtimes without it still work)
+  const { createPrivateKey, randomUUID, sign } = await import("node:crypto");
   const receiptId = randomUUID();
   const issuedAtMs = Date.now();
   const key = typeof s.privateKey === "string" ? createPrivateKey(s.privateKey) : s.privateKey;
