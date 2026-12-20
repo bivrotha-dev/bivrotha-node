@@ -1175,6 +1175,78 @@ export interface RekeyPair {
   to: string;
 }
 
+/**
+ * What proposed identity rules would have done to the merges and refused links already stored
+ * (POST /identity/rules/preview, EV-82). Limits are checked against each profile as it stands now.
+ *
+ * @since unreleased
+ */
+export interface RulesPreview {
+  /** null for a re-apply dry run without `days`: every merge. */
+  windowDays: number | null;
+  /** The saved rules version the preview was compared with. */
+  rulesVersionCompared: number;
+  mergesEvaluated: number;
+  /** Merges the proposed rules would not have made. */
+  wouldNotMerge: number;
+  conflictsEvaluated: number;
+  /** Refused links the proposed rules would have made. */
+  wouldMerge: number;
+  /** Up to 20 of each, newest first. */
+  samples: {
+    wouldNotMerge: {
+      mergeId: number;
+      at: string | null;
+      method: string;
+      /** `method_not_allowed`, or `limit:<method>`. */
+      reason: string;
+      keptSubject: string;
+      retiredSubjects: string[];
+      eventsMoved: number;
+    }[];
+    wouldMerge: {
+      seq: number;
+      at: string | null;
+      reason: string;
+      subject: string | null;
+      keyKind: string | null;
+    }[];
+  };
+}
+
+/**
+ * Options of `identity.reapplyRules`.
+ *
+ * @since unreleased
+ */
+export interface ReapplyOptions {
+  /** Only merges made in the last N days (1 to 3650); left out: every merge. */
+  days?: number;
+  /** false splits the merges the active rules forbid (a job); true (default) only counts them. */
+  dryRun?: boolean;
+  /** The most merges a job splits (1 to 10000, default 1000). */
+  limit?: number;
+}
+
+/**
+ * A re-apply job (GET /identity/rules/reapply/{jobId}).
+ *
+ * @since unreleased
+ */
+export interface ReapplyJob {
+  jobId: string;
+  status: "queued" | "running" | "done" | "failed" | "cancelled";
+  rulesVersion: number;
+  params?: { days: number | null; limit: number };
+  progress?: Json;
+  /** `{split, skipped, eventsMoved, remaining}` once done. */
+  result?: Json | null;
+  error?: string | null;
+  createdAt?: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
 /** The contacts your events sent for one subject. */
 export interface SubjectContactList {
   subject: string;
@@ -2136,9 +2208,31 @@ export interface BulkDsr {
   }[];
   nextCursor: string | null;
 }
+/** The SSH bastion a warehouse connection goes through (IN-56). */
+export interface WarehouseSshTunnel {
+  host: string;
+  port: number;
+  user: string;
+  /** The line to authorize on the bastion when the platform made the login key (`ssh_generate_key`); null for a key you supplied. */
+  publicKey: string | null;
+}
+/** A self-serve warehouse connection (GET /warehouse/connections/{id}); secret values are never returned. */
+export interface WarehouseConnection {
+  id: string;
+  name: string;
+  driver: string;
+  config: Record<string, string>;
+  secretKeys: string[];
+  uses: ("pull" | "export")[];
+  /** The bastion the warehouse worker connects through; null for a direct connection (IN-56). */
+  sshTunnel: WarehouseSshTunnel | null;
+  /** The addresses the worker connects from: allow them on the database or bastion firewall (IN-56). */
+  egressCidrs: string[];
+  createdAt: string;
+}
 /** One step of a warehouse connection test (POST /warehouse/connections/{id}/test). */
 export interface WarehouseCheckStep {
-  name: "resolve" | "tls" | "auth" | "pull_select" | "export_write" | "export_delete";
+  name: "resolve" | "bastion" | "tls" | "auth" | "pull_select" | "export_write" | "export_delete";
   ok: boolean;
   message: string;
   /** A passed step worth a look, such as an unencrypted connection. */
@@ -2251,6 +2345,12 @@ export interface StatusSummary {
   version: string;
   build: string;
   deployedAt: string;
+  /** The addresses outbound requests leave from; the same list as `meta.outboundAddresses()` (IN-56). */
+  egress?: {
+    region: string;
+    cidrs: string[];
+    nextChange: { at: string; cidrs: string[] } | null;
+  }[];
   components: { id: string; name: string; level: string; uptime90d: number }[];
   slos: { id: string; name: string; objective: number; attainmentMonth: number }[];
   active: StatusItem[];
@@ -4304,8 +4404,11 @@ export class Admin {
 
   /** Warehouse connections and models: tests and previews answered by the warehouse worker (IN-51). */
   readonly warehouse = {
+    /** One connection: its `sshTunnel` and the `egressCidrs` the worker connects from (IN-56). */
+    connection: (id: string) =>
+      this.request<WarehouseConnection>("GET", `/warehouse/connections/${enc(id)}`),
     /**
-     * Has the warehouse worker connect with a saved connection and report each step (resolve, tls,
+     * Has the warehouse worker connect with a saved connection and report each step (resolve, bastion, tls,
      * auth, pull_select, export_write, export_delete). `ok` is false when a step failed; the failed
      * step names the missing grant. Waits for a worker that takes longer than the API's 25 seconds.
      */
@@ -5128,6 +5231,31 @@ export class Admin {
     /** Up to 1000 pairs in one call (a sign-in migration); each pair has its own result. */
     rekeyMany: (pairs: RekeyPair[], opts: Omit<RekeyOptions, "note"> = {}): Promise<Json> =>
       this.request<Json>("POST", "/identity/rekey", { body: { pairs, ...opts } }),
+    /**
+     * What these rules (`priority` and `limits`, as `rules update` takes them) would have done to
+     * the merges and refused links of the last `days` days (1 to 90, default 30), with up to 20
+     * samples of each (EV-82). Saves nothing. Needs the data.read permission.
+     */
+    previewRules: (
+      rules: { priority: string[]; limits?: Record<string, number> },
+      opts: { days?: number } = {},
+    ): Promise<RulesPreview> =>
+      this.request<RulesPreview>("POST", "/identity/rules/preview", {
+        body: { limits: {}, ...rules, ...opts },
+      }),
+    /**
+     * Splits the existing merges the ACTIVE rules forbid, newest first (EV-82). A dry run (the
+     * default) answers the preview shape; `dryRun: false` starts a job and answers `{jobId}`,
+     * which `reapplyStatus` follows. It only splits and cannot be undone in bulk: a person joins
+     * again on their next observation if the rules allow it. Needs property.manage.
+     */
+    reapplyRules: (opts: ReapplyOptions = {}): Promise<RulesPreview | ReapplyJob> =>
+      this.request<RulesPreview | ReapplyJob>("POST", "/identity/rules/reapply", {
+        body: { ...opts },
+      }),
+    /** One re-apply job: queued, running, done (with its result), failed or cancelled. */
+    reapplyStatus: (jobId: string): Promise<ReapplyJob> =>
+      this.request<ReapplyJob>("GET", `/identity/rules/reapply/${enc(jobId)}`),
     contacts: {
       list: (subject: string): Promise<SubjectContactList> =>
         this.request<SubjectContactList>("GET", "/identity/contacts", { query: { subject } }),
