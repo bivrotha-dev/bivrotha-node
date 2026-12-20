@@ -402,6 +402,35 @@ export interface ProfileContact {
   networkLinked: boolean;
 }
 
+/**
+ * One of the other people or groups an event is about (MK-63), with the role they play in it. Give
+ * the same fields as a subject: `accountId`, `anonymousId` (the property-scoped id), identifiers.
+ * @since unreleased
+ */
+export interface EventParty {
+  /** A lower-case letter followed by up to 31 lower-case letters, digits or `_`: `buyer`, `seller`, `recipient`. One party per role. */
+  role: string;
+  subject: Subject;
+  /** The group this party stands for (store, team, account), 1 to 256 characters. */
+  groupId?: string;
+}
+
+/** What became of one party of an event, in its receipt (MK-63). @since unreleased */
+export interface PartyReceipt {
+  role: string;
+  /** `accepted`: profiled on its own consent. `anonymous`: counted, not profiled, left off the event; `reason` says why. */
+  status: "accepted" | "anonymous";
+  reason?: string;
+  warnings?: ReceiptField[];
+}
+
+/** What became of one party of an event, in its fate (MK-63). @since unreleased */
+export interface PartyFate {
+  role: string;
+  status: "anonymous" | "queued" | "stored" | "dropped" | "quarantined" | "failed";
+  reason?: string;
+}
+
 export interface Subject {
   accountId?: string;
   anonymousId?: string;
@@ -647,6 +676,15 @@ export interface SendOptions {
   /** Keep the event out of these aggregates (MK-104), for example a seller's view of their own item. */
   excludeFrom?: ExcludeFrom[];
   /**
+   * The other people the event is about, each with a role (MK-63): an order's seller and buyer. At
+   * most 4, one per role, server credentials only. The event stays one event (one id, one receipt,
+   * one count); consent is checked per party and each party's profile, audiences and journeys see
+   * it. Money (`revenue`) is the buyer's copy and `gmv` the seller's. With no `who` the first party
+   * is the event's subject; with one, it must be one of the parties.
+   * @since unreleased
+   */
+  parties?: EventParty[];
+  /**
    * Major version of your registered schema for this event to validate against (EV-56). Omit or 0:
    * the latest active version. Overrides `ClientOptions.schemaVersions` for this call.
    */
@@ -849,6 +887,27 @@ function checkRevision(n: number): number {
 }
 
 /** The proto-JSON `event.v1.Envelope` the edge accepts. */
+/** A party as the edge reads it: the subject in the envelope's own fields. */
+function partyWire(p: EventParty): NonNullable<Envelope["parties"]>[number] {
+  if (!p || typeof p.role !== "string" || !/^[a-z][a-z0-9_]{0,31}$/.test(p.role))
+    throw new TypeError(
+      "party role is a lower-case letter followed by up to 31 lower-case letters, digits or _",
+    );
+  const s = p.subject ?? {};
+  if (!s.anonymousId && !s.accountId && !s.identifiers?.length)
+    throw new TypeError(`party "${p.role}" needs a subject: accountId, anonymousId or identifiers`);
+  return {
+    role: p.role,
+    subject: {
+      ...(s.anonymousId ? { propertyIdScoped: s.anonymousId } : {}),
+      ...(s.accountId ? { accountId: s.accountId } : {}),
+      ...(s.ageBand ? { ageBand: s.ageBand } : {}),
+      ...(s.identifiers?.length ? { identifiers: s.identifiers } : {}),
+    },
+    ...(p.groupId ? { groupId: p.groupId } : {}),
+  };
+}
+
 export interface Envelope {
   eventId: string;
   eventName: string;
@@ -875,6 +934,8 @@ export interface Envelope {
   consentRef?: string;
   /** The aggregates the event is kept out of (MK-104). */
   excludeFrom?: ExcludeFrom[];
+  /** The other parties of the event, each with a role (MK-63). */
+  parties?: { role: string; subject: Envelope["subject"]; groupId?: string }[];
   /** The sender's sequence number for this event within one subject (EV-26). */
   seq?: number | string;
   /** The sender's version of this event (MK-67); the highest revision of an id wins. */
@@ -2576,6 +2637,8 @@ export interface EventFate {
   skipped?: ("journeys" | "destinations")[];
   /** The version of the property's event policy the edge judged the event by; absent for the default policy. */
   policyVersion?: number;
+  /** What became of each party of an event that names several (MK-63); absent for one subject. */
+  parties?: PartyFate[];
   receivedAt?: string;
   occurredAt?: string;
   processedAt?: string;
@@ -3063,6 +3126,8 @@ export interface Receipt {
     | "replaced"
     | "revised"
     | "retracted";
+  /** What became of each party of an event that names several (MK-63); absent for one subject. */
+  parties?: PartyReceipt[];
   /** `retracted`: the id of the event that took its place (the replacedBy of the retraction), when one was named. */
   replacedBy?: string;
   /** `revised`: the revision this receipt stands for. */
@@ -3732,7 +3797,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   ): Envelope {
     const id = o.eventId ?? uuid7();
     const s = groupSubject ? {} : { ...this.#s.subject, ...who };
-    if (!groupSubject && !s.anonymousId && !s.accountId) this.#c.warnNoSubject(event);
+    if (!groupSubject && !o.parties?.length && !s.anonymousId && !s.accountId)
+      this.#c.warnNoSubject(event);
     const identifiers = [...(s.identifiers ?? []), ...ids];
     const c = o.context ?? this.#s.context;
     const ctx = c && {
@@ -3774,6 +3840,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       ...(o.groupId ? { groupId: o.groupId } : {}),
       ...(o.groups && Object.keys(o.groups).length ? { groups: o.groups } : {}),
       ...(o.excludeFrom?.length ? { excludeFrom: o.excludeFrom } : {}),
+      ...(o.parties?.length ? { parties: o.parties.map(partyWire) } : {}),
       ...(o.seq !== undefined ? { seq: o.seq } : {}),
       ...(o.revision !== undefined ? { revision: checkRevision(o.revision) } : {}),
       ...traitOpFields(o),
