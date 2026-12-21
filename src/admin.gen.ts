@@ -44971,6 +44971,31 @@ export type GetProfilesResponse = {
   /** false = nothing stored yet; never a 404 (PRO-9) */
   known: boolean;
   profileId?: string | null;
+  /** server credentials only: `external` for a profile that stands for an outside party, `person` otherwise `external` for a person known only by an id of another system (an `ext:` subject): kept for analytics, measurement and security, never shared, left out of lookalikes, recommendations and predictions. Otherwise `person`. Absent on a browser profile. */
+  kind?: "person" | "external";
+  /** which view this document is: merged, or the credential's property only (`scope=property`) Which view this document is: merged, or one property only (scope=property). */
+  scope?: "merged" | "property";
+  /** present when the read asked for an interest context other than buy Present when the read asked for an interest context other than buy. */
+  interestContext?: "sell" | "source" | "all";
+  /** how much first-party evidence is behind the document; a denied purpose returns level cold with no events How much this org has seen of the person. Always present. warming from 5 events, established from 30 events on at least 3 days (GET /limits: profileMaturity). */
+  maturity?: {
+    level: "cold" | "warming" | "established";
+    /** this tenant's own events for the person in the last 366 days This org's own events for the person. */
+    events: number;
+    /** distinct UTC days with at least one of those events Distinct days among them. */
+    days: number;
+    /** What the profile can lean on, strongest last. */
+    basis: Array<"network" | "context" | "first_party">;
+  };
+  /** present with section `traits`: per size aspect (`footwear.size_us`, ...) the value and where it comes from */
+  sizes?: {
+    [key: string]: {
+      value: unknown;
+      source: "observed" | "stated";
+      count?: number;
+      of?: number;
+    };
+  };
   purpose: string;
   access: {
     allowed: boolean;
@@ -45343,18 +45368,6 @@ export type GetProfilesResponse = {
       reasonKind?: string;
     };
   };
-  /** How much this org has seen of the person. Always present. warming from 5 events, established from 30 events on at least 3 days (GET /limits: profileMaturity). */
-  maturity?: {
-    level: "cold" | "warming" | "established";
-    /** This org's own events for the person. */
-    events: number;
-    /** Distinct days among them. */
-    days: number;
-    /** What the profile can lean on, strongest last. */
-    basis: Array<"network" | "context" | "first_party">;
-  };
-  /** Which view this document is: merged, or one property only (scope=property). */
-  scope?: "merged" | "property";
   /** With scope=property, the property the document is cut to. */
   property?: string;
   /** Section `behavior` (ask for it with include=behavior): intent and lifecycle of the whole profile or, with scope=property, of that property, and of each property. */
@@ -45377,10 +45390,6 @@ export type GetProfilesResponse = {
     code: "property_not_given";
     message: string;
   }>;
-  /** `external` for a person known only by an id of another system (an `ext:` subject): kept for analytics, measurement and security, never shared, left out of lookalikes, recommendations and predictions. Otherwise `person`. Absent on a browser profile. */
-  kind?: "person" | "external";
-  /** Present when the read asked for an interest context other than buy. */
-  interestContext?: "sell" | "source" | "all";
   /** PF-34: interests a purchase set aside (interest settings mode `satisfied`) and when they come back. Present only when there are some. */
   suppressedInterests?: Array<{
     node: string;
@@ -45627,6 +45636,30 @@ export type PostProfilesLookupResponse = {
     /** false = nothing stored yet; never a 404 (PRO-9) */
     known: boolean;
     profileId?: string | null;
+    /** server credentials only: `external` for a profile that stands for an outside party, `person` otherwise */
+    kind?: "person" | "external";
+    /** which view this document is: merged, or the credential's property only (`scope=property`) */
+    scope?: "merged" | "property";
+    /** present when the read asked for an interest context other than buy */
+    interestContext?: "sell" | "source" | "all";
+    /** how much first-party evidence is behind the document; a denied purpose returns level cold with no events */
+    maturity?: {
+      level: "cold" | "warming" | "established";
+      /** this tenant's own events for the person in the last 366 days */
+      events: number;
+      /** distinct UTC days with at least one of those events */
+      days: number;
+      basis: Array<"network" | "context" | "first_party">;
+    };
+    /** present with section `traits`: per size aspect (`footwear.size_us`, ...) the value and where it comes from */
+    sizes?: {
+      [key: string]: {
+        value: unknown;
+        source: "observed" | "stated";
+        count?: number;
+        of?: number;
+      };
+    };
     purpose: string;
     access: {
       allowed: boolean;
@@ -45871,6 +45904,30 @@ export type GetProfilesExportResponse = {
     known: boolean;
     /** Erased profiles only. */
     profileId?: string | null;
+    /** server credentials only: `external` for a profile that stands for an outside party, `person` otherwise */
+    kind?: "person" | "external";
+    /** which view this document is: merged, or the credential's property only (`scope=property`) Which view this document is: merged, or one property only (scope=property). */
+    scope?: "merged" | "property";
+    /** present when the read asked for an interest context other than buy */
+    interestContext?: "sell" | "source" | "all";
+    /** how much first-party evidence is behind the document; a denied purpose returns level cold with no events */
+    maturity?: {
+      level: "cold" | "warming" | "established";
+      /** this tenant's own events for the person in the last 366 days */
+      events: number;
+      /** distinct UTC days with at least one of those events */
+      days: number;
+      basis: Array<"network" | "context" | "first_party">;
+    };
+    /** present with section `traits`: per size aspect (`footwear.size_us`, ...) the value and where it comes from */
+    sizes?: {
+      [key: string]: {
+        value: unknown;
+        source: "observed" | "stated";
+        count?: number;
+        of?: number;
+      };
+    };
     purpose: string;
     access: {
       allowed: boolean;
@@ -46093,8 +46150,6 @@ export type GetProfilesExportResponse = {
       identities?: number;
       groups?: number;
     };
-    /** Which view this document is: merged, or one property only (scope=property). */
-    scope?: "merged" | "property";
     /** With scope=property, the property the document is cut to. */
     property?: string;
     /** Section `behavior` (ask for it with include=behavior): intent and lifecycle of the whole profile or, with scope=property, of that property, and of each property. */
