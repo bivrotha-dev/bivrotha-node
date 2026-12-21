@@ -489,11 +489,7 @@ takes the same names.
 | `aspects` | `changes`, `collisions`, `coverage`, `coverageRefresh`, `createCustom`, `createProposals`, `custom`, `deleteCustom`, `deleteDomainsOverride`, `deleteMappings`, `deleteOverride`, `deleteProposals`, `domains`, `folds`, `get`, `getCustom`, `getMap`, `getProposals`, `index`, `list`, `map`, `mappings`, `proposals`, `question`, `questions`, `replaceCustom`, `replaceDomainsOverride`, `replaceMappings`, `replaceOverride`, `search`, `sizeConversions`, `suggest`, `types`, `updateCustom`, `usage`, `usageScan` |
 | `aspectsNdjson` | `list` |
 | `assistant` | `createDrafts`, `createDraftsById`, `drafts`, `getDrafts` |
-<<<<<<< HEAD
 | `audiences` | `catalog`, `cohort`, `create`, `createDestinations`, `createMembers`, `createTemplates`, `delete`, `deleteDestinations`, `deleteMembers`, `destinations`, `destinationsDeliveries`, `destinationsRotateSecret`, `destinationsSync`, `destinationsTest`, `downloadExport`, `export`, `fromReport`, `funnel`, `get`, `getDestinations`, `getExport`, `getMembers`, `getVersions`, `groups`, `list`, `listExports`, `lookalike`, `memberCheck`, `members`, `membersImport`, `membersImports`, `membersImportsUnresolved`, `overlap`, `patch`, `preview`, `recommend`, `replaceCatalog`, `replaceMembers`, `schema`, `sessions`, `similarInterests`, `sources`, `startExport`, `templates`, `update`, `updateDestinations`, `versions`, `versionsActivate` |
-=======
-| `audiences` | `catalog`, `cohort`, `create`, `createDestinations`, `createMembers`, `createTemplates`, `delete`, `deleteDestinations`, `deleteMembers`, `destinations`, `destinationsDeliveries`, `destinationsRotateSecret`, `destinationsSync`, `destinationsTest`, `downloadExport`, `export`, `fromReport`, `funnel`, `get`, `getDestinations`, `getExport`, `getMembers`, `getVersions`, `groups`, `list`, `listExports`, `listVersions`, `lookalike`, `memberCheck`, `members`, `membersImport`, `membersImports`, `membersImportsUnresolved`, `overlap`, `patch`, `preview`, `recommend`, `replaceCatalog`, `replaceMembers`, `schema`, `sessions`, `similarInterests`, `sources`, `startExport`, `templates`, `update`, `updateDestinations`, `versionsActivate` |
->>>>>>> cx/fix8/ts-tests-b
 | `audit` | `actions`, `list`, `revert` |
 | `auditExport` | `create`, `list` |
 | `auth` | `device`, `deviceToken` |
@@ -575,11 +571,7 @@ takes the same names.
 | `securityPolicy` | `list`, `report`, `update` |
 | `segments` | `create`, `get`, `list` |
 | `senderDomains` | `create`, `delete`, `get`, `list`, `verify` |
-<<<<<<< HEAD
 | `serviceAccounts` | `create`, `createFederations`, `createTokens`, `delete`, `deleteFederations`, `deleteTokens`, `federations`, `get`, `list`, `tokens`, `tokensRotate`, `update` |
-=======
-| `serviceAccounts` | `create`, `createFederations`, `createTokens`, `delete`, `deleteFederations`, `deleteTokens`, `federations`, `get`, `list`, `tokens`, `tokensRotate`, `updateById` |
->>>>>>> cx/fix8/ts-tests-b
 | `sources` | `create`, `createPulls`, `delete`, `deletePulls`, `get`, `getPulls`, `list`, `pulls`, `pullsRun`, `pullsRuns`, `replace`, `rotate`, `stats`, `update`, `updatePulls` |
 | `sso` | `delete`, `list`, `update` |
 | `status` | `createProbes`, `createRestoreTests`, `createSubscriptions`, `createSubscriptionsUnsubscribe`, `deleteSubscriptions`, `feed`, `freshness`, `getIncidents`, `incidents`, `incidentsImpact`, `list`, `maintenance`, `maintenanceIcs`, `probes`, `restoreTests`, `slosHistory`, `subscriptions`, `subscriptionsConfirm`, `subscriptionsDeliveries`, `subscriptionsTest`, `subscriptionsUnsubscribe`, `updateSubscriptions` |
@@ -599,11 +591,8 @@ takes the same names.
 | `versions` | `get`, `getByKindByNameByN`, `revert` |
 | `warehouse` | `backfillExport`, `cancelExportBackfill`, `checks`, `connections`, `connectionsTest`, `createConnections`, `createConnectionsTest`, `createExports`, `createModels`, `deleteConnections`, `deleteExports`, `deleteModels`, `deleteModelsById`, `exportBackfills`, `exports`, `exportsContracts`, `exportsSchemas`, `getConnections`, `getExports`, `getModels`, `getRuns`, `models`, `modelsPreview`, `modelsRun`, `replaceConnections`, `replaceModels`, `resetExport`, `runs`, `updateExports`, `updateModels` |
 | `webhooks` | `create`, `createRelay`, `createRelayByToken`, `delete`, `deleteRelay`, `deliveries`, `deliveriesRedeliver`, `eventTypes`, `events`, `get`, `getDeliveries`, `list`, `redeliverMany`, `relay`, `replaceEventNames`, `replay`, `rotate`, `secretRotate`, `test`, `update` |
-<<<<<<< HEAD
 
 Deprecated names still callable: `audiences.listVersions`, `serviceAccounts.updateById`.
-=======
->>>>>>> cx/fix8/ts-tests-b
 
 <!-- admin-api:end -->
 

@@ -1152,7 +1152,6 @@
   "putWarehouseModelsById": "warehouse.replaceModels",
   "putWebhooksEventNames": "webhooks.replaceEventNames",
   "reapplyIdentityRules": "identity.reapplyRules",
-<<<<<<< HEAD
   "rekeyIdentity": "identity.rekey",
   "$aliases": {
     "getAudiencesByIdVersions": [
@@ -1162,7 +1161,4 @@
       "serviceAccounts.updateById"
     ]
   }
-=======
-  "rekeyIdentity": "identity.rekey"
->>>>>>> cx/fix8/ts-tests-b
 }
