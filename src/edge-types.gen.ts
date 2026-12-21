@@ -463,6 +463,8 @@ export type Profile = {
   known: boolean;
   /** Server credentials only. */
   profileId?: string | null;
+  /** Server credentials only. external: the subject is a non-person (a store, a device) that an external id names; person: everything else. */
+  kind?: "person" | "external";
   purpose?: string;
   access?: {
     allowed?: boolean;
