@@ -5127,6 +5127,9 @@ export type GetAspectsMapByDomainResponse = {
   domain: string;
   version: number;
   scope: string;
+  part: number;
+  parts: number;
+  next?: string;
   aspects: Array<{
     key: string;
     /** only with ?text=1 */
@@ -6160,8 +6163,6 @@ export type PostAudiencesRecommendResponse = {
     stock?: number;
     /** active (the default when left out on PUT), reserved, sold or ended. Anything but active forces available false and keeps the item out of every recommendation; a sold or ended item stays readable and usable as an anchor until the catalog's soldRetentionDays pass. */
     status?: "active" | "reserved" | "sold" | "ended";
-    /** When the item sold; only with status sold. Defaults to the time the status became sold and is kept while it stays sold. */
-    soldAt?: string;
     /** The item is recommended from this instant on; before it, recommend skips it (a drop). null removes the start. Must be before availableUntil. */
     availableFrom?: string | null;
     /** The item is recommended until this instant; after it, recommend skips it and ending_soon ranks by it. null removes the end. Must be after availableFrom. */
@@ -6172,34 +6173,12 @@ export type PostAudiencesRecommendResponse = {
     authenticity?: "verified" | "unverified" | "flagged";
     /** Risk of the item from 0 (safe) to 1 (risky). Filter on it with filters.attributes {riskScore: {lt: 0.3}} or rank on it with a rule {field: riskScore, op: gte, value: 0.6}. */
     riskScore?: number;
-    /** Audience ids the item is shown to: only members of at least one of them (stored audience membership, or entitlements sent by a server caller) are recommended it. At most 20. Unknown ids are a 422 unknown_audience. */
-    visibleTo?: Array<string>;
-    /** Per audience id (or * for everyone else), the instant the item opens for that audience. A subject sees the item from the earliest time among the audiences it is in; with no * key and no matching audience the item is hidden. */
-    visibleFrom?: {
-      [key: string]: string;
-    };
     owner?: string;
     locale?: string;
     /** When the item was first offered; new_for_you and newest rank on it. Defaults to the time the item was first seen. An update that leaves it out never moves it. At most 5 minutes in the future. */
     listedAt?: string;
     /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
     updatedAt?: string;
-    /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-    version?: number;
-    /** Item vectors by space, for the spaces the catalog declares with source client (PUT /catalogs vectors): {"image": [..]}. Exactly the space's dim finite numbers, not all zero. A space left out keeps its stored vector, null removes it. A computed or endpoint space cannot be sent. Never returned. */
-    vectors?: {
-      [key: string]: Array<number> | null;
-    };
-    /** MK-20, an actions catalog only: who may be shown this action, an audience-definition node over the person ({"op":"leaf","predicate":{...}}, or and / or / not of nodes). It is compiled into a hidden audience; an action with no eligibleWhen is for everybody. Written whole: what an item leaves out is cleared. */
-    eligibleWhen?: {
-      [key: string]: unknown;
-    };
-    /** MK-20, an actions catalog only: when the action is done, never returned to that person again. {"event": "<name>", "where"?: [{path, op, value}]} (kept as a hidden milestone, so it holds beyond the 366-day counter window), {"milestone": "<key>"} (one of the org's milestones) or an audience-definition node. */
-    doneWhen?: {
-      [key: string]: unknown;
-    };
-    /** MK-20, an actions catalog only: the event this action should lead to. The daily lift job measures how much more often people who took the action reached it. */
-    goal?: string;
     itemId: string;
     score: number;
     /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
@@ -33646,9 +33625,9 @@ export type GetJourneysSettingsResponse = {
 };
 
 export type PutJourneysSettingsRequest = {
-  orgId: string;
+  orgId?: string;
   /** The cap per person across every journey: one entry, or a list of up to 8; every entry that matches a send must have room. */
-  frequencyCap: {
+  frequencyCap?: {
     /** Sends allowed in the period. */
     max: number;
     /** Length of the period in seconds. */
@@ -50494,8 +50473,6 @@ export type PostRecommendBatchResponse = {
       stock?: number;
       /** active (the default when left out on PUT), reserved, sold or ended. Anything but active forces available false and keeps the item out of every recommendation; a sold or ended item stays readable and usable as an anchor until the catalog's soldRetentionDays pass. */
       status?: "active" | "reserved" | "sold" | "ended";
-      /** When the item sold; only with status sold. Defaults to the time the status became sold and is kept while it stays sold. */
-      soldAt?: string;
       /** The item is recommended from this instant on; before it, recommend skips it (a drop). null removes the start. Must be before availableUntil. */
       availableFrom?: string | null;
       /** The item is recommended until this instant; after it, recommend skips it and ending_soon ranks by it. null removes the end. Must be after availableFrom. */
@@ -50506,34 +50483,12 @@ export type PostRecommendBatchResponse = {
       authenticity?: "verified" | "unverified" | "flagged";
       /** Risk of the item from 0 (safe) to 1 (risky). Filter on it with filters.attributes {riskScore: {lt: 0.3}} or rank on it with a rule {field: riskScore, op: gte, value: 0.6}. */
       riskScore?: number;
-      /** Audience ids the item is shown to: only members of at least one of them (stored audience membership, or entitlements sent by a server caller) are recommended it. At most 20. Unknown ids are a 422 unknown_audience. */
-      visibleTo?: Array<string>;
-      /** Per audience id (or * for everyone else), the instant the item opens for that audience. A subject sees the item from the earliest time among the audiences it is in; with no * key and no matching audience the item is hidden. */
-      visibleFrom?: {
-        [key: string]: string;
-      };
       owner?: string;
       locale?: string;
       /** When the item was first offered; new_for_you and newest rank on it. Defaults to the time the item was first seen. An update that leaves it out never moves it. At most 5 minutes in the future. */
       listedAt?: string;
       /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
       updatedAt?: string;
-      /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-      version?: number;
-      /** Item vectors by space, for the spaces the catalog declares with source client (PUT /catalogs vectors): {"image": [..]}. Exactly the space's dim finite numbers, not all zero. A space left out keeps its stored vector, null removes it. A computed or endpoint space cannot be sent. Never returned. */
-      vectors?: {
-        [key: string]: Array<number> | null;
-      };
-      /** MK-20, an actions catalog only: who may be shown this action, an audience-definition node over the person ({"op":"leaf","predicate":{...}}, or and / or / not of nodes). It is compiled into a hidden audience; an action with no eligibleWhen is for everybody. Written whole: what an item leaves out is cleared. */
-      eligibleWhen?: {
-        [key: string]: unknown;
-      };
-      /** MK-20, an actions catalog only: when the action is done, never returned to that person again. {"event": "<name>", "where"?: [{path, op, value}]} (kept as a hidden milestone, so it holds beyond the 366-day counter window), {"milestone": "<key>"} (one of the org's milestones) or an audience-definition node. */
-      doneWhen?: {
-        [key: string]: unknown;
-      };
-      /** MK-20, an actions catalog only: the event this action should lead to. The daily lift job measures how much more often people who took the action reached it. */
-      goal?: string;
       itemId: string;
       score: number;
       /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
@@ -51051,6 +51006,10 @@ export type PostRecommendRequest = {
   };
   /** Words `reason.text` in this language (a BCP 47 tag; shipped: en, es, fr, de, it, pt, nl, ja; other tags fall back to their language, then en), from the same templates as explain=display, with the org's own texts on top (PUT /explain-templates). Without it the default English texts are returned. */
   locale?: string;
+  /** Server credentials only (403 server_only otherwise): audience ids the person is known to belong to, for example from your own entitlement system. They count as membership for an item's visibleTo and visibleFrom, in addition to the audiences the person is in. */
+  entitlements?: Array<string>;
+  /** The group of an audience that is evaluated per group (`parameter: group`); needs segmentId. Required for such an audience (422 `group_required`), refused for an ordinary one (400 `not_parameterised`). */
+  segmentGroup?: string;
   /** bundle_with: the items in the person's cart, besides or instead of itemId. The bundle's owner is the owner of itemId, else the owner most of these items share (a tie goes to the one listed first). They are left out of the answer. At most 100. */
   cartItemIds?: Array<string>;
   /** A surface (MK-86): 1 to 32 characters of a-z, 0-9, _ and -, the same word as an event's context.surface. Suggested: web, app, ios, android, embed, extension, desktop, live, world, email, api, server, tv, other. */
@@ -51271,8 +51230,6 @@ export type PostRecommendResponse = {
     stock?: number;
     /** active (the default when left out on PUT), reserved, sold or ended. Anything but active forces available false and keeps the item out of every recommendation; a sold or ended item stays readable and usable as an anchor until the catalog's soldRetentionDays pass. */
     status?: "active" | "reserved" | "sold" | "ended";
-    /** When the item sold; only with status sold. Defaults to the time the status became sold and is kept while it stays sold. */
-    soldAt?: string;
     /** The item is recommended from this instant on; before it, recommend skips it (a drop). null removes the start. Must be before availableUntil. */
     availableFrom?: string | null;
     /** The item is recommended until this instant; after it, recommend skips it and ending_soon ranks by it. null removes the end. Must be after availableFrom. */
@@ -51283,34 +51240,12 @@ export type PostRecommendResponse = {
     authenticity?: "verified" | "unverified" | "flagged";
     /** Risk of the item from 0 (safe) to 1 (risky). Filter on it with filters.attributes {riskScore: {lt: 0.3}} or rank on it with a rule {field: riskScore, op: gte, value: 0.6}. */
     riskScore?: number;
-    /** Audience ids the item is shown to: only members of at least one of them (stored audience membership, or entitlements sent by a server caller) are recommended it. At most 20. Unknown ids are a 422 unknown_audience. */
-    visibleTo?: Array<string>;
-    /** Per audience id (or * for everyone else), the instant the item opens for that audience. A subject sees the item from the earliest time among the audiences it is in; with no * key and no matching audience the item is hidden. */
-    visibleFrom?: {
-      [key: string]: string;
-    };
     owner?: string;
     locale?: string;
     /** When the item was first offered; new_for_you and newest rank on it. Defaults to the time the item was first seen. An update that leaves it out never moves it. At most 5 minutes in the future. */
     listedAt?: string;
     /** The time of this change at its source. When sent, the write only applies if the stored item has no newer updatedAt (last-writer-wins); an older one is skipped and listed in `skipped`. */
     updatedAt?: string;
-    /** Your own change counter for the item. When sent, the write only applies if the stored item has no higher version; an older one is skipped and listed in `skipped`. Wins over updatedAt when both sides hold one. */
-    version?: number;
-    /** Item vectors by space, for the spaces the catalog declares with source client (PUT /catalogs vectors): {"image": [..]}. Exactly the space's dim finite numbers, not all zero. A space left out keeps its stored vector, null removes it. A computed or endpoint space cannot be sent. Never returned. */
-    vectors?: {
-      [key: string]: Array<number> | null;
-    };
-    /** MK-20, an actions catalog only: who may be shown this action, an audience-definition node over the person ({"op":"leaf","predicate":{...}}, or and / or / not of nodes). It is compiled into a hidden audience; an action with no eligibleWhen is for everybody. Written whole: what an item leaves out is cleared. */
-    eligibleWhen?: {
-      [key: string]: unknown;
-    };
-    /** MK-20, an actions catalog only: when the action is done, never returned to that person again. {"event": "<name>", "where"?: [{path, op, value}]} (kept as a hidden milestone, so it holds beyond the 366-day counter window), {"milestone": "<key>"} (one of the org's milestones) or an audience-definition node. */
-    doneWhen?: {
-      [key: string]: unknown;
-    };
-    /** MK-20, an actions catalog only: the event this action should lead to. The daily lift job measures how much more often people who took the action reached it. */
-    goal?: string;
     itemId: string;
     score: number;
     /** The item's modelled chance to sell within the catalog's horizon (MK-38), present when the catalog's sell-through score is on and the item is scored. */
@@ -51393,6 +51328,10 @@ export type PostRecommendResponse = {
       available?: boolean;
       listedAt?: string;
     };
+    /** The status of the item's owner record when the owner has one; an item of a paused or suspended owner is never returned. */
+    ownerStatus?: "active" | "paused" | "suspended";
+    /** The owner's rating from the owner record, 0 to 5. */
+    ownerRating?: number;
     /** The stated preference keys that lifted this item (a preference rule matched). */
     preferences?: Array<string>;
     /** true on an item topUp added from a fallback strategy; its reason.code says which. */
@@ -51431,6 +51370,13 @@ export type PostRecommendResponse = {
     /** With `links` and `image` true: clickUrl + /image, the picture of the item the click would land on; never recorded. */
     imageUrl?: string;
   }>;
+  /** Present, with `personalized` false, when the organization's spend cap is reached and its `onCap` is `non_personal`: the call read no profile and answers the empty or non-personal shape. Absent otherwise. */
+  reason?: "spend_cap";
+  /** With strategy lookalike: which level answered. */
+  model?: {
+    /** item: the first item is one the similar visitors bought. attributes: no item matched, so the items are ranked by the attributes they bought (reason.code lookalike_attributes). */
+    level: "item" | "attributes";
+  };
   /** bundle_with: the owner the answer was built from and how full the bundle is. */
   bundle?: {
     owner: string;
@@ -75864,6 +75810,8 @@ export interface AdminOperations {
     query: {
       /** `1` adds label and description to every aspect. */
       text?: "0" | "1";
+      /** A large domain is served in parts of about 60,000 characters; `parts` says how many and `next` links the following one. Default 1; a part past the last answers 404. */
+      part?: number;
     };
     body?: undefined;
     response: GetAspectsMapByDomainResponse;
@@ -78517,11 +78465,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of id, propertyId, flagKey, name, primaryMetric, controlVariant, status, autoRollback, createdAt, startedAt, stoppedAt, resultAt. Default order: newest first. */
+      /** Comma-separated, - for descending; one of id, propertyId, flagKey, name, primaryMetric, controlVariant, status, autoRollback, createdAt, startedAt, stoppedAt, resultAt, endAt, stopReason, archivedAt, archived. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over name, id, flagKey. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, propertyId, flagKey, name, primaryMetric, controlVariant, status, autoRollback, createdAt, startedAt, stoppedAt, resultAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, propertyId, flagKey, name, primaryMetric, controlVariant, status, autoRollback, createdAt, startedAt, stoppedAt, resultAt, endAt, stopReason, archivedAt, archived. */
       "filter[field]"?: string;
       /** true lists the archived experiments too; without it they are left out. `filter[archived]=true` lists only them. */
       archived?: boolean;
@@ -82347,11 +82295,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of id, name, role, propertyId, environment, collaborationId, purposes, createdAt. Default order: newest first. */
+      /** Comma-separated, - for descending; one of id, name, role, propertyId, environment, collaborationId, purposes, propertyGroupId, createdAt. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over name, id. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, role, propertyId, environment, collaborationId, purposes, createdAt. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of id, name, role, propertyId, environment, collaborationId, purposes, propertyGroupId, createdAt. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -83138,11 +83086,11 @@ export interface AdminOperations {
       limit?: number;
       /** Opaque keyset cursor: the nextCursor / X-Next-Cursor of the previous page, sent with the same sort. Validated: a malformed cursor or one issued for another sort is 400 invalid_request (rule invalid_cursor). */
       cursor?: string;
-      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment, collaborationId, purposes, lastActiveAt, authMethod. Default order: newest first. */
+      /** Comma-separated, - for descending; one of userId, email, role, propertyId, environment, collaborationId, purposes, propertyGroupId, includeChildOrgs, lastActiveAt, authMethod. Default order: newest first. */
       sort?: string;
       /** Case-insensitive substring over email. */
       search?: string;
-      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment, collaborationId, purposes, lastActiveAt, authMethod. */
+      /** filter[<field>]=a,b keeps rows whose field is any of the values; field one of userId, email, role, propertyId, environment, collaborationId, purposes, propertyGroupId, includeChildOrgs, lastActiveAt, authMethod. */
       "filter[field]"?: string;
     };
     body?: undefined;
@@ -89729,7 +89677,6 @@ export const ADMIN_API_NAMES = {
   "audiences.groups": "getAudiencesByIdGroups",
   "audiences.list": "getAudiences",
   "audiences.listExports": "getAudiencesByIdExports",
-  "audiences.listVersions": "getAudiencesByIdVersions",
   "audiences.lookalike": "postAudiencesByIdLookalike",
   "audiences.memberCheck": "checkAudienceMembersOrg",
   "audiences.members": "getAudiencesByIdMembers",
@@ -90546,7 +90493,6 @@ export const ADMIN_API_NAMES = {
   "serviceAccounts.tokens": "getServiceAccountsByIdTokens",
   "serviceAccounts.tokensRotate": "postServiceAccountsByIdTokensByTokenIdRotate",
   "serviceAccounts.update": "patchServiceAccountsById",
-  "serviceAccounts.updateById": "patchServiceAccountsById",
   "sources.create": "postSources",
   "sources.createPulls": "postSourcesPulls",
   "sources.delete": "deleteSourcesById",
@@ -91593,12 +91539,6 @@ export interface AdminApi {
      * operationId: getAudiencesByIdExports
      */
     listExports: AdminCall<"getAudiencesByIdExports">;
-    /**
-     * GET /audiences/{id}/versions: Versions of one audience, newest first; ?diff=a,b answers what changed between two
-     * @deprecated Renamed: use audiences.versions.
-     * operationId: getAudiencesByIdVersions
-     */
-    listVersions: AdminCall<"getAudiencesByIdVersions">;
     /**
      * POST /audiences/{id}/lookalike: Deprecated, sunset 2027-12-19 (410 after): use POST /audiences/{id}/similar-interests, the same call. Affinity rule for people with this audience's interests (needs 50+ members); save via POST. network: true adds network interests of consenting visitors (403 network_required unless a property is in network or collab mode)
      * operationId: postAudiencesByIdLookalike
@@ -95843,12 +95783,6 @@ export interface AdminApi {
      * operationId: patchServiceAccountsById
      */
     update: AdminCall<"patchServiceAccountsById">;
-    /**
-     * PATCH /service-accounts/{id}: Change a service account's role or scope without recreating it
-     * @deprecated Renamed: use serviceAccounts.update.
-     * operationId: patchServiceAccountsById
-     */
-    updateById: AdminCall<"patchServiceAccountsById">;
   };
   sources: {
     /**
