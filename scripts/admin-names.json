@@ -1152,13 +1152,5 @@
   "putWarehouseModelsById": "warehouse.replaceModels",
   "putWebhooksEventNames": "webhooks.replaceEventNames",
   "reapplyIdentityRules": "identity.reapplyRules",
-  "rekeyIdentity": "identity.rekey",
-  "$aliases": {
-    "getAudiencesByIdVersions": [
-      "audiences.listVersions"
-    ],
-    "patchServiceAccountsById": [
-      "serviceAccounts.updateById"
-    ]
-  }
+  "rekeyIdentity": "identity.rekey"
 }

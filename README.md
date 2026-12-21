@@ -592,8 +592,6 @@ takes the same names.
 | `warehouse` | `backfillExport`, `cancelExportBackfill`, `checks`, `connections`, `connectionsTest`, `createConnections`, `createConnectionsTest`, `createExports`, `createModels`, `deleteConnections`, `deleteExports`, `deleteModels`, `deleteModelsById`, `exportBackfills`, `exports`, `exportsContracts`, `exportsSchemas`, `getConnections`, `getExports`, `getModels`, `getRuns`, `models`, `modelsPreview`, `modelsRun`, `replaceConnections`, `replaceModels`, `resetExport`, `runs`, `updateExports`, `updateModels` |
 | `webhooks` | `create`, `createRelay`, `createRelayByToken`, `delete`, `deleteRelay`, `deliveries`, `deliveriesRedeliver`, `eventTypes`, `events`, `get`, `getDeliveries`, `list`, `redeliverMany`, `relay`, `replaceEventNames`, `replay`, `rotate`, `secretRotate`, `test`, `update` |
 
-Deprecated names still callable: `audiences.listVersions`, `serviceAccounts.updateById`.
-
 <!-- admin-api:end -->
 
 ## Testing
