@@ -46,19 +46,45 @@ export async function hashIdentifier(
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const SENSITIVE = /password|passwd|secret|token|ssn|cvv|cvc|cardnumber|authorization|apikey/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+// A key is secret by its whole segments (split on camelCase, `_`, `-`, `.`), never by a substring:
+// `max_tokens`, `token_count`, `tokenizer` and `passwordless_enabled` are not.
+const SECRET_WORDS = new Set(["password", "passwd", "pwd", "passphrase", "secret", "ssn", "cvv", "cvc", "authorization"]);
+const SECRET_JOINED = new Set([
+  "apikey", "accesskey", "privatekey", "secretkey", "cardnumber", "cardnum",
+  "accesstoken", "refreshtoken", "idtoken", "authtoken", "apitoken", "bearertoken", "sessiontoken", "csrftoken",
+]);
+const segments = (k: string) =>
+  k.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).filter(Boolean).map((s) => s.toLowerCase());
+const secretKey = (k: string) => {
+  const s = segments(k);
+  return (
+    (s.length === 1 && s[0] === "token") ||
+    s.some((w, i) => SECRET_WORDS.has(w) || SECRET_JOINED.has(w) || (i > 0 && SECRET_JOINED.has((s[i - 1] ?? "") + w)))
+  );
+};
 
-/** A copy of event properties with sensitive keys set to "[redacted]" and email addresses in text to "[email]". */
-export function scrubPii<T>(value: T): T {
-  if (typeof value === "string") return value.replace(EMAIL, "[email]") as T;
-  if (Array.isArray(value)) return value.map(scrubPii) as T;
-  if (value && typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [
-        k,
-        SENSITIVE.test(k.toLowerCase().replace(/[_-]/g, "")) ? "[redacted]" : scrubPii(v),
-      ]),
-    ) as T;
-  return value;
+/** `scrubPii` options: keys (any case, exact) that are always or never redacted; `deny` wins. */
+export interface ScrubOptions {
+  allow?: string[] | undefined;
+  deny?: string[] | undefined;
+}
+
+/** A copy of event properties with secret keys (see `ScrubOptions`) set to "[redacted]" and email addresses in text to "[email]". */
+export function scrubPii<T>(value: T, o: ScrubOptions = {}): T {
+  const allow = new Set((o.allow ?? []).map((k) => k.toLowerCase()));
+  const deny = new Set((o.deny ?? []).map((k) => k.toLowerCase()));
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return v.replace(EMAIL, "[email]");
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object")
+      return Object.fromEntries(
+        Object.entries(v).map(([k, x]) => {
+          const l = k.toLowerCase();
+          return [k, deny.has(l) || (!allow.has(l) && secretKey(k)) ? "[redacted]" : walk(x)];
+        }),
+      );
+    return v;
+  };
+  return walk(value) as T;
 }
