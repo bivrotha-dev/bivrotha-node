@@ -4041,6 +4041,8 @@ export class Admin {
     });
     call.end(res.status);
     const text = res.status === 204 ? "" : await res.text();
+    // the rejected rows of an import run are NDJSON: the text, one JSON object a line
+    if (method === "GET" && /^\/imports\/[^/]+\/rejected$/.test(path)) return text;
     return text ? JSON.parse(text) : undefined;
   }
 
