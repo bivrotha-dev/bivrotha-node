@@ -512,7 +512,7 @@ export class AliasConflictError extends BivrothaError {
 
 /**
  * Where to continue after a change-feed cursor expired (PF-108).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ResyncFrom {
   /** Pass as `after`: the highest change id that was removed, so the next read returns every row still kept. */
@@ -525,7 +525,7 @@ export interface ResyncFrom {
  * 410 cursor_expired from `changes()` or the stream: the cursor is older than the 7 days of changes
  * the feed keeps, so changes after it were removed. Read the state of the people you follow again,
  * then continue from `resyncFrom.after` (or use `changeStream({ onExpired: "resync" })`).
- * @since unreleased
+ * @since 0.5.0
  */
 export class CursorExpiredError extends BivrothaError {
   override readonly name: string = "CursorExpiredError";

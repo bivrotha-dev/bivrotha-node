@@ -3,14 +3,14 @@ import type { Admin } from "./admin.js";
 /**
  * The address kinds you set yourself. A push token is registered by the mobile SDK (`setPushToken`).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type AddressKind = "chat_handle";
 
 /**
  * One address of a person. The id is never returned: `hint` is its last 4 characters.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface Address {
   kind: AddressKind;
@@ -24,7 +24,7 @@ export interface Address {
 /**
  * What `addresses.setAddress` takes: the person's handle on one chat network.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface AddressInput {
   orgId?: string;

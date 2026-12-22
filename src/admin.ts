@@ -71,7 +71,7 @@ export interface AdminOptions extends InstrumentOptions {
    * from production; this picks which of them a call sees. A property id in the call finds its space
    * without it. Give another value for one call as `query: { environment }`.
    *
-   * @since unreleased
+   * @since 0.5.0
    */
   environment?: "prod" | "staging" | "dev";
   fetch?: typeof fetch;
@@ -368,7 +368,7 @@ export interface OrgLimits {
 /**
  * The addresses every outbound request comes from (GET /meta/outbound-addresses, `outbound` of GET /limits).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface OutboundAddresses {
   /** CIDRs. */
@@ -382,7 +382,7 @@ export interface OutboundAddresses {
 /**
  * One delivery of a management webhook (GET /webhooks/{id}/deliveries/{deliveryId}, redeliver).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface WebhookDelivery {
   id: string;
@@ -401,7 +401,7 @@ export interface WebhookDelivery {
 /**
  * One row of the delivery log of any source (GET /observability/deliveries).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface DeliveryLogRow {
   id: number;
@@ -421,7 +421,7 @@ export interface DeliveryLogRow {
 /**
  * One bucket of GET /observability/deliveries/stats.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface DeliveryStatsPoint {
   at: string;
@@ -481,12 +481,12 @@ export interface Property {
   defaultSizeSystem?: SizeSystem | null;
   /**
    * The attributes that become this property's private interests: its own list, else the org's, else category and brand.
-   * @since unreleased
+   * @since 0.5.0
    */
   interestAttributes?: InterestAttribute[];
   /**
    * True when `interestAttributes` is not the property's own list.
-   * @since unreleased
+   * @since 0.5.0
    */
   interestAttributesInherited?: boolean;
   /** Absolute dashboard URL of the property (read-only). */
@@ -608,7 +608,7 @@ export interface DeletedResource {
 /**
  * A property move between orgs (OP-21): `pending_target_approval` until an owner of the target accepts.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface PropertyMove {
   moveId: string;
@@ -633,7 +633,7 @@ export type PropertyCopySection = "flags" | "sdkConfig" | "eventPolicy" | "conse
 /**
  * One change of a promote plan, in the shape `POST /config/approvals` takes as `summary` (OP-16).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface PromoteChange {
   op: "create" | "update" | "delete";
@@ -646,7 +646,7 @@ export interface PromoteChange {
  * The plan of a promote (OP-16). `planDigest` is 64 hex characters: the value an approval is bound to.
  * `applied` is false for a dry run.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface PropertyPromotePlan {
   changes: PromoteChange[];
@@ -659,7 +659,7 @@ export interface PropertyPromotePlan {
 /**
  * What `properties.clone` answers: the new property and how many settings of each section were copied (OP-16).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface PropertyClone {
   property: Property;
@@ -669,7 +669,7 @@ export interface PropertyClone {
 /**
  * A move of a property's data, or of an org's, to another region's cell (OP-Q9, OP-22).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RegionMove {
   id: string;
@@ -705,7 +705,7 @@ export interface RegionMove {
 /**
  * `POST /region-moves` with `dryRun: true`: rows per store, an estimate and what blocks the move (CS-58).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RegionMovePlan {
   dryRun: true;
@@ -725,7 +725,7 @@ export interface RegionMovePlan {
  * What a finished region move proves (CS-58): rows copied, verified and erased per table, the times,
  * and the signed deletion record of the erase.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RegionMoveEvidence {
   moveId: string;
@@ -749,7 +749,7 @@ export interface RegionMoveDetail extends RegionMove {
 /**
  * `GET /orgs/{id}/region-migration?to=`: what moving the org would move, and what blocks it.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface OrgRegionReport {
   from: string;
@@ -1236,7 +1236,7 @@ export interface Audience {
 /**
  * The privacy budget of a clean-room agreement: epsilon limit and used, and what one run is charged.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface CollaborationBudget {
   limit: number;
@@ -1247,7 +1247,7 @@ export interface CollaborationBudget {
 /**
  * What a clean-room run would do now (`collaborations.dryRun`): nothing is spent or written.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface CollaborationDryRun {
   wouldRun: boolean;
@@ -1261,7 +1261,7 @@ export interface CollaborationDryRun {
 /**
  * A clean-room run. `sample` marks a sandbox run over synthetic parties (no budget spent).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface CollaborationRun {
   id: string;
@@ -1325,7 +1325,7 @@ export interface SubjectContact {
 /**
  * What a change of account id moved (POST /identity/rekey, EV-81).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RekeyMoved {
   preferences: number;
@@ -1337,7 +1337,7 @@ export interface RekeyMoved {
 /**
  * The answer to one account id change; `retired` holds the old id, bare.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RekeyResult {
   profileId: string;
@@ -1355,25 +1355,25 @@ export interface RekeyResult {
 /**
  * Options of `identity.rekey`.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RekeyOptions {
   /**
    * Merge the two accounts when `to` belongs to another profile; false (default): 409 target_exists.
    *
-   * @since unreleased
+   * @since 0.5.0
    */
   merge?: boolean;
   /**
    * Report what would move and change nothing.
    *
-   * @since unreleased
+   * @since 0.5.0
    */
   dryRun?: boolean;
   /**
    * Why; kept in the audit log (500 characters).
    *
-   * @since unreleased
+   * @since 0.5.0
    */
   note?: string;
 }
@@ -1381,7 +1381,7 @@ export interface RekeyOptions {
 /**
  * One pair of `identity.rekeyMany`, as `account:<id>` subjects.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RekeyPair {
   from: string;
@@ -1392,7 +1392,7 @@ export interface RekeyPair {
  * What proposed identity rules would have done to the merges and refused links already stored
  * (POST /identity/rules/preview, EV-82). Limits are checked against each profile as it stands now.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RulesPreview {
   /** null for a re-apply dry run without `days`: every merge. */
@@ -1430,7 +1430,7 @@ export interface RulesPreview {
 /**
  * Options of `identity.reapplyRules`.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ReapplyOptions {
   /** Only merges made in the last N days (1 to 3650); left out: every merge. */
@@ -1444,7 +1444,7 @@ export interface ReapplyOptions {
 /**
  * A re-apply job (GET /identity/rules/reapply/{jobId}).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ReapplyJob {
   jobId: string;
@@ -1757,7 +1757,7 @@ export type AspectUsagePage = {
 /**
  * What GET /aspects/coverage takes (PF-56).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type AspectCoverageQuery = {
   /** Comma-separated domains to keep, such as `demographics,account`. */
@@ -1775,7 +1775,7 @@ export type AspectCoverageQuery = {
 /**
  * What an aspect holds across the org's profiles (one item of GET /aspects/coverage).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type AspectCoverage = {
   aspect: string;
@@ -1798,7 +1798,7 @@ export type AspectCoverage = {
 /**
  * One page of GET /aspects/coverage; `computedAt` null with no items = the first run has not happened.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type AspectCoveragePage = {
   computedAt: string | null;
@@ -1912,7 +1912,7 @@ export type CustomAspect = CustomAspectInput & {
 /**
  * `domain` of GET /aspects/size-conversions.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type SizeConversionDomain =
   | "footwear"
@@ -1924,7 +1924,7 @@ export type SizeConversionDomain =
 /**
  * What `aspects.sizeConversions` asks for.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type SizeConversionsQuery = {
   domain: SizeConversionDomain;
@@ -1934,7 +1934,7 @@ export type SizeConversionsQuery = {
 /**
  * The size conversion table behind the `size` aspect type (GET /aspects/size-conversions).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type SizeConversions = {
   version: number;
@@ -2379,7 +2379,7 @@ export interface AssistantDraft {
 /**
  * One period of the subscription metrics (GET /analytics/subscriptions); amounts are decimals in the currency's major unit.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface SubscriptionPeriod {
   /** The first day of the month or week (YYYY-MM-DD). */
@@ -2396,7 +2396,7 @@ export interface SubscriptionPeriod {
 /**
  * The answer of GET /analytics/subscriptions (AJ-99).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface SubscriptionMetrics {
   currencies: {
@@ -2416,7 +2416,7 @@ export interface SubscriptionMetrics {
 /**
  * The report and the cell of it that POST /analytics/subjects and POST /audiences/from-report name (AJ-101).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ReportCell {
   /** funnel, retention, ltv, breakdown, paths, attribution (with `params`), or query (with `query`). */
@@ -2431,7 +2431,7 @@ export interface ReportCell {
 /**
  * The answer of POST /analytics/subjects: a rounded count and a sample, both withheld under `kMin`.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ReportSubjects {
   count: number | null;
@@ -2442,7 +2442,7 @@ export interface ReportSubjects {
 /**
  * The answer of POST /audiences/from-report.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface AudienceFromReport {
   id: string;
@@ -2454,7 +2454,7 @@ export interface AudienceFromReport {
 /**
  * One row of the unmet-demand report (GET /analytics/search-gaps, MK-35).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface SearchGapRow {
   category: string | null;
@@ -2473,7 +2473,7 @@ export interface SearchGapRow {
 /**
  * The answer of GET /analytics/search-gaps.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface SearchGaps {
   from: string;
@@ -2488,7 +2488,7 @@ export interface SearchGaps {
  * One side of POST /analytics/groups/compare (MK-55): the events of a group's members per member, or
  * `suppressed` when the group has fewer members than `kMin`.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type GroupSide =
   | {
@@ -2500,7 +2500,7 @@ export type GroupSide =
 /**
  * The answer of POST /analytics/groups/compare.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface GroupComparison {
   from: string;
@@ -2537,19 +2537,19 @@ export interface ShareOptions {
   expiresInDays?: number;
   /**
    * A fixed end (ISO 8601, in the future, at most 365 days away) instead of `expiresInDays`.
-   * @since unreleased
+   * @since 0.5.0
    */
   expiresAt?: string;
   /** 8..128 characters; the reader needs it (header `x-share-passcode`) to see the report. */
   passcode?: string;
   /**
    * https origins that may frame `/shared/<token>?embed=1` (at most 20); none by default.
-   * @since unreleased
+   * @since 0.5.0
    */
   frameAncestors?: string[];
   /**
    * Seconds one computed result is served to readers of the link, 60 to 86400 (default 300).
-   * @since unreleased
+   * @since 0.5.0
    */
   cacheTtlSeconds?: number;
   /** Id of an approved config approval when the org gates `reports.share` (x-config-approval). */
@@ -2566,7 +2566,7 @@ export interface ShareOptions {
 }
 /**
  * An asynchronous analytics query (AJ-102): GET /analytics/jobs/{id}.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface AnalyticsJob {
   id: string;
@@ -2585,7 +2585,7 @@ export interface AnalyticsJob {
 }
 /**
  * A page of an events query (POST /analytics/query, kind `events`).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface AnalyticsPage {
   rows: unknown[];
@@ -3061,7 +3061,7 @@ export interface InterestAlias {
 }
 /**
  * One event attribute that becomes a private interest kind (PF-37).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface InterestAttribute {
   /** A top-level event attribute name, or a dotted path under `attributes`. */
@@ -3075,7 +3075,7 @@ export interface InterestAttribute {
 }
 /**
  * What a purchase does to an interest (PF-34).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface AfterPurchaseRule {
   /** A network node (covers its descendants) or `private/<kind>/<value>`. */
@@ -3088,28 +3088,28 @@ export interface AfterPurchaseRule {
 }
 /**
  * How the org's interests are built (PF-33, PF-34, PF-37), every default filled in.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface InterestSettings {
-  /** @since unreleased */
+  /** @since 0.5.0 */
   eventWeights: Record<string, number>;
-  /** @since unreleased */
+  /** @since 0.5.0 */
   defaultEventWeight: number;
-  /** @since unreleased */
+  /** @since 0.5.0 */
   halfLifeDays: Record<string, number>;
-  /** @since unreleased */
+  /** @since 0.5.0 */
   defaultPrivateHalfLifeDays: number;
-  /** @since unreleased */
+  /** @since 0.5.0 */
   purchaseEvents: string[];
-  /** @since unreleased */
+  /** @since 0.5.0 */
   afterPurchase: AfterPurchaseRule[];
-  /** @since unreleased */
+  /** @since 0.5.0 */
   defaultAfterPurchase: "boost" | "neutral";
-  /** @since unreleased */
+  /** @since 0.5.0 */
   interestAttributes: InterestAttribute[];
-  /** @since unreleased */
+  /** @since 0.5.0 */
   interestAttributesInherited: boolean;
-  /** @since unreleased */
+  /** @since 0.5.0 */
   defaults: {
     baseWeight: number;
     eventWeight: number;
@@ -3117,15 +3117,15 @@ export interface InterestSettings {
     scoreCap: number;
     pruneBelow: number;
   };
-  /** @since unreleased */
+  /** @since 0.5.0 */
   formula: string;
-  /** @since unreleased */
+  /** @since 0.5.0 */
   updatedAt: string | null;
 }
 /**
  * A merge-patch of the interest settings: `eventWeights` and `halfLifeDays` merge by key (a null
  * value removes the key), the other fields replace what is stored, null restores the default.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface InterestSettingsPatch {
   eventWeights?: Record<string, number | null>;

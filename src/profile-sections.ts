@@ -97,7 +97,7 @@ export interface SectionOptions {
    * property its value came from in `propertyId`. Naming another property of the org (a uuid) with a
    * server credential also reads the person as that property sees it, in place of the credential's
    * own (MK-5). A browser credential reads only its own property.
-   * @since unreleased
+   * @since 0.5.0
    */
   property?: string;
   /** Which interests `interests` lists: `"buy"` (default), `"sell"`, `"source"` or `"all"` (MK-6). */

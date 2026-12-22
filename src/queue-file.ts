@@ -9,16 +9,16 @@ import { appendFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:f
 import { join } from "node:path";
 import type { Envelope, QueueStore } from "./index.js";
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface FileQueueOptions {
   /**
    * Directory for the outbox; created when missing.
-   * @since unreleased
+   * @since 0.5.0
    */
   dir: string;
   /**
    * Refuse a push that would take the outbox past this size. Default 50 MB.
-   * @since unreleased
+   * @since 0.5.0
    */
   maxBytes?: number;
 }
@@ -31,7 +31,7 @@ const sizeOf = (p: string): Promise<number> =>
     () => 0,
   );
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export function fileQueueStore({ dir, maxBytes = 50 * 1024 * 1024 }: FileQueueOptions): QueueStore {
   const outbox = join(dir, OUTBOX);
   const draining = `${outbox}.draining`;

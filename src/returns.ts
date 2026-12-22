@@ -6,7 +6,7 @@ type Attrs = Record<string, unknown>;
 
 /**
  * The names of the return and dispute events.
- * @since unreleased
+ * @since 0.5.0
  */
 export const RETURN_EVENTS = [
   "return_requested",
@@ -15,7 +15,7 @@ export const RETURN_EVENTS = [
   "dispute_closed",
 ] as const;
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export const RETURN_REASONS = [
   "did_not_fit",
   "not_as_described",
@@ -26,7 +26,7 @@ export const RETURN_REASONS = [
   "late",
   "other",
 ] as const;
-/** @since unreleased */
+/** @since 0.5.0 */
 export type ReturnReason = (typeof RETURN_REASONS)[number];
 /** What a buyer can name on `return_requested`: the reasons of a request, a subset of the above. */
 const REQUEST_REASONS = [
@@ -51,19 +51,19 @@ const FAVOURS = ["buyer", "seller", "split"] as const;
 const ROLES = ["buyer", "seller"] as const;
 const ID_MAX = 256;
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export type ReturnOutcome = (typeof OUTCOMES)[number];
-/** @since unreleased */
+/** @since 0.5.0 */
 export type DisputeKind = (typeof DISPUTE_KINDS)[number];
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface ReturnRequestedInput {
   itemId?: string;
   returnId?: string;
   reason?: (typeof REQUEST_REASONS)[number];
 }
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface ReturnedLine {
   itemId: string;
   /** Overrides the reason of the event for this line. */
@@ -73,7 +73,7 @@ export interface ReturnedLine {
   size?: string;
 }
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface ReturnResolvedInput {
   returnId?: string;
   reason?: ReturnReason;
@@ -84,7 +84,7 @@ export interface ReturnResolvedInput {
   amount?: { amount: string; currency: string };
 }
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface DisputeInput {
   disputeId?: string;
   /** Which side the subject is; the buyer when left out. */
@@ -105,7 +105,7 @@ function one<T extends string>(what: string, list: readonly T[], v: unknown): T 
 
 /**
  * The attributes of a `return_requested` event. Throws a TypeError on a bad order id or reason.
- * @since unreleased
+ * @since 0.5.0
  */
 export function returnRequestedAttrs(orderId: string, input: ReturnRequestedInput = {}): Attrs {
   const a: Attrs = { order_id: id("returnRequested: orderId", orderId) };
@@ -118,7 +118,7 @@ export function returnRequestedAttrs(orderId: string, input: ReturnRequestedInpu
 
 /**
  * The attributes of a `return_resolved` event. Throws a TypeError on a bad id, outcome, reason or fit.
- * @since unreleased
+ * @since 0.5.0
  */
 export function returnResolvedAttrs(
   orderId: string,
@@ -148,7 +148,7 @@ export function returnResolvedAttrs(
 
 /**
  * The attributes of a `dispute_opened` event. Throws a TypeError on a bad id, kind or role.
- * @since unreleased
+ * @since 0.5.0
  */
 export function disputeOpenedAttrs(
   orderId: string,
@@ -166,7 +166,7 @@ export function disputeOpenedAttrs(
 
 /**
  * The attributes of a `dispute_closed` event. Throws a TypeError on a bad id, side or role.
- * @since unreleased
+ * @since 0.5.0
  */
 export function disputeClosedAttrs(
   orderId: string,

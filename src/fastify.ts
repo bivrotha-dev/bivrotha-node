@@ -20,7 +20,7 @@ export type { MiddlewareOptions, RequestClient };
 /**
  * Registers `request.bivrotha` (consent from the `bvr_consent` cookie, end-user IP and UA) and
  * flushes the client when the app closes. Fastify 4 and 5.
- * @since unreleased
+ * @since 0.5.0
  */
 export function bivrothaFastify<E extends EventMap>(
   client: Bivrotha<E>,

@@ -351,7 +351,7 @@ export {
   WrongRegionError,
 };
 
-export const SDK_VERSION = "0.4.0";
+export const SDK_VERSION = "0.5.0";
 
 /** What `recommend()` resolves: the answer, with the edge's own timing when it sent one. */
 type Recommended = RecommendResponse & { serverTiming?: ServerTiming };
@@ -450,7 +450,7 @@ export interface ProfileContact {
 /**
  * One of the other people or groups an event is about (MK-63), with the role they play in it. Give
  * the same fields as a subject: `accountId`, `anonymousId` (the property-scoped id), identifiers.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface EventParty {
   /** A lower-case letter followed by up to 31 lower-case letters, digits or `_`: `buyer`, `seller`, `recipient`. One party per role. */
@@ -460,7 +460,7 @@ export interface EventParty {
   groupId?: string;
 }
 
-/** What became of one party of an event, in its receipt (MK-63). @since unreleased */
+/** What became of one party of an event, in its receipt (MK-63). @since 0.5.0 */
 export interface PartyReceipt {
   role: string;
   /** `accepted`: profiled on its own consent. `anonymous`: counted, not profiled, left off the event; `reason` says why. */
@@ -469,7 +469,7 @@ export interface PartyReceipt {
   warnings?: ReceiptField[];
 }
 
-/** What became of one party of an event, in its fate (MK-63). @since unreleased */
+/** What became of one party of an event, in its fate (MK-63). @since 0.5.0 */
 export interface PartyFate {
   role: string;
   status: "anonymous" | "queued" | "stored" | "dropped" | "quarantined" | "failed";
@@ -497,7 +497,7 @@ export interface Subject {
  * An external subject: `namespace` names the other system (lower-case, 1 to 64 characters of
  * `a-z 0-9 _ . -`), `id` is the person's id there (1 to 256 characters), `scope` is empty or
  * `group:<groupId>`: the same id in two groups is two profiles, and the group becomes the event's groupId.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ExternalSubject {
   namespace: string;
@@ -596,7 +596,7 @@ export type WearerInput = Pick<Wearer, "label" | "relation" | "sizes" | "halfLif
 
 /**
  * One test profile (PF-123): the subject as a read names it, and its profile document (`preset` and sections).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ProfileFixture {
   subject: string;
@@ -607,7 +607,7 @@ export interface ProfileFixture {
 }
 /**
  * One row of the list of test profiles, or with `subject` the stored document too.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ProfileFixtureInfo {
   subject: string;
@@ -615,7 +615,7 @@ export interface ProfileFixtureInfo {
   bytes: number;
   profile?: Record<string, unknown>;
 }
-/** One page of test profiles. @since unreleased */
+/** One page of test profiles. @since 0.5.0 */
 export interface ProfileFixturePage {
   fixtures: ProfileFixtureInfo[];
   nextCursor: string | null;
@@ -746,7 +746,7 @@ export interface SendOptions {
    * one count); consent is checked per party and each party's profile, audiences and journeys see
    * it. Money (`revenue`) is the buyer's copy and `gmv` the seller's. With no `who` the first party
    * is the event's subject; with one, it must be one of the parties.
-   * @since unreleased
+   * @since 0.5.0
    */
   parties?: EventParty[];
   /**
@@ -799,7 +799,7 @@ export interface EventExcluded {
  * What events.delete and events.deleteMany answer (EV-103): what was deleted from the property.
  * An id the property does not have is `matched: 0, deleted: 0`, not an error.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface EventsDeleted {
   dryRun: boolean;
@@ -816,7 +816,7 @@ export interface EventsDeleted {
 /**
  * What refunds.create takes (EV-103): name the purchase by `eventId` or by `orderId`.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RefundRequest {
   eventId?: string;
@@ -837,7 +837,7 @@ export interface RefundRequest {
 /**
  * One refund, as refunds.create, refunds.list and refunds.delete answer it.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface Refund {
   id: string;
@@ -882,14 +882,14 @@ export interface TraitOps {
    * Who the write is for (EV-76). `"org"` (default): the value is the person's, read from any
    * property. `"property"`: it belongs to the property of this key; other properties and the
    * org-wide read never show it. A property keeps one value per trait key.
-   * @since unreleased
+   * @since 0.5.0
    */
   scope?: TraitScope;
 }
 
 /**
  * Who a trait write is for; see {@link TraitOps.scope}.
- * @since unreleased
+ * @since 0.5.0
  */
 export type TraitScope = "org" | "property";
 
@@ -1563,14 +1563,14 @@ export interface ClientOptions extends InstrumentOptions {
    * retries). They are replayed at construction and after each good flush; events keep their
    * `eventId`, so the edge de-duplicates a replay like a retry. Default: none (memory only).
    * `fileQueueStore` (`@bivrotha/node/queue-file`) and `redisQueueStore` (`@bivrotha/node/queue-redis`) are ready-made.
-   * @since unreleased
+   * @since 0.5.0
    */
   queueStore?: QueueStore;
   /**
    * Called with the events the client gives up on: `queue_full` (past `maxQueueSize`),
    * `send_failed` (a 4xx the edge will never accept, or a transient failure with no `queueStore`
    * or one that refused the batch) and `shutdown` (still unsent at `shutdown()` with no store).
-   * @since unreleased
+   * @since 0.5.0
    */
   onDrop?: (events: Envelope[], reason: DropReason, err?: unknown) => void;
   /** Retries for 408/429/5xx/network errors with full jitter, honouring Retry-After. */
@@ -1743,7 +1743,7 @@ export function splitByBytes<T>(items: T[], maxBytes: number): T[][] {
 
 /**
  * Durable home for batches the edge did not take. `take` removes what it returns.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface QueueStore {
   push(batch: Envelope[]): Promise<void>;
@@ -1751,12 +1751,12 @@ export interface QueueStore {
   size?(): Promise<number>;
 }
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export type DropReason = "queue_full" | "send_failed" | "shutdown";
 
 /**
  * What `Bivrotha.forRequest` returns: the client bound to one request. `request.bivrotha` in Fastify.
- * @since unreleased
+ * @since 0.5.0
  */
 export type RequestClient<E extends EventMap = RegisteredEvents> = ReturnType<
   Bivrotha<E>["forRequest"]
@@ -3683,7 +3683,7 @@ export interface ImportResult extends ReceiptCounters {
 
 /**
  * One subject's trait write in `traitsBatch` (EV-75).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface TraitRow extends TraitOps {
   /** Who the traits are for: an accountId, or an anonymousId (an accountId alone is stored under itself). */
@@ -3698,7 +3698,7 @@ export interface TraitRow extends TraitOps {
 
 /**
  * Options of `traitsBatch`.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface TraitsBatchOptions {
   /** The purpose of every row, default analytics. */
@@ -4207,7 +4207,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * changed (`fields`, `editDistance`), never the text. Resolves false when the purpose is not
    * consented. Personalisation > Suggestions reports the rates per feature, model and variant.
    *
-   * @since unreleased
+   * @since 0.5.0
    */
   get suggestions(): SuggestionFeedback<Subject, Purpose | SendOptions> {
     const send =
@@ -4299,7 +4299,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
    * people are named like events name them (`person:<id>`, an account id), never by email address or
    * phone number. Server credentials only (a public key gets 403 server_only); it never merges the
    * two profiles and is erased with either person. Throws a TypeError on a bad name.
-   * @since unreleased
+   * @since 0.5.0
    */
   get relations(): {
     set(
@@ -4663,7 +4663,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       /**
        * Read one installed set of computed traits (MK-92), for example `"listing_priors"`: the
        * `computed` section and only the traits named `<set>_*`, a narrow read that costs one state row.
-       * @since unreleased
+       * @since 0.5.0
        */
       set?: string;
       /**
@@ -7462,13 +7462,13 @@ export interface ProfileOptions extends SectionOptions {
   explainLocale?: string;
   /**
    * With the interests section: drop network interests whose newest signal is older than this bucket (PF-36).
-   * @since unreleased
+   * @since 0.5.0
    */
   networkRecency?: "7d" | "30d" | "90d";
   /**
    * Read one installed set of computed traits (MK-92), for example `"listing_priors"`: the `computed`
    * section and only the traits named `<set>_*`.
-   * @since unreleased
+   * @since 0.5.0
    */
   set?: string;
   /** An event id: wait (up to `waitMs`) until it is processed before the document is built (PF-7). */
@@ -7655,7 +7655,7 @@ export interface ConsentChange {
 /**
  * Why an audience membership changed (`cause` of audience_entered / audience_exited).
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type MembershipCause =
   | "event"
@@ -7674,7 +7674,7 @@ export type MembershipCause =
 /**
  * The event behind a membership change, as the webhook carries it when the audience asks for it.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface MembershipEvent {
   id: string;
@@ -7691,7 +7691,7 @@ export interface MembershipEvent {
  * caused the change and the audience's `webhook.event` is not false; `profile.traits` holds the
  * trait paths the audience's `webhook.traits` names.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface AudienceMembershipEvent {
   audience_id: string;
@@ -7716,7 +7716,7 @@ export interface AudienceMembershipEvent {
 /**
  * The channel of a suppression list (AJ-27); `all` blocks every channel.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export type SuppressionChannel = "email" | "sms" | "push" | "chat" | "in_app" | "ads" | "all";
 
@@ -7724,7 +7724,7 @@ export type SuppressionChannel = "email" | "sms" | "push" | "chat" | "in_app" | 
  * The body of a suppression_added webhook: a contact landed on a suppression list. `key` is a hash
  * (`hashed_email:<sha256>`, `hashed_phone:<sha256>`) or `subject:<key>`, never an address.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface SuppressionAddedEvent {
   type: "suppression_added";
@@ -7744,7 +7744,7 @@ export interface SuppressionAddedEvent {
 
 /**
  * What `changeStream()` takes besides `onExpired` (see there).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ChangeStreamParams {
   after?: string;
@@ -7758,7 +7758,7 @@ export interface ChangeStreamParams {
  * Yielded once by `changeStream({ onExpired: "resync" })` where changes were lost: the cursor was
  * older than the 7 days the feed keeps. Read the state of the people you follow again for the time
  * before `at`; the stream goes on after `to`.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface ChangeGap {
   kind: "gap";
@@ -8697,7 +8697,7 @@ export interface RecommendMixServed {
 
 /**
  * The options of `links` (RC-91).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RecommendLinks {
   /** `similar` (default): a followed link whose item is gone lands on a similar available item; `original`: the item's own url with `bv_unavailable=1&bv_rec=<recId>` added. */
@@ -8986,7 +8986,7 @@ export interface RecommendationClickedProps {
  * (default) adds the item to their `not_interested` list, `brand` adds its brand to `hidden_brands`.
  * It needs no consent or purpose: it is the person's own choice.
  *
- * @since unreleased
+ * @since 0.5.0
  */
 export interface RecommendationDismissedProps {
   recId: string;
