@@ -14,7 +14,7 @@ import { Bivrotha } from "@bivrotha/node";
 const bv = new Bivrotha({
   apiKey: process.env.BV_SECRET!, // bvk_...
   propertyId: process.env.BV_PROPERTY!, // required with a bvk_ key
-  // region: "eu",                      // edge-eu.bivrotha.com; default https://edge.bivrotha.com
+  // region: "us",                      // only `us` is live today (known-issues L1); default https://edge.bivrotha.com
 });
 
 // Per request: only the purposes this visitor granted. Nothing is sent without one (fail-closed).
@@ -132,7 +132,7 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 
 | Option                                                  | Default                                       |                                                                                                                                             |
 | ------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `baseUrl` / `region`                                    | `https://edge.bivrotha.com`                   | `region`: `us`, `eu`, `uk`, `apac`                                                                                                          |
+| `baseUrl` / `region`                                    | `https://edge.bivrotha.com`                   | `region`: `us` (the only live region)                                                                                                        |
 | `apiKey` + `propertyId`, or `clientId` + `clientSecret` |                                               | property secret, or OAuth client credentials (`tokenUrl`, default `https://app.bivrotha.com/api/oauth/token`, cached JWT)                   |
 | `consent`                                               | none (sends nothing)                          |                                                                                                                                             |
 | `flushAt`                                               | 20                                            | events per batch; `1` sends each on its own                                                                                                 |
