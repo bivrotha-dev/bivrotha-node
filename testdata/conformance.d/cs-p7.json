@@ -1,0 +1,223 @@
+{
+  "consentBatch": {
+    "note": "CS-20. A server SDK writes consent rows with POST /v1/consent/batch, `{rows: [...]}`, at most 1,000 to a request: a longer iterable is several requests. A row refused because the queue was down or the rate limit applied is sent again in a later request (up to 3 times); any other refusal is returned with the row's position in the input and never thrown; a 429 on a whole request is waited out (Retry-After) and the same request sent again. `responses` are answered in order; `request` is the first request seen, `requests` how many there were.",
+    "cases": [
+      {
+        "name": "rows are sent as {rows} to POST /v1/consent/batch",
+        "rows": 2,
+        "requests": 1,
+        "request": {
+          "method": "POST",
+          "path": "/v1/consent/batch",
+          "rows": 2
+        },
+        "responses": [
+          {
+            "status": 202,
+            "body": {
+              "accepted": 2,
+              "rejected": 0,
+              "rows": [
+                {
+                  "index": 0,
+                  "status": "accepted",
+                  "changeId": "imp-a"
+                },
+                {
+                  "index": 1,
+                  "status": "accepted",
+                  "changeId": "imp-b"
+                }
+              ]
+            }
+          }
+        ],
+        "result": {
+          "accepted": 2,
+          "rejected": 0
+        }
+      },
+      {
+        "name": "1,001 rows are two requests of 1,000 and 1",
+        "rows": 1001,
+        "requests": 2,
+        "request": {
+          "method": "POST",
+          "path": "/v1/consent/batch",
+          "rows": 1000
+        },
+        "responses": [
+          {
+            "status": 202,
+            "body": {
+              "accepted": 1000,
+              "rejected": 0,
+              "rows": "all-accepted:1000"
+            }
+          },
+          {
+            "status": 202,
+            "body": {
+              "accepted": 1,
+              "rejected": 0,
+              "rows": "all-accepted:1"
+            }
+          }
+        ],
+        "result": {
+          "accepted": 1001,
+          "rejected": 0
+        }
+      },
+      {
+        "name": "a bad row keeps its position in the input and does not stop the others",
+        "rows": 3,
+        "requests": 1,
+        "request": {
+          "method": "POST",
+          "path": "/v1/consent/batch",
+          "rows": 3
+        },
+        "responses": [
+          {
+            "status": 202,
+            "body": {
+              "accepted": 2,
+              "rejected": 1,
+              "rows": [
+                {
+                  "index": 0,
+                  "status": "accepted"
+                },
+                {
+                  "index": 1,
+                  "status": "rejected",
+                  "code": "invalid_request",
+                  "fields": [
+                    {
+                      "path": "purposes",
+                      "rule": "known_purpose",
+                      "message": "unknown purpose"
+                    }
+                  ]
+                },
+                {
+                  "index": 2,
+                  "status": "accepted"
+                }
+              ]
+            }
+          }
+        ],
+        "result": {
+          "accepted": 2,
+          "rejected": 1,
+          "rejectedIndexes": [
+            1
+          ]
+        }
+      },
+      {
+        "name": "a row refused for the queue is sent again and then accepted",
+        "rows": 2,
+        "requests": 2,
+        "request": {
+          "method": "POST",
+          "path": "/v1/consent/batch",
+          "rows": 2
+        },
+        "responses": [
+          {
+            "status": 202,
+            "body": {
+              "accepted": 1,
+              "rejected": 1,
+              "rows": [
+                {
+                  "index": 0,
+                  "status": "accepted"
+                },
+                {
+                  "index": 1,
+                  "status": "rejected",
+                  "code": "queue_unavailable"
+                }
+              ]
+            }
+          },
+          {
+            "status": 202,
+            "body": {
+              "accepted": 1,
+              "rejected": 0,
+              "rows": [
+                {
+                  "index": 0,
+                  "status": "accepted"
+                }
+              ]
+            }
+          }
+        ],
+        "result": {
+          "accepted": 2,
+          "rejected": 0
+        }
+      }
+    ]
+  },
+  "consentLookup": {
+    "note": "CS-20. lookupConsent(subjects) posts {subjects} to POST /v1/consent/lookup, 1,000 to a request, and returns the results in the order asked; a person nothing is known about is found:false.",
+    "cases": [
+      {
+        "name": "two requests for 1,001 subjects, results in order",
+        "subjects": 1001,
+        "requests": 2,
+        "request": {
+          "method": "POST",
+          "path": "/v1/consent/lookup",
+          "subjects": 1000
+        },
+        "responses": [
+          {
+            "status": 200,
+            "body": {
+              "results": "found:1000"
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "results": "found:1"
+            }
+          }
+        ],
+        "result": {
+          "count": 1001,
+          "first": "s0",
+          "last": "s1000"
+        }
+      }
+    ]
+  },
+  "consentProof": {
+    "note": "CS-17. proofConsentSubject(subject, {propertyId}) reads GET /api/v1/consent/subject/proof and returns the signed envelope; verifyConsentProof checks the signature over `signed` with the published key and that `body` is the parsed copy. A body edited after signing fails with `body differs from the signed bytes`.",
+    "cases": [
+      {
+        "name": "an untouched proof verifies",
+        "tamper": false,
+        "expect": {
+          "ok": true
+        }
+      },
+      {
+        "name": "a body edited after signing does not verify",
+        "tamper": true,
+        "expect": {
+          "ok": false,
+          "reason": "body differs from the signed bytes"
+        }
+      }
+    ]
+  }
+}

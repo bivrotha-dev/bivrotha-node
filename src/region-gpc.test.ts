@@ -1,6 +1,6 @@
 // CS-3, CS-4: location and GPC on events, consent.set and reads (sdk/conformance.d/cs-p2.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 // A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.

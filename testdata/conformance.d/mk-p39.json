@@ -1,0 +1,48 @@
+{
+  "audienceFromTemplate": {
+    "note": "MK-62. A server SDK creates an audience from a template with `audiences.create({name, template, params})`: the body goes to POST /api/v1/audiences as given (no `definition`), and the answer is the saved audience, whose definition reads an absent value as unknown (MK-103). Run by the SDK's own tests (node).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "a template and its params are sent as given, with no definition",
+        "call": {
+          "op": "audiences.create",
+          "body": { "name": "power users", "template": "power_users", "params": { "event": "export_created", "days": 14 } }
+        },
+        "answer": {
+          "id": "a1",
+          "name": "power users",
+          "definition": { "version": 2, "absent": "unknown", "root": { "op": "leaf", "predicate": { "type": "event", "name": "export_created", "op": "gte", "count": 5, "window_days": 14 } } }
+        },
+        "expect": {
+          "method": "POST",
+          "path": "/api/v1/audiences",
+          "body": { "name": "power users", "template": "power_users", "params": { "event": "export_created", "days": 14 } }
+        },
+        "returns": { "id": "a1", "definition": { "absent": "unknown" } }
+      },
+      {
+        "name": "a template with no params is sent with none",
+        "call": { "op": "audiences.create", "body": { "name": "activated", "template": "activated" } },
+        "answer": { "id": "a2", "name": "activated", "definition": { "version": 2, "absent": "unknown" } },
+        "expect": { "method": "POST", "path": "/api/v1/audiences", "body": { "name": "activated", "template": "activated" } },
+        "returns": { "id": "a2", "definition": { "absent": "unknown" } }
+      }
+    ]
+  },
+  "profileReferral": {
+    "note": "MK-58. The referral profile section is asked for by name with include=referral; the SDK sends it as given. Each case runs one `profile` call against a fake edge that answers 200 with {}.",
+    "cases": [
+      {
+        "name": "the referral section is sent as include=referral",
+        "call": { "op": "profile", "subject": "a1", "opts": { "include": ["referral"] } },
+        "expect": { "method": "GET", "path": "/v1/profiles/a1", "query": { "include": "referral" } }
+      },
+      {
+        "name": "the referral section can be asked for with other sections",
+        "call": { "op": "profile", "subject": "a1", "opts": { "include": ["traits", "referral"] } },
+        "expect": { "method": "GET", "path": "/v1/profiles/a1", "query": { "include": "traits,referral" } }
+      }
+    ]
+  }
+}

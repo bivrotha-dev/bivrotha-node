@@ -1,0 +1,1894 @@
+{
+ "version": 1,
+ "description": "Shared parity vectors for registry field validation (EV-55, EV-59). Each case gives registry fields, event attributes and the issues strict validation must report as {path, rule, reason?}; order is not significant. The Go edge (network/internal/eventpolicy), the Rust engine (engine/crates/schema) and the TypeScript compat (app/src/domain/data/compat.ts) read this file and must agree. conversions are JSON Schema -> registry fields (fields sorted by name); unsupported are JSON Schemas every importer refuses by naming the keyword.",
+ "cases": [
+  {
+   "name": "quantity: a number and a known unit",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": {
+     "value": 1.2,
+     "unit": "kg"
+    }
+   },
+   "issues": []
+  },
+  {
+   "name": "quantity: a decimal string value",
+   "fields": [
+    {
+     "name": "w",
+     "type": "quantity"
+    }
+   ],
+   "attributes": {
+    "w": {
+     "value": "1.20",
+     "unit": "g"
+    }
+   },
+   "issues": []
+  },
+  {
+   "name": "quantity: a unit of another dimension is fine without of",
+   "fields": [
+    {
+     "name": "w",
+     "type": "quantity"
+    }
+   ],
+   "attributes": {
+    "w": {
+     "value": 3,
+     "unit": "m"
+    }
+   },
+   "issues": []
+  },
+  {
+   "name": "quantity: unknown unit",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": {
+     "value": 1,
+     "unit": "parsec"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.weight",
+     "rule": "type:quantity",
+     "reason": "unit_unknown"
+    }
+   ]
+  },
+  {
+   "name": "quantity: wrong dimension",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": {
+     "value": 1,
+     "unit": "m"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.weight",
+     "rule": "type:quantity",
+     "reason": "wrong_dimension"
+    }
+   ]
+  },
+  {
+   "name": "quantity: extra key",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": {
+     "value": 1,
+     "unit": "kg",
+     "note": "x"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.weight",
+     "rule": "type:quantity",
+     "reason": "extra_keys"
+    }
+   ]
+  },
+  {
+   "name": "quantity: missing unit",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": {
+     "value": 1
+    }
+   },
+   "issues": [
+    {
+     "path": "$.weight",
+     "rule": "type:quantity",
+     "reason": "extra_keys"
+    }
+   ]
+  },
+  {
+   "name": "quantity: not an object",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": 5
+   },
+   "issues": [
+    {
+     "path": "$.weight",
+     "rule": "type:quantity",
+     "reason": "not_object"
+    }
+   ]
+  },
+  {
+   "name": "quantity: value is not a number",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": {
+     "value": "abc",
+     "unit": "kg"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.weight",
+     "rule": "type:quantity",
+     "reason": "value_invalid"
+    }
+   ]
+  },
+  {
+   "name": "quantity: unit is not a string",
+   "fields": [
+    {
+     "name": "weight",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ],
+     "required": true
+    }
+   ],
+   "attributes": {
+    "weight": {
+     "value": 1,
+     "unit": 3
+    }
+   },
+   "issues": [
+    {
+     "path": "$.weight",
+     "rule": "type:quantity",
+     "reason": "unit_unknown"
+    }
+   ]
+  },
+  {
+   "name": "duration: 0 seconds",
+   "fields": [
+    {
+     "name": "t",
+     "type": "duration"
+    }
+   ],
+   "attributes": {
+    "t": 0
+   },
+   "issues": []
+  },
+  {
+   "name": "duration: 90 seconds",
+   "fields": [
+    {
+     "name": "t",
+     "type": "duration"
+    }
+   ],
+   "attributes": {
+    "t": 90
+   },
+   "issues": []
+  },
+  {
+   "name": "duration: 1.5 seconds",
+   "fields": [
+    {
+     "name": "t",
+     "type": "duration"
+    }
+   ],
+   "attributes": {
+    "t": 1.5
+   },
+   "issues": []
+  },
+  {
+   "name": "duration: negative",
+   "fields": [
+    {
+     "name": "t",
+     "type": "duration"
+    }
+   ],
+   "attributes": {
+    "t": -1
+   },
+   "issues": [
+    {
+     "path": "$.t",
+     "rule": "type:duration"
+    }
+   ]
+  },
+  {
+   "name": "duration: an ISO string is rewritten by the edge before validation, never valid as sent",
+   "fields": [
+    {
+     "name": "t",
+     "type": "duration"
+    }
+   ],
+   "attributes": {
+    "t": "PT1M"
+   },
+   "issues": [
+    {
+     "path": "$.t",
+     "rule": "type:duration"
+    }
+   ]
+  },
+  {
+   "name": "percent: 0",
+   "fields": [
+    {
+     "name": "share",
+     "type": "percent"
+    }
+   ],
+   "attributes": {
+    "share": 0
+   },
+   "issues": []
+  },
+  {
+   "name": "percent: 12.5",
+   "fields": [
+    {
+     "name": "share",
+     "type": "percent"
+    }
+   ],
+   "attributes": {
+    "share": 12.5
+   },
+   "issues": []
+  },
+  {
+   "name": "percent: 100",
+   "fields": [
+    {
+     "name": "share",
+     "type": "percent"
+    }
+   ],
+   "attributes": {
+    "share": 100
+   },
+   "issues": []
+  },
+  {
+   "name": "percent: 100.5 is not 0 to 100",
+   "fields": [
+    {
+     "name": "share",
+     "type": "percent"
+    }
+   ],
+   "attributes": {
+    "share": 100.5
+   },
+   "issues": [
+    {
+     "path": "$.share",
+     "rule": "type:percent"
+    }
+   ]
+  },
+  {
+   "name": "percent: -0.1 is not 0 to 100",
+   "fields": [
+    {
+     "name": "share",
+     "type": "percent"
+    }
+   ],
+   "attributes": {
+    "share": -0.1
+   },
+   "issues": [
+    {
+     "path": "$.share",
+     "rule": "type:percent"
+    }
+   ]
+  },
+  {
+   "name": "percent: \"5\" is not 0 to 100",
+   "fields": [
+    {
+     "name": "share",
+     "type": "percent"
+    }
+   ],
+   "attributes": {
+    "share": "5"
+   },
+   "issues": [
+    {
+     "path": "$.share",
+     "rule": "type:percent"
+    }
+   ]
+  },
+  {
+   "name": "country: GB",
+   "fields": [
+    {
+     "name": "origin",
+     "type": "country"
+    }
+   ],
+   "attributes": {
+    "origin": "GB"
+   },
+   "issues": []
+  },
+  {
+   "name": "country: \"UK\" is no ISO 3166-1 alpha-2 code",
+   "fields": [
+    {
+     "name": "origin",
+     "type": "country"
+    }
+   ],
+   "attributes": {
+    "origin": "UK"
+   },
+   "issues": [
+    {
+     "path": "$.origin",
+     "rule": "type:country"
+    }
+   ]
+  },
+  {
+   "name": "country: \"gb\" is no ISO 3166-1 alpha-2 code",
+   "fields": [
+    {
+     "name": "origin",
+     "type": "country"
+    }
+   ],
+   "attributes": {
+    "origin": "gb"
+   },
+   "issues": [
+    {
+     "path": "$.origin",
+     "rule": "type:country"
+    }
+   ]
+  },
+  {
+   "name": "country: \"ZZ\" is no ISO 3166-1 alpha-2 code",
+   "fields": [
+    {
+     "name": "origin",
+     "type": "country"
+    }
+   ],
+   "attributes": {
+    "origin": "ZZ"
+   },
+   "issues": [
+    {
+     "path": "$.origin",
+     "rule": "type:country"
+    }
+   ]
+  },
+  {
+   "name": "country: \"\" is no ISO 3166-1 alpha-2 code",
+   "fields": [
+    {
+     "name": "origin",
+     "type": "country"
+    }
+   ],
+   "attributes": {
+    "origin": ""
+   },
+   "issues": [
+    {
+     "path": "$.origin",
+     "rule": "type:country"
+    }
+   ]
+  },
+  {
+   "name": "country: 5 is no ISO 3166-1 alpha-2 code",
+   "fields": [
+    {
+     "name": "origin",
+     "type": "country"
+    }
+   ],
+   "attributes": {
+    "origin": 5
+   },
+   "issues": [
+    {
+     "path": "$.origin",
+     "rule": "type:country"
+    }
+   ]
+  },
+  {
+   "name": "url: https://example.com/a?b=1#c",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "https://example.com/a?b=1#c"
+   },
+   "issues": []
+  },
+  {
+   "name": "url: HTTP://EXAMPLE.COM:8080/x",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "HTTP://EXAMPLE.COM:8080/x"
+   },
+   "issues": []
+  },
+  {
+   "name": "url: http://[::1]:80/",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "http://[::1]:80/"
+   },
+   "issues": []
+  },
+  {
+   "name": "url: https://example.com",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "https://example.com"
+   },
+   "issues": []
+  },
+  {
+   "name": "url: \"ftp://x/y\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "ftp://x/y"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"https://user:pw@example.com/\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "https://user:pw@example.com/"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"example.com\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "example.com"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"https:///a\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "https:///a"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"https://a b.com/\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "https://a b.com/"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"javascript:alert(1)\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "javascript:alert(1)"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"https://a.com:abc/\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "https://a.com:abc/"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"http://\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "http://"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "url: \"https://a.com/\\u0001\" is refused",
+   "fields": [
+    {
+     "name": "link",
+     "type": "url"
+    }
+   ],
+   "attributes": {
+    "link": "https://a.com/\u0001"
+   },
+   "issues": [
+    {
+     "path": "$.link",
+     "rule": "type:url"
+    }
+   ]
+  },
+  {
+   "name": "item_ref: an id",
+   "fields": [
+    {
+     "name": "item",
+     "type": "item_ref"
+    }
+   ],
+   "attributes": {
+    "item": "sku-1"
+   },
+   "issues": []
+  },
+  {
+   "name": "item_ref: an id with any characters",
+   "fields": [
+    {
+     "name": "item",
+     "type": "item_ref",
+     "of": "shoes"
+    }
+   ],
+   "attributes": {
+    "item": " Ünï/1 "
+   },
+   "issues": []
+  },
+  {
+   "name": "item_ref: empty",
+   "fields": [
+    {
+     "name": "item",
+     "type": "item_ref"
+    }
+   ],
+   "attributes": {
+    "item": ""
+   },
+   "issues": [
+    {
+     "path": "$.item",
+     "rule": "type:item_ref"
+    }
+   ]
+  },
+  {
+   "name": "item_ref: not a string",
+   "fields": [
+    {
+     "name": "item",
+     "type": "item_ref"
+    }
+   ],
+   "attributes": {
+    "item": 12
+   },
+   "issues": [
+    {
+     "path": "$.item",
+     "rule": "type:item_ref"
+    }
+   ]
+  },
+  {
+   "name": "min: below",
+   "fields": [
+    {
+     "name": "q",
+     "type": "int",
+     "min": 1
+    }
+   ],
+   "attributes": {
+    "q": 0
+   },
+   "issues": [
+    {
+     "path": "$.q",
+     "rule": "minimum"
+    }
+   ]
+  },
+  {
+   "name": "min: at the bound",
+   "fields": [
+    {
+     "name": "q",
+     "type": "int",
+     "min": 1
+    }
+   ],
+   "attributes": {
+    "q": 1
+   },
+   "issues": []
+  },
+  {
+   "name": "max: above",
+   "fields": [
+    {
+     "name": "q",
+     "type": "int",
+     "max": 3
+    }
+   ],
+   "attributes": {
+    "q": 5
+   },
+   "issues": [
+    {
+     "path": "$.q",
+     "rule": "maximum"
+    }
+   ]
+  },
+  {
+   "name": "min and max on a float",
+   "fields": [
+    {
+     "name": "r",
+     "type": "float",
+     "min": 0.5,
+     "max": 2.5
+    }
+   ],
+   "attributes": {
+    "r": 0.25
+   },
+   "issues": [
+    {
+     "path": "$.r",
+     "rule": "minimum"
+    }
+   ]
+  },
+  {
+   "name": "min and max on a float, above",
+   "fields": [
+    {
+     "name": "r",
+     "type": "float",
+     "min": 0.5,
+     "max": 2.5
+    }
+   ],
+   "attributes": {
+    "r": 2.75
+   },
+   "issues": [
+    {
+     "path": "$.r",
+     "rule": "maximum"
+    }
+   ]
+  },
+  {
+   "name": "min on a decimal: below",
+   "fields": [
+    {
+     "name": "d",
+     "type": "decimal",
+     "min": 1.5
+    }
+   ],
+   "attributes": {
+    "d": "1.49"
+   },
+   "issues": [
+    {
+     "path": "$.d",
+     "rule": "minimum"
+    }
+   ]
+  },
+  {
+   "name": "min on a decimal: equal",
+   "fields": [
+    {
+     "name": "d",
+     "type": "decimal",
+     "min": 1.5
+    }
+   ],
+   "attributes": {
+    "d": "1.50"
+   },
+   "issues": []
+  },
+  {
+   "name": "max on a decimal: negative",
+   "fields": [
+    {
+     "name": "d",
+     "type": "decimal",
+     "max": -1
+    }
+   ],
+   "attributes": {
+    "d": "-0.5"
+   },
+   "issues": [
+    {
+     "path": "$.d",
+     "rule": "maximum"
+    }
+   ]
+  },
+  {
+   "name": "min and max do not run on a value of the wrong type",
+   "fields": [
+    {
+     "name": "q",
+     "type": "int",
+     "min": 1
+    }
+   ],
+   "attributes": {
+    "q": "x"
+   },
+   "issues": [
+    {
+     "path": "$.q",
+     "rule": "type:int"
+    }
+   ]
+  },
+  {
+   "name": "minLength",
+   "fields": [
+    {
+     "name": "s",
+     "type": "string",
+     "minLength": 2
+    }
+   ],
+   "attributes": {
+    "s": "a"
+   },
+   "issues": [
+    {
+     "path": "$.s",
+     "rule": "min_length"
+    }
+   ]
+  },
+  {
+   "name": "maxLength counts characters, not bytes",
+   "fields": [
+    {
+     "name": "s",
+     "type": "string",
+     "maxLength": 3
+    }
+   ],
+   "attributes": {
+    "s": "héé"
+   },
+   "issues": []
+  },
+  {
+   "name": "maxLength: too long",
+   "fields": [
+    {
+     "name": "s",
+     "type": "string",
+     "maxLength": 3
+    }
+   ],
+   "attributes": {
+    "s": "abcd"
+   },
+   "issues": [
+    {
+     "path": "$.s",
+     "rule": "max_length"
+    }
+   ]
+  },
+  {
+   "name": "pattern: match",
+   "fields": [
+    {
+     "name": "marketplace",
+     "type": "string",
+     "pattern": "^[a-z0-9-]+$"
+    }
+   ],
+   "attributes": {
+    "marketplace": "ebay-uk"
+   },
+   "issues": []
+  },
+  {
+   "name": "pattern: no match",
+   "fields": [
+    {
+     "name": "marketplace",
+     "type": "string",
+     "pattern": "^[a-z0-9-]+$"
+    }
+   ],
+   "attributes": {
+    "marketplace": "E Bay"
+   },
+   "issues": [
+    {
+     "path": "$.marketplace",
+     "rule": "pattern"
+    }
+   ]
+  },
+  {
+   "name": "pattern: unanchored",
+   "fields": [
+    {
+     "name": "s",
+     "type": "string",
+     "pattern": "ab"
+    }
+   ],
+   "attributes": {
+    "s": "xaby"
+   },
+   "issues": []
+  },
+  {
+   "name": "pattern: unanchored, no match",
+   "fields": [
+    {
+     "name": "s",
+     "type": "string",
+     "pattern": "ab"
+    }
+   ],
+   "attributes": {
+    "s": "xyz"
+   },
+   "issues": [
+    {
+     "path": "$.s",
+     "rule": "pattern"
+    }
+   ]
+  },
+  {
+   "name": "minItems",
+   "fields": [
+    {
+     "name": "xs",
+     "type": "array",
+     "of": {
+      "type": "int"
+     },
+     "minItems": 1
+    }
+   ],
+   "attributes": {
+    "xs": []
+   },
+   "issues": [
+    {
+     "path": "$.xs",
+     "rule": "min_items"
+    }
+   ]
+  },
+  {
+   "name": "maxItems",
+   "fields": [
+    {
+     "name": "xs",
+     "type": "array",
+     "of": {
+      "type": "int"
+     },
+     "maxItems": 2
+    }
+   ],
+   "attributes": {
+    "xs": [
+     1,
+     2,
+     3
+    ]
+   },
+   "issues": [
+    {
+     "path": "$.xs",
+     "rule": "max_items"
+    }
+   ]
+  },
+  {
+   "name": "each: a bound on every element",
+   "fields": [
+    {
+     "name": "xs",
+     "type": "array",
+     "of": {
+      "type": "int"
+     },
+     "each": {
+      "min": 1
+     }
+    }
+   ],
+   "attributes": {
+    "xs": [
+     1,
+     0,
+     3,
+     -2
+    ]
+   },
+   "issues": [
+    {
+     "path": "$.xs[1]",
+     "rule": "minimum"
+    },
+    {
+     "path": "$.xs[3]",
+     "rule": "minimum"
+    }
+   ]
+  },
+  {
+   "name": "each: a pattern on every element",
+   "fields": [
+    {
+     "name": "tags",
+     "type": "array",
+     "of": {
+      "type": "string"
+     },
+     "each": {
+      "pattern": "^[a-z]+$"
+     }
+    }
+   ],
+   "attributes": {
+    "tags": [
+     "ok",
+     "No"
+    ]
+   },
+   "issues": [
+    {
+     "path": "$.tags[1]",
+     "rule": "pattern"
+    }
+   ]
+  },
+  {
+   "name": "each: element of the wrong type reports the type only",
+   "fields": [
+    {
+     "name": "xs",
+     "type": "array",
+     "of": {
+      "type": "int"
+     },
+     "each": {
+      "min": 1
+     }
+    }
+   ],
+   "attributes": {
+    "xs": [
+     1,
+     "a"
+    ]
+   },
+   "issues": [
+    {
+     "path": "$.xs[1]",
+     "rule": "type:int"
+    }
+   ]
+  },
+  {
+   "name": "purchase example: valid",
+   "fields": [
+    {
+     "name": "quantity",
+     "type": "int",
+     "required": true,
+     "min": 1
+    },
+    {
+     "name": "marketplace",
+     "type": "string",
+     "required": true,
+     "pattern": "^[a-z0-9-]+$"
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "required": true,
+     "minItems": 1,
+     "of": {
+      "type": "object",
+      "of": [
+       {
+        "name": "item_id",
+        "type": "string",
+        "required": true
+       },
+       {
+        "name": "quantity",
+        "type": "int",
+        "min": 1
+       },
+       {
+        "name": "price",
+        "type": "money"
+       }
+      ]
+     }
+    }
+   ],
+   "attributes": {
+    "quantity": 2,
+    "marketplace": "ebay",
+    "items": [
+     {
+      "item_id": "a",
+      "quantity": 1,
+      "price": {
+       "amount": "1.00",
+       "currency": "USD"
+      }
+     }
+    ]
+   },
+   "issues": []
+  },
+  {
+   "name": "purchase example: three failures",
+   "fields": [
+    {
+     "name": "quantity",
+     "type": "int",
+     "required": true,
+     "min": 1
+    },
+    {
+     "name": "marketplace",
+     "type": "string",
+     "required": true,
+     "pattern": "^[a-z0-9-]+$"
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "required": true,
+     "minItems": 1,
+     "of": {
+      "type": "object",
+      "of": [
+       {
+        "name": "item_id",
+        "type": "string",
+        "required": true
+       },
+       {
+        "name": "quantity",
+        "type": "int",
+        "min": 1
+       },
+       {
+        "name": "price",
+        "type": "money"
+       }
+      ]
+     }
+    }
+   ],
+   "attributes": {
+    "quantity": 0,
+    "marketplace": "E Bay",
+    "items": []
+   },
+   "issues": [
+    {
+     "path": "$.quantity",
+     "rule": "minimum"
+    },
+    {
+     "path": "$.marketplace",
+     "rule": "pattern"
+    },
+    {
+     "path": "$.items",
+     "rule": "min_items"
+    }
+   ]
+  },
+  {
+   "name": "purchase example: a nested element",
+   "fields": [
+    {
+     "name": "quantity",
+     "type": "int",
+     "required": true,
+     "min": 1
+    },
+    {
+     "name": "marketplace",
+     "type": "string",
+     "required": true,
+     "pattern": "^[a-z0-9-]+$"
+    },
+    {
+     "name": "items",
+     "type": "array",
+     "required": true,
+     "minItems": 1,
+     "of": {
+      "type": "object",
+      "of": [
+       {
+        "name": "item_id",
+        "type": "string",
+        "required": true
+       },
+       {
+        "name": "quantity",
+        "type": "int",
+        "min": 1
+       },
+       {
+        "name": "price",
+        "type": "money"
+       }
+      ]
+     }
+    }
+   ],
+   "attributes": {
+    "quantity": 1,
+    "marketplace": "ebay",
+    "items": [
+     {
+      "item_id": "a",
+      "quantity": 1
+     },
+     {
+      "item_id": "b",
+      "quantity": 0
+     },
+     {
+      "quantity": 3
+     }
+    ]
+   },
+   "issues": [
+    {
+     "path": "$.items[1].quantity",
+     "rule": "minimum"
+    },
+    {
+     "path": "$.items[2].item_id",
+     "rule": "required"
+    }
+   ]
+  },
+  {
+   "name": "unregistered fields are still refused next to constraints",
+   "fields": [
+    {
+     "name": "q",
+     "type": "int",
+     "min": 1
+    }
+   ],
+   "attributes": {
+    "q": 1,
+    "z": 1
+   },
+   "issues": [
+    {
+     "path": "$.z",
+     "rule": "unregistered_field"
+    }
+   ]
+  },
+  {
+   "name": "optional constrained field may be absent or null",
+   "fields": [
+    {
+     "name": "q",
+     "type": "int",
+     "min": 1
+    }
+   ],
+   "attributes": {
+    "q": null
+   },
+   "issues": []
+  },
+  {
+   "name": "units: a decimal string amount and a registered-shape unit",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": "12.123457",
+     "unit": "USDC"
+    }
+   },
+   "issues": []
+  },
+  {
+   "name": "units: a number amount",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": 12,
+     "unit": "PTS"
+    }
+   },
+   "issues": []
+  },
+  {
+   "name": "units: not an object",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": 5
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "not_object"
+    }
+   ]
+  },
+  {
+   "name": "units: extra key",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": "1",
+     "unit": "PTS",
+     "note": "x"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "extra_keys"
+    }
+   ]
+  },
+  {
+   "name": "units: amount is not a decimal",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": "12 pts",
+     "unit": "PTS"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "amount_not_decimal"
+    }
+   ]
+  },
+  {
+   "name": "units: amount is missing",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "unit": "PTS"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "amount_not_decimal"
+    }
+   ]
+  },
+  {
+   "name": "units: amount too large",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": "1000000000000000000000000000000",
+     "unit": "PTS"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "amount_too_large"
+    }
+   ]
+  },
+  {
+   "name": "units: a lower case unit is not a code",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": "1",
+     "unit": "usdc"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "unit_not_code"
+    }
+   ]
+  },
+  {
+   "name": "units: a one character unit is not a code",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": "1",
+     "unit": "P"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "unit_not_code"
+    }
+   ]
+  },
+  {
+   "name": "units: unit is missing",
+   "fields": [
+    {
+     "name": "total",
+     "type": "units"
+    }
+   ],
+   "attributes": {
+    "total": {
+     "amount": "1"
+    }
+   },
+   "issues": [
+    {
+     "path": "$.total",
+     "rule": "type:units",
+     "reason": "unit_not_code"
+    }
+   ]
+  }
+ ],
+ "conversions": [
+  {
+   "name": "the supported keywords become registry keys",
+   "jsonSchema": {
+    "type": "object",
+    "required": [
+     "quantity"
+    ],
+    "properties": {
+     "quantity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9
+     },
+     "marketplace": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "minLength": 2,
+      "maxLength": 20
+     },
+     "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+       "type": "string",
+       "minLength": 1
+      }
+     }
+    }
+   },
+   "fields": [
+    {
+     "name": "items",
+     "type": "array",
+     "of": {
+      "type": "string"
+     },
+     "minItems": 1,
+     "maxItems": 5,
+     "each": {
+      "minLength": 1
+     }
+    },
+    {
+     "name": "marketplace",
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 20,
+     "pattern": "^[a-z0-9-]+$"
+    },
+    {
+     "name": "quantity",
+     "type": "int",
+     "required": true,
+     "min": 1,
+     "max": 9
+    }
+   ]
+  },
+  {
+   "name": "the new value types round-trip through x-bv-type",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "w": {
+      "type": "object",
+      "x-bv-type": "quantity",
+      "x-bv-of": [
+       "weight"
+      ]
+     },
+     "t": {
+      "type": "number",
+      "x-bv-type": "duration"
+     },
+     "p": {
+      "type": "number",
+      "x-bv-type": "percent"
+     },
+     "c": {
+      "type": "string",
+      "x-bv-type": "country"
+     },
+     "u": {
+      "type": "string",
+      "x-bv-type": "url"
+     },
+     "i": {
+      "type": "string",
+      "x-bv-type": "item_ref",
+      "x-bv-of": "shoes"
+     }
+    }
+   },
+   "fields": [
+    {
+     "name": "c",
+     "type": "country"
+    },
+    {
+     "name": "i",
+     "type": "item_ref",
+     "of": "shoes"
+    },
+    {
+     "name": "p",
+     "type": "percent"
+    },
+    {
+     "name": "t",
+     "type": "duration"
+    },
+    {
+     "name": "u",
+     "type": "url"
+    },
+    {
+     "name": "w",
+     "type": "quantity",
+     "of": [
+      "weight"
+     ]
+    }
+   ]
+  }
+ ],
+ "unsupported": [
+  {
+   "keyword": "exclusiveMinimum",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "integer",
+      "exclusiveMinimum": 0
+     }
+    }
+   }
+  },
+  {
+   "keyword": "multipleOf",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "integer",
+      "multipleOf": 5
+     }
+    }
+   }
+  },
+  {
+   "keyword": "oneOf",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "keyword": "anyOf",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "anyOf": [
+       {
+        "type": "string"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "keyword": "allOf",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "allOf": [
+       {
+        "type": "string"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "keyword": "not",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "not": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "keyword": "const",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "const": "a"
+     }
+    }
+   }
+  },
+  {
+   "keyword": "patternProperties",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "object",
+      "patternProperties": {
+       "^x": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "keyword": "uniqueItems",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  {
+   "keyword": "additionalProperties",
+   "jsonSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "object",
+      "additionalProperties": true
+     }
+    }
+   }
+  }
+ ]
+}

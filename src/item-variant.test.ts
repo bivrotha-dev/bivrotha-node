@@ -1,6 +1,6 @@
 // MK-37: the variant of a catalog item, against the shared itemVariants conformance section.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { type Flag, FlagStore, itemBucket, LocalFlags, variantForItem } from "./flags.js";
 
 interface Section {

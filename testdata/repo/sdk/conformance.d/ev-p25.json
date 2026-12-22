@@ -1,0 +1,132 @@
+{
+  "trackingPlan": {
+    "note": "The offline plan check (EV-64) and the trait plan (EV-63). `plan` is a tracking-plan bundle (GET /schemas/bundle, format jsonschema); each case validates `attributes` of the event `event` against it, with the edge's rule names. `expect` lists \"path rule\" pairs, sorted; identify and traits are checked against `x-bv-traits` and are free-form without it; `$`-prefixed names are exempt from unregistered_field. Run by the SDK's own tests (node).",
+    "plan": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$defs": {
+        "signup": {
+          "type": "object",
+          "required": [
+            "email_domain"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "email_domain": {
+              "type": "string"
+            },
+            "plan": {
+              "type": "string",
+              "enum": [
+                "free",
+                "pro",
+                "team"
+              ]
+            }
+          }
+        }
+      },
+      "x-bv-traits": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "free",
+              "pro",
+              "team"
+            ]
+          }
+        }
+      }
+    },
+    "cases": [
+      {
+        "name": "an event that matches the plan has no violations",
+        "event": "signup",
+        "attributes": {
+          "email_domain": "example.com",
+          "plan": "pro"
+        },
+        "expect": []
+      },
+      {
+        "name": "a value outside an allowed list is type:enum",
+        "event": "signup",
+        "attributes": {
+          "email_domain": "example.com",
+          "plan": "Pro"
+        },
+        "expect": [
+          "$.plan type:enum"
+        ]
+      },
+      {
+        "name": "a missing required field is required",
+        "event": "signup",
+        "attributes": {
+          "plan": "pro"
+        },
+        "expect": [
+          "$.email_domain required"
+        ]
+      },
+      {
+        "name": "an attribute the plan does not list is unregistered_field",
+        "event": "signup",
+        "attributes": {
+          "email_domain": "x.co",
+          "seats": 3
+        },
+        "expect": [
+          "$.seats unregistered_field"
+        ]
+      },
+      {
+        "name": "an event the plan does not list is unknown_event",
+        "event": "checkout",
+        "attributes": {},
+        "expect": [
+          "$ unknown_event"
+        ]
+      },
+      {
+        "name": "identify is checked against the trait plan",
+        "event": "identify",
+        "attributes": {
+          "plan": "Pro"
+        },
+        "expect": [
+          "$.plan type:enum"
+        ]
+      },
+      {
+        "name": "traits is checked against the trait plan",
+        "event": "traits",
+        "attributes": {
+          "plan": "team"
+        },
+        "expect": []
+      },
+      {
+        "name": "a $ link trait is exempt on identify",
+        "event": "identify",
+        "attributes": {
+          "plan": "pro",
+          "$crm_url": "https://example.com/x"
+        },
+        "expect": []
+      },
+      {
+        "name": "an unplanned trait is unregistered_field under a plan",
+        "event": "traits",
+        "attributes": {
+          "plan": "pro",
+          "seats": 3
+        },
+        "expect": [
+          "$.seats unregistered_field"
+        ]
+      }
+    ]
+  }
+}

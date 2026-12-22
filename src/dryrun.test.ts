@@ -1,6 +1,6 @@
 // Dry run (EV-24): the shared `dryRun` conformance section, and the consent gate.
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha } from "./index.js";
 
 interface DryRunCase {

@@ -1,7 +1,7 @@
 // CS-44: the cases of sdk/conformance.d/cs-p21.json (requests that reach the platform directly),
 // run on a fake management API. The merged sdk/conformance.json carries the same cases.
 import { describe, expect, it } from "vitest";
-import cases from "../../conformance.d/cs-p21.json";
+import cases from "../testdata/conformance.d/cs-p21.json";
 import { Admin } from "./admin.js";
 import { BivrothaError } from "./errors.js";
 

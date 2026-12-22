@@ -1,0 +1,47 @@
+{
+  "signedEnvelopeBatch": {
+    "note": "Sending signed envelopes to a connector source (IN-41). `envelopes` is how many are sent (one is posted as an object, more as an array); `status` and `answer` are what the connector replies; `returns` is the per-envelope result list the call hands back, in request order, and `error` the error code when the call throws. Server SDKs that ship a signed-envelope sender run these (node, go, py, ruby, php, dotnet, java, kotlin and rust).",
+    "sdks": ["node", "go", "py", "ruby", "php", "dotnet", "java", "kotlin", "rust"],
+    "cases": [
+      {
+        "name": "a batch returns one result per envelope in request order",
+        "envelopes": 3,
+        "status": 202,
+        "answer": {
+          "accepted": 2,
+          "results": [
+            { "id": "e1", "status": "accepted", "events": 2 },
+            { "id": "e2", "status": "ignored", "events": 0 },
+            { "id": "e3", "status": "invalid", "events": 0, "error": "person.id or person.anonymous_id is required" }
+          ]
+        },
+        "returns": [
+          { "id": "e1", "status": "accepted", "events": 2 },
+          { "id": "e2", "status": "ignored", "events": 0 },
+          { "id": "e3", "status": "invalid", "events": 0, "error": "person.id or person.anonymous_id is required" }
+        ]
+      },
+      {
+        "name": "a single envelope kept out of the profile by the consent lane is marked anonymous",
+        "envelopes": 1,
+        "status": 202,
+        "answer": { "accepted": 0, "warnings": [{ "code": "opt_in_no_consent" }] },
+        "returns": [{ "id": "e1", "status": "accepted", "events": 0, "lane": "anonymous", "reason": "opt_in_no_consent" }]
+      },
+      {
+        "name": "more than 100 envelopes is refused without a request",
+        "envelopes": 101,
+        "request": null,
+        "error": "too_many",
+        "message": "a batch holds 1 to 100 envelopes, got 101"
+      },
+      {
+        "name": "a refused signature surfaces as an error",
+        "envelopes": 1,
+        "status": 401,
+        "answer": { "code": "bad_signature", "message": "signature does not match" },
+        "error": "bad_signature"
+      }
+    ]
+  }
+}

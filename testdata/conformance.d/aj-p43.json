@@ -1,0 +1,64 @@
+{
+  "analyticsExplain": {
+    "note": "Explain a change and plain-language report drafts (AJ-P43), run by the node SDK's own tests against a fake management API. `call` is the Admin call (`op` names it), `request` what the management API must see (method, path below /api/v1, the query parameters besides orgId, the JSON body when given).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "a change is explained for a saved report",
+        "call": {
+          "op": "analyticsExplain",
+          "b": { "report": "3f2b8c1e-5d4a-4b7e-9c61-0a1b2c3d4e5f", "from": "-7d", "to": "today", "top": 3 }
+        },
+        "request": {
+          "method": "POST",
+          "path": "/analytics/explain",
+          "query": {},
+          "body": { "report": "3f2b8c1e-5d4a-4b7e-9c61-0a1b2c3d4e5f", "from": "-7d", "to": "today", "top": 3 }
+        }
+      },
+      {
+        "name": "a change is explained for a definition and chosen dimensions",
+        "call": {
+          "op": "analyticsExplain",
+          "b": {
+            "report": { "definition": { "kind": "series", "params": { "event": "signup_completed" } } },
+            "from": "2026-12-10",
+            "to": "2026-12-17",
+            "dimensions": ["utm_campaign", "device"]
+          }
+        },
+        "request": {
+          "method": "POST",
+          "path": "/analytics/explain",
+          "query": {},
+          "body": {
+            "report": { "definition": { "kind": "series", "params": { "event": "signup_completed" } } },
+            "from": "2026-12-10",
+            "to": "2026-12-17",
+            "dimensions": ["utm_campaign", "device"]
+          }
+        }
+      },
+      {
+        "name": "a report is drafted from a description",
+        "call": { "op": "assistantDrafts.draftReport", "description": "weekly signups by country for the last 30 days" },
+        "request": {
+          "method": "POST",
+          "path": "/assistant/drafts",
+          "query": {},
+          "body": { "orgId": "o1", "kind": "report", "description": "weekly signups by country for the last 30 days" }
+        }
+      },
+      {
+        "name": "a report draft is approved",
+        "call": { "op": "assistantDrafts.decide", "id": "d1", "approve": true },
+        "request": {
+          "method": "POST",
+          "path": "/assistant/drafts/d1",
+          "query": {},
+          "body": { "orgId": "o1", "approve": true }
+        }
+      }
+    ]
+  }
+}

@@ -5,7 +5,7 @@ import { BivrothaError } from "./errors.js";
 
 // MK-10, MK-61: the boundShares and boundLinkReads sections of sdk/conformance.d/mk-p8.json.
 const file = JSON.parse(
-  readFileSync(new URL("../../conformance.d/mk-p8.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/mk-p8.json", import.meta.url), "utf8"),
 ) as {
   boundShares: { cases: { name: string; call: Record<string, unknown>; request: Req }[] };
   boundLinkReads: {

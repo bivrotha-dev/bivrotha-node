@@ -1,0 +1,18 @@
+{
+  "subjectTimeline": {
+    "note": "CS-90. consentTimeline(subject, {since, until, limit, cursor}) reads GET /api/v1/consent/subject/timeline; verifySubjectTimeline(page, jwks, previousPage?) recomputes the SHA-256 digest of the canonical JSON of {subject, from, to, entries, prevDigest}, checks that the signed bytes name it, checks the Ed25519 signature with the published key and, given the page before, that prevDigest is its digest.",
+    "cases": [
+      { "name": "an untouched page verifies", "tamper": "none", "expect": { "ok": true } },
+      {
+        "name": "an entry edited after signing does not verify",
+        "tamper": "entry",
+        "expect": { "ok": false, "reason": "digest differs from the entries" }
+      },
+      {
+        "name": "a page that does not follow the previous one does not verify",
+        "tamper": "chain",
+        "expect": { "ok": false, "reason": "page does not follow the previous page" }
+      }
+    ]
+  }
+}

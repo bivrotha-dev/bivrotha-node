@@ -1,6 +1,6 @@
 // EV-91: the groups an event is about (sdk/conformance.d/ev-p41.json), against a fake edge.
 import { describe, expect, it } from "vitest";
-import cases from "../../conformance.d/ev-p41.json";
+import cases from "../testdata/conformance.d/ev-p41.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 // A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.

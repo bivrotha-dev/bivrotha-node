@@ -1,0 +1,41 @@
+{
+  "groupExport": {
+    "note": "MK-13: a server SDK streams a group's export file. `call.op` is exportGroup (group, subject?). `body` is the NDJSON the edge answers; `request` is the method, path and query; `lines` are the parsed lines in order; `error` is true when the stream ends without its done line.",
+    "cases": [
+      {
+        "name": "the whole group is a GET on the group's export route",
+        "call": { "op": "exportGroup", "group": "store-9" },
+        "request": { "method": "GET", "path": "/v1/groups/store-9/export", "query": {} },
+        "body": "{\"manifest\":{\"format\":\"bivrotha.group-export.v1\",\"groupId\":\"store-9\"}}\n{\"table\":\"events\",\"row\":{\"event_id\":\"e1\"}}\n{\"done\":true,\"counts\":{\"events\":1},\"sha256\":\"ab\"}\n",
+        "lines": [
+          { "manifest": { "format": "bivrotha.group-export.v1", "groupId": "store-9" } },
+          { "table": "events", "row": { "event_id": "e1" } },
+          { "done": true, "counts": { "events": 1 }, "sha256": "ab" }
+        ],
+        "error": false
+      },
+      {
+        "name": "one person in the group sends subject",
+        "call": { "op": "exportGroup", "group": "store 9", "subject": "account:42" },
+        "request": { "method": "GET", "path": "/v1/groups/store%209/export", "query": { "subject": "account:42" } },
+        "body": "{\"manifest\":{\"format\":\"bivrotha.group-export.v1\",\"groupId\":\"store 9\"}}\n{\"done\":true,\"counts\":{},\"sha256\":\"cd\"}\n",
+        "lines": [
+          { "manifest": { "format": "bivrotha.group-export.v1", "groupId": "store 9" } },
+          { "done": true, "counts": {}, "sha256": "cd" }
+        ],
+        "error": false
+      },
+      {
+        "name": "a file without its done line is an error, not a short export",
+        "call": { "op": "exportGroup", "group": "store-9" },
+        "request": { "method": "GET", "path": "/v1/groups/store-9/export", "query": {} },
+        "body": "{\"manifest\":{\"format\":\"bivrotha.group-export.v1\",\"groupId\":\"store-9\"}}\n{\"table\":\"events\",\"row\":{\"event_id\":\"e1\"}}\n",
+        "lines": [
+          { "manifest": { "format": "bivrotha.group-export.v1", "groupId": "store-9" } },
+          { "table": "events", "row": { "event_id": "e1" } }
+        ],
+        "error": true
+      }
+    ]
+  }
+}

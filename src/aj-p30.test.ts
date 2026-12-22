@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import vectors from "../../flags-v2-vectors.json" with { type: "json" };
+import vectors from "../testdata/flags-v2-vectors.json" with { type: "json" };
 import {
   type Decision,
   type EvalContext,

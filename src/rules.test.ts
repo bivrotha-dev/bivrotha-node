@@ -1,6 +1,6 @@
 // The rules section of the one conformance file (EV-35), on a fake edge.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, BivrothaError } from "./index.js";
 
 interface RulesCase {

@@ -10,7 +10,7 @@ interface Case {
   expect: Record<string, string | number | null>;
 }
 
-const file = ["../testdata/conformance.json", "../../conformance.json"]
+const file = ["../testdata/conformance.json", "../testdata/conformance.json"]
   .map((p) => new URL(p, import.meta.url))
   .find((u) => existsSync(u));
 if (!file) throw new Error("conformance.json not found");

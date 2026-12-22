@@ -1,0 +1,220 @@
+{
+  "audienceLeaves": {
+    "note": "Audience rules added by AJ-10, AJ-11, AJ-5 and AJ-7 (text computed traits, event aggregates, filtered sequences, audience references) travel through audiences.create untouched. `call` names the method and its `args`; `request` is what the management API must see. Run by the node SDK's own tests.",
+    "sdks": [
+      "node"
+    ],
+    "cases": [
+      {
+        "name": "an audience rule is sent as written, with member false",
+        "call": {
+          "method": "audiences.create",
+          "args": [
+            {
+              "name": "a",
+              "definition": {
+                "version": 2,
+                "root": {
+                  "op": "leaf",
+                  "predicate": {
+                    "type": "audience",
+                    "id": "0b8a4f1e-3c1d-4e55-9a57-2f6d3b7c9a10",
+                    "member": false
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "method": "POST",
+          "path": "/api/v1/audiences",
+          "body": {
+            "name": "a",
+            "definition": {
+              "version": 2,
+              "root": {
+                "op": "leaf",
+                "predicate": {
+                  "type": "audience",
+                  "id": "0b8a4f1e-3c1d-4e55-9a57-2f6d3b7c9a10",
+                  "member": false
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "an event rule aggregates an attribute and asks for the first time ever",
+        "call": {
+          "method": "audiences.create",
+          "args": [
+            {
+              "name": "a",
+              "definition": {
+                "version": 2,
+                "root": {
+                  "op": "leaf",
+                  "predicate": {
+                    "type": "event",
+                    "name": "purchase",
+                    "agg": "sum",
+                    "property": "total.amount",
+                    "op": "gte",
+                    "value": 200,
+                    "window_days": 90,
+                    "first_ever": true
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "method": "POST",
+          "path": "/api/v1/audiences",
+          "body": {
+            "name": "a",
+            "definition": {
+              "version": 2,
+              "root": {
+                "op": "leaf",
+                "predicate": {
+                  "type": "event",
+                  "name": "purchase",
+                  "agg": "sum",
+                  "property": "total.amount",
+                  "op": "gte",
+                  "value": 200,
+                  "window_days": 90,
+                  "first_ever": true
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "a computed rule compares text",
+        "call": {
+          "method": "audiences.create",
+          "args": [
+            {
+              "name": "a",
+              "definition": {
+                "version": 2,
+                "root": {
+                  "op": "leaf",
+                  "predicate": {
+                    "type": "computed",
+                    "name": "favourite_category",
+                    "op": "eq",
+                    "value": "sneakers"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "method": "POST",
+          "path": "/api/v1/audiences",
+          "body": {
+            "name": "a",
+            "definition": {
+              "version": 2,
+              "root": {
+                "op": "leaf",
+                "predicate": {
+                  "type": "computed",
+                  "name": "favourite_category",
+                  "op": "eq",
+                  "value": "sneakers"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "a sequence rule has steps with conditions and match_on",
+        "call": {
+          "method": "audiences.create",
+          "args": [
+            {
+              "name": "a",
+              "definition": {
+                "version": 2,
+                "root": {
+                  "op": "leaf",
+                  "predicate": {
+                    "type": "sequence",
+                    "steps": [
+                      {
+                        "name": "item_saved",
+                        "where": [
+                          {
+                            "path": "price",
+                            "op": "gt",
+                            "value": 10
+                          }
+                        ]
+                      },
+                      {
+                        "name": "purchase"
+                      }
+                    ],
+                    "match_on": [
+                      "item_id"
+                    ],
+                    "then_absent": true,
+                    "within_days": 3,
+                    "window_days": 30
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "request": {
+          "method": "POST",
+          "path": "/api/v1/audiences",
+          "body": {
+            "name": "a",
+            "definition": {
+              "version": 2,
+              "root": {
+                "op": "leaf",
+                "predicate": {
+                  "type": "sequence",
+                  "steps": [
+                    {
+                      "name": "item_saved",
+                      "where": [
+                        {
+                          "path": "price",
+                          "op": "gt",
+                          "value": 10
+                        }
+                      ]
+                    },
+                    {
+                      "name": "purchase"
+                    }
+                  ],
+                  "match_on": [
+                    "item_id"
+                  ],
+                  "then_absent": true,
+                  "within_days": 3,
+                  "window_days": 30
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

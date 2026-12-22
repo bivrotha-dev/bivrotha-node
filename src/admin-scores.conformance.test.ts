@@ -1,6 +1,6 @@
 // AJ-64, AJ-65: the adminScores section of sdk/conformance.json, on a fake management API.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 
 interface Case {

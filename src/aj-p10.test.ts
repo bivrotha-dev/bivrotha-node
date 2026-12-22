@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import type { SuppressionAddedEvent, SuppressionChannel } from "./index.js";
 
 interface Case {

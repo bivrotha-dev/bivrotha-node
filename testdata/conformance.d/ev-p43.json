@@ -1,0 +1,70 @@
+{
+  "groupBulk": {
+    "note": "Group maintenance in bulk (EV-94), server SDKs that implement setGroups, rekeyGroup and groupTraitHistory (node today). `call.op` is `batch` (`groups`), `rekey` (`from`, `to`, optional `merge`) or `history` (`group`, `opts`).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "batch posts the groups and returns one result each",
+        "call": { "op": "batch", "groups": [{ "groupId": "store:1", "traits": { "plan": null }, "source": "sync" }] },
+        "exchanges": [
+          {
+            "request": {
+              "method": "POST",
+              "path": "/v1/groups/batch",
+              "query": {},
+              "body": { "groups": [{ "groupId": "store:1", "traits": { "plan": null }, "source": "sync" }] }
+            },
+            "status": 200,
+            "response": { "results": [{ "index": 0, "groupId": "store:1", "status": "ok" }], "counts": { "ok": 1, "error": 0 } }
+          }
+        ],
+        "result": { "results": [{ "index": 0, "groupId": "store:1", "status": "ok" }], "counts": { "ok": 1, "error": 0 } }
+      },
+      {
+        "name": "rekey sends from, to and merge",
+        "call": { "op": "rekey", "from": "store:1", "to": "store:2", "merge": true },
+        "exchanges": [
+          {
+            "request": {
+              "method": "POST",
+              "path": "/v1/groups/rekey",
+              "query": {},
+              "body": { "from": "store:1", "to": "store:2", "merge": true }
+            },
+            "status": 200,
+            "response": { "from": "store:1", "to": "store:2", "members": 2, "merged": true }
+          }
+        ],
+        "result": { "from": "store:1", "to": "store:2", "members": 2, "merged": true }
+      },
+      {
+        "name": "history sends the key and limit and returns the page unchanged",
+        "call": { "op": "history", "group": "store:2", "opts": { "key": "plan", "limit": 5 } },
+        "exchanges": [
+          {
+            "request": {
+              "method": "GET",
+              "path": "/v1/groups/store%3A2/traits/history",
+              "query": { "key": "plan", "limit": "5" }
+            },
+            "status": 200,
+            "response": {
+              "groupId": "store:2",
+              "history": [
+                { "key": "plan", "value": null, "unset": true, "observedAt": "2026-12-19T00:00:00.000Z", "source": "sync", "writtenAt": "2026-12-19T00:00:01.000Z" }
+              ],
+              "nextCursor": null
+            }
+          }
+        ],
+        "result": {
+          "groupId": "store:2",
+          "history": [
+            { "key": "plan", "value": null, "unset": true, "observedAt": "2026-12-19T00:00:00.000Z", "source": "sync", "writtenAt": "2026-12-19T00:00:01.000Z" }
+          ],
+          "nextCursor": null
+        }
+      }
+    ]
+  }
+}

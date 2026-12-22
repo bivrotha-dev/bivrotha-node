@@ -1,0 +1,59 @@
+{
+  "journeyEnrolments": {
+    "note": "Enrolments, a person's journey history and test sends of the server SDK (AJ-57, AJ-59). `call` names the method (`journeys.enrolments` and so on) and its `args`; `request` is what the management API must see (method, path, query, JSON body). Run by the node SDK's own tests.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "enrolments lists with the filters as query parameters",
+        "call": { "method": "journeys.enrolments", "args": ["j1", { "status": "active", "step": "remind", "subject": "account:a" }] },
+        "request": { "method": "GET", "path": "/api/v1/journeys/j1/enrolments", "query": { "status": "active", "step": "remind", "subject": "account:a" } }
+      },
+      {
+        "name": "enrol posts the subject and its options",
+        "call": { "method": "journeys.enrol", "args": ["j1", { "subject": "account:a", "step": "remind", "skipHoldout": true }] },
+        "request": { "method": "POST", "path": "/api/v1/journeys/j1/enrolments", "body": { "subject": "account:a", "step": "remind", "skipHoldout": true } }
+      },
+      {
+        "name": "unenrol removes by subject",
+        "call": { "method": "journeys.unenrol", "args": ["j1", "account:a"] },
+        "request": { "method": "DELETE", "path": "/api/v1/journeys/j1/enrolments", "query": { "subject": "account:a" } }
+      },
+      {
+        "name": "unenrolById removes one enrolment",
+        "call": { "method": "journeys.unenrolById", "args": ["j1", "42"] },
+        "request": { "method": "DELETE", "path": "/api/v1/journeys/j1/enrolments/42" }
+      },
+      {
+        "name": "testSend posts the step and the subject",
+        "call": { "method": "journeys.testSend", "args": ["j1", { "step": "remind", "subject": "account:qa-1" }] },
+        "request": { "method": "POST", "path": "/api/v1/journeys/j1/test-send", "body": { "step": "remind", "subject": "account:qa-1" } }
+      },
+      {
+        "name": "testSendState polls the send",
+        "call": { "method": "journeys.testSendState", "args": ["j1", "9"] },
+        "request": { "method": "GET", "path": "/api/v1/journeys/j1/test-send/9" }
+      },
+      {
+        "name": "a person's journey history is read by subject",
+        "call": { "method": "profiles.journeys", "args": ["account:a"] },
+        "request": { "method": "GET", "path": "/api/v1/profiles/journeys", "query": { "subject": "account:a" } }
+      }
+    ]
+  },
+  "inAppTestFlag": {
+    "note": "An in-app message made by a journey test send lists with test: true; a message of a real send has no test field (AJ-59). `answer` is the edge's message list; `returns` the test flag of the listed messages, in order. Run by the SDK's own tests (js, react-native).",
+    "sdks": ["js", "react-native"],
+    "cases": [
+      {
+        "name": "a test message lists test true",
+        "answer": { "messages": [{ "id": "m1", "journeyId": "j", "step": "s", "template": "banner", "createdAt": "t", "test": true }] },
+        "returns": [true]
+      },
+      {
+        "name": "a message of a real send has no test flag",
+        "answer": { "messages": [{ "id": "m2", "journeyId": "j", "step": "s", "template": "banner", "createdAt": "t" }] },
+        "returns": [null]
+      }
+    ]
+  }
+}

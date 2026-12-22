@@ -1,0 +1,16 @@
+{
+  "unitsHelper": {
+    "note": "units(amount, unit) upper-cases the unit, writes a number as its shortest decimal string (never exponent form), keeps a decimal string as written (no rounding: the edge rounds to the unit's registered decimals), allows negative amounts and throws when the unit is not 2 to 12 letters, digits or _ starting with a letter, or the amount is not a decimal. `amount` is the argument as written; `expect` is the result.",
+    "cases": [
+      { "name": "a number is written as a decimal string", "amount": 12.5, "unit": "usdc", "expect": { "amount": "12.5", "unit": "USDC" } },
+      { "name": "a decimal string is kept as written", "amount": "12.1234567", "unit": "usdc", "expect": { "amount": "12.1234567", "unit": "USDC" } },
+      { "name": "an exponent number is written in full", "amount": 1e-7, "unit": "PTS", "expect": { "amount": "0.0000001", "unit": "PTS" } },
+      { "name": "a negative amount is allowed", "amount": "-3", "unit": "pts", "expect": { "amount": "-3", "unit": "PTS" } },
+      { "name": "a unit with an underscore and digits", "amount": "1", "unit": "gold_2", "expect": { "amount": "1", "unit": "GOLD_2" } },
+      { "name": "a unit starting with a digit throws", "amount": "1", "unit": "1abc", "throws": true },
+      { "name": "a one-letter unit throws", "amount": "1", "unit": "x", "throws": true },
+      { "name": "a thirteen-character unit throws", "amount": "1", "unit": "ABCDEFGHIJKLM", "throws": true },
+      { "name": "an amount that is not a decimal throws", "amount": "ten", "unit": "PTS", "throws": true }
+    ]
+  }
+}

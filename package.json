@@ -71,15 +71,16 @@
     "lint": "biome ci .",
     "test": "vitest run",
     "gen:admin": "node scripts/gen-admin.mjs",
-    "build": "esbuild src/index.ts src/testing.ts src/middleware.ts src/fastify.ts src/queue-file.ts src/queue-redis.ts src/admin.ts src/admin.gen.ts src/context.ts src/identifiers.ts --bundle --splitting --format=esm --target=es2022 --minify --sourcemap=linked --sources-content=true --outdir=dist --external:fastify --external:node:* && tsc -p tsconfig.build.json && cp src/testing-vitest.d.ts src/testing-jest.d.ts dist/"
+    "build": "esbuild src/index.ts src/testing.ts src/middleware.ts src/fastify.ts src/queue-file.ts src/queue-redis.ts src/admin.ts src/admin.gen.ts src/context.ts src/identifiers.ts --bundle --splitting --format=esm --target=es2022 --minify --sourcemap=linked --sources-content=true --outdir=dist --external:fastify --external:node:* && tsc -p tsconfig.build.json && cp src/testing-vitest.d.ts src/testing-jest.d.ts dist/",
+    "prepare": "npm run build"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:",
+    "@biomejs/biome": "2.6.9",
     "@types/node": "^24.0.0",
-    "esbuild": "catalog:",
+    "esbuild": "0.28.2",
     "fastify": "^5.0.0",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "peerDependencies": {
     "fastify": ">=4.0.0 <6"

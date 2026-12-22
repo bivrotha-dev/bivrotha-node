@@ -5,7 +5,7 @@ import { Bivrotha } from "./index.js";
 // MK-9: the cases of sdk/conformance.d/mk-p7.json, run against a recording edge
 // biome-ignore lint/suspicious/noExplicitAny: the fixture is JSON
 const section: any = JSON.parse(
-  readFileSync(new URL("../../conformance.d/mk-p7.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/mk-p7.json", import.meta.url), "utf8"),
 ).parameterisedAudiences;
 
 describe("parameterised audiences conformance (MK-9)", () => {

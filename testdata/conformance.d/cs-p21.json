@@ -1,0 +1,239 @@
+{
+  "management": {
+    "cases": [
+      {
+        "name": "rights getPolicy reads the org's policy",
+        "call": {
+          "op": "rights.getPolicy",
+          "orgId": "0197e0a0-0000-7000-8000-000000000001"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "GET",
+              "path": "/api/v1/consent/rights-policy",
+              "query": {
+                "orgId": "0197e0a0-0000-7000-8000-000000000001"
+              }
+            },
+            "status": 200,
+            "response": {
+              "orgId": "0197e0a0-0000-7000-8000-000000000001",
+              "mode": "notify_then_auto",
+              "effectiveMode": "notify_then_auto",
+              "role": "network_member",
+              "autoAfterDays": 1,
+              "dueSoonDays": 7,
+              "contactUrl": "https://example.test/privacy"
+            }
+          }
+        ],
+        "result": {
+          "orgId": "0197e0a0-0000-7000-8000-000000000001",
+          "mode": "notify_then_auto",
+          "effectiveMode": "notify_then_auto",
+          "role": "network_member",
+          "autoAfterDays": 1,
+          "dueSoonDays": 7,
+          "contactUrl": "https://example.test/privacy"
+        }
+      },
+      {
+        "name": "rights putPolicy sets the mode and the window",
+        "call": {
+          "op": "rights.putPolicy",
+          "orgId": "0197e0a0-0000-7000-8000-000000000001",
+          "mode": "notify_then_auto",
+          "autoAfterDays": 1,
+          "contactUrl": "https://example.test/privacy"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "PUT",
+              "path": "/api/v1/consent/rights-policy",
+              "body": {
+                "orgId": "0197e0a0-0000-7000-8000-000000000001",
+                "mode": "notify_then_auto",
+                "autoAfterDays": 1,
+                "contactUrl": "https://example.test/privacy"
+              }
+            },
+            "status": 200,
+            "response": {
+              "orgId": "0197e0a0-0000-7000-8000-000000000001",
+              "mode": "notify_then_auto",
+              "effectiveMode": "notify_then_auto",
+              "role": "network_member",
+              "autoAfterDays": 1,
+              "dueSoonDays": 7,
+              "contactUrl": "https://example.test/privacy"
+            }
+          }
+        ],
+        "result": {
+          "orgId": "0197e0a0-0000-7000-8000-000000000001",
+          "mode": "notify_then_auto",
+          "effectiveMode": "notify_then_auto",
+          "role": "network_member",
+          "autoAfterDays": 1,
+          "dueSoonDays": 7,
+          "contactUrl": "https://example.test/privacy"
+        }
+      },
+      {
+        "name": "rights putPolicy of another mode on an all-private org is a typed 409",
+        "call": {
+          "op": "rights.putPolicy",
+          "orgId": "0197e0a0-0000-7000-8000-000000000001",
+          "mode": "auto"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "PUT",
+              "path": "/api/v1/consent/rights-policy",
+              "body": {
+                "orgId": "0197e0a0-0000-7000-8000-000000000001",
+                "mode": "auto"
+              }
+            },
+            "status": 409,
+            "response": {
+              "error": "private_mode_requires_controller_approval",
+              "message": "every property is private",
+              "requestId": "r1"
+            }
+          }
+        ],
+        "error": {
+          "status": 409,
+          "code": "private_mode_requires_controller_approval"
+        }
+      },
+      {
+        "name": "rights decide refuses a routed case with a reason code",
+        "call": {
+          "op": "rights.decide",
+          "id": "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+          "orgId": "0197e0a0-0000-7000-8000-000000000001",
+          "decision": "refuse",
+          "reasonCode": "legal_obligation"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "POST",
+              "path": "/api/v1/rights/0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21/decision",
+              "body": {
+                "orgId": "0197e0a0-0000-7000-8000-000000000001",
+                "decision": "refuse",
+                "reasonCode": "legal_obligation"
+              }
+            },
+            "status": 200,
+            "response": {
+              "id": "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+              "type": "delete",
+              "channel": "portal",
+              "status": "rejected",
+              "createdAt": "2026-12-19T10:00:00.000Z",
+              "dsrCaseId": null,
+              "dsrRequestIds": [],
+              "parentCaseId": "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f20",
+              "policy": "controller_approves",
+              "autoAt": null,
+              "dueAt": "2027-01-18T10:00:00.000Z",
+              "decision": {
+                "decision": "refuse",
+                "reasonCode": "legal_obligation",
+                "note": null,
+                "by": "user_1",
+                "at": "2026-12-19T10:05:00.000Z",
+                "holdUntil": null
+              },
+              "details": null,
+              "evidence": [
+                {
+                  "step": "awaiting_controller",
+                  "at": "2026-12-19T10:00:00.000Z",
+                  "note": "routed from a portal request; waits for the controller's decision"
+                },
+                {
+                  "step": "rejected",
+                  "at": "2026-12-19T10:05:00.000Z",
+                  "note": "refused by the controller: legal_obligation"
+                }
+              ]
+            }
+          }
+        ],
+        "result": {
+          "id": "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+          "type": "delete",
+          "channel": "portal",
+          "status": "rejected",
+          "createdAt": "2026-12-19T10:00:00.000Z",
+          "dsrCaseId": null,
+          "dsrRequestIds": [],
+          "parentCaseId": "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f20",
+          "policy": "controller_approves",
+          "autoAt": null,
+          "dueAt": "2027-01-18T10:00:00.000Z",
+          "decision": {
+            "decision": "refuse",
+            "reasonCode": "legal_obligation",
+            "note": null,
+            "by": "user_1",
+            "at": "2026-12-19T10:05:00.000Z",
+            "holdUntil": null
+          },
+          "details": null,
+          "evidence": [
+            {
+              "step": "awaiting_controller",
+              "at": "2026-12-19T10:00:00.000Z",
+              "note": "routed from a portal request; waits for the controller's decision"
+            },
+            {
+              "step": "rejected",
+              "at": "2026-12-19T10:05:00.000Z",
+              "note": "refused by the controller: legal_obligation"
+            }
+          ]
+        }
+      },
+      {
+        "name": "rights decide of a case that is already filed is a typed 409",
+        "call": {
+          "op": "rights.decide",
+          "id": "0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21",
+          "orgId": "0197e0a0-0000-7000-8000-000000000001",
+          "decision": "approve"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "POST",
+              "path": "/api/v1/rights/0197e0a0-5a30-7c3e-9d2f-3b6a4c8e1f21/decision",
+              "body": {
+                "orgId": "0197e0a0-0000-7000-8000-000000000001",
+                "decision": "approve"
+              }
+            },
+            "status": 409,
+            "response": {
+              "error": "not_awaiting_decision",
+              "message": "already filed",
+              "requestId": "r1"
+            }
+          }
+        ],
+        "error": {
+          "status": 409,
+          "code": "not_awaiting_decision"
+        }
+      }
+    ]
+  }
+}

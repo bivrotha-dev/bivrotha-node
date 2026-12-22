@@ -1,6 +1,6 @@
 // MK-4: getGroup returns the group's own profile block (sdk/conformance.d/f-p9.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {

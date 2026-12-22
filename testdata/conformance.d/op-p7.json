@@ -1,0 +1,141 @@
+{
+  "errorModel": {
+    "cases": [
+      {
+        "name": "a quota stop with detail is not retryable, and its wait is the seconds to the reset",
+        "status": 429,
+        "headers": { "retry-after": "1080000" },
+        "body": {
+          "error": "quota_exceeded",
+          "message": "the plan's monthly quota for accepted_events is used up (100000 of 100000)",
+          "meter": "accepted_events",
+          "scope": "plan",
+          "limit": 100000,
+          "used": 100000,
+          "resetsAt": "2027-01-01T00:00:00Z",
+          "upgradeUrl": "https://app.bivrotha.com/billing?orgId=o1",
+          "fields": [],
+          "requestId": "req-12345678",
+          "docs": "https://bivrotha.com/docs/edge-api#errors-quota_exceeded",
+          "retryable": false,
+          "retryAfter": 1080000
+        },
+        "expect": { "code": "quota_exceeded", "retryable": false, "retryAfter": 1080000 }
+      },
+      {
+        "name": "quota_exceeded is not retryable even when an older server's body does not say so",
+        "status": 429,
+        "headers": {},
+        "body": { "error": "quota_exceeded", "message": "the plan's monthly quota is used up" },
+        "expect": { "code": "quota_exceeded", "retryable": false, "retryAfter": null }
+      }
+    ]
+  },
+  "quotaStop": {
+    "note": "OP-45, OP-46. `429 quota_exceeded` means the plan's quota is used up until `resetsAt`: no SDK retries it, however old the server, and its error exposes meter, scope, limit, used, resetsAt and upgradeUrl. `429 rate_limited` is retried. A receipt with status `held` (the org is at a hard cap and the edge keeps the event for 72 hours) is a 202: accepted, not retried. `responses` are the answers of the edge in order ({status, headers?, body}); once they run out every request answers 202. Steps run in order against a client with consent granted, the default queue, flush on demand (flushAt 1 on server SDKs, remote config off) and `retry` of 3 tries with no delay: track {name}, flush, advance {ms} (fake clock). expect.requests is the number of requests to the edge, expect.queued the events still queued at the end (client SDKs), expect.errors the errors reported to onError as subsets. Client SDKs (browser, mobile) keep the queue on quota_exceeded, log one warning and send nothing until resetsAt (`resumeAfterMs` is the time from the start of the case to resetsAt: one more flush after it goes out); server SDKs raise the error once and drop the batch.",
+    "cases": [
+      {
+        "name": "429 quota_exceeded is not retried; 429 rate_limited is",
+        "scopes": ["server"],
+        "responses": [
+          {
+            "status": 429,
+            "headers": { "retry-after": "1080000" },
+            "body": {
+              "error": "quota_exceeded",
+              "message": "the plan's monthly quota for accepted_events is used up (100000 of 100000)",
+              "meter": "accepted_events",
+              "scope": "plan",
+              "limit": 100000,
+              "used": 100000,
+              "resetsAt": "2027-01-01T00:00:00Z",
+              "upgradeUrl": "https://app.bivrotha.com/billing?orgId=o1",
+              "retryable": false,
+              "retryAfter": 1080000
+            }
+          },
+          { "status": 429, "body": { "error": "rate_limited", "retryable": true, "retryAfter": 1 } },
+          { "status": 202, "body": { "accepted": 1 } }
+        ],
+        "steps": [
+          { "do": "track", "name": "a" },
+          { "do": "flush" },
+          { "do": "track", "name": "b" },
+          { "do": "flush" }
+        ],
+        "expect": {
+          "requests": 3,
+          "queued": 0,
+          "errors": [
+            {
+              "code": "quota_exceeded",
+              "retryable": false,
+              "meter": "accepted_events",
+              "scope": "plan",
+              "limit": 100000,
+              "used": 100000,
+              "resetsAt": "2027-01-01T00:00:00Z"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a client keeps its queue on quota_exceeded and sends nothing until resetsAt",
+        "scopes": ["browser", "mobile"],
+        "startsAt": "2026-12-19T12:00:00Z",
+        "resumeAfterMs": 1080000000,
+        "responses": [
+          {
+            "status": 429,
+            "headers": { "retry-after": "1080000" },
+            "body": {
+              "error": "quota_exceeded",
+              "message": "the plan's monthly quota for accepted_events is used up (100000 of 100000)",
+              "meter": "accepted_events",
+              "scope": "plan",
+              "limit": 100000,
+              "used": 100000,
+              "resetsAt": "2027-01-01T00:00:00Z",
+              "upgradeUrl": "https://app.bivrotha.com/billing?orgId=o1",
+              "retryable": false,
+              "retryAfter": 1080000
+            }
+          }
+        ],
+        "steps": [
+          { "do": "track", "name": "a" },
+          { "do": "flush" },
+          { "do": "advance", "ms": 604800000 },
+          { "do": "track", "name": "b" },
+          { "do": "flush" }
+        ],
+        "expect": { "requests": 1, "queued": 2, "errors": [], "warnings": 1 }
+      },
+      {
+        "name": "receipt status held is accepted, not retried",
+        "scopes": ["browser", "mobile", "server"],
+        "responses": [
+          {
+            "status": 202,
+            "body": {
+              "accepted": 0,
+              "held": 1,
+              "heldUntil": "2026-12-22T09:12:44Z",
+              "meter": "accepted_events",
+              "upgradeUrl": "https://app.bivrotha.com/billing?orgId=o1",
+              "events": [{ "index": 0, "id": "0193f0c2-7c1a-7d4e-9a51-3f2b8f0d1e22", "status": "held" }],
+              "requestId": "req-12345678"
+            }
+          }
+        ],
+        "steps": [
+          { "do": "track", "name": "a" },
+          { "do": "flush" },
+          { "do": "advance", "ms": 3600000 },
+          { "do": "flush" }
+        ],
+        "expect": { "requests": 1, "queued": 0, "errors": [] }
+      }
+    ]
+  }
+}

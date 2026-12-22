@@ -1,0 +1,18 @@
+{
+  "sandboxes": {
+    "note": "admin.sandboxes (OP-105): the agent sandbox orgs. `call` is the method and its arguments; `request` is what the management API must see (method, path, query). Run by the node SDK's own tests.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "list reads the sandboxes of an org",
+        "call": { "method": "list", "args": [{ "orgId": "o1" }] },
+        "request": { "method": "GET", "path": "/api/v1/agents/sandboxes", "query": { "orgId": "o1" } }
+      },
+      {
+        "name": "delete removes one sandbox by id",
+        "call": { "method": "delete", "args": ["s1"] },
+        "request": { "method": "DELETE", "path": "/api/v1/agents/sandboxes/s1", "query": {} }
+      }
+    ]
+  }
+}

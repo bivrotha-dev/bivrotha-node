@@ -1,6 +1,6 @@
 // Group proposals (EV-90): the shared `groupProposals` conformance section.
 import { describe, expect, it } from "vitest";
-import section from "../../conformance.d/ev-p40.json";
+import section from "../testdata/conformance.d/ev-p40.json";
 import { Bivrotha } from "./index.js";
 
 type Call =

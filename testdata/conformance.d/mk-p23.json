@@ -1,0 +1,33 @@
+{
+  "analyticsUnits": {
+    "note": "Unmet demand and two groups side by side (MK-P23), run by the node SDK's own tests against a fake management API. `call` is the Admin call (`op` names it), `request` what the management API must see (method, path below /api/v1, the query parameters besides orgId, the JSON body when given).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "unmet demand is read by category and brand",
+        "call": {
+          "op": "analyticsSearchGaps",
+          "b": { "from": "2026-11-20", "to": "2026-12-20", "by": "category,brand", "k": 10, "includeQueries": true }
+        },
+        "request": {
+          "method": "GET",
+          "path": "/analytics/search-gaps",
+          "query": { "from": "2026-11-20", "to": "2026-12-20", "by": "category,brand", "k": "10", "includeQueries": "true" }
+        }
+      },
+      {
+        "name": "two groups are compared per member",
+        "call": {
+          "op": "analyticsCompareGroups",
+          "b": { "a": "srv_1", "b": "srv_2", "events": ["signup"], "from": "2026-12-01", "to": "2026-12-14", "measure": "uniques", "kMin": 10 }
+        },
+        "request": {
+          "method": "POST",
+          "path": "/analytics/groups/compare",
+          "query": {},
+          "body": { "a": "srv_1", "b": "srv_2", "events": ["signup"], "from": "2026-12-01", "to": "2026-12-14", "measure": "uniques", "kMin": 10 }
+        }
+      }
+    ]
+  }
+}

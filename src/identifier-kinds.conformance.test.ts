@@ -1,6 +1,6 @@
 // The identifier-kinds section of the one conformance file (F-P14): sdk/conformance.json, on a fake edge.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import type { OrgIdentifier } from "./identifier-kinds.js";
 import { Bivrotha, type Purpose } from "./index.js";
 

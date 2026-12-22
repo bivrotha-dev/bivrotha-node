@@ -1,6 +1,6 @@
 // AJ-87, AJ-88, AJ-94, AJ-100: the analyticsReports section of sdk/conformance.json, on a fake management API.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 
 interface Case {

@@ -1,0 +1,67 @@
+{
+  "analyticsSubjects": {
+    "note": "Subscription metrics and the people behind a report cell (AJ-P41), run by the node SDK's own tests against a fake management API. `call` is the Admin call (`op` names it), `request` what the management API must see (method, path below /api/v1, the query parameters besides orgId, the JSON body when given).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "subscription metrics are read per month and plan",
+        "call": { "op": "analyticsSubscriptions", "b": { "from": "2026-06-01", "to": "2026-12-01", "grain": "month", "by": "plan" } },
+        "request": {
+          "method": "GET",
+          "path": "/analytics/subscriptions",
+          "query": { "from": "2026-06-01", "to": "2026-12-01", "grain": "month", "by": "plan" }
+        }
+      },
+      {
+        "name": "the people in a funnel step are counted and sampled",
+        "call": {
+          "op": "analyticsSubjects",
+          "b": {
+            "kind": "funnel",
+            "params": { "steps": "signup_completed,purchase", "from": "2026-12-01", "to": "2026-12-14" },
+            "cell": { "reached": 1 },
+            "limit": 5
+          }
+        },
+        "request": {
+          "method": "POST",
+          "path": "/analytics/subjects",
+          "query": {},
+          "body": {
+            "kind": "funnel",
+            "params": { "steps": "signup_completed,purchase", "from": "2026-12-01", "to": "2026-12-14" },
+            "cell": { "reached": 1 },
+            "limit": 5
+          }
+        }
+      },
+      {
+        "name": "a retention cell is saved as an audience",
+        "call": {
+          "op": "audiencesFromReport",
+          "b": {
+            "name": "Week 1 drop-offs",
+            "kind": "retention",
+            "params": { "from": "2026-11-01", "cohorts": "4", "offsets": "4" },
+            "cell": { "day": "2026-11-01", "offset": 1, "retained": false },
+            "purpose": "analytics",
+            "kMin": 50
+          }
+        },
+        "request": {
+          "method": "POST",
+          "path": "/audiences/from-report",
+          "query": {},
+          "body": {
+            "name": "Week 1 drop-offs",
+            "kind": "retention",
+            "params": { "from": "2026-11-01", "cohorts": "4", "offsets": "4" },
+            "cell": { "day": "2026-11-01", "offset": 1, "retained": false },
+            "purpose": "analytics",
+            "kMin": 50
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,360 @@
+{
+  "identifierHelpers": {
+    "note": "DX: the identifier helpers every SDK ships, run by each SDK's own tests. normalizeEmail(s): trim and lower-case; for gmail.com and googlemail.com drop dots and any +tag of the local part and write the domain gmail.com; null unless exactly one @, a non-empty local part, a domain with a dot and no whitespace. normalizePhone(s, defaultCallingCode?): null when it has a letter or a + that is not first; with a leading + the digits are the number, with a leading 00 the digits after it, else defaultCallingCode (digits) is put in front after one leading 0 is dropped (not for code 1); E.164 `+digits` when it has 8 to 15 digits starting 1-9, else null. hashIdentifier(kind, s): kind email or phone; the normalized value's SHA-256 as lower-case hex, null when it does not normalize. scrubPii(v, allow?, deny?): a copy where a map value whose key is secret is the string [redacted], and in every other string an email address is replaced by [email]; maps and lists are walked, other values stay, the input is not changed. A key is split into lower-case segments at camelCase boundaries and at every character that is not a letter or digit; it is secret when a segment is password, passwd, pwd, passphrase, secret, ssn, cvv, cvc or authorization, when a segment or two adjacent segments joined are apikey, accesskey, privatekey, secretkey, cardnumber, cardnum, accesstoken, refreshtoken, idtoken, authtoken, apitoken, bearertoken, sessiontoken or csrftoken, or when the key is the single segment token. Never by a substring: max_tokens, token_count, tokenizer and passwordless_enabled are not secret. `allow` and `deny` are key lists (case-insensitive, exact): a denied key is always redacted (deny wins), an allowed key never. `input` is the argument, `expect` the result (null = null/None/nil).",
+    "sdks": [
+      "js",
+      "node",
+      "py",
+      "go",
+      "ruby",
+      "php",
+      "java",
+      "dotnet",
+      "rust",
+      "kotlin",
+      "swift",
+      "flutter",
+      "unity",
+      "react-native"
+    ],
+    "cases": [
+      {
+        "name": "normalizeEmail: trims and lower-cases",
+        "fn": "normalizeEmail",
+        "input": " Jane.Doe@Example.COM ",
+        "expect": "jane.doe@example.com"
+      },
+      {
+        "name": "normalizeEmail: gmail drops dots and the plus tag",
+        "fn": "normalizeEmail",
+        "input": "j.a.n.e+news@Gmail.com",
+        "expect": "jane@gmail.com"
+      },
+      {
+        "name": "normalizeEmail: googlemail is gmail",
+        "fn": "normalizeEmail",
+        "input": "Jane.Doe+x@googlemail.com",
+        "expect": "janedoe@gmail.com"
+      },
+      {
+        "name": "normalizeEmail: another domain keeps dots and the plus tag",
+        "fn": "normalizeEmail",
+        "input": "a.b+c@example.com",
+        "expect": "a.b+c@example.com"
+      },
+      {
+        "name": "normalizeEmail: no at sign",
+        "fn": "normalizeEmail",
+        "input": "not-an-email",
+        "expect": null
+      },
+      {
+        "name": "normalizeEmail: no dot in the domain",
+        "fn": "normalizeEmail",
+        "input": "a@b",
+        "expect": null
+      },
+      {
+        "name": "normalizeEmail: a space inside",
+        "fn": "normalizeEmail",
+        "input": "a b@c.de",
+        "expect": null
+      },
+      {
+        "name": "normalizeEmail: empty",
+        "fn": "normalizeEmail",
+        "input": "",
+        "expect": null
+      },
+      {
+        "name": "normalizeEmail: two at signs",
+        "fn": "normalizeEmail",
+        "input": "a@@b.com",
+        "expect": null
+      },
+      {
+        "name": "normalizeEmail: empty local part",
+        "fn": "normalizeEmail",
+        "input": "@b.com",
+        "expect": null
+      },
+      {
+        "name": "normalizePhone: spaces, brackets and dashes",
+        "fn": "normalizePhone",
+        "input": "+1 (415) 555-2671",
+        "expect": "+14155552671"
+      },
+      {
+        "name": "normalizePhone: 00 prefix is +",
+        "fn": "normalizePhone",
+        "input": "0044 20 7946 0958",
+        "expect": "+442079460958"
+      },
+      {
+        "name": "normalizePhone: national number with a trunk 0 and a calling code",
+        "fn": "normalizePhone",
+        "input": "020 7946 0958",
+        "defaultCallingCode": "44",
+        "expect": "+442079460958"
+      },
+      {
+        "name": "normalizePhone: calling code 1 keeps the number",
+        "fn": "normalizePhone",
+        "input": "(415) 555-2671",
+        "defaultCallingCode": "1",
+        "expect": "+14155552671"
+      },
+      {
+        "name": "normalizePhone: no plus and no calling code",
+        "fn": "normalizePhone",
+        "input": "415-555-2671",
+        "expect": null
+      },
+      {
+        "name": "normalizePhone: too short",
+        "fn": "normalizePhone",
+        "input": "+12345",
+        "expect": null
+      },
+      {
+        "name": "normalizePhone: too long",
+        "fn": "normalizePhone",
+        "input": "+1234567890123456",
+        "expect": null
+      },
+      {
+        "name": "normalizePhone: letters are rejected",
+        "fn": "normalizePhone",
+        "input": "+1 415 555 2671 ext 5",
+        "expect": null
+      },
+      {
+        "name": "normalizePhone: a plus inside",
+        "fn": "normalizePhone",
+        "input": "1+4155552671",
+        "defaultCallingCode": "1",
+        "expect": null
+      },
+      {
+        "name": "normalizePhone: a leading zero after the plus",
+        "fn": "normalizePhone",
+        "input": "+0123456789",
+        "expect": null
+      },
+      {
+        "name": "normalizePhone: empty",
+        "fn": "normalizePhone",
+        "input": "",
+        "expect": null
+      },
+      {
+        "name": "hashIdentifier: an email is normalized first",
+        "fn": "hashIdentifier",
+        "kind": "email",
+        "input": " Jane.Doe@Example.COM ",
+        "expect": "86e0b9e56c17cc4d12387e1949b85053fbe73bc3ce5a1188713a9d300cc6133d"
+      },
+      {
+        "name": "hashIdentifier: a phone is normalized first",
+        "fn": "hashIdentifier",
+        "kind": "phone",
+        "input": "+1 (415) 555-2671",
+        "expect": "cb6880e416769253645cb9c6b8989154bf66a56a77fc14c81fb1019663cbb928"
+      },
+      {
+        "name": "hashIdentifier: an invalid email gives null",
+        "fn": "hashIdentifier",
+        "kind": "email",
+        "input": "nope",
+        "expect": null
+      },
+      {
+        "name": "scrubPii: a sensitive key is redacted",
+        "fn": "scrubPii",
+        "input": {
+          "plan": "pro",
+          "password": "x"
+        },
+        "expect": {
+          "plan": "pro",
+          "password": "[redacted]"
+        }
+      },
+      {
+        "name": "scrubPii: an email inside text",
+        "fn": "scrubPii",
+        "input": {
+          "note": "mail jane@x.com now"
+        },
+        "expect": {
+          "note": "mail [email] now"
+        }
+      },
+      {
+        "name": "scrubPii: nested maps and lists, key case and separators ignored",
+        "fn": "scrubPii",
+        "input": {
+          "user": {
+            "API_Key": "k",
+            "tags": [
+              "a@b.co",
+              "ok"
+            ]
+          }
+        },
+        "expect": {
+          "user": {
+            "API_Key": "[redacted]",
+            "tags": [
+              "[email]",
+              "ok"
+            ]
+          }
+        }
+      },
+      {
+        "name": "scrubPii: numbers, booleans and null stay",
+        "fn": "scrubPii",
+        "input": {
+          "n": 1,
+          "ok": true,
+          "z": null
+        },
+        "expect": {
+          "n": 1,
+          "ok": true,
+          "z": null
+        }
+      },
+      {
+        "name": "scrubPii: a card number key",
+        "fn": "scrubPii",
+        "input": {
+          "card-number": "4242424242424242",
+          "authorization": "Bearer x"
+        },
+        "expect": {
+          "card-number": "[redacted]",
+          "authorization": "[redacted]"
+        }
+      },
+      {
+        "name": "scrubPii: a key is never secret by a substring",
+        "fn": "scrubPii",
+        "input": {
+          "max_tokens": 256,
+          "token_count": 3,
+          "tokenizer": "x",
+          "passwordless_enabled": true,
+          "keyboard": "k",
+          "author": "a"
+        },
+        "expect": {
+          "max_tokens": 256,
+          "token_count": 3,
+          "tokenizer": "x",
+          "passwordless_enabled": true,
+          "keyboard": "k",
+          "author": "a"
+        }
+      },
+      {
+        "name": "scrubPii: secret keys by whole segments in snake, camel, kebab and dot form",
+        "fn": "scrubPii",
+        "input": {
+          "password": "p",
+          "user_password": "p",
+          "accessToken": "t",
+          "refresh-token": "t",
+          "token": "t",
+          "api.key": "k",
+          "APIKey": "k",
+          "apiKey": "k",
+          "cardNumber": "4",
+          "card_number": "4",
+          "clientSecret": "s",
+          "SSN": "1",
+          "Authorization": "Bearer x"
+        },
+        "expect": {
+          "password": "[redacted]",
+          "user_password": "[redacted]",
+          "accessToken": "[redacted]",
+          "refresh-token": "[redacted]",
+          "token": "[redacted]",
+          "api.key": "[redacted]",
+          "APIKey": "[redacted]",
+          "apiKey": "[redacted]",
+          "cardNumber": "[redacted]",
+          "card_number": "[redacted]",
+          "clientSecret": "[redacted]",
+          "SSN": "[redacted]",
+          "Authorization": "[redacted]"
+        }
+      },
+      {
+        "name": "scrubPii: allow keeps a key that would be redacted",
+        "fn": "scrubPii",
+        "input": {
+          "password": "p",
+          "token": "t"
+        },
+        "allow": [
+          "Password"
+        ],
+        "expect": {
+          "password": "p",
+          "token": "[redacted]"
+        }
+      },
+      {
+        "name": "scrubPii: deny redacts a key that would stay, and wins over allow",
+        "fn": "scrubPii",
+        "input": {
+          "max_tokens": 1,
+          "note": "x",
+          "other": 2
+        },
+        "deny": [
+          "MAX_TOKENS",
+          "other"
+        ],
+        "allow": [
+          "other"
+        ],
+        "expect": {
+          "max_tokens": "[redacted]",
+          "note": "x",
+          "other": "[redacted]"
+        }
+      },
+      {
+        "name": "scrubPii: allow and deny reach nested maps",
+        "fn": "scrubPii",
+        "input": {
+          "a": {
+            "token": "t",
+            "b": [
+              {
+                "password": "p"
+              }
+            ]
+          }
+        },
+        "allow": [
+          "token"
+        ],
+        "expect": {
+          "a": {
+            "token": "t",
+            "b": [
+              {
+                "password": "[redacted]"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

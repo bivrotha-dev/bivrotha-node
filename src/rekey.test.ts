@@ -13,7 +13,7 @@ type Case = {
   returns?: unknown;
   throws?: string;
 };
-const file = fileURLToPath(new URL("../../conformance.d/ev-p36.json", import.meta.url));
+const file = fileURLToPath(new URL("../testdata/conformance.d/ev-p36.json", import.meta.url));
 const section = JSON.parse(readFileSync(file, "utf8")).accountRekey as { cases: Case[] };
 
 describe("account id change (EV-81)", () => {

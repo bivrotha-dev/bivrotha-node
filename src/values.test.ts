@@ -4,7 +4,7 @@ import { duration, quantity } from "./values.js";
 
 // EV-55: the shared vectors every SDK's quantity() and duration() must reproduce.
 describe("conformance: valueTypes", () => {
-  const file = new URL("../../conformance.d/ev-p21.json", import.meta.url);
+  const file = new URL("../testdata/conformance.d/ev-p21.json", import.meta.url);
   const section = JSON.parse(readFileSync(file, "utf8")).valueTypes as {
     quantity: {
       name: string;
