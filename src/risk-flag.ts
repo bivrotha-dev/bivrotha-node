@@ -5,17 +5,17 @@
 // The helper builds the attributes in the one shape the edge, the engine and every SDK share.
 type Attrs = Record<string, unknown>;
 
-/** The event names of the three moves. @since unreleased */
+/** The event names of the three moves. @since 0.5.0 */
 export const RISK_FLAG_EVENTS = {
   set: "risk_flag_set",
   corroborate: "risk_flag_corroborated",
   clear: "risk_flag_cleared",
 } as const;
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export type RiskFlagAction = keyof typeof RISK_FLAG_EVENTS;
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface RiskFlagInput {
   /** A short reason, an enum value or an internal reference; never free text about the person. */
   reason?: string;
@@ -31,7 +31,7 @@ const KEY = /^[a-z][a-z0-9_]{0,63}$/;
 
 /**
  * The attributes of a risk flag event. Throws a TypeError on a bad key.
- * @since unreleased
+ * @since 0.5.0
  */
 export function riskFlagAttrs(
   action: RiskFlagAction,

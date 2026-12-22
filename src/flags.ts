@@ -454,16 +454,16 @@ export interface FlagUser {
 /** @deprecated BV-DEP-0010: use the Bivrotha client methods flag, flagValue, flagDecision and flags. Removed in 0.7.0. */
 /**
  * How often the usage counters are sent at most (AJ-75).
- * @since unreleased
+ * @since 0.5.0
  */
 export const FLAGS_USAGE_FLUSH_MS = 60_000;
 /**
  * The most counters one usage request carries.
- * @since unreleased
+ * @since 0.5.0
  */
 export const FLAGS_USAGE_MAX_ROWS = 500;
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface FlagUsageRow {
   key: string;
   variant: string;
@@ -474,7 +474,7 @@ export interface FlagUsageRow {
  * Counts served decisions per flag and variant, in memory, and sends them to `POST /v1/flags/usage`
  * at most once a minute (AJ-75). The rows hold no subject and no attribute. The first count of a
  * minute starts the timer; a failed send drops that batch (telemetry never throws).
- * @since unreleased
+ * @since 0.5.0
  */
 export class FlagUsage {
   #counts = new Map<string, number>();
@@ -536,7 +536,7 @@ export interface LocalFlagsOptions {
   /**
    * Report how often each variant was served (default true; AJ-75): counts per flag and variant, no
    * subject, sent at most once a minute. `false` turns it off.
-   * @since unreleased
+   * @since 0.5.0
    */
   usage?: boolean;
   /**

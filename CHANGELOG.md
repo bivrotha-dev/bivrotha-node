@@ -1,6 +1,6 @@
 # @bivrotha/node changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-22
 
 ### Added
 
@@ -163,6 +163,14 @@
 - `ProfileChange.value` (use `after`, BV-DEP-0012), `detail.segmentId` (use `audienceId`, BV-DEP-0013), and
   `WebhookChange.change_id` / `subject_ref` (use `id` / `subject`, BV-DEP-0014, BV-DEP-0015). The
   fields still arrive; they are removable from 0.7.0 and not before 2027-03-19.
+
+### Migration
+
+- `recommend()` no longer throws on 429, 5xx, timeout or network error: check `fallback === "unavailable"`, or set `throwOnError: true` to keep the exception.
+- Callers of `alias()` that granted only analytics must grant personalization, or pass the purpose explicitly.
+- The management token must be a management token: a `bvk_` or `bvp_` value is now refused with `not_a_management_token`.
+- A new one-time warning appears if the API key does not start with `bvk_`; use a secret key to silence it.
+- If you read feature keys by `interest.*`, use `affinity:*` (the edge never served `interest.*`).
 
 ## [0.4.0] - 2026-12-18
 
