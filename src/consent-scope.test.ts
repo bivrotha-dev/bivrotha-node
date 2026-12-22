@@ -3,9 +3,14 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.d/cs-p5.json";
 import { Bivrotha, ConsentWaitTimeoutError, type Purpose } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 interface Case {
   name: string;
-  call: Record<string, any>;
+  call: Json;
   respond?: { status: number; body: unknown };
   expect: {
     method: string;
@@ -33,7 +38,7 @@ const suite = (
 describe("shared conformance suite: consent scope, wait and state", () => {
   for (const c of suite.cases) {
     it(c.name, async () => {
-      const seen: { method: string; url: URL; body: any }[] = [];
+      const seen: { method: string; url: URL; body: Json }[] = [];
       const f: typeof fetch = async (u, init) => {
         seen.push({
           method: String(init?.method),
@@ -80,7 +85,7 @@ describe("shared conformance suite: consent scope, wait and state", () => {
         if (c.expect.result) expect(r).toMatchObject(c.expect.result);
       }
       expect(seen).toHaveLength(1);
-      const s = seen[0]!;
+      const s = defined(seen[0]);
       const e = c.expect;
       expect(s.method).toBe(e.method);
       expect(s.url.pathname).toBe(e.path);

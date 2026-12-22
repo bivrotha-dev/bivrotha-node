@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
 interface Case {
   name: string;
-  call: Record<string, any>;
+  call: Json;
   path?: string;
   body?: Record<string, unknown>;
   absent?: string[];

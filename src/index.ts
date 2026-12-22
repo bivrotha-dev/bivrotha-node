@@ -92,14 +92,7 @@ import {
   riskFlagAttrs,
 } from "./risk-flag.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
-import {
-  type SuggestionConvertedProps,
-  type SuggestionEditedProps,
-  type SuggestionFeedback,
-  type SuggestionProps,
-  type SuggestionRejectedProps,
-  suggestionAttrs,
-} from "./suggestions.js";
+import { type SuggestionFeedback, type SuggestionProps, suggestionAttrs } from "./suggestions.js";
 import { type TouchInput, touchAttrs } from "./touch.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
 
@@ -4673,7 +4666,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       q.set("explainLimit", String(opts.explainLimit));
     }
     for (const [k, v] of sectionOptionParams(opts)) q.set(k, v);
-    const path = ROUTES.profile.replace("{subject}", encodeURIComponent(subject)) + `?${q}`;
+    const path = `${ROUTES.profile.replace("{subject}", encodeURIComponent(subject))}?${q}`;
     // a wait for an event is never conditional: the point is to see what changed
     const key = opts.fresh || opts.afterEvent ? undefined : path;
     const kept = key ? this.#docs.get(key) : undefined;
@@ -4896,7 +4889,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     if (opts.country && opts.subdivision) q.set("subdivision", opts.subdivision);
     return this.#c.read<Record<string, unknown>>(
       "GET",
-      ROUTES.profileFeatures.replace("{subject}", encodeURIComponent(subject)) + `?${q}`,
+      `${ROUTES.profileFeatures.replace("{subject}", encodeURIComponent(subject))}?${q}`,
       undefined,
       opts.timeoutMs,
     );

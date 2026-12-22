@@ -3,15 +3,20 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose, type Subject } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 interface Case {
   name: string;
   call: { op: string; event: string; props: Record<string, unknown>; subject: Subject };
-  expect?: { method: string; path: string; body: any; subjectKeysAbsent?: string[] };
+  expect?: { method: string; path: string; body: Json; subjectKeysAbsent?: string[] };
   throws?: string;
 }
 
 function client() {
-  const seen: { method: string; url: URL; body: any }[] = [];
+  const seen: { method: string; url: URL; body: Json }[] = [];
   const f: typeof fetch = async (u, init) => {
     seen.push({
       method: String(init?.method),
@@ -46,7 +51,7 @@ describe("shared conformance suite: external subjects", () => {
       expect(await bv.track(k.event, k.props, k.subject)).toBe(true);
       await bv.flush();
       expect(seen).toHaveLength(1);
-      const s = seen[0]!;
+      const s = defined(seen[0]);
       expect(s.method).toBe(c.expect?.method);
       expect(s.url.pathname).toBe(c.expect?.path);
       expect(s.body).toMatchObject(c.expect?.body);

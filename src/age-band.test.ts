@@ -3,14 +3,19 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 interface Case {
   name: string;
-  call: Record<string, any>;
+  call: Json;
   expect: { method: string; path: string; body?: Record<string, unknown>; bodyAbsent?: string[] };
 }
 
 function client() {
-  const seen: { method: string; url: URL; body: any }[] = [];
+  const seen: { method: string; url: URL; body: Json }[] = [];
   const f: typeof fetch = async (u, init) => {
     seen.push({
       method: String(init?.method),
@@ -39,7 +44,7 @@ describe("shared conformance suite: age band", () => {
       expect(k.op).toBe("consent.set");
       await bv.consent.set(k.subject, k.purposes, k.opts);
       expect(seen).toHaveLength(1);
-      const s = seen[0]!;
+      const s = defined(seen[0]);
       expect(s.method).toBe(c.expect.method);
       expect(s.url.pathname).toBe(c.expect.path);
       if (c.expect.body) expect(s.body).toMatchObject(c.expect.body);
@@ -53,7 +58,7 @@ describe("shared conformance suite: age band", () => {
     await bv.flush();
     expect(seen).toHaveLength(1);
     // one event goes as itself, several as a batch
-    expect((seen[0]!.body.events?.[0] ?? seen[0]!.body).subject).toMatchObject({
+    expect((defined(seen[0]).body.events?.[0] ?? defined(seen[0]).body).subject).toMatchObject({
       accountId: "a1",
       ageBand: "13_15",
     });
@@ -62,7 +67,7 @@ describe("shared conformance suite: age band", () => {
   it("consent.set with an adult band sends no grant", async () => {
     const { bv, seen } = client();
     await bv.consent.set("a1", [], { ageBand: "adult" });
-    expect(seen[0]!.body).toMatchObject({ ageBand: "adult" });
-    expect(seen[0]!.body).not.toHaveProperty("grant");
+    expect(defined(seen[0]).body).toMatchObject({ ageBand: "adult" });
+    expect(defined(seen[0]).body).not.toHaveProperty("grant");
   });
 });

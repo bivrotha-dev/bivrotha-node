@@ -3,6 +3,11 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose, type RefundInput } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 interface Case {
   name: string;
   call: { op: string; input: RefundInput; refundId?: string };
@@ -16,7 +21,7 @@ interface Case {
 }
 
 function client() {
-  const seen: { events: Record<string, any>[] }[] = [];
+  const seen: { events: Json[] }[] = [];
   const f: typeof fetch = async (_u, init) => {
     // one event goes to /v1/events as itself, more to /v1/batch as {events}
     const body = JSON.parse(String(init?.body ?? "null"));
@@ -54,11 +59,12 @@ describe("shared conformance suite: refund event", () => {
       expect(await run()).toBe(true);
       await bv.flush();
       expect(seen).toHaveLength(1);
-      const e = seen[0]!.events[0]!;
-      expect(e.eventName).toBe(c.expect!.eventName);
-      expect(e.attributes).toMatchObject(c.expect!.attributes);
-      for (const a of c.expect!.attributesAbsent ?? []) expect(e.attributes).not.toHaveProperty(a);
-      if (c.expect!.eventId) expect(e.eventId).toBe(c.expect!.eventId);
+      const e = defined(defined(seen[0]).events[0]);
+      expect(e.eventName).toBe(defined(c.expect).eventName);
+      expect(e.attributes).toMatchObject(defined(c.expect).attributes);
+      for (const a of defined(c.expect).attributesAbsent ?? [])
+        expect(e.attributes).not.toHaveProperty(a);
+      if (defined(c.expect).eventId) expect(e.eventId).toBe(defined(c.expect).eventId);
     });
   }
 

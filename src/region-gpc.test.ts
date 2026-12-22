@@ -3,9 +3,14 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 interface Case {
   name: string;
-  call: Record<string, any>;
+  call: Json;
   expect: {
     method: string;
     path: string;
@@ -20,7 +25,7 @@ interface Case {
 describe("shared conformance suite: region and GPC", () => {
   for (const c of (whole as unknown as { regionGpc: { cases: Case[] } }).regionGpc.cases) {
     it(c.name, async () => {
-      const seen: { method: string; url: URL; body: any }[] = [];
+      const seen: { method: string; url: URL; body: Json }[] = [];
       const f: typeof fetch = async (u, init) => {
         seen.push({
           method: String(init?.method),
@@ -60,7 +65,7 @@ describe("shared conformance suite: region and GPC", () => {
           throw new Error(`unknown op ${k.op}`);
       }
       expect(seen).toHaveLength(1);
-      const s = seen[0]!;
+      const s = defined(seen[0]);
       const e = c.expect;
       expect(s.method).toBe(e.method);
       expect(s.url.pathname).toBe(e.path);

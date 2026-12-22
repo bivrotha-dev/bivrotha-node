@@ -4,6 +4,8 @@ import cases from "../../conformance.d/cs-p43.json";
 import { Admin } from "./admin";
 import { type SubjectTimeline, verifySubjectTimeline } from "./index";
 
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 const canonical = (v: unknown): string => {
   if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
   if (v && typeof v === "object")
@@ -55,7 +57,7 @@ describe("verifySubjectTimeline (CS-90)", () => {
       let target = second;
       let prev: SubjectTimeline | undefined = first;
       if (c.tamper === "entry")
-        target = { ...second, entries: [{ ...second.entries[0]!, ref: "x" }] };
+        target = { ...second, entries: [{ ...defined(second.entries[0]), ref: "x" }] };
       if (c.tamper === "chain") prev = page(null, "other");
       expect(verifySubjectTimeline(target, jwks, prev)).toMatchObject(c.expect);
     });

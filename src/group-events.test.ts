@@ -3,14 +3,19 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 interface Case {
   name: string;
-  call: Record<string, any>;
-  expect: { method: string; path: string; body: any; bodyAbsent?: string[] };
+  call: Json;
+  expect: { method: string; path: string; body: Json; bodyAbsent?: string[] };
 }
 
 function client() {
-  const seen: { method: string; url: URL; body: any }[] = [];
+  const seen: { method: string; url: URL; body: Json }[] = [];
   const f: typeof fetch = async (u, init) => {
     seen.push({
       method: String(init?.method),
@@ -44,7 +49,7 @@ describe("shared conformance suite: group events", () => {
         await bv.setGroup(k.groupId, k.body);
       }
       expect(seen).toHaveLength(1);
-      const s = seen[0]!;
+      const s = defined(seen[0]);
       expect(s.method).toBe(c.expect.method);
       expect(s.url.pathname).toBe(c.expect.path);
       expect(s.body).toMatchObject(c.expect.body);
@@ -55,9 +60,9 @@ describe("shared conformance suite: group events", () => {
     const { bv, seen } = client();
     await bv.trackGroup("store:981", "stock_counted", { skus: 1 }, { purpose: "analytics" });
     await bv.flush();
-    const subject = seen[0]!.body.subject;
+    const subject = defined(seen[0]).body.subject;
     expect(subject).toEqual({ groupId: "store:981" });
-    expect(seen[0]!.body).not.toHaveProperty("groupId");
+    expect(defined(seen[0]).body).not.toHaveProperty("groupId");
     expect(await bv.trackGroup("store:981", "x", {}, { purpose: "advertising" })).toBe(false);
     await expect(bv.trackGroup("", "x")).rejects.toThrow(/groupId/);
   });

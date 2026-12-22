@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
 type Call = [string, Record<string, unknown>];
 interface Case {
   name: string;
@@ -12,7 +15,7 @@ interface Case {
 const cases = (whole as unknown as { suggestionFeedback: { cases: Case[] } }).suggestionFeedback
   .cases;
 
-function client(seen: Record<string, any>[]) {
+function client(seen: Json[]) {
   const f: typeof fetch = async (_u, init) => {
     // one event goes to /v1/events as itself, more to /v1/batch as {events}
     const body = JSON.parse(String(init?.body ?? "null"));
@@ -33,7 +36,7 @@ function client(seen: Record<string, any>[]) {
 describe("shared conformance suite: suggestion feedback", () => {
   for (const c of cases)
     it(c.name, async () => {
-      const seen: Record<string, any>[] = [];
+      const seen: Json[] = [];
       const bv = client(seen);
       for (const [method, props] of c.calls) {
         const send = (

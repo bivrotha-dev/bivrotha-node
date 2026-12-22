@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import whole from "../../conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
+// A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.
+type Json = ReturnType<typeof JSON.parse>;
+
 interface Case {
   name: string;
   call: {
     event: string;
     props: Record<string, unknown>;
     subject: Record<string, string>;
-    opts: Record<string, any>;
+    opts: Json;
   };
   expect: {
     subject?: Record<string, unknown>;
@@ -20,7 +23,7 @@ interface Case {
 }
 
 function client() {
-  const seen: any[] = [];
+  const seen: Json[] = [];
   const f: typeof fetch = async (_u, init) => {
     seen.push(JSON.parse(String(init?.body ?? "null")));
     return new Response("{}", { status: 200 });

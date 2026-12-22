@@ -100,7 +100,7 @@ export interface RecordedFixture {
 export function loadFixture(source: string | RecordedFixture): RecordedFixture {
   const f: unknown = typeof source === "string" ? JSON.parse(readFileSync(source, "utf8")) : source;
   const o = f as Partial<RecordedFixture> | null;
-  if (!o || o.version !== 1 || typeof o.recordedAt !== "string" || !Array.isArray(o.events))
+  if (o?.version !== 1 || typeof o.recordedAt !== "string" || !Array.isArray(o.events))
     throw new Error("not a recorded fixture: version 1, recordedAt and events are required");
   return { profile: null, flags: [], segments: [], recommendations: [], ...o } as RecordedFixture;
 }
