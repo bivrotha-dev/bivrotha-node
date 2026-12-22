@@ -11710,6 +11710,48 @@ export interface WebhookEvents {
     /** hex chain hash of the entry before it */
     prevHash?: string;
   };
+  /** A person signed up and joined the org. */
+  "user.signup": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "user.signup";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
+  /** A member's email address was verified. */
+  "user.verified": {
+    /** event id; equal to the x-bivrotha-delivery header */
+    id: string;
+    type: "user.verified";
+    orgId: string;
+    /** user id, service-account id, or agent:<user> */
+    actor: string;
+    /** id or name of the resource the action touched */
+    target: string | null;
+    detail: {
+      [key: string]: unknown;
+    };
+    createdAt: string;
+    /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+    seq?: number;
+    /** hex chain hash of the audit entry */
+    hash?: string;
+    /** hex chain hash of the entry before it */
+    prevHash?: string;
+  };
   /** A customer-managed vault key failed its wrap and unwrap check; nothing was saved. */
   "vault_key.check_failed": {
     /** event id; equal to the x-bivrotha-delivery header */
@@ -12609,6 +12651,8 @@ export const WEBHOOK_TYPES = {
   "token.update": "management",
   trait_changed: "data",
   "trash.clear": "management",
+  "user.signup": "management",
+  "user.verified": "management",
   "vault_key.check_failed": "management",
   "vault_key.set": "management",
   "warehouse.contract_deprecated": "management",
@@ -18333,6 +18377,24 @@ export const SAMPLE_WEBHOOKS: { readonly [K in WebhookType]: WebhookEvents[K] } 
   "trash.clear": {
     id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
     type: "trash.clear",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "user.signup": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "user.signup",
+    orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
+    actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
+    target: null,
+    detail: {},
+    createdAt: "2026-12-19T12:00:00.000Z",
+  },
+  "user.verified": {
+    id: "5b0c6f0e-6f0a-4d43-9d55-0d7c2b8d1f10",
+    type: "user.verified",
     orgId: "0b9f3c1e-5d2a-4a57-9a43-1c6f0e8d7b21",
     actor: "c2a1d6f4-8e0b-4f3a-9b7c-6d5e4f3a2b1c",
     target: null,
