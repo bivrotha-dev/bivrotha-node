@@ -1,7 +1,7 @@
 // The `trace` section of the one conformance file (DX-107): sdk/conformance.json.
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { nextRequest } from "./middleware.js";
 import { createTestClient } from "./testing.js";
 

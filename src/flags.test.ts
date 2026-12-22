@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import conformance from "../../conformance.json" with { type: "json" };
-import vectors from "../../flags-v2-vectors.json" with { type: "json" };
+import conformance from "../testdata/conformance.json" with { type: "json" };
+import vectors from "../testdata/flags-v2-vectors.json" with { type: "json" };
 import {
   bucket,
   type Decision,

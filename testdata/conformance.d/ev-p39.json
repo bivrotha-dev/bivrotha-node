@@ -1,0 +1,43 @@
+{
+  "personConsent": {
+    "note": "Consent across a merge (EV-86, EV-Q10), server SDKs that implement consent.get (node today). One person-level rule: per purpose the newest answer across the linked ids wins. `consent.get` returns the edge's `effective` block unchanged.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "consent.get returns the case and the governing receipt of a person whose ids disagree",
+        "call": { "op": "consent.get", "subject": "u1" },
+        "exchanges": [
+          {
+            "request": { "method": "GET", "path": "/v1/consent/u1", "query": {} },
+            "status": 200,
+            "response": {
+              "subject": "u1",
+              "ids": ["anon-9", "u1"],
+              "found": true,
+              "purposes": ["analytics"],
+              "denied": ["personalization"],
+              "answers": [],
+              "receipts": [],
+              "effective": {
+                "case": "both_disagree",
+                "purposes": ["analytics"],
+                "denied": ["personalization"],
+                "governingReceipt": { "id": "r-1", "subject": "anon-9", "createdAt": "2026-12-19T10:00:00.000Z", "revoked": false, "changeId": "c-1", "source": "api" },
+                "governedBy": { "receiptId": "r-1", "subject": "anon-9" },
+                "answers": []
+              }
+            }
+          }
+        ],
+        "result": {
+          "case": "both_disagree",
+          "purposes": ["analytics"],
+          "denied": ["personalization"],
+          "governingReceipt": { "id": "r-1", "subject": "anon-9", "createdAt": "2026-12-19T10:00:00.000Z", "revoked": false, "changeId": "c-1", "source": "api" },
+          "governedBy": { "receiptId": "r-1", "subject": "anon-9" },
+          "answers": []
+        }
+      }
+    ]
+  }
+}

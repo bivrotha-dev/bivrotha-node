@@ -5,7 +5,7 @@ import { Admin } from "./admin.js";
 // MK-103 / MK-Q10 / MK-24 / MK-25: the cases of sdk/conformance.d/mk-p20.json, run against a recording server
 // biome-ignore lint/suspicious/noExplicitAny: the fixture is JSON
 const section: any = JSON.parse(
-  readFileSync(new URL("../../conformance.d/mk-p20.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/mk-p20.json", import.meta.url), "utf8"),
 ).absentValues;
 
 describe("absent values conformance (MK-103, MK-Q10)", () => {

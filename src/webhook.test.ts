@@ -1,7 +1,7 @@
 // Webhook verification and typed events (DX-41): the `webhooks` section of the one conformance
 // file (sdk/conformance.json upstream, testdata/conformance.json in the public mirror).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import {
   BivrothaError,
   constructEvent,

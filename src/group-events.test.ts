@@ -1,6 +1,6 @@
 // EV-92, EV-93: events about a group and no person, and the group parent (sdk/conformance.d/ev-p42.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 // A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.

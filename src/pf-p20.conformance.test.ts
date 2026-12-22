@@ -1,7 +1,7 @@
 // The changeFeedExpiry section of the one conformance file (PF-108), read from its fragment so it runs
 // before the merged sdk/conformance.json is rebuilt: on a fake edge.
 import { describe, expect, it } from "vitest";
-import fragment from "../../conformance.d/pf-p20.json";
+import fragment from "../testdata/conformance.d/pf-p20.json";
 import { Bivrotha, CursorExpiredError, type ProfileChange } from "./index.js";
 
 interface Case {

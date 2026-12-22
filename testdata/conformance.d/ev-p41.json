@@ -1,0 +1,98 @@
+{
+  "eventGroups": {
+    "note": "EV-91. A server SDK sends the groups an event is about: `groupId` and a `groups` map (kind to id). Each case runs one track call against a fake edge that answers 200 with {}; `body` is matched against the one event the edge saw and `bodyAbsent` names keys that must not be sent.",
+    "cases": [
+      {
+        "name": "groups are sent as a map of kind to id",
+        "call": {
+          "op": "track",
+          "event": "listing_created",
+          "subject": {
+            "accountId": "u1"
+          },
+          "opts": {
+            "groups": {
+              "store": "981",
+              "business": "12"
+            }
+          }
+        },
+        "expect": {
+          "method": "POST",
+          "path": "/v1/events",
+          "body": {
+            "groups": {
+              "store": "981",
+              "business": "12"
+            }
+          }
+        }
+      },
+      {
+        "name": "groupId and groups ride together",
+        "call": {
+          "op": "track",
+          "event": "listing_created",
+          "subject": {
+            "accountId": "u1"
+          },
+          "opts": {
+            "groupId": "store:981",
+            "groups": {
+              "business": "12"
+            }
+          }
+        },
+        "expect": {
+          "method": "POST",
+          "path": "/v1/events",
+          "body": {
+            "groupId": "store:981",
+            "groups": {
+              "business": "12"
+            }
+          }
+        }
+      },
+      {
+        "name": "no groups, no key",
+        "call": {
+          "op": "track",
+          "event": "listing_created",
+          "subject": {
+            "accountId": "u1"
+          },
+          "opts": {}
+        },
+        "expect": {
+          "method": "POST",
+          "path": "/v1/events",
+          "bodyAbsent": [
+            "groups",
+            "groupId"
+          ]
+        }
+      },
+      {
+        "name": "an empty groups map is not sent",
+        "call": {
+          "op": "track",
+          "event": "listing_created",
+          "subject": {
+            "accountId": "u1"
+          },
+          "opts": {
+            "groups": {}
+          }
+        },
+        "expect": {
+          "method": "POST",
+          "path": "/v1/events",
+          "bodyAbsent": [
+            "groups"
+          ]
+        }
+      }
+    ]
+  }
+}

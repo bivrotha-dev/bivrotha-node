@@ -1,0 +1,14 @@
+{
+  "dedupeId": {
+    "note": "The id an ad pixel gives a conversion travels as attributes.$dedupe_id (IN-37). The id is `id`, or `idLength` copies of \"x\". Scope server: the node SDK's dedupeAttrs(id); scope browser: the browser SDK's dedupeId track option. `expect.carried` is true when the event carries the id as given in $dedupe_id and false when it carries none (browser: a longer id is ignored); `expect.throws` is true when the call refuses the id (server).",
+    "cases": [
+      { "name": "an id is carried as $dedupe_id", "scope": "server", "id": "pixel-77", "expect": { "carried": true } },
+      { "name": "an empty id is refused", "scope": "server", "id": "", "expect": { "throws": true } },
+      { "name": "a 256 character id is carried", "scope": "server", "idLength": 256, "expect": { "carried": true } },
+      { "name": "a 257 character id is refused", "scope": "server", "idLength": 257, "expect": { "throws": true } },
+      { "name": "an id is sent as $dedupe_id", "scope": "browser", "id": "pixel-78", "expect": { "carried": true } },
+      { "name": "a 256 character id is sent", "scope": "browser", "idLength": 256, "expect": { "carried": true } },
+      { "name": "a 257 character id is ignored", "scope": "browser", "idLength": 257, "expect": { "carried": false } }
+    ]
+  }
+}

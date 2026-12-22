@@ -11,7 +11,7 @@ interface Case {
   result: { changes: ProfileChange[]; next: string };
 }
 const file = JSON.parse(
-  readFileSync(new URL("../../conformance.d/f-p40.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/f-p40.json", import.meta.url), "utf8"),
 ) as { membershipCause: { cases: Case[] } };
 
 describe("membership cause conformance (AJ-30)", () => {

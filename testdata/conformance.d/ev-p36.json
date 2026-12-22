@@ -1,0 +1,38 @@
+{
+  "accountRekey": {
+    "note": "Changing or merging an account id (EV-81). `call` is the SDK call (`from` and `to` are account subjects); `request` is what the management API must see (method, path and the JSON body); `answer` is what it replies; `returns` is what the call returns, or `throws` the error code it throws. Run by the SDK's own tests (node).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "a rename posts the two account subjects and returns the answer",
+        "call": { "method": "rekey", "from": "account:A", "to": "account:B" },
+        "request": { "method": "POST", "path": "/api/v1/identity/rekey", "body": { "from": "account:A", "to": "account:B" } },
+        "answer": { "profileId": "p1", "from": "account:A", "to": "account:B", "merged": false, "mergeId": null, "retired": ["A"], "moved": { "preferences": 1, "consent": 0, "groups": 0, "externalIds": 0 }, "eventsMoved": 0, "dryRun": false },
+        "returns": { "profileId": "p1", "from": "account:A", "to": "account:B", "merged": false, "mergeId": null, "retired": ["A"], "moved": { "preferences": 1, "consent": 0, "groups": 0, "externalIds": 0 }, "eventsMoved": 0, "dryRun": false }
+      },
+      {
+        "name": "merge and dryRun are sent only when asked for",
+        "call": { "method": "rekey", "from": "account:C", "to": "account:B", "opts": { "merge": true, "dryRun": true } },
+        "request": { "method": "POST", "path": "/api/v1/identity/rekey", "body": { "from": "account:C", "to": "account:B", "merge": true, "dryRun": true } },
+        "answer": { "profileId": "p2", "from": "account:C", "to": "account:B", "merged": true, "mergeId": null, "retired": ["C"], "moved": { "preferences": 0, "consent": 0, "groups": 0, "externalIds": 0 }, "eventsMoved": 3, "dryRun": true },
+        "returns": { "profileId": "p2", "from": "account:C", "to": "account:B", "merged": true, "mergeId": null, "retired": ["C"], "moved": { "preferences": 0, "consent": 0, "groups": 0, "externalIds": 0 }, "eventsMoved": 3, "dryRun": true }
+      },
+      {
+        "name": "a new id of another profile is a 409 target_exists",
+        "call": { "method": "rekey", "from": "account:C", "to": "account:B" },
+        "request": { "method": "POST", "path": "/api/v1/identity/rekey", "body": { "from": "account:C", "to": "account:B" } },
+        "status": 409,
+        "answer": { "error": "target_exists", "message": "the new account id belongs to another profile", "details": { "fromProfileId": "p2", "toProfileId": "p1" } },
+        "throws": "target_exists"
+      },
+      {
+        "name": "an unknown old id is a 404 not_found",
+        "call": { "method": "rekey", "from": "account:Z", "to": "account:B" },
+        "request": { "method": "POST", "path": "/api/v1/identity/rekey", "body": { "from": "account:Z", "to": "account:B" } },
+        "status": 404,
+        "answer": { "error": "not_found", "message": "unknown account id" },
+        "throws": "not_found"
+      }
+    ]
+  }
+}

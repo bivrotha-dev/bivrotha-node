@@ -1,7 +1,7 @@
 // Token rotation with an overlap, last use and expiry (OP-31): the `tokenRotation` section of the
 // one conformance file, on a fake management API.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 
 interface Case {

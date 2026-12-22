@@ -1,0 +1,131 @@
+{
+  "profileRelation": {
+    "note": "The request of relations.set (IN-78): PUT /v1/profiles/{subject}/relations/{name} with {target, source?, expiresAt?}; the subject is URL-encoded in the path; `throws` is a TypeError (a name is a-z, 0-9 and _, starting with a letter, 32 at most; subject and target are required). Server credentials only. Run by the Node SDK's own tests.",
+    "sdks": [
+      "node"
+    ],
+    "cases": [
+      {
+        "name": "a referral",
+        "call": {
+          "subject": "person:acc_B",
+          "name": "referred_by",
+          "target": "person:acc_A"
+        },
+        "path": "/v1/profiles/person%3Aacc_B/relations/referred_by",
+        "body": {
+          "target": "person:acc_A"
+        }
+      },
+      {
+        "name": "the source and the end are sent as given",
+        "call": {
+          "subject": "acc_B",
+          "name": "referred_by",
+          "target": "acc_A",
+          "opts": {
+            "source": "referral_tool",
+            "expiresAt": "2027-12-20T00:00:00Z"
+          }
+        },
+        "path": "/v1/profiles/acc_B/relations/referred_by",
+        "body": {
+          "target": "acc_A",
+          "source": "referral_tool",
+          "expiresAt": "2027-12-20T00:00:00Z"
+        }
+      },
+      {
+        "name": "a name with a capital throws",
+        "call": {
+          "subject": "acc_B",
+          "name": "Referred",
+          "target": "acc_A"
+        },
+        "throws": "TypeError"
+      },
+      {
+        "name": "a missing target throws",
+        "call": {
+          "subject": "acc_B",
+          "name": "referred_by",
+          "target": ""
+        },
+        "throws": "TypeError"
+      }
+    ]
+  },
+  "signedEnvelope": {
+    "note": "The body sendEnvelopes (IN-Q11) signs for one envelope: attribution_id is sent as given, and the deprecated network_id is passed through unchanged for a sender that still uses it; no field is invented. Run by the Node SDK's own tests.",
+    "sdks": [
+      "node"
+    ],
+    "cases": [
+      {
+        "name": "an attribution id",
+        "envelope": {
+          "id": "e1",
+          "type": "acme.link.clicked",
+          "occurred_at": "2026-12-20T10:00:00Z",
+          "person": {
+            "id": "acc_1"
+          },
+          "attribution_id": "ref_1"
+        },
+        "body": {
+          "id": "e1",
+          "type": "acme.link.clicked",
+          "occurred_at": "2026-12-20T10:00:00Z",
+          "person": {
+            "id": "acc_1"
+          },
+          "attribution_id": "ref_1"
+        }
+      },
+      {
+        "name": "the deprecated network_id alias is passed through",
+        "envelope": {
+          "id": "e2",
+          "type": "acme.link.clicked",
+          "occurred_at": "2026-12-20T10:00:00Z",
+          "person": {
+            "id": "acc_1"
+          },
+          "network_id": "ref_1"
+        },
+        "body": {
+          "id": "e2",
+          "type": "acme.link.clicked",
+          "occurred_at": "2026-12-20T10:00:00Z",
+          "person": {
+            "id": "acc_1"
+          },
+          "network_id": "ref_1"
+        }
+      },
+      {
+        "name": "a context fact has no person",
+        "envelope": {
+          "id": "e3",
+          "type": "acme.campaign.cost",
+          "occurred_at": "2026-12-20T10:00:00Z",
+          "data": {
+            "campaign": "spring",
+            "amount": 10,
+            "currency": "EUR"
+          }
+        },
+        "body": {
+          "id": "e3",
+          "type": "acme.campaign.cost",
+          "occurred_at": "2026-12-20T10:00:00Z",
+          "data": {
+            "campaign": "spring",
+            "amount": 10,
+            "currency": "EUR"
+          }
+        }
+      }
+    ]
+  }
+}

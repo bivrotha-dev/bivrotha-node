@@ -1,6 +1,6 @@
 // Consent across a merge (EV-86): the shared `personConsent` conformance section.
 import { describe, expect, it } from "vitest";
-import section from "../../conformance.d/ev-p39.json";
+import section from "../testdata/conformance.d/ev-p39.json";
 import { Bivrotha } from "./index.js";
 
 describe("shared conformance suite: person-level consent", () => {

@@ -1,6 +1,6 @@
 // PF-100, PF-101, PF-103: the profileExplain section of sdk/conformance.json, on a fake edge.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha } from "./index.js";
 
 interface Case {

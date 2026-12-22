@@ -1,6 +1,6 @@
 // EV-105, EV-106: the refund helper (sdk/conformance.d/f-p44.json, section refundEvent).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose, type RefundInput } from "./index.js";
 
 // A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.

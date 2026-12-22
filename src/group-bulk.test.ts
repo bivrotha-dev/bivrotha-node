@@ -1,6 +1,6 @@
 // Group maintenance in bulk (EV-94): the shared `groupBulk` conformance section.
 import { describe, expect, it } from "vitest";
-import section from "../../conformance.d/ev-p43.json";
+import section from "../testdata/conformance.d/ev-p43.json";
 import { Bivrotha } from "./index.js";
 
 type Call =

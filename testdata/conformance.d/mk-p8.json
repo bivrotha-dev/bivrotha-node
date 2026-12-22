@@ -1,0 +1,82 @@
+{
+  "boundShares": {
+    "note": "Bound public links, the link list, batch, the analytics settings and filtered reads (MK-10, MK-61), run by the node SDK's own tests against a fake management API. `call` is the Admin call (`op` names it), `request` what the management API must see (method, path below /api/v1, the query parameters besides orgId, the JSON body when given).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "a bound link sends bind, kMin and label to the share route",
+        "call": { "op": "shares.create", "kind": "report", "id": "r1", "bind": { "touchType": "partner", "touchId": "srv_42" }, "kMin": 10, "label": "Partner 42" },
+        "request": { "method": "POST", "path": "/analytics/reports/r1/share", "query": {}, "body": { "bind": { "touchType": "partner", "touchId": "srv_42" }, "kMin": 10, "label": "Partner 42" } }
+      },
+      {
+        "name": "a plain share sends no bind",
+        "call": { "op": "shares.create", "kind": "dashboard", "id": "d1" },
+        "request": { "method": "POST", "path": "/analytics/dashboards/d1/share", "query": {}, "body": {} }
+      },
+      {
+        "name": "the links of a report are listed",
+        "call": { "op": "shares.forTarget", "kind": "report", "id": "r1" },
+        "request": { "method": "GET", "path": "/analytics/reports/r1/shares", "query": {} }
+      },
+      {
+        "name": "one link is revoked by its share id",
+        "call": { "op": "shares.revoke", "kind": "dashboard", "id": "d1", "shareId": "s1" },
+        "request": { "method": "DELETE", "path": "/analytics/dashboards/d1/shares/s1", "query": {} }
+      },
+      {
+        "name": "the single link is revoked without a share id",
+        "call": { "op": "shares.revoke", "kind": "report", "id": "r1" },
+        "request": { "method": "DELETE", "path": "/analytics/reports/r1/share", "query": {} }
+      },
+      {
+        "name": "a batch sends the binds and the shared terms",
+        "call": { "op": "shares.batch", "kind": "report", "id": "r1", "binds": [{ "group": "store-1" }, { "group": "store-2" }], "o": { "kMin": 8, "expiresInDays": 30 } },
+        "request": { "method": "POST", "path": "/analytics/reports/r1/share/batch", "query": {}, "body": { "binds": [{ "group": "store-1" }, { "group": "store-2" }], "kMin": 8, "expiresInDays": 30 } }
+      },
+      {
+        "name": "the analytics settings are read",
+        "call": { "op": "analyticsSettings.get" },
+        "request": { "method": "GET", "path": "/analytics/settings", "query": {} }
+      },
+      {
+        "name": "the smallest cohort is set",
+        "call": { "op": "analyticsSettings.set", "groupMinCohort": 25 },
+        "request": { "method": "PUT", "path": "/analytics/settings", "query": {}, "body": { "groupMinCohort": 25 } }
+      },
+      {
+        "name": "a read sends each filter as its own parameter",
+        "call": { "op": "analyticsRead", "route": "funnel", "q": { "filter": ["group:eq:store-1", "country:in:DE,NO"], "from": "2026-12-01" } },
+        "request": { "method": "GET", "path": "/analytics/funnel", "query": { "from": "2026-12-01" }, "repeated": { "filter": ["group:eq:store-1", "country:in:DE,NO"] } }
+      },
+      {
+        "name": "an attribution read sends touchType and touchId",
+        "call": { "op": "analyticsRead", "route": "attribution", "q": { "touchType": "partner", "touchId": "srv_42" } },
+        "request": { "method": "GET", "path": "/analytics/attribution", "query": { "touchType": "partner", "touchId": "srv_42" } }
+      }
+    ]
+  },
+  "boundLinkReads": {
+    "note": "What a reader of a bound link (`bvs_`) sees, as the management API answers it. `responses` are the answers in order as [status, body]; `request` is the public read (GET /analytics/shared/{token}) and `expect` what the caller gets: a body unchanged (a link bound to fewer people than its floor answers insufficientData, nothing else), or an error status. A query string never changes the bind: the request below asks for another group and the answer is still the bound group's.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "a bound link under its floor answers insufficientData",
+        "request": { "path": "/analytics/shared/bvs_token", "query": {} },
+        "responses": [[200, { "insufficientData": true, "minCohort": 10, "kMin": 10, "result": null }]],
+        "expect": { "body": { "insufficientData": true, "minCohort": 10, "kMin": 10, "result": null } }
+      },
+      {
+        "name": "a query string cannot override a bind",
+        "request": { "path": "/analytics/shared/bvs_token", "query": { "group": "store-2", "touchId": "other" } },
+        "responses": [[200, { "label": "Store 1", "result": { "points": [] } }]],
+        "expect": { "body": { "label": "Store 1", "result": { "points": [] } }, "sentQuery": { "group": "store-2", "touchId": "other" } }
+      },
+      {
+        "name": "a revoked link answers 404",
+        "request": { "path": "/analytics/shared/bvs_token", "query": {} },
+        "responses": [[404, { "error": "not_found" }]],
+        "expect": { "status": 404 }
+      }
+    ]
+  }
+}

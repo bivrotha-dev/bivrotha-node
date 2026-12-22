@@ -12,7 +12,7 @@ type Vec = {
   deny?: string[];
   expect: unknown;
 };
-const file = new URL("../../conformance.d/dx-sdk-helpers.json", import.meta.url);
+const file = new URL("../testdata/conformance.d/dx-sdk-helpers.json", import.meta.url);
 const vectors: Vec[] = JSON.parse(readFileSync(file, "utf8")).identifierHelpers.cases;
 
 describe("conformance: identifierHelpers", () => {

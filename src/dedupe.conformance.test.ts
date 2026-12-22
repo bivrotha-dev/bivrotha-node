@@ -1,6 +1,6 @@
 // The server cases of the `dedupeId` section of sdk/conformance.d/in-p19.json (IN-37).
 import { describe, expect, it } from "vitest";
-import fragment from "../../conformance.d/in-p19.json" with { type: "json" };
+import fragment from "../testdata/conformance.d/in-p19.json" with { type: "json" };
 import { dedupeAttrs } from "./index";
 
 describe("shared conformance suite: dedupeId", () => {

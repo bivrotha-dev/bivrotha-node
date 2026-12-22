@@ -1,7 +1,7 @@
 // Deleting and refunding with a server key (EV-103): the shared `corrections` conformance section and
 // the checks that need no edge.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, BivrothaError } from "./index.js";
 
 interface Case {
