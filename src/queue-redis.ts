@@ -6,28 +6,28 @@
  */
 import type { Envelope, QueueStore } from "./index.js";
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface RedisListClient {
   rpush(key: string, ...values: string[]): Promise<number>;
   lpop(key: string, count: number): Promise<string[] | null>;
   llen(key: string): Promise<number>;
 }
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface RedisQueueOptions {
   /**
    * The list key. Default `bivrotha:outbox`.
-   * @since unreleased
+   * @since 0.5.0
    */
   key?: string;
   /**
    * Refuse a push that would take the list past this many envelopes. Default 100 000.
-   * @since unreleased
+   * @since 0.5.0
    */
   maxLen?: number;
 }
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export function redisQueueStore(
   client: RedisListClient,
   { key = "bivrotha:outbox", maxLen = 100_000 }: RedisQueueOptions = {},

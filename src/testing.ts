@@ -48,17 +48,17 @@ export {
 
 /**
  * A fixture is a value, or a function of the parsed request.
- * @since unreleased
+ * @since 0.5.0
  */
 export type Fixture<T, Req = unknown> = T | ((req: Req) => T);
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export type RecommendFixture = Fixture<
   Partial<Omit<RecommendResponse, "items">> & { items?: Record<string, unknown>[] },
   RecommendRequest
 >;
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface PreferenceHistoryEntry {
   key: string;
   value: unknown;
@@ -67,7 +67,7 @@ export interface PreferenceHistoryEntry {
   setAt: string;
 }
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface RecordedRequest {
   method: string;
   path: string;
@@ -131,7 +131,7 @@ export async function replay(
 /**
  * One event that broke the tracking plan: its name, id and every issue (`path`, `rule`, as the
  * edge words them).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface PlanViolation {
   eventName: string;
@@ -144,7 +144,7 @@ export interface PlanViolation {
  * plan does not allow, before any request is made, and by `expectNoPlanViolations`. `rule` is the
  * first issue's rule (`unknown_event`, `required`, `type:enum`, ...), `issues` lists them all with
  * their paths.
- * @since unreleased
+ * @since 0.5.0
  */
 export class PlanViolationError extends Error {
   readonly eventName: string;
@@ -913,7 +913,7 @@ const includes = (a: Props, b: Props): boolean =>
 
 /**
  * Options of `createTestClient` beyond the client's own (EV-64).
- * @since unreleased
+ * @since 0.5.0
  */
 export interface TestClientPlan {
   /**
@@ -939,7 +939,7 @@ function holdTo(plan: Plan, event: string, props: Props | undefined) {
 /**
  * Throws a PlanViolationError naming every event the edge received that broke its plan. Passes when
  * the edge has no plan.
- * @since unreleased
+ * @since 0.5.0
  */
 export function expectNoPlanViolations(edge: Pick<MemoryEdge, "violations">): void {
   if (edge.violations.length) throw new PlanViolationError([...edge.violations]);
@@ -1014,7 +1014,7 @@ export function createTestClient<E extends EventMap = EventMap>(
 
 /**
  * One request the management double received; `operationId` is undefined for an unknown path.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface AdminCall {
   operationId: AdminOperationId | undefined;
@@ -1028,7 +1028,7 @@ export interface AdminCall {
 
 type AdminOperationKey = AdminOperationId | (string & Record<never, never>);
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface MemoryAdmin {
   /** A real `Admin` pointed at the double: pass it to the code under test. */
   admin: Admin;
@@ -1047,7 +1047,7 @@ export interface MemoryAdmin {
 
 /**
  * A management-API double: `memoryAdmin().admin` is an `Admin` whose fetch is answered in memory.
- * @since unreleased
+ * @since 0.5.0
  */
 export function memoryAdmin(): MemoryAdmin {
   const requests: AdminCall[] = [];
@@ -1119,7 +1119,7 @@ const tplMatches = (tpl: string, path: string) =>
 /**
  * Assertions for `expect.extend(matchers)` in vitest or jest (`{ pass, message }` is the shape both
  * take). Types: import "@bivrotha/node/testing/vitest" or "@bivrotha/node/testing/jest".
- * @since unreleased
+ * @since 0.5.0
  */
 export const matchers = {
   /** The edge (or a test kit, which is flushed first) received this event, with props that include `props`. */
@@ -1199,7 +1199,7 @@ export const matchers = {
 
 /**
  * The assertion types behind `matchers`, shared by the vitest and jest augmentations.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface BivrothaMatchers<R = unknown> {
   toHaveTracked(event: string, props?: Props): Promise<R>;
@@ -1211,7 +1211,7 @@ export interface BivrothaMatchers<R = unknown> {
  * A signed webhook as Bivrotha delivers it: `body` is the raw string to hand to `constructEvent`
  * with `headers`. `data` defaults to the generated sample of that type; `at` is a Date or unix
  * seconds (default now).
- * @since unreleased
+ * @since 0.5.0
  */
 export async function webhookDelivery<T extends WebhookType>(
   type: T,

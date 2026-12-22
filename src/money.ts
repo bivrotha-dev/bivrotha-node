@@ -54,7 +54,7 @@ export function money(amount: number | string, currency: string): Money {
 
 /**
  * A value in a unit that is not an ISO 4217 currency (EV-54): points, credits, tokens.
- * @since unreleased
+ * @since 0.5.0
  */
 export interface Units {
   amount: string;
@@ -67,7 +67,7 @@ export interface Units {
  * (`PUT /events/units`) and warns `money_rounded`; an unregistered code is kept and warned
  * `units:unregistered`. A unit is never converted to a currency. Throws on a bad amount or code.
  * `track("purchase", { order_id: "o1", gmv: units(12.1234567, "usdc") })`
- * @since unreleased
+ * @since 0.5.0
  */
 export function units(amount: number | string, unit: string): Units {
   const u = unit.trim().toUpperCase();

@@ -6,11 +6,11 @@ type Attrs = Record<string, unknown>;
 
 /**
  * The longest id a touch names.
- * @since unreleased
+ * @since 0.5.0
  */
 export const TOUCH_ID_MAX = 256;
 
-/** @since unreleased */
+/** @since 0.5.0 */
 export interface TouchInput {
   /** The campaign of the touch (a show, a post, a drop). */
   campaign?: string;
@@ -20,7 +20,7 @@ export interface TouchInput {
 
 /**
  * The attributes of a `touch` event. Throws a TypeError on a bad type or id.
- * @since unreleased
+ * @since 0.5.0
  */
 export function touchAttrs(type: string, id: string, input: TouchInput = {}): Attrs {
   if (typeof type !== "string" || !/^[a-z][a-z0-9_]{0,31}$/.test(type))
