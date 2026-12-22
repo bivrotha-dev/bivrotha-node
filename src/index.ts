@@ -1766,6 +1766,14 @@ export type RequestClient<E extends EventMap = RegisteredEvents> = ReturnType<
 const UNCOUNTED = Symbol("uncounted");
 
 /** Shared by a client and every withConsent/forRequest child: one queue, one token, one cache. */
+/** A request body that is text, not JSON (an import chunk): sent as is with its own content type. */
+class RawBody {
+  constructor(
+    readonly text: string,
+    readonly type: string,
+  ) {}
+}
+
 class Core {
   #base: string;
   readonly retry: { maxRetries: number; baseMs: number; maxMs: number };
@@ -2063,9 +2071,15 @@ class Core {
             : { authorization: `Bearer ${await this.token()}` };
         headers["user-agent"] = `bivrotha-node/${SDK_VERSION}`;
         if (o.apiVersion) headers["api-version"] = o.apiVersion;
-        const text = body !== undefined ? JSON.stringify(body) : undefined;
+        const text =
+          body instanceof RawBody
+            ? body.text
+            : body !== undefined
+              ? JSON.stringify(body)
+              : undefined;
         let payload: string | ArrayBuffer | undefined = text;
-        if (body !== undefined) headers["content-type"] = "application/json";
+        if (body !== undefined)
+          headers["content-type"] = body instanceof RawBody ? body.type : "application/json";
         // an import is gzipped over 64 KiB; the caller's `gzip` (importEvents) decides either way
         const gzipPref =
           typeof body === "object" && body !== null
@@ -3825,6 +3839,31 @@ export interface GroupSubject {
   brands?: { value: string; viewed: number; bought: number }[];
   audiences?: { id: string; name: string }[];
   traits?: Record<string, unknown>;
+}
+
+/** What imports.sendRows answers: the counts of the chunk and where the run's cursor is now. */
+export interface ImportRowsAnswer {
+  importId: string;
+  read: number;
+  accepted: number;
+  duplicate: number;
+  quarantined: number;
+  rejected: number;
+  anonymous: number;
+  skipped: number;
+  dryRun: boolean;
+  cursorRow: number;
+  events: unknown[];
+  requestId?: string;
+}
+
+/** What imports.complete answers. */
+export interface ImportCompleteAnswer {
+  importId: string;
+  status: string;
+  dryRun: boolean;
+  rows: { read: number };
+  requestId?: string;
 }
 
 export class Bivrotha<E extends EventMap = RegisteredEvents> {
@@ -6878,6 +6917,32 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       }
       return out;
     },
+  };
+
+  /**
+   * The edge side of an upload import run (EV-96; a server key). Start the run with the management
+   * call `admin.api.imports.create({ upload: true, ... })`, send its file in chunks, then close it.
+   */
+  readonly imports = {
+    /**
+     * Sends one chunk (up to 1,000 rows or 5 MiB) of the file as text: `format` says whether it is
+     * NDJSON or CSV (the run's own format). `offset` is the row the chunk starts at (default 0): rows
+     * the run already handled are skipped, so a chunk sent again is harmless; an offset past the run's
+     * cursor is a 409 `offset_gap`. Answers the counts and the new `cursorRow`.
+     */
+    sendRows: (
+      id: string,
+      rows: string,
+      o: { offset?: number; format?: "ndjson" | "csv" } = {},
+    ): Promise<ImportRowsAnswer> =>
+      this.#c.send(
+        "POST",
+        `/v1/imports/${encodeURIComponent(id)}/rows?${new URLSearchParams({ offset: String(o.offset ?? 0) })}`,
+        new RawBody(rows, o.format === "csv" ? "text/csv" : "application/x-ndjson"),
+      ),
+    /** Closes the run once every chunk is sent. */
+    complete: (id: string): Promise<ImportCompleteAnswer> =>
+      this.#c.send("POST", `/v1/imports/${encodeURIComponent(id)}/complete`),
   };
 
   /**
