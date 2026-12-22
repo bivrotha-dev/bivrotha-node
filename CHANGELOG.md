@@ -4,6 +4,8 @@
 
 ### Added
 
+- Request context, `import { withSubject, fromContext, expressContext } from "@bivrotha/node/context"`: bind a request's consent, subject and end-user context once (AsyncLocalStorage) and `fromContext()` returns that client anywhere below.
+- Identifier helpers, `@bivrotha/node/identifiers`: `normalizeEmail`, `normalizePhone`, `hashIdentifier` and `scrubPii`, run against the shared vectors.
 - Prediction names (PF-90): an entry of `profile.predictions` carries `trait` (`predicted.<model>`, what audiences and flag rules read) and `aspect` (the standard aspect the model fills, or null).
 - Computed traits (PF-84, PF-87, PF-88): `Admin.computedTraits.update` takes `net`, `propertyIds`, `sourceNames` and `aspect` (a trait limited to properties and sources, net of refunds, filling a standard aspect); `PutComputedTraitsRequest` types them.
 - Flag rules: the local evaluator takes the `known` and `unknown` condition operators (MK-20), matching like `exists` and `not_exists`.

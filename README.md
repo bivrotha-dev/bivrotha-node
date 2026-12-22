@@ -941,6 +941,8 @@ exported symbol has no release.
 | `SchemaSettings` | `compatibility` | 0.4.0 |
 | `SchemaSettings` | `sensitive` | 0.4.0 |
 | `SchemaSettings` | `subjectMatter` | 0.4.0 |
+| `ScrubOptions` | `allow` | unreleased |
+| `ScrubOptions` | `deny` | unreleased |
 | `SectionOptions` | `scope` | 0.4.0 |
 | `SectionOptions` | `property` | unreleased |
 | `SectionOptions` | `interestContext` | unreleased |
