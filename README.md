@@ -572,6 +572,7 @@ takes the same names.
 | `segments` | `create`, `get`, `list` |
 | `senderDomains` | `create`, `delete`, `get`, `list`, `verify` |
 | `serviceAccounts` | `create`, `createFederations`, `createTokens`, `delete`, `deleteFederations`, `deleteTokens`, `federations`, `get`, `list`, `tokens`, `tokensRotate`, `update` |
+| `signup` | `challenge`, `create`, `resend`, `verify` |
 | `sources` | `create`, `createPulls`, `delete`, `deletePulls`, `get`, `getPulls`, `list`, `pulls`, `pullsRun`, `pullsRuns`, `replace`, `rotate`, `stats`, `update`, `updatePulls` |
 | `sso` | `delete`, `list`, `update` |
 | `status` | `createProbes`, `createRestoreTests`, `createSubscriptions`, `createSubscriptionsUnsubscribe`, `deleteSubscriptions`, `feed`, `freshness`, `getIncidents`, `incidents`, `incidentsImpact`, `list`, `maintenance`, `maintenanceIcs`, `probes`, `restoreTests`, `slosHistory`, `subscriptions`, `subscriptionsConfirm`, `subscriptionsDeliveries`, `subscriptionsTest`, `subscriptionsUnsubscribe`, `updateSubscriptions` |

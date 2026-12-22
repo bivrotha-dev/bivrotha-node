@@ -58912,6 +58912,48 @@ export type PostServiceAccountsByIdTokensByTokenIdRotateResponse = {
   };
 };
 
+export type GetSignupChallengeResponse = {
+  challenge: string;
+  bits: number;
+  algorithm: "sha256";
+};
+
+export type PostSignupRequest = {
+  email: string;
+  password: string;
+  displayName: string;
+  legalName?: string;
+  region?: "us" | "eu" | "uk" | "apac";
+  termsVersion?: string;
+  proof: {
+    challenge: string;
+    counter: string;
+  };
+  website?: string;
+  inviteToken?: string;
+};
+
+export type PostSignupResponse = {
+  status: "verification_sent" | "verified";
+};
+
+export type PostSignupVerifyRequest = {
+  token: string;
+};
+
+export type PostSignupVerifyResponse = {
+  status: "verified";
+  next: string;
+};
+
+export type PostSignupResendRequest = {
+  email: string;
+};
+
+export type PostSignupResendResponse = {
+  status: "verification_sent" | "verified";
+};
+
 export type PostSourcesByIdRotateResponse = {
   id: string;
   name: string;
@@ -70789,6 +70831,44 @@ export type WebhookEvent = {
 } | {
   /** event id; equal to the x-bivrotha-delivery header */
   id: string;
+  type: "user.signup";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
+  type: "user.verified";
+  orgId: string;
+  /** user id, service-account id, or agent:<user> */
+  actor: string;
+  /** id or name of the resource the action touched */
+  target: string | null;
+  detail: {
+    [key: string]: unknown;
+  };
+  createdAt: string;
+  /** position of the audit entry in the org's chain (also in x-bivrotha-audit-seq): a gap in the sequence means a missed event; absent on webhook.test */
+  seq?: number;
+  /** hex chain hash of the audit entry */
+  hash?: string;
+  /** hex chain hash of the entry before it */
+  prevHash?: string;
+} | {
+  /** event id; equal to the x-bivrotha-delivery header */
+  id: string;
   type: "vault_key.check_failed";
   orgId: string;
   /** user id, service-account id, or agent:<user> */
@@ -71754,6 +71834,7 @@ export const ADMIN_OPERATIONS = {
   getServiceAccountsById: ["GET", "/service-accounts/{id}"],
   getServiceAccountsByIdFederations: ["GET", "/service-accounts/{id}/federations"],
   getServiceAccountsByIdTokens: ["GET", "/service-accounts/{id}/tokens"],
+  getSignupChallenge: ["GET", "/signup/challenge"],
   getSources: ["GET", "/sources"],
   getSourcesById: ["GET", "/sources/{id}"],
   getSourcesByIdStats: ["GET", "/sources/{id}/stats"],
@@ -72122,6 +72203,9 @@ export const ADMIN_OPERATIONS = {
   postServiceAccountsByIdFederations: ["POST", "/service-accounts/{id}/federations"],
   postServiceAccountsByIdTokens: ["POST", "/service-accounts/{id}/tokens"],
   postServiceAccountsByIdTokensByTokenIdRotate: ["POST", "/service-accounts/{id}/tokens/{tokenId}/rotate"],
+  postSignup: ["POST", "/signup"],
+  postSignupResend: ["POST", "/signup/resend"],
+  postSignupVerify: ["POST", "/signup/verify"],
   postSources: ["POST", "/sources"],
   postSourcesByIdRotate: ["POST", "/sources/{id}/rotate"],
   postSourcesPulls: ["POST", "/sources/pulls"],
@@ -82396,6 +82480,13 @@ export interface AdminOperations {
     body?: undefined;
     response: GetServiceAccountsByIdTokensResponse;
   };
+  /** GET /signup/challenge: The proof of work and fill-time clock for one sign-up form (public) */
+  getSignupChallenge: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body?: undefined;
+    response: GetSignupChallengeResponse;
+  };
   /** GET /sources: List sources (write keys scoped source:<name>) */
   getSources: {
     path: Record<string, never>;
@@ -87338,6 +87429,27 @@ export interface AdminOperations {
     body?: undefined;
     response: PostServiceAccountsByIdTokensByTokenIdRotateResponse;
   };
+  /** POST /signup: Create an account (public; the email is verified before anything works) */
+  postSignup: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: PostSignupRequest;
+    response: PostSignupResponse;
+  };
+  /** POST /signup/resend: A new verification link for an unverified sign-up (public; always 202) */
+  postSignupResend: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: PostSignupResendRequest;
+    response: PostSignupResendResponse;
+  };
+  /** POST /signup/verify: Spend the emailed link: verify the address, create the organization, sign in (public) */
+  postSignupVerify: {
+    path: Record<string, never>;
+    query: Record<string, never>;
+    body: PostSignupVerifyRequest;
+    response: PostSignupVerifyResponse;
+  };
   /** POST /sources: Create a source; its write-key secret is returned once */
   postSources: {
     path: Record<string, never>;
@@ -90548,6 +90660,10 @@ export const ADMIN_API_NAMES = {
   "serviceAccounts.tokens": "getServiceAccountsByIdTokens",
   "serviceAccounts.tokensRotate": "postServiceAccountsByIdTokensByTokenIdRotate",
   "serviceAccounts.update": "patchServiceAccountsById",
+  "signup.challenge": "getSignupChallenge",
+  "signup.create": "postSignup",
+  "signup.resend": "postSignupResend",
+  "signup.verify": "postSignupVerify",
   "sources.create": "postSources",
   "sources.createPulls": "postSourcesPulls",
   "sources.delete": "deleteSourcesById",
@@ -95838,6 +95954,28 @@ export interface AdminApi {
      * operationId: patchServiceAccountsById
      */
     update: AdminCall<"patchServiceAccountsById">;
+  };
+  signup: {
+    /**
+     * GET /signup/challenge: The proof of work and fill-time clock for one sign-up form (public)
+     * operationId: getSignupChallenge
+     */
+    challenge: AdminCall<"getSignupChallenge">;
+    /**
+     * POST /signup: Create an account (public; the email is verified before anything works)
+     * operationId: postSignup
+     */
+    create: AdminCall<"postSignup">;
+    /**
+     * POST /signup/resend: A new verification link for an unverified sign-up (public; always 202)
+     * operationId: postSignupResend
+     */
+    resend: AdminCall<"postSignupResend">;
+    /**
+     * POST /signup/verify: Spend the emailed link: verify the address, create the organization, sign in (public)
+     * operationId: postSignupVerify
+     */
+    verify: AdminCall<"postSignupVerify">;
   };
   sources: {
     /**
