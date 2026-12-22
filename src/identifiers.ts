@@ -49,18 +49,49 @@ export async function hashIdentifier(
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // A key is secret by its whole segments (split on camelCase, `_`, `-`, `.`), never by a substring:
 // `max_tokens`, `token_count`, `tokenizer` and `passwordless_enabled` are not.
-const SECRET_WORDS = new Set(["password", "passwd", "pwd", "passphrase", "secret", "ssn", "cvv", "cvc", "authorization"]);
+const SECRET_WORDS = new Set([
+  "password",
+  "passwd",
+  "pwd",
+  "passphrase",
+  "secret",
+  "ssn",
+  "cvv",
+  "cvc",
+  "authorization",
+]);
 const SECRET_JOINED = new Set([
-  "apikey", "accesskey", "privatekey", "secretkey", "cardnumber", "cardnum",
-  "accesstoken", "refreshtoken", "idtoken", "authtoken", "apitoken", "bearertoken", "sessiontoken", "csrftoken",
+  "apikey",
+  "accesskey",
+  "privatekey",
+  "secretkey",
+  "cardnumber",
+  "cardnum",
+  "accesstoken",
+  "refreshtoken",
+  "idtoken",
+  "authtoken",
+  "apitoken",
+  "bearertoken",
+  "sessiontoken",
+  "csrftoken",
 ]);
 const segments = (k: string) =>
-  k.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[^A-Za-z0-9]+/).filter(Boolean).map((s) => s.toLowerCase());
+  k
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((s) => s.toLowerCase());
 const secretKey = (k: string) => {
   const s = segments(k);
   return (
     (s.length === 1 && s[0] === "token") ||
-    s.some((w, i) => SECRET_WORDS.has(w) || SECRET_JOINED.has(w) || (i > 0 && SECRET_JOINED.has((s[i - 1] ?? "") + w)))
+    s.some(
+      (w, i) =>
+        SECRET_WORDS.has(w) ||
+        SECRET_JOINED.has(w) ||
+        (i > 0 && SECRET_JOINED.has((s[i - 1] ?? "") + w)),
+    )
   );
 };
 
