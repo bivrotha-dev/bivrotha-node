@@ -13733,7 +13733,7 @@ export type KeyScope = "full" | "ingest" | "read" | "read:features" | "read:reco
 export type PostKeysRequest = {
   orgId?: string;
   propertyId?: string;
-  /** Permission scopes (at least one) and source:/tag: labels. full: every edge route except erasure. ingest: every edge write, and it covers consent:write, consent:read and identity:write. read: every read:* scope, consent:read and profiles:lookup. Narrow scopes: read:features, read:recommend, read:segments, consent:write, consent:read, identity:write, profiles:lookup. erase (revoke with erase true) is never implied by another scope, full included, and is refused on source write keys. */
+  /** Permission scopes (at least one) and source:/tag: labels. full: every edge route except erasure. ingest: every data write, and it covers consent:read and identity:write (not consent:write). read: every read:* scope, consent:read and profiles:lookup. Narrow scopes: read:features, read:recommend, read:segments, consent:write, consent:read, identity:write, profiles:lookup. erase (revoke with erase true) is never implied by another scope, full included, and is refused on source write keys. */
   scopes: Array<KeyScope>;
   allowedIps?: Array<string | string | string | string>;
   /** Erasures (revoke with erase true) this key may ask for per clock hour; unset = the platform default, 60 */
@@ -38135,7 +38135,7 @@ export type PatchKeysByIdRequest = {
   labels?: {
     [key: string]: string;
   };
-  /** Permission scopes (at least one) and source:/tag: labels. full: every edge route except erasure. ingest: every edge write, and it covers consent:write, consent:read and identity:write. read: every read:* scope, consent:read and profiles:lookup. Narrow scopes: read:features, read:recommend, read:segments, consent:write, consent:read, identity:write, profiles:lookup. erase (revoke with erase true) is never implied by another scope, full included, and is refused on source write keys. */
+  /** Permission scopes (at least one) and source:/tag: labels. full: every edge route except erasure. ingest: every data write, and it covers consent:read and identity:write (not consent:write). read: every read:* scope, consent:read and profiles:lookup. Narrow scopes: read:features, read:recommend, read:segments, consent:write, consent:read, identity:write, profiles:lookup. erase (revoke with erase true) is never implied by another scope, full included, and is refused on source write keys. */
   scopes?: Array<KeyScope>;
   allowedIps?: Array<string | string | string | string>;
   eraseLimitPerHour?: number | null;
