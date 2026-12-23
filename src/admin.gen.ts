@@ -13334,6 +13334,8 @@ export type GetOrgsResponse = Array<{
     /** The space's own tenant id; the API reaches it with ?environment=, not by this id. */
     id: string;
   }>;
+  /** The reference day of the newest fetched exchange rates; null before the first fetch. Money is converted with the rate of the event's own day, or the newest earlier one. */
+  fxRatesDay?: string | null;
   demo?: boolean;
   cellMove?: "migrate" | "expire";
   reportingCurrency?: string | null;
@@ -13364,6 +13366,8 @@ export type GetOrgsListEnvelope = ListEnvelope & {
       /** The space's own tenant id; the API reaches it with ?environment=, not by this id. */
       id: string;
     }>;
+    /** The reference day of the newest fetched exchange rates; null before the first fetch. Money is converted with the rate of the event's own day, or the newest earlier one. */
+    fxRatesDay?: string | null;
     demo?: boolean;
     cellMove?: "migrate" | "expire";
     reportingCurrency?: string | null;
@@ -13400,6 +13404,8 @@ export type PostOrgsResponse = {
     /** The space's own tenant id; the API reaches it with ?environment=, not by this id. */
     id: string;
   }>;
+  /** The reference day of the newest fetched exchange rates; null before the first fetch. Money is converted with the rate of the event's own day, or the newest earlier one. */
+  fxRatesDay?: string | null;
   demo?: boolean;
   cellMove?: "migrate" | "expire";
   reportingCurrency?: string | null;
@@ -37690,6 +37696,8 @@ export type GetOrgsByIdResponse = {
     /** The space's own tenant id; the API reaches it with ?environment=, not by this id. */
     id: string;
   }>;
+  /** The reference day of the newest fetched exchange rates; null before the first fetch. Money is converted with the rate of the event's own day, or the newest earlier one. */
+  fxRatesDay?: string | null;
   demo?: boolean;
   cellMove?: "migrate" | "expire";
   /** The currency money is also stored and reported in; null when none is set (displays as USD). */
@@ -37743,6 +37751,8 @@ export type PatchOrgsByIdResponse = {
     /** The space's own tenant id; the API reaches it with ?environment=, not by this id. */
     id: string;
   }>;
+  /** The reference day of the newest fetched exchange rates; null before the first fetch. Money is converted with the rate of the event's own day, or the newest earlier one. */
+  fxRatesDay?: string | null;
   demo?: boolean;
   cellMove?: "migrate" | "expire";
   reportingCurrency?: string | null;
@@ -43381,6 +43391,8 @@ export type PostOrgsByIdContactsConfirmResponse = {
     /** The space's own tenant id; the API reaches it with ?environment=, not by this id. */
     id: string;
   }>;
+  /** The reference day of the newest fetched exchange rates; null before the first fetch. Money is converted with the rate of the event's own day, or the newest earlier one. */
+  fxRatesDay?: string | null;
   demo?: boolean;
   cellMove?: "migrate" | "expire";
   reportingCurrency?: string | null;
@@ -49941,6 +49953,8 @@ export type PostOrgsByIdRestoreResponse = {
     /** The space's own tenant id; the API reaches it with ?environment=, not by this id. */
     id: string;
   }>;
+  /** The reference day of the newest fetched exchange rates; null before the first fetch. Money is converted with the rate of the event's own day, or the newest earlier one. */
+  fxRatesDay?: string | null;
   demo?: boolean;
   cellMove?: "migrate" | "expire";
   reportingCurrency?: string | null;
