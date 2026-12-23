@@ -2,6 +2,8 @@
 
 ## [0.5.0] - 2026-12-22
 
+The deprecation-notice period and the release-candidate week were waived for this pre-1.0 release; see Migration.
+
 ### Added
 
 - Request context, `import { withSubject, fromContext, expressContext } from "@bivrotha/node/context"`: bind a request's consent, subject and end-user context once (AsyncLocalStorage) and `fromContext()` returns that client anywhere below.
