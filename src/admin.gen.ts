@@ -7504,8 +7504,10 @@ export type GetBillingUsageResponse = {
   groupBy: Array<string>;
   from: string;
   to: string;
-  /** The meter over the whole range. For profiles this counts a profile once, so it can be less than the sum of rows. */
+  /** The meter over the whole range, counted where the rows are (`source`). For profiles this counts a profile once, so it can be less than the sum of rows. */
   total: number;
+  /** Only for `accepted_events` by key, route or environment: the billed events, which `total` (what the edge received) can exceed */
+  billedTotal?: number;
   /** Where the numbers were counted: the edge's day rows, the stored events (what is billed) or the clean-room runs */
   source: "edge" | "stored_events" | "runs";
   truncated: boolean;
