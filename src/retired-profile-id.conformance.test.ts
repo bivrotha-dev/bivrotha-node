@@ -1,6 +1,6 @@
 // EV-87, EV-Q9: a profile read by a retired profile id (sdk/conformance.d/ev-p34.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {

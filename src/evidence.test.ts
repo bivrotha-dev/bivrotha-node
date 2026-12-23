@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { type EvidenceJwks, verifyDsrEvidence } from "./evidence.js";
 
 interface EvidenceCase {
@@ -38,7 +38,7 @@ it("a null or foreign value is refused, not thrown on", () => {
 });
 
 // CS-48: the recipients of an erasure's evidence, from the shared conformance fragment.
-import recipients from "../../conformance.d/cs-p20.json";
+import recipients from "../testdata/conformance.d/cs-p20.json";
 import type { DsrRecipient } from "./evidence.js";
 
 for (const c of recipients["dsr-recipients"].cases) {

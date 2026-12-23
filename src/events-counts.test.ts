@@ -1,6 +1,6 @@
 // events.counts (OP-66) against the shared conformance cases (sdk/conformance.d/op-p20.json), on a fake edge.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type EventCountsOptions } from "./index.js";
 
 interface CountsCase {

@@ -1,6 +1,6 @@
 // OP-95, OP-96: the compliance feed and the DPA PDF (sdk/conformance.d/op-p48.json).
 import { describe, expect, it } from "vitest";
-import section from "../../conformance.d/op-p48.json";
+import section from "../testdata/conformance.d/op-p48.json";
 import { Admin } from "./admin.js";
 
 interface Case {

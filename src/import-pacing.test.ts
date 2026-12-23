@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, RateLimitError } from "./index.js";
 
 const POLICY = "500;w=1;burst=5000;scope=import_events";

@@ -4,7 +4,7 @@ import { Admin } from "./admin.js";
 
 // AJ-109: the analyticsExplain section of sdk/conformance.d/aj-p43.json.
 const file = JSON.parse(
-  readFileSync(new URL("../../conformance.d/aj-p43.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../testdata/conformance.d/aj-p43.json", import.meta.url), "utf8"),
 ) as {
   analyticsExplain: {
     cases: {

@@ -1,0 +1,22 @@
+{
+  "parameterisedAudiences": {
+    "note": "MK-9. A server SDK reads a parameterised audience's membership for one group: `where.group` becomes the `group` query parameter, and the answer's `group` comes back on the result. Without a group the call makes the same request as before (the edge answers 422 group_required for a parameterised audience). Run by the SDK's own tests (node).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "membership read names the group",
+        "call": { "op": "segments.isMember", "segment": "s1", "subject": "a1", "where": { "group": "store-1" } },
+        "answer": { "member": true, "group": "store-1", "since": "2026-12-19T10:00:00Z" },
+        "expect": { "method": "GET", "path": "/v1/audiences/s1/members/a1", "query": { "group": "store-1" } },
+        "returns": { "member": true, "group": "store-1", "since": "2026-12-19T10:00:00Z" }
+      },
+      {
+        "name": "membership read without a group sends none",
+        "call": { "op": "segments.isMember", "segment": "s1", "subject": "a1", "where": {} },
+        "answer": { "member": false },
+        "expect": { "method": "GET", "path": "/v1/audiences/s1/members/a1", "query": {} },
+        "returns": { "member": false }
+      }
+    ]
+  }
+}

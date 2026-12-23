@@ -1,6 +1,6 @@
 // Clean-room runs (IN-90): the shared `collaborationRuns` conformance section.
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 
 interface RunCase {

@@ -1,0 +1,25 @@
+{
+  "journeyTemplates": {
+    "note": "Journey templates of the server SDK (AJ-60). `call` names the method (`journeys.templates` and so on) and its `args`; `request` is what the management API must see (method, path, query, JSON body). Run by the node SDK's own tests.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "templates reads the public list",
+        "call": { "method": "journeys.templates", "args": [] },
+        "request": { "method": "GET", "path": "/api/v1/journeys/templates" }
+      },
+      {
+        "name": "create with a template posts the key, the destination and the parameters",
+        "call": {
+          "method": "journeys.create",
+          "args": [{ "name": "Cart", "template": { "key": "abandoned_cart", "destination": "d1", "params": { "waitSecs": 60 } } }]
+        },
+        "request": {
+          "method": "POST",
+          "path": "/api/v1/journeys",
+          "body": { "name": "Cart", "template": { "key": "abandoned_cart", "destination": "d1", "params": { "waitSecs": 60 } } }
+        }
+      }
+    ]
+  }
+}

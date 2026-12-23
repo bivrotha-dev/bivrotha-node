@@ -30,7 +30,7 @@ describe("money (node)", () => {
 
 // EV-53: the shared vectors every SDK's money() must reproduce.
 describe("conformance: moneyRounding", () => {
-  const file = new URL("../../conformance.d/ev-p18.json", import.meta.url);
+  const file = new URL("../testdata/conformance.d/ev-p18.json", import.meta.url);
   interface Case {
     name: string;
     amount: number | string;
@@ -48,7 +48,7 @@ describe("conformance: moneyRounding", () => {
 
 // EV-54: the shared vectors every SDK's units() must reproduce.
 describe("conformance: unitsHelper", () => {
-  const file = new URL("../../conformance.d/f-p21.json", import.meta.url);
+  const file = new URL("../testdata/conformance.d/f-p21.json", import.meta.url);
   interface Case {
     name: string;
     amount: number | string;

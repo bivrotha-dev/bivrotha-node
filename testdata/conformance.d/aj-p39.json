@@ -1,0 +1,56 @@
+{
+  "analyticsCatalogue": {
+    "note": "Declared dimensions, the event catalogue and includeAnonymous (AJ-P39), run by the node SDK's own tests against a fake management API. `call` is the Admin call (`op` names it), `request` what the management API must see (method, path below /api/v1, the query parameters besides orgId, the JSON body when given).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "the declared dimensions are listed",
+        "call": { "op": "analyticsDimensions.list" },
+        "request": { "method": "GET", "path": "/analytics/dimensions", "query": {} }
+      },
+      {
+        "name": "the declared dimensions are replaced as a whole list",
+        "call": { "op": "analyticsDimensions.set", "dimensions": [{ "event": "listing_created", "path": "item.category" }] },
+        "request": {
+          "method": "PUT",
+          "path": "/analytics/dimensions",
+          "query": {},
+          "body": { "dimensions": [{ "event": "listing_created", "path": "item.category" }] }
+        }
+      },
+      {
+        "name": "a backfill names the event and the path",
+        "call": { "op": "analyticsDimensions.backfill", "b": { "event": "listing_created", "path": "item.category" } },
+        "request": {
+          "method": "POST",
+          "path": "/analytics/dimensions/backfill",
+          "query": {},
+          "body": { "event": "listing_created", "path": "item.category" }
+        }
+      },
+      {
+        "name": "the event catalogue takes a range and a limit",
+        "call": { "op": "analyticsEvents", "q": { "from": "2026-12-01", "to": "2026-12-10", "limit": 50 } },
+        "request": {
+          "method": "GET",
+          "path": "/analytics/events",
+          "query": { "from": "2026-12-01", "to": "2026-12-10", "limit": "50" }
+        }
+      },
+      {
+        "name": "an event's attributes are read by name, the name encoded",
+        "call": { "op": "analyticsEventAttributes", "event": "order/placed", "q": { "top": 5 } },
+        "request": { "method": "GET", "path": "/analytics/events/order%2Fplaced/attributes", "query": { "top": "5" } }
+      },
+      {
+        "name": "includeAnonymous and weighted are sent as given",
+        "call": { "op": "analyticsRead", "route": "series", "q": { "event": "page_view", "includeAnonymous": true, "weighted": false } },
+        "request": {
+          "method": "GET",
+          "path": "/analytics/series",
+          "query": { "event": "page_view", "includeAnonymous": "true", "weighted": "false" }
+        }
+      }
+    ]
+  }
+}

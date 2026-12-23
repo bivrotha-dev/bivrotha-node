@@ -1,6 +1,6 @@
 // The catalogAvailability section of the one conformance file (MK-73, MK-76): sdk/conformance.d/mk-p47.json.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha } from "./index.js";
 
 interface Case {

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import whole from "../../conformance.d/aj-p15.json" with { type: "json" };
+import whole from "../testdata/conformance.d/aj-p15.json" with { type: "json" };
 import { Admin } from "./admin";
 
 type Case = {

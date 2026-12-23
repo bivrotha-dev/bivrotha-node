@@ -1,0 +1,38 @@
+{
+  "identityRulesPreview": {
+    "note": "Preview and re-apply of identity rules (EV-82). `call` is the SDK call; `request` is what the management API must see (method, path and the JSON body); `answer` is what it replies; `returns` is what the call returns. Run by the SDK's own tests (node).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "a preview posts the rules and the window and returns the counts",
+        "call": { "method": "previewRules", "rules": { "priority": ["account_id"], "limits": { "property_id": 1 } }, "opts": { "days": 7 } },
+        "request": { "method": "POST", "path": "/api/v1/identity/rules/preview", "body": { "priority": ["account_id"], "limits": { "property_id": 1 }, "days": 7 } },
+        "answer": { "windowDays": 7, "rulesVersionCompared": 3, "mergesEvaluated": 4, "wouldNotMerge": 1, "conflictsEvaluated": 0, "wouldMerge": 0, "samples": { "wouldNotMerge": [{ "mergeId": 9, "at": "2026-12-18T10:00:00.000Z", "method": "property_id", "reason": "method_not_allowed", "keptSubject": "u1", "retiredSubjects": ["g1"], "eventsMoved": 2 }], "wouldMerge": [] } },
+        "returns": { "windowDays": 7, "rulesVersionCompared": 3, "mergesEvaluated": 4, "wouldNotMerge": 1, "conflictsEvaluated": 0, "wouldMerge": 0, "samples": { "wouldNotMerge": [{ "mergeId": 9, "at": "2026-12-18T10:00:00.000Z", "method": "property_id", "reason": "method_not_allowed", "keptSubject": "u1", "retiredSubjects": ["g1"], "eventsMoved": 2 }], "wouldMerge": [] } }
+      },
+      {
+        "name": "a preview without limits sends an empty limits object",
+        "call": { "method": "previewRules", "rules": { "priority": ["account_id", "contact_token"] } },
+        "request": { "method": "POST", "path": "/api/v1/identity/rules/preview", "body": { "limits": {}, "priority": ["account_id", "contact_token"] } },
+        "answer": { "windowDays": 30, "rulesVersionCompared": 1, "mergesEvaluated": 0, "wouldNotMerge": 0, "conflictsEvaluated": 0, "wouldMerge": 0, "samples": { "wouldNotMerge": [], "wouldMerge": [] } },
+        "returns": { "windowDays": 30, "rulesVersionCompared": 1, "mergesEvaluated": 0, "wouldNotMerge": 0, "conflictsEvaluated": 0, "wouldMerge": 0, "samples": { "wouldNotMerge": [], "wouldMerge": [] } }
+      },
+      {
+        "name": "a re-apply that is not a dry run starts a job",
+        "call": { "method": "reapplyRules", "opts": { "dryRun": false, "days": 30 } },
+        "request": { "method": "POST", "path": "/api/v1/identity/rules/reapply", "body": { "dryRun": false, "days": 30 } },
+        "status": 202,
+        "answer": { "jobId": "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11", "status": "queued", "rulesVersion": 4 },
+        "returns": { "jobId": "7d0a5a54-3f8e-4a0b-b0c5-2f4f3a1c9e11", "status": "queued", "rulesVersion": 4 }
+      },
+      {
+        "name": "a second re-apply while one runs is a 409 reapply_running",
+        "call": { "method": "reapplyRules", "opts": { "dryRun": false } },
+        "request": { "method": "POST", "path": "/api/v1/identity/rules/reapply", "body": { "dryRun": false } },
+        "status": 409,
+        "answer": { "error": "reapply_running", "message": "a re-apply is still running" },
+        "throws": "reapply_running"
+      }
+    ]
+  }
+}

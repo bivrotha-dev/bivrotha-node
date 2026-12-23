@@ -1,0 +1,40 @@
+{
+  "journeyHoldout": {
+    "note": "The org-wide holdout of the server SDK (AJ-56): journey settings and the holdout report. `call` names the method (`journeys.putSettings` and so on) and its `args`; `request` is what the management API must see (method, path, query, JSON body). Run by the node SDK's own tests.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "settings reads the org's journey settings",
+        "call": { "method": "journeys.settings", "args": [] },
+        "request": { "method": "GET", "path": "/api/v1/journeys/settings" }
+      },
+      {
+        "name": "putSettings sends only the holdout fields it is given",
+        "call": {
+          "method": "journeys.putSettings",
+          "args": [{ "globalHoldout": { "pct": 10, "categories": ["promo"] }, "holdoutExempt": ["account:staff-1"] }]
+        },
+        "request": {
+          "method": "PUT",
+          "path": "/api/v1/journeys/settings",
+          "body": { "globalHoldout": { "pct": 10, "categories": ["promo"] }, "holdoutExempt": ["account:staff-1"] }
+        }
+      },
+      {
+        "name": "putSettings rotates the group",
+        "call": { "method": "journeys.putSettings", "args": [{ "rotateHoldout": true }] },
+        "request": { "method": "PUT", "path": "/api/v1/journeys/settings", "body": { "rotateHoldout": true } }
+      },
+      {
+        "name": "holdoutStats takes one goal",
+        "call": { "method": "journeys.holdoutStats", "args": [{ "goal": "purchase", "windowSecs": 3600 }] },
+        "request": { "method": "GET", "path": "/api/v1/journeys/holdout/stats", "query": { "goal": "purchase", "windowSecs": "3600" } }
+      },
+      {
+        "name": "holdoutStats repeats goal for several events",
+        "call": { "method": "journeys.holdoutStats", "args": [{ "goal": ["purchase", "signup"], "category": "promo" }] },
+        "request": { "method": "GET", "path": "/api/v1/journeys/holdout/stats", "query": { "goal": "purchase", "category": "promo" } }
+      }
+    ]
+  }
+}

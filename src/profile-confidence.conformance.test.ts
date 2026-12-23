@@ -1,6 +1,6 @@
 // The profileConfidence section of sdk/conformance.json (PF-121, PF-119): minConfidence and next-questions options.
 import { expect, it } from "vitest";
-import suite from "../../conformance.json" with { type: "json" };
+import suite from "../testdata/conformance.json" with { type: "json" };
 import {
   type NextQuestionsOptions,
   nextQuestionsParams,

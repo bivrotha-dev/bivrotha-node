@@ -1,6 +1,6 @@
 // CS-13, CS-15, CS-16: scope, wait and state (sdk/conformance.d/cs-p5.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.d/cs-p5.json";
+import whole from "../testdata/conformance.d/cs-p5.json";
 import { Bivrotha, ConsentWaitTimeoutError, type Purpose } from "./index.js";
 
 // A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.

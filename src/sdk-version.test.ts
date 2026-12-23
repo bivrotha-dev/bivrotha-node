@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import {
   compareVersions,
   resetSdkVersionNotices,

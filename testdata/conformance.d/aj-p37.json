@@ -1,0 +1,41 @@
+{
+  "analyticsZone": {
+    "note": "The org's analytics zone and the reads that carry the AJ-89 to AJ-97 parameters (AJ-P37), run by the node SDK's own tests against a fake management API. `call` is the Admin call (`op` names it), `request` what the management API must see (method, path below /api/v1, the query parameters besides orgId, the JSON body when given).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "the zone and the week start are set together",
+        "call": { "op": "analyticsSettings.set", "change": { "tz": "America/New_York", "weekStart": "sunday" } },
+        "request": {
+          "method": "PUT",
+          "path": "/analytics/settings",
+          "query": {},
+          "body": { "tz": "America/New_York", "weekStart": "sunday" }
+        }
+      },
+      {
+        "name": "a number still sets the smallest cohort",
+        "call": { "op": "analyticsSettings.set", "change": 25 },
+        "request": { "method": "PUT", "path": "/analytics/settings", "query": {}, "body": { "groupMinCohort": 25 } }
+      },
+      {
+        "name": "a read sends tz, countBy, traitAt and segmentAt as given",
+        "call": {
+          "op": "analyticsRead",
+          "route": "breakdown",
+          "q": { "by": "trait.plan", "tz": "Europe/Paris", "countBy": "subject", "traitAt": "latest", "segmentAt": "event" }
+        },
+        "request": {
+          "method": "GET",
+          "path": "/analytics/breakdown",
+          "query": { "by": "trait.plan", "tz": "Europe/Paris", "countBy": "subject", "traitAt": "latest", "segmentAt": "event" }
+        }
+      },
+      {
+        "name": "an attribution read takes one currency",
+        "call": { "op": "analyticsRead", "route": "attribution", "q": { "currency": "EUR", "model": "last" } },
+        "request": { "method": "GET", "path": "/analytics/attribution", "query": { "currency": "EUR", "model": "last" } }
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 // PF-8: the freshness section is asked for by name (sdk/conformance.d/pf-p5.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Purpose } from "./index.js";
 
 interface Case {

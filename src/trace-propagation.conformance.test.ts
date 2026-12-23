@@ -1,7 +1,7 @@
 // The `trace-propagation` section of the one conformance file (OP-88): sdk/conformance.json.
 // The public mirror copies it to testdata/conformance.json and repoints this import (overlay.py).
 import { afterEach, describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { createTestClient } from "./testing.js";
 
 interface Case {

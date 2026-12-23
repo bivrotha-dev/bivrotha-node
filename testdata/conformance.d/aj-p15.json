@@ -1,0 +1,39 @@
+{
+  "journeyStatus": {
+    "note": "journeys.setStatus and the enrolment options of a journey going live (AJ-37). `call` is the setStatus arguments (id, status, opts); `request` is what the management API must see (method, path, JSON body). Run by the node SDK's own tests.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "going live with enrolExisting sends the flag",
+        "call": { "id": "j1", "status": "live", "opts": { "enrolExisting": true } },
+        "request": { "method": "POST", "path": "/api/v1/journeys/j1/status", "body": { "status": "live", "enrolExisting": true } }
+      },
+      {
+        "name": "resuming with onResume shift sends the word",
+        "call": { "id": "j1", "status": "live", "opts": { "onResume": "shift" } },
+        "request": { "method": "POST", "path": "/api/v1/journeys/j1/status", "body": { "status": "live", "onResume": "shift" } }
+      },
+      {
+        "name": "a plain status sends neither option",
+        "call": { "id": "j1", "status": "paused" },
+        "request": { "method": "POST", "path": "/api/v1/journeys/j1/status", "body": { "status": "paused" } }
+      }
+    ]
+  },
+  "inAppEnrolKey": {
+    "note": "An in-app message of a journey that enrols once per object carries enrolKey, the object it is about (AJ-35); a message of any other journey has none. `answer` is the edge's message list; `returns` the keys of the listed messages, in order. Run by the SDK's own tests (js, react-native).",
+    "sdks": ["js", "react-native"],
+    "cases": [
+      {
+        "name": "a keyed message lists its enrolKey",
+        "answer": { "messages": [{ "id": "m1", "journeyId": "j", "step": "s", "template": "banner", "createdAt": "t", "enrolKey": "item-7" }] },
+        "returns": ["item-7"]
+      },
+      {
+        "name": "a message of an unkeyed journey has no enrolKey",
+        "answer": { "messages": [{ "id": "m2", "journeyId": "j", "step": "s", "template": "banner", "createdAt": "t" }] },
+        "returns": [null]
+      }
+    ]
+  }
+}

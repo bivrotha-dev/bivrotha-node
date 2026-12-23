@@ -14,7 +14,7 @@ interface Case {
     headers?: Record<string, string>;
   };
 }
-const file = new URL("../../conformance.d/cs-p37.json", import.meta.url);
+const file = new URL("../testdata/conformance.d/cs-p37.json", import.meta.url);
 const cases = (JSON.parse(readFileSync(file, "utf8")) as { publicLinks: { cases: Case[] } })
   .publicLinks.cases;
 

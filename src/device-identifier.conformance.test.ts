@@ -1,6 +1,6 @@
 // The device-identifier section of the one conformance file (PF-23): sdk/conformance.json, on a fake edge.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Identifier, type Purpose } from "./index.js";
 
 interface Case {

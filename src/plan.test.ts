@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadPlan, type PlanField, validateEvent, validateFields } from "./plan.js";
 import { COUNTRIES, UNITS } from "./plan-data.js";
 
-const repo = (p: string) => new URL(`../../../${p}`, import.meta.url);
+const repo = (p: string) => new URL(`../testdata/repo/${p}`, import.meta.url);
 const read = (p: string) => JSON.parse(readFileSync(repo(p), "utf8")) as unknown;
 
 describe("the offline validator agrees with the edge (EV-64)", () => {

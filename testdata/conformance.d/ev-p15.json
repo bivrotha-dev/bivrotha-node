@@ -1,0 +1,213 @@
+{
+  "rateLimit": {
+    "cases": [
+      {
+        "name": "a 429 names the key bucket of one secret key (EV-41)",
+        "error": {
+          "status": 429,
+          "headers": {
+            "Retry-After": "1",
+            "RateLimit-Limit": "400",
+            "RateLimit-Remaining": "0",
+            "RateLimit-Reset": "2",
+            "RateLimit-Policy": "400;w=2;name=\"key\""
+          },
+          "body": {
+            "error": "rate_limited",
+            "message": "rate limit for scope key (200/s, burst 400) reached; retry after 40 ms",
+            "scope": "key",
+            "limit": 200,
+            "burst": 400,
+            "retryAfterMs": 40
+          }
+        },
+        "expect": {
+          "code": "rate_limited",
+          "scope": "key",
+          "limit": 200,
+          "burst": 400,
+          "retryAfterMs": 40,
+          "retryAfter": 1
+        }
+      }
+    ]
+  },
+  "edgeLimits": {
+    "note": "The edge's limits document (EV-39), server SDKs that expose limits() (node today). Each case: `call` {op: limits} -> the `exchanges` in order: each `request` (method, path) is answered with `status` and `response`; then `result` is matched against the returned document (every key of `result` equals the same key of the document), or, with `error`, the call rejects with an error whose fields match `error`. The request carries the client's own credential, and the document is read once per client. flushAt above 100 is kept to serverBatch.maxEvents (100 when the document has no serverBatch). Limits and idempotency on the edge host (DX-89), server SDKs. `quota` cases: the Bivrotha-Quota-Limit, -Remaining and -Reset headers of any edge answer read into client.limits.quota {limit, remaining, resetAt}; any header missing or not a number gives no quota; client.limits.rateLimit holds the RateLimit-* state as before. `pause` cases: a run of several requests (aliasBatch with `pairs` pairs, 1000 per request; importEvents with `events` events, 1000 per request) answers its first request with `headers` and the SDK sleeps `sleeps` milliseconds (RateLimit-Reset seconds, at most 60) before the next request: [] when RateLimit-Remaining is not 0; a header-less answer after the wait does not make it wait again. `idempotencyKey` cases: the named call sends the Idempotency-Key header (a fresh value per call, the same on every retry of that call) on the `path` it goes to.",
+    "cases": [
+      {
+        "name": "limits() reads GET /v1/limits and returns the credential block",
+        "call": {
+          "op": "limits"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "GET",
+              "path": "/v1/limits"
+            },
+            "status": 200,
+            "response": {
+              "maxBatchEvents": 100,
+              "serverBatch": {
+                "maxEvents": 1000,
+                "maxBodyBytes": 5242880,
+                "maxInflatedBytes": 20971520
+              },
+              "ids": {
+                "maxSubjectChars": 512,
+                "maxAttributeKeyChars": 128,
+                "maxArrayItems": null
+              },
+              "credential": {
+                "type": "secret",
+                "scopes": [
+                  "ingest"
+                ],
+                "testMode": false,
+                "rate": [
+                  {
+                    "scope": "key",
+                    "limit": 400,
+                    "remaining": 399,
+                    "resetSeconds": 1
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "result": {
+          "maxBatchEvents": 100,
+          "serverBatch": {
+            "maxEvents": 1000,
+            "maxBodyBytes": 5242880,
+            "maxInflatedBytes": 20971520
+          },
+          "ids": {
+            "maxSubjectChars": 512,
+            "maxAttributeKeyChars": 128,
+            "maxArrayItems": null
+          },
+          "credential": {
+            "type": "secret",
+            "scopes": [
+              "ingest"
+            ],
+            "testMode": false,
+            "rate": [
+              {
+                "scope": "key",
+                "limit": 400,
+                "remaining": 399,
+                "resetSeconds": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "limits() with a wrong secret rejects with bad_secret",
+        "call": {
+          "op": "limits"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "GET",
+              "path": "/v1/limits"
+            },
+            "status": 401,
+            "response": {
+              "error": "bad_secret",
+              "message": "the secret is not valid"
+            }
+          }
+        ],
+        "error": {
+          "status": 401,
+          "code": "bad_secret"
+        }
+      }
+    ]
+  },
+  "idErrors": {
+    "note": "Id and key limits (EV-44) are the edge's to enforce; an SDK passes its 400 through unchanged. Each case: `call` {op: track, event, props, subject} -> one `response` (status, body); the call rejects with an error whose status, code and fields match `error` (fields: path and rule of each entry, in order).",
+    "cases": [
+      {
+        "name": "a 513-character subject id is refused with max_length at subject.accountId",
+        "call": {
+          "op": "track",
+          "event": "page_view",
+          "props": {},
+          "subject": {
+            "accountId": "a513"
+          }
+        },
+        "response": {
+          "status": 400,
+          "body": {
+            "error": "invalid_envelope",
+            "message": "1 field is invalid",
+            "fields": [
+              {
+                "path": "subject.accountId",
+                "rule": "max_length",
+                "message": "accountId is 513 characters; the limit is 512"
+              }
+            ]
+          }
+        },
+        "error": {
+          "status": 400,
+          "code": "invalid_envelope",
+          "fields": [
+            {
+              "path": "subject.accountId",
+              "rule": "max_length"
+            }
+          ]
+        }
+      },
+      {
+        "name": "a 129-character attribute key is refused with key_length at its full path",
+        "call": {
+          "op": "track",
+          "event": "page_view",
+          "props": {
+            "a": {
+              "k129": 1
+            }
+          },
+          "subject": {
+            "accountId": "u"
+          }
+        },
+        "response": {
+          "status": 400,
+          "body": {
+            "error": "invalid_envelope",
+            "message": "1 field is invalid",
+            "fields": [
+              {
+                "path": "attributes.a.k129",
+                "rule": "key_length",
+                "message": "an attribute key is 129 characters; the limit is 128"
+              }
+            ]
+          }
+        },
+        "error": {
+          "status": 400,
+          "code": "invalid_envelope",
+          "fields": [
+            {
+              "path": "attributes.a.k129",
+              "rule": "key_length"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
