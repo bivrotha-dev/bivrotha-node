@@ -34,7 +34,7 @@ describe("shared conformance suite: list envelope", () => {
         return new Response(JSON.stringify(ex?.response), { status: ex?.status ?? 500 });
       };
       const admin = new Admin({ baseUrl: "https://app", token: "t", fetch: f });
-      const out = await admin.flags.list(c.call.query?.propertyId ?? "");
+      const out = await admin.keys.list({ propertyId: c.call.query?.propertyId ?? "" });
       expect(seen).toEqual(c.exchanges.map((x) => x.request));
       expect(accepts).toEqual(c.exchanges.map((x) => x.accept));
       expect(out).toEqual(c.result);

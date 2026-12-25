@@ -7,16 +7,11 @@ it("sends the bearer token and org, and maps routes", async () => {
   const f = vi.fn<typeof fetch>(async () => ok([]));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app/" });
   await a.properties.list();
-  await a.flags.put("p1", {
-    key: "f",
-    enabled: true,
-    default_variant: "c",
-    variants: [{ key: "c", weight: 1 }],
-  });
+  await a.request("PUT", "/schemas", { query: { propertyId: "p1" }, body: {} });
   await a.keys.rotate("k/1");
   expect(String(f.mock.calls[0]?.[0])).toBe("https://app/api/v1/properties?orgId=o1");
   expect((f.mock.calls[0]?.[1]?.headers as Record<string, string>)?.authorization).toBe("Bearer t");
-  expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/flags?orgId=o1&propertyId=p1");
+  expect(String(f.mock.calls[1]?.[0])).toBe("https://app/api/v1/schemas?orgId=o1&propertyId=p1");
   expect(f.mock.calls[1]?.[1]?.method).toBe("PUT");
   expect(String(f.mock.calls[2]?.[0])).toBe("https://app/api/v1/keys/k%2F1/rotate?orgId=o1");
 });
@@ -126,22 +121,19 @@ it("staff access: the org setting and the owner's decisions", async () => {
   ]);
 });
 
-it("uses the resource routes for schemas, properties and the flag kill switch", async () => {
+it("uses the resource routes for schemas and properties", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await a.schemas.get("order placed", 2);
   await a.schemas.delete("signup");
   await a.properties.get("p1");
-  await a.flags.kill("p1", "checkout", "bad deploy");
   const urls = f.mock.calls.map((c) => String(c[0]));
   expect(urls).toEqual([
     "https://app/api/v1/schemas/order%20placed?orgId=o1&version=2",
     "https://app/api/v1/schemas/signup?orgId=o1",
     "https://app/api/v1/properties/p1?orgId=o1",
-    "https://app/api/v1/flags/kill?orgId=o1&propertyId=p1&key=checkout",
   ]);
   expect(f.mock.calls[1]?.[1]?.method).toBe("DELETE");
-  expect(JSON.parse(String(f.mock.calls[3]?.[1]?.body))).toEqual({ reason: "bad deploy" });
 });
 
 it("covers sources, destinations, journeys, predictions, connectors and sdk-config", async () => {
@@ -247,22 +239,22 @@ it("dryRun: true asks for the would-be result and types it", async () => {
       approval: null,
       confirmEnvironment: "prod",
     },
-    events: ["flag.save"],
+    events: ["schema.save"],
   };
   const f = vi.fn<typeof fetch>(async () => ok(dry));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
-  const r = await a.request<{ key: string }>("PATCH", "/flags/f", {
+  const r = await a.request<{ key: string }>("PATCH", "/schemas/f", {
     query: { propertyId: "p1" },
     body: { rolloutPct: 50 },
     dryRun: true,
   });
   expect(String(f.mock.calls[0]?.[0])).toBe(
-    "https://app/api/v1/flags/f?orgId=o1&propertyId=p1&dryRun=1",
+    "https://app/api/v1/schemas/f?orgId=o1&propertyId=p1&dryRun=1",
   );
   expect(r.diff?.[0]).toEqual({ path: "rolloutPct", before: 10, after: 50 });
   expect(r.requires.confirmEnvironment).toBe("prod");
   expect(r.resource?.key).toBe("f");
-  await a.request("GET", "/flags/f");
+  await a.request("GET", "/schemas/f");
   expect(String(f.mock.calls[1]?.[0])).not.toContain("dryRun");
 });
 
@@ -524,7 +516,7 @@ it("batch sends atomic and dryRun in the body and the batch's own Idempotency-Ke
   };
   const f = vi.fn<typeof fetch>(async () => ok(answer));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
-  const r = await a.batch([{ id: "a", method: "PUT", path: "/flags/a", body: { key: "a" } }], {
+  const r = await a.batch([{ id: "a", method: "PUT", path: "/schemas/a", body: { key: "a" } }], {
     atomic: true,
     dryRun: true,
     idempotencyKey: "k1",
@@ -536,7 +528,7 @@ it("batch sends atomic and dryRun in the body and the batch's own Idempotency-Ke
   expect(init?.method).toBe("POST");
   expect(new Headers(init?.headers).get("idempotency-key")).toBe("k1");
   expect(JSON.parse(String(init?.body))).toEqual({
-    requests: [{ id: "a", method: "PUT", path: "/flags/a", body: { key: "a" } }],
+    requests: [{ id: "a", method: "PUT", path: "/schemas/a", body: { key: "a" } }],
     atomic: true,
     dryRun: true,
   });

@@ -1,6 +1,6 @@
 # @bivrotha/node
 
-Server-side client for Bivrotha: consent-first events, profiles, preferences, flags, segments and recommendations. Zero runtime dependencies.
+Server-side client for Bivrotha: consent-first events, profiles, preferences, segments and recommendations. Zero runtime dependencies.
 
 ```
 npm install @bivrotha/node
@@ -46,35 +46,6 @@ await visitor.importEvents([
 
 Vocabulary, schema modes, PII guard, sampling and imports: https://bivrotha.com/docs/events-and-schemas.
 
-## Flags, evaluated locally
-
-One rule set per process, kept current over a stream; each decision is an in-process function call.
-Needs the property secret (`propertyId` + `apiKey`).
-
-```js
-const visitor = bivrotha.withConsent(["personalization", "analytics"]);
-await visitor.flag("checkout_v2", accountId, { traits: { plan } }); // "control" | "b" ...; sticky per account
-await visitor.flagValue("checkout_limits", accountId, { maxItems: 10 }); // typed: boolean, number, string or JSON
-```
-
-The rule set is fetched once (`GET /v1/flags`), cached, and refreshed by a server-sent stream (`new Bivrotha({ ..., flags: { stream: true } })`) or by polling. Evaluation is in memory and matches the engine and the browser SDK bucket for bucket.
-
-```ts
-const variant = await visitor.flag("new_checkout", "u_1", { fallback: "control" });
-const decision = await visitor.flagDecision("pricing", "u_1"); // { variant, value, exposure, reason }
-const all = await visitor.flags("u_1");
-
-// hot path: no await, no request. The fallback until the rule set is in memory.
-await bivrotha.flagsReady();
-const v = visitor.flagSync("new_checkout", "u_1", { fallback: "control" });
-const doc = await bivrotha.flagsDocument(); // the GET /v1/flags body, to pass to a browser as `bootstrap.flags`
-```
-
-`LocalFlags` (`bv.flags()` in older docs) is deprecated: the client methods above are the flags API and are what the 1.0 freeze covers.
-
-Without the `personalization` purpose every flag returns its fallback and no `$exposure` is sent. With it, the first time a subject is bucketed into a variant a `$exposure` event is queued (with `analytics` consent).
-Rule format, operators and experiments: https://bivrotha.com/docs/flags.
-
 Purposes accept either form (`analytics` or `PURPOSE_ANALYTICS`). Stored consent and revoke:
 
 ```js
@@ -90,7 +61,7 @@ const r = await bivrotha.consent.revoke(userId, ["advertising"]); // r.effects s
 | Purpose           | Use                                             |
 | ----------------- | ----------------------------------------------- |
 | `analytics`       | product analytics, counts (default for `track`) |
-| `personalization` | profiles, preferences, flags                    |
+| `personalization` | profiles, preferences                           |
 | `recommendations` | ranking items (default for `recommend`)         |
 | `advertising`     | ad audiences and conversion APIs                |
 | `measurement`     | attribution and lift                            |
@@ -144,7 +115,7 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 | `retry`                                                 | `{ maxRetries: 3, baseMs: 100, maxMs: 5000 }` | full jitter on 408, 429, 5xx and network errors; honours `Retry-After`; the `Idempotency-Key` is reused across retries                      |
 | `dispatcher`                                            |                                               | an undici `Agent` (keep-alive) or `ProxyAgent` (proxy), passed to `fetch`                                                                   |
 | `logger`                                                |                                               | `{ debug, warn, error }`                                                                                                                    |
-| `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, flag and config refresh                                                                                           |
+| `onError(err, { op, events })`                          | `logger.error` or `console.error`             | failures of queued sends, config refresh                                                                                                    |
 | `onRequest(r)`                                          | none                                          | before each attempt: `{ client, op, method, url, path, attempt, requestId, bytes?, idempotencyKey? }`                                       |
 | `onResponse(r)`                                         | none                                          | after each attempt: the same plus `status` (0 on a network error), `durationMs`, `ok`, `willRetry`, `error?`                                |
 | `onCall(c)`                                             | none                                          | once per call, after its last attempt: `{ client, op, method, path, attempts, status, durationMs, requestId, idempotencyKey?, ok, error? }` |
@@ -154,7 +125,6 @@ Before this release the client copied the account id into `propertyIdScoped`, an
 | `beforeSend(envelope)`                                  |                                               | edit, or return `null` to drop                                                                                                              |
 | `trackingPlan`, `validate`                              | `validate: "warn"` outside production         | runtime validation of `track`                                                                                                               |
 | `remoteConfig`                                          | `true` (refresh 60 s)                         | reads `GET /v1/sdk-config`                                                                                                                  |
-| `flags`                                                 | `{ stream: false, pollMs: 30000 }`            | local flag evaluation; `bootstrap` seeds the ruleset                                                                                        |
 | `disabled`                                              | `false`                                       | accept every call, send nothing; reads return empty                                                                                         |
 | `fetch`, `sleep`                                        | global                                        | for tests and custom runtimes                                                                                                               |
 
@@ -217,7 +187,7 @@ const ac = new AbortController();
 for await (const ch of bv.changeStream({ after: next, signal: ac.signal })) console.log(ch.kind);
 ```
 
-Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/flags`, `/v1/flags/stream` (SSE), `/v1/profiles/changes`,
+Edge routes used: `POST /v1/events`, `/v1/batch`, `/v1/identify`, `/v1/traits`, `/v1/recommend`, `/v1/consent/revoke`; `GET /v1/profiles/{subject}`, `/v1/profiles/{subject}/features`, `/v1/segments/{id}/membership/{subject}`, `/v1/events/{id}`, `/v1/profiles/changes`,
 `/v1/profiles/changes/stream` (SSE), `/v1/sdk-config`; `GET|PUT /v1/profiles/{subject}/preferences`, `/v1/consent/{subject}`.
 
 ## Typed events
@@ -244,9 +214,8 @@ npm i -D @bivrotha/cli && npx bivrotha login   # once
 npx bivrotha generate --live --format ts-augment --register=@bivrotha/node --out src
 ```
 
-`new Bivrotha()` is then typed by the plan (`track("sigup", {})` is a compile error), and
-`bivrotha generate flags --register=@bivrotha/node` types `flag` and `flagValue` keys, variants
-and values. In a monorepo name every package the file should type:
+`new Bivrotha()` is then typed by the plan (`track("sigup", {})` is a compile error). In a
+monorepo name every package the file should type:
 `--register=@bivrotha/sdk,@bivrotha/node,@bivrotha/react-native`.
 
 ## Errors
@@ -391,8 +360,6 @@ await admin.audiences.create({
   name: "Trial users",
   definition: { version: 2, root: { op: "leaf", predicate: { type: "recency", within_days: 7 } } },
 });
-await admin.flags.put(propertyId, { key: "new_checkout", enabled: true, default_variant: "control", variants: [...], audience: null, rollout_pct: 10 });
-await admin.flags.kill(propertyId, "new_checkout", "error spike"); // off on every SDK next refresh
 await admin.schemas.get("signup");          // GET /schemas/{event}
 await admin.sensitiveTerms({ version: 2 }); // the sensitive-term list (terms, languages, strength, version)
 await admin.checkSensitivity({ eventName: "listing_viewed", locale: "de-AT", attributes: { title: "Cancer ribbon" } }); // scan a payload, stores nothing
@@ -456,7 +423,7 @@ the committed file is stale.
 ### Every operation by name: `admin.api`
 
 `admin.api.<group>.<method>(args)` is the complete, typed management API. The groups written by hand
-above (`admin.keys`, `admin.flags`, ...) are shortcuts with their own signatures; anything they do not
+above (`admin.keys`, `admin.schemas`, ...) are shortcuts with their own signatures; anything they do not
 cover is here. Arguments are `{ path, query, body }`, the answer is typed from the OpenAPI document
 (no `any`), and `dryRun: true` returns what the write would do.
 
@@ -605,7 +572,6 @@ import { createTestClient } from "@bivrotha/node/testing";
 const t = createTestClient<Events>();
 await signupHandler(t.client);
 await t.expectTracked("signup", { plan: "pro" });
-t.edge.flags = [...];                                  // serve flags
 t.edge.profiles.u_1 = { traits: { plan: "pro" } };
 t.edge.failNext(503);                                  // inject a failure
 ```
@@ -629,7 +595,7 @@ The management API has a double. An operation with no answer gets `404 no_fixtur
 import { memoryAdmin, matchers, webhookDelivery } from "@bivrotha/node/testing";
 
 const m = memoryAdmin();
-m.on("GET /flags/{key}", { key: "nav", enabled: true }); // by operationId, template or exact path
+m.on("GET /audiences/{id}", { id: "a1" }); // by operationId, template or exact path
 await myService(m.admin);
 ```
 
@@ -662,7 +628,7 @@ import { createTestClient, loadFixture, replay } from "@bivrotha/node/testing";
 
 const fixture = loadFixture("fixtures.json");
 const { client, edge } = createTestClient<Events>();
-edge.load(fixture); // flags, profile, audiences and recommendations of the person
+edge.load(fixture); // profile, audiences and recommendations of the person
 await replay(client, fixture); // their events, oldest first, with the recorded ids and times
 ```
 

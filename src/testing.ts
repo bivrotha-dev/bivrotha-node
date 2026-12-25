@@ -8,7 +8,6 @@
 import { readFileSync } from "node:fs";
 import { ADMIN_OPERATIONS, type AdminOperationId, adminOpOf } from "./admin.gen.js";
 import { Admin } from "./admin.js";
-import type { Flag } from "./flags.js";
 import {
   type BatchOptions,
   Bivrotha,
@@ -91,7 +90,6 @@ export interface RecordedFixture {
     attributes?: Props;
   }[];
   profile: Props | null;
-  flags: Flag[];
   segments: string[];
   recommendations: { slot: string; items: unknown[] }[];
 }
@@ -102,7 +100,7 @@ export function loadFixture(source: string | RecordedFixture): RecordedFixture {
   const o = f as Partial<RecordedFixture> | null;
   if (o?.version !== 1 || typeof o.recordedAt !== "string" || !Array.isArray(o.events))
     throw new Error("not a recorded fixture: version 1, recordedAt and events are required");
-  return { profile: null, flags: [], segments: [], recommendations: [], ...o } as RecordedFixture;
+  return { profile: null, segments: [], recommendations: [], ...o } as RecordedFixture;
 }
 
 /**
@@ -174,8 +172,6 @@ export interface MemoryEdge {
   readonly violations: PlanViolation[];
   /** Every request: method, path, parsed body and headers (names lower-cased). */
   readonly requests: RecordedRequest[];
-  /** Serve these from GET /v1/flags and /v1/flags/stream. */
-  flags: Flag[];
   /** Serve this from GET /v1/profiles/{subject}. */
   profiles: Record<string, Props>;
   /** Segment id to member subjects. */
@@ -212,10 +208,8 @@ export interface MemoryEdge {
   changes: ProfileChange[];
   /** Appends a change and pushes it to every open change stream. */
   emitChange(c: ProfileChange): void;
-  /** Replaces `flags` and pushes the new set to every open flag stream. */
-  emitFlags(flags: Flag[]): void;
   /**
-   * Serves a recorded fixture: its flags, its profile under `fixture.subject`, its audiences
+   * Serves a recorded fixture: its profile under `fixture.subject`, its audiences
    * (`segments[id]` gets the subject) and what each slot recommends. Adds to what is there.
    */
   load(fixture: RecordedFixture): MemoryEdge;
@@ -262,19 +256,16 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
   /** Open streams: a push function and a closer each. */
   const streams = {
     changes: new Set<(c: Uint8Array) => void>(),
-    flags: new Set<(c: Uint8Array) => void>(),
   };
   const edge: MemoryEdge = {
     events: [],
     violations: [],
     requests: [],
-    flags: [],
     profiles: {},
     segments: {},
     recommendations: { items: [] },
     load(fixture) {
       const f = loadFixture(fixture);
-      edge.flags = [...edge.flags.filter((x) => !f.flags.some((n) => n.key === x.key)), ...f.flags];
       if (f.profile) edge.profiles[f.subject] = f.profile;
       for (const id of f.segments) edge.segments[id] = [...(edge.segments[id] ?? []), f.subject];
       const slots = Object.fromEntries(f.recommendations.map((r) => [r.slot, r.items]));
@@ -308,10 +299,6 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
     emitChange(c) {
       edge.changes.push(c);
       for (const push of streams.changes) push(enc.encode(sse("change", c.id, c)));
-    },
-    emitFlags(flags) {
-      edge.flags = flags;
-      for (const push of streams.flags) push(enc.encode(sse("flags", `v${++minted}`, { flags })));
     },
     fixtureRoutes: () => [],
     failNext(status, n = 1) {
@@ -440,9 +427,6 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
       };
       return json({ subject, revoked, ok: true });
     },
-    flags: () => json({ flags: edge.flags }),
-    flagsStream: (r) =>
-      stream(streams.flags, sse("flags", `v${minted}`, { flags: edge.flags }), r.signal),
     recommend: (r) => {
       const req = asObj(r.body) as RecommendRequest;
       const fx = edge.recommendations;
@@ -459,8 +443,6 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
     lookalike: (r) => json(val(edge.lookalike, asObj(r.body))),
     lookalikeScore: (r) => json(val(edge.lookalikeScore, asObj(r.body))),
     sdkConfig: () => json({ error: "not_found" }, 404),
-    // usage counters are recorded with the other requests and need no answer
-    flagsUsage: () => json({ ok: true }, 202),
     appChallenge: () =>
       json({
         challenge: `chal_${++minted}`,
@@ -960,8 +942,6 @@ export function createTestClient<E extends EventMap = EventMap>(
     sleep: async () => {},
     validate: "throw",
     ...o,
-    // usage counters are telemetry: a test's request list stays what the test caused (opt in with usage: true)
-    flags: { usage: false, ...o.flags },
     fetch: edge.fetch,
   });
   if (compiled && onViolation === "throw") {
@@ -1035,7 +1015,7 @@ export interface MemoryAdmin {
   /** Every request, in order. */
   requests: AdminCall[];
   /**
-   * Answers an operation: by operationId (`listFlags`), by `METHOD /path/{template}` (`GET /flags/{key}`)
+   * Answers an operation: by operationId (`listKeys`), by `METHOD /path/{template}` (`GET /keys/{id}`)
    * or by the exact `METHOD /path`. The answer is a body (sent as 200 JSON), a function of the call
    * returning a body, or a `Response`. An operation with no answer gets 404 `no_fixture`.
    */
@@ -1140,8 +1120,8 @@ export const matchers = {
   },
   /**
    * A request was made. On the edge: `opOrPath` is a route name (`recommend`), `/v1/recommend` or
-   * `POST /v1/profiles/{subject}/preferences`. On the Admin double: an operationId, `GET /flags/{key}`
-   * or the exact `GET /flags/nav`. `bodySubset` must be contained in the request body.
+   * `POST /v1/profiles/{subject}/preferences`. On the Admin double: an operationId, `GET /keys/{id}`
+   * or the exact `GET /keys/nav`. `bodySubset` must be contained in the request body.
    */
   toHaveCalled(received: Recorder, opOrPath: string, bodySubset?: unknown): Result {
     const calls: { name: string; method: string; path: string; body: unknown }[] =

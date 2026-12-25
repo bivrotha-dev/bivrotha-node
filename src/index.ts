@@ -59,15 +59,6 @@ import {
   WrongRegionError,
 } from "./errors.js";
 import { eventIdFrom, importEventId } from "./event-id.js";
-import {
-  type Decision,
-  evaluateWith,
-  type Flag,
-  FlagStore,
-  type FlagsDocument,
-  FlagUsage,
-  SSEParser,
-} from "./flags.js";
 import { type Call, Instrument, type InstrumentOptions, opOf } from "./instrument.js";
 import { preferenceKeysParam } from "./preference-keys.js";
 import {
@@ -92,6 +83,7 @@ import {
   riskFlagAttrs,
 } from "./risk-flag.js";
 import { REGIONS, ROUTES } from "./routes.gen.js";
+import { SSEParser } from "./sse.js";
 import { type SuggestionFeedback, type SuggestionProps, suggestionAttrs } from "./suggestions.js";
 import { type TouchInput, touchAttrs } from "./touch.js";
 import { pickTraceparent, validTraceparent } from "./trace.js";
@@ -251,7 +243,6 @@ export {
   verifyDsrEvidence,
   verifySubjectTimeline,
 } from "./evidence.js";
-export * from "./flags.js";
 export { type Money, money, roundHalfEven, type Units, units } from "./money.js";
 export { PROFILE_LIMIT_RULE, profileLimitsOf } from "./profile-limits.js";
 export {
@@ -370,10 +361,9 @@ export type Props = Record<string, unknown>;
 export type EventMap = Record<string, Props>;
 
 /**
- * The one place an app declares its tracking plan and flags. Empty here; a generated file merges
- * into it (`bivrotha generate --live --format ts-augment --register=@bivrotha/node`,
- * `bivrotha generate flags --register=@bivrotha/node`), after which `track`, `flag` and `flagValue`
- * are typed with no type parameter.
+ * The one place an app declares its tracking plan. Empty here; a generated file merges
+ * into it (`bivrotha generate --live --format ts-augment --register=@bivrotha/node`), after
+ * which `track` is typed with no type parameter.
  */
 // biome-ignore lint/suspicious/noEmptyInterface: filled by declaration merging in the app
 export interface Register {}
@@ -386,26 +376,6 @@ export type RegisteredEvents = Register extends { events: infer E extends EventM
 export type RegisteredTraits = Register extends { traits: infer T extends object }
   ? T & { [operator: `$${string}`]: unknown }
   : Props;
-/** What a flag resolves to: its variant keys and the type of its value. */
-export interface FlagShape {
-  variant: string;
-  value: unknown;
-}
-/** The flags of `Register`, or any key when the app declares none. */
-export type RegisteredFlags = Register extends { flags: infer F } ? F : Record<string, FlagShape>;
-/** A flag key: the keys of `Register["flags"]`, or any string. */
-export type FlagKey = keyof RegisteredFlags & string;
-/** Flag keys the app declared; `never` without `Register["flags"]`. */
-export type DeclaredFlagKey = Register extends { flags: infer F } ? keyof F & string : never;
-/** Any key while the app declares no flags; `never` once it does, so every key is checked. */
-export type UndeclaredFlagKey = Register extends { flags: unknown } ? never : string;
-type VariantOf<F> = F extends { variant: infer V extends string } ? V : string;
-type ValueOf<F> = F extends { value: infer V } ? V : unknown;
-/** The variant keys of flag `K`. */
-export type FlagVariant<K extends FlagKey> = VariantOf<RegisteredFlags[K]>;
-/** The value type of flag `K`. */
-export type FlagValue<K extends FlagKey> = ValueOf<RegisteredFlags[K]>;
-
 export type Region = keyof typeof REGIONS;
 /** The edge host of each region (the generated table; kept under its earlier name). */
 export const REGION_ENDPOINTS: Record<Region, string> = REGIONS;
@@ -1583,7 +1553,7 @@ export interface ClientOptions extends InstrumentOptions {
    */
   dispatcher?: unknown;
   logger?: Logger;
-  /** Background failures (queued sends, flag refresh). Default: logger.error, else console.error. */
+  /** Background failures (queued sends, config refresh). Default: logger.error, else console.error. */
   onError?: (err: unknown, info: { op: string; events?: number }) => void;
   /** Edit or drop (return null) each envelope before it is queued. */
   beforeSend?: (e: Envelope) => Envelope | null | undefined;
@@ -1602,14 +1572,6 @@ export interface ClientOptions extends InstrumentOptions {
   validate?: "throw" | "warn" | false;
   /** Read the property's remote config (sampling, deny lists, kill switch). Default true. */
   remoteConfig?: boolean | { refreshMs?: number };
-  /** Local flag evaluation: stream (SSE) updates, else poll every pollMs. */
-  flags?: {
-    stream?: boolean;
-    pollMs?: number;
-    bootstrap?: Flag[];
-    /** Report how often each variant was served (default true): counts only, sent at most once a minute (AJ-75). */
-    usage?: boolean;
-  };
   /**
    * `recommend()` without a subject is sent as GET /v1/recommend (the answer is the same for
    * everyone) and the client keeps up to 100 answers for the `max-age` the edge sent, revalidating
@@ -1762,9 +1724,6 @@ export type RequestClient<E extends EventMap = RegisteredEvents> = ReturnType<
   Bivrotha<E>["forRequest"]
 >;
 
-/** Marks a flag read that must not count as an evaluation (`flagExposed` re-reads what was counted). */
-const UNCOUNTED = Symbol("uncounted");
-
 /** Shared by a client and every withConsent/forRequest child: one queue, one token, one cache. */
 /** A request body that is text, not JSON (an import chunk): sent as is with its own content type. */
 class RawBody {
@@ -1779,9 +1738,6 @@ class Core {
   readonly retry: { maxRetries: number; baseMs: number; maxMs: number };
   readonly flushAt: number;
   readonly validate: "throw" | "warn" | false;
-  readonly flags: FlagStore;
-  /** Counts of served variants, reported to the edge; undefined when `flags.usage` is false. */
-  readonly usage: FlagUsage | undefined;
   #queue: Envelope[] = [];
   #inflight = new Set<Promise<void>>();
   #timer: ReturnType<typeof setInterval> | undefined;
@@ -1817,25 +1773,6 @@ class Core {
     this.flushAt = Math.min(Math.max(1, o.flushAt ?? 20), MAX_FLUSH_AT);
     this.validate =
       o.validate !== undefined ? o.validate : env("NODE_ENV") === "production" ? false : "warn";
-    this.flags = new FlagStore({
-      load: () => this.send("GET", ROUTES.flags),
-      ...(o.flags?.stream
-        ? {
-            stream: (signal: AbortSignal) =>
-              this.raw("GET", ROUTES.flagsStream, undefined, undefined, signal, true),
-          }
-        : {}),
-      ...(o.flags?.pollMs !== undefined ? { pollMs: o.flags.pollMs } : {}),
-      onError: (e) => this.report(e, { op: "flags" }),
-    });
-    this.usage =
-      o.flags?.usage === false || o.disabled
-        ? undefined
-        : new FlagUsage(
-            (counts) => this.send("POST", ROUTES.flagsUsage, { counts }),
-            (e) => this.report(e, { op: "flags_usage" }),
-          );
-    if (o.flags?.bootstrap) this.flags.set(o.flags.bootstrap);
     if (o.queueStore) void this.#drain();
   }
 
@@ -1865,23 +1802,6 @@ class Core {
       }
     })();
     return this.#draining;
-  }
-
-  #exposed = new Set<string>();
-  /**
-   * True the first time this bucket id sees this variant of this flag (AJ-71). Bounded like
-   * LocalFlags: at most 50 000 keys, the oldest forgotten first (at worst one duplicate exposure,
-   * which readouts dedupe), never cleared wholesale.
-   */
-  firstExposure(key: string, bucketId: string, variant: string): boolean {
-    const k = `${key}\u0000${variant}\u0000${bucketId}`;
-    if (this.#exposed.has(k)) return false;
-    this.#exposed.add(k);
-    if (this.#exposed.size > 50_000) {
-      const oldest = this.#exposed.values().next().value;
-      if (oldest !== undefined) this.#exposed.delete(oldest);
-    }
-    return true;
   }
 
   /** The edge base URL in use (the default host when the configured region is not live). */
@@ -2154,7 +2074,7 @@ class Core {
     }
   }
 
-  /** The first 421 wrong_region stops this client: no flusher, no queue, no flag polling. */
+  /** The first 421 wrong_region stops this client: no flusher, no queue. */
   #halt(err: WrongRegionError): void {
     if (this.#halted) return;
     this.#halted = err;
@@ -2162,8 +2082,6 @@ class Core {
     this.#queue = [];
     if (this.#timer) clearInterval(this.#timer);
     this.#timer = undefined;
-    this.flags.close();
-    this.usage?.close();
     this.report(err, { op: "wrong_region", events: dropped });
   }
 
@@ -2453,9 +2371,7 @@ class Core {
 
   async shutdown(): Promise<void> {
     this.#closed = true;
-    this.flags.close();
     await this.flush();
-    await this.usage?.flush();
     await this.#draining;
     const rest = this.#queue.splice(0);
     const store = this.o.queueStore;
@@ -2614,7 +2530,6 @@ export interface Profile extends DocumentMeta {
   }[];
   segments?: { id: string; enteredAt?: string }[];
   predictions?: Record<string, number>;
-  flags?: Record<string, string>;
   consent?: { purposes?: string[]; receipt?: string; jurisdiction?: string };
   /** The org's own intent and lifecycle (PF-3): `{intent: {value: "compare", code: 2, since}, ...}`. */
   state?: ProfileDocument["state"];
@@ -3974,7 +3889,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
 
   /**
    * The same client contract the browser and React Native clients have (`BivrothaClient`, DX-44),
-   * for one visitor: the subject is bound, so `flag(key)` is `flag(key, subject)`, `track(name,
+   * for one visitor: the subject is bound, so `track(name,
    * attrs)` sends for that subject and `consent` is what the visitor granted. `setConsent(purposes)`
    * rebinds this same object to the new list (events already queued keep theirs). `on` has nothing
    * to watch on a server and returns an unsubscriber that does nothing. The subject-per-call
@@ -4016,8 +3931,6 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       group: async (groupId, traits) => {
         await bound.group(groupId, traits ?? {}, r.subject);
       },
-      flag: (key, o) => bound.flag(key, subjectId, { ...o }),
-      flagValue: (key, fallback, o) => bound.flagValue(key, subjectId, fallback, { ...o }),
       features: async (patterns) =>
         subjectId ? bound.features(subjectId, patterns, { purpose: "personalization" }) : {},
       recommend: async (o) => {
@@ -7131,244 +7044,6 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.send("DELETE", `${ROUTES.visitorTokens}?subject=${encodeURIComponent(subject)}`);
   }
 
-  /**
-   * A flag's variant for a subject, evaluated locally from the cached ruleset (no request per call).
-   * Fails closed to `fallback` without the personalization purpose. Logs `$exposure` once per flag,
-   * variant and bucket id; pass `{ exposure: false }` to read without it and call `flagExposed()`
-   * where the variant is shown.
-   */
-  async flag<K extends FlagKey>(
-    key: K,
-    subject: string | undefined,
-    opts: FlagOpts & { fallback?: FlagVariant<K> } = {},
-  ): Promise<FlagVariant<K>> {
-    return (await this.flagDecision(key, subject, opts)).variant as FlagVariant<K>;
-  }
-
-  /**
-   * Typed flag value (FLG-5): `fallback` without consent, for an unknown flag, or on a type
-   * mismatch. With `Register["flags"]` the key is checked and the value type comes from the flag.
-   */
-  flagValue<K extends DeclaredFlagKey>(
-    key: K,
-    subject: string | undefined,
-    fallback: FlagValue<K>,
-    opts?: FlagOpts,
-  ): Promise<FlagValue<K>>;
-  flagValue<T>(
-    key: UndeclaredFlagKey,
-    subject: string | undefined,
-    fallback: T,
-    opts?: FlagOpts,
-  ): Promise<T>;
-  async flagValue<T>(
-    key: string,
-    subject: string | undefined,
-    fallback: T,
-    opts: FlagOpts = {},
-  ): Promise<T> {
-    const d = await this.flagDecision(key, subject, opts);
-    const v = d.reason === "evaluated" || d.reason === "default" ? d.value : undefined;
-    if (v === undefined || v === null) return fallback;
-    const same =
-      fallback === null || fallback === undefined
-        ? true
-        : Array.isArray(fallback)
-          ? Array.isArray(v)
-          : typeof v === typeof fallback;
-    return same ? (v as T) : fallback;
-  }
-
-  async flagDecision(
-    key: string,
-    subject: string | undefined,
-    opts: FlagOpts & { fallback?: string } = {},
-  ): Promise<Decision> {
-    if (opts.consent) {
-      const { consent, ...rest } = opts;
-      return this.withConsent(consent).flagDecision(key, subject, rest);
-    }
-    const fallback = opts.fallback ?? "control";
-    const miss = (reason: NonNullable<Decision["reason"]>): Decision => ({
-      key,
-      variant: fallback,
-      exposure: false,
-      reason,
-    });
-    if (this.#c.o.disabled) return miss("disabled");
-    const granted = this.allowed("personalization");
-    let flags: Record<string, Flag>;
-    try {
-      flags = await this.#c.flags.get();
-    } catch (e) {
-      // the document is configuration: without the purpose a failed read is just "no consent"
-      if (!granted) return miss("no_consent");
-      this.#c.report(e, { op: "flags" });
-      return miss("unknown_flag");
-    }
-    return this.#decide(flags, granted, key, subject, opts, miss);
-  }
-
-  /**
-   * Same decision as `flagDecision`, read from the ruleset already in memory: no await, no request.
-   * `fallback` (default `"control"`) until the first load has finished (`await flagsReady()`), and
-   * without the personalization purpose. Queues `$exposure` exactly as `flagDecision` does.
-   */
-  flagSync<K extends FlagKey>(
-    key: K,
-    subject: string | undefined,
-    opts: FlagOpts & { fallback?: FlagVariant<K> } = {},
-  ): FlagVariant<K> {
-    if (opts.consent) {
-      const { consent, ...rest } = opts;
-      return this.withConsent(consent).flagSync(key, subject, rest);
-    }
-    const fallback = opts.fallback ?? "control";
-    const miss = (reason: NonNullable<Decision["reason"]>): Decision => ({
-      key,
-      variant: fallback,
-      exposure: false,
-      reason,
-    });
-    if (this.#c.o.disabled) return fallback as FlagVariant<K>;
-    const granted = this.allowed("personalization");
-    const flags = this.#c.flags.peek();
-    if (!flags) return fallback as FlagVariant<K>;
-    return this.#decide(flags, granted, key, subject, opts, miss).variant as FlagVariant<K>;
-  }
-
-  /** Resolves when the ruleset is in memory, so `flagSync` can answer. Never rejects. */
-  async flagsReady(): Promise<void> {
-    try {
-      await this.#c.flags.get();
-    } catch (e) {
-      this.#c.report(e, { op: "flags" });
-    }
-  }
-
-  /**
-   * The ruleset as the `GET /v1/flags` body, to hand to a browser or app as `bootstrap.flags`
-   * (`@bivrotha/next/server` `serverBootstrap()` builds on it).
-   */
-  async flagsDocument(): Promise<FlagsDocument> {
-    const flags = await this.#c.flags.get();
-    return { flags: Object.values(flags) };
-  }
-
-  #decide(
-    flags: Record<string, Flag>,
-    granted: boolean,
-    key: string,
-    subject: string | undefined,
-    opts: FlagOpts,
-    miss: (reason: NonNullable<Decision["reason"]>) => Decision,
-  ): Decision {
-    const f = flags[key];
-    // A `necessary` flag is operational: served without the personalization purpose (AJ-67).
-    if (!granted && f?.purpose !== "necessary") return miss("no_consent");
-    if (!f) return miss("unknown_flag");
-    // `bucketId` overrides the id the flag is hashed on; a necessary flag may have none, and then
-    // only its fixed-variant rules and the kill switch decide.
-    const who = opts.bucketId ?? subject;
-    const out = evaluateWith(
-      f,
-      {
-        subject: who,
-        personalization: granted,
-        segments: opts.segments,
-        traits: opts.traits,
-        preferences: opts.preferences,
-        bucket_id: opts.bucketId ?? opts.firstSeenId,
-        now: Date.now(),
-      },
-      flags, // prerequisites name other flags of the document (AJ-74)
-    );
-    const d: Decision = { ...out, key, reason: out.exposure ? "evaluated" : "default" };
-    if (!(opts as { [UNCOUNTED]?: boolean })[UNCOUNTED]) this.#c.usage?.count(key, out.variant);
-    if (opts.exposure !== false) this.#sendExposure(f, d, who, opts);
-    return d;
-  }
-
-  /**
-   * Records the exposure of `key` for `subject` now (AJ-71): the person has just been shown the
-   * variant. Pair it with `flag(key, subject, { exposure: false })` or `flags(subject)` read
-   * earlier. Re-evaluates locally and, when the decision is a random assignment, queues one
-   * `$exposure` with the same once-per-flag-variant-and-bucket-id rule and consent checks as
-   * `flag()`. Resolves true when an event was queued now.
-   */
-  async flagExposed(
-    key: string,
-    subject: string | undefined,
-    opts: FlagOpts = {},
-  ): Promise<boolean> {
-    // the decision was counted when the variant was read: showing it is not a second evaluation
-    const d = await this.flagDecision(key, subject, {
-      ...opts,
-      exposure: false,
-      [UNCOUNTED]: true,
-    } as FlagOpts);
-    let f: Flag | undefined;
-    try {
-      f = (await this.#c.flags.get())[key];
-    } catch {
-      return false; // flagDecision already reported it
-    }
-    return f ? this.#sendExposure(f, d, opts.bucketId ?? subject, opts) : false;
-  }
-
-  /** Queues the `$exposure` of a random assignment once per bucket id; true when queued. */
-  #sendExposure(f: Flag, d: Decision, who: string | undefined, opts: FlagOpts): boolean {
-    if (!d.exposure || !who || !this.allowed("analytics")) return false;
-    const by = f.bucket_by ?? "subject";
-    const bucketId = by === "subject" ? who : opts.bucketId || opts.firstSeenId || who;
-    if (!this.#c.firstExposure(f.key, bucketId, d.variant)) return false;
-    const e = this.#prepare(
-      this.#envelope(
-        "$exposure",
-        {
-          flag: f.key,
-          variant: d.variant,
-          ...(d.rule_id !== undefined && { rule_id: d.rule_id }),
-          ...(by.startsWith("group:") && { group_kind: by.slice(6), group_id: bucketId }),
-        },
-        { anonymousId: who },
-        {},
-      ),
-    );
-    if (!e) return false;
-    this.#c.enqueue(e);
-    return true;
-  }
-
-  /**
-   * Every flag's variant for a subject. Records no exposures, since nothing was shown yet (AJ-71);
-   * call `flagExposed(key, subject)` as each variant is rendered, or pass `{ exposure: true }` to
-   * queue them all now (the behaviour before).
-   */
-  async flags(subject: string | undefined, opts: FlagOpts = {}): Promise<Record<string, string>> {
-    if (opts.consent) {
-      const { consent, ...rest } = opts;
-      return this.withConsent(consent).flags(subject, rest);
-    }
-    if (this.#c.o.disabled) return {};
-    const granted = this.allowed("personalization");
-    let all: Record<string, Flag>;
-    try {
-      all = await this.#c.flags.get();
-    } catch (e) {
-      if (granted) this.#c.report(e, { op: "flags" });
-      return {};
-    }
-    const out: Record<string, string> = {};
-    const each = { ...opts, exposure: opts.exposure ?? false };
-    for (const [k, f] of Object.entries(all)) {
-      // without the purpose only the operational flags are served
-      if (granted || f.purpose === "necessary")
-        out[k] = (await this.flagDecision(k, subject, each)).variant;
-    }
-    return out;
-  }
-
   /** Events waiting in the queue. */
   get pending(): number {
     return this.#c.pending;
@@ -7388,39 +7063,10 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     return this.#c.flush();
   }
 
-  /** Flushes, stops timers and the flag stream. Call on SIGTERM. */
+  /** Flushes and stops timers. Call on SIGTERM. */
   shutdown(): Promise<void> {
     return this.#c.shutdown();
   }
-}
-
-/** Targeting input of a flag decision. */
-export interface FlagOpts {
-  /**
-   * Queue the `$exposure` event of a random assignment (default true; false for `flags(subject)`).
-   * `false` reads the decision without recording that the person saw it; call `flagExposed` where
-   * the variant is shown.
-   */
-  exposure?: boolean;
-  /**
-   * This visitor's granted purposes, for this call: the same as `withConsent(consent)` first.
-   * Flags need `personalization`; without it (and without `consent` on the client) the fallback is
-   * returned.
-   */
-  consent?: readonly Purpose[];
-  segments?: string[];
-  /** Profile traits for `trait.<name>` conditions. */
-  traits?: Record<string, unknown>;
-  /** Stated preferences for `preference.<key>` conditions (AJ-69). */
-  preferences?: Record<string, unknown>;
-  /**
-   * The id to bucket on, instead of `subject` (AJ-67). A flag marked `necessary` is served without
-   * the personalization purpose; with no id at all only its fixed-variant rules and the kill
-   * switch decide.
-   */
-  bucketId?: string;
-  /** The person's first seen id (AJ-68): what `bucket_by: first_seen_id` flags hash on. */
-  firstSeenId?: string;
 }
 
 export interface LookupResult {

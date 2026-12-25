@@ -68,14 +68,6 @@ const FIXTURE: RecordedFixture = {
     },
   ],
   profile: { traits: { plan: "pro" } },
-  flags: [
-    {
-      key: "new-nav",
-      enabled: true,
-      default_variant: "on",
-      variants: [{ key: "on", weight: 100, value: true }],
-    } as never,
-  ],
   segments: ["vip"],
   recommendations: [{ slot: "home", items: [{ itemId: "sku-1" }] }],
 };
@@ -94,7 +86,6 @@ it("loads a recorded fixture and replays its events with their ids and times", a
     traits: { plan: "pro" },
   });
   expect(await t.client.segments.isMember("vip", "subject_1")).toEqual({ member: true });
-  expect(t.edge.flags.map((f) => f.key)).toEqual(["new-nav"]);
   expect((t.edge.recommendations as Record<string, unknown[]>).home).toEqual([{ itemId: "sku-1" }]);
 });
 
@@ -225,32 +216,20 @@ describe("fixtures per route (DX-40)", () => {
     expect(seen).toEqual([3, 4]);
   });
 
-  it("emitFlags reaches an open flag stream", async () => {
-    const edge = memoryEdge();
-    edge.flags = [];
-    const ctl = new AbortController();
-    const res = await edge.fetch(`https://e${ROUTES.flagsStream}`, { signal: ctl.signal });
-    const reader = res.body?.getReader();
-    const dec = new TextDecoder();
-    expect(dec.decode((await reader?.read())?.value)).toContain("event: flags");
-    edge.emitFlags([{ key: "f" } as never]);
-    expect(dec.decode((await reader?.read())?.value)).toContain('"key":"f"');
-    ctl.abort();
-  });
 });
 
 describe("memoryAdmin", () => {
   it("answers by operationId, by template and by exact path; 404 no_fixture otherwise", async () => {
     const m = memoryAdmin();
-    m.on("GET /flags/{key}", (c) => ({ key: c.path.split("/").pop() }));
-    expect(await m.admin.request("GET", "/flags/nav")).toEqual({ key: "nav" });
-    expect(m.requests[0]).toMatchObject({ method: "GET", path: "/flags/nav" });
-    m.on("GET /flags/old", { key: "exact" });
-    expect(await m.admin.request("GET", "/flags/old")).toBeDefined();
+    m.on("GET /keys/{id}", (c) => ({ key: c.path.split("/").pop() }));
+    expect(await m.admin.request("GET", "/keys/nav")).toEqual({ key: "nav" });
+    expect(m.requests[0]).toMatchObject({ method: "GET", path: "/keys/nav" });
+    m.on("GET /keys/old", { key: "exact" });
+    expect(await m.admin.request("GET", "/keys/old")).toBeDefined();
     const err = await m.admin.request("GET", "/orgs").catch((e: unknown) => e);
     expect(err).toMatchObject({ status: 404, code: "no_fixture" });
     m.failNext(503);
-    await expect(m.admin.request("GET", "/flags/nav")).rejects.toMatchObject({ status: 503 });
+    await expect(m.admin.request("GET", "/keys/nav")).rejects.toMatchObject({ status: 503 });
   });
 
   it("resolves operations through adminOpOf", async () => {
@@ -289,11 +268,11 @@ describe("matchers", () => {
 
   it("toHaveCalled on the Admin double", async () => {
     const m = memoryAdmin();
-    m.on("GET /flags/{key}", {});
-    await m.admin.request("GET", "/flags/nav");
-    (expect(m) as unknown as BivrothaMatchers<void>).toHaveCalled("GET /flags/{key}");
+    m.on("GET /keys/{id}", {});
+    await m.admin.request("GET", "/keys/nav");
+    (expect(m) as unknown as BivrothaMatchers<void>).toHaveCalled("GET /keys/{id}");
     (expect(m) as unknown as { not: BivrothaMatchers<void> }).not.toHaveCalled(
-      "DELETE /flags/{key}",
+      "DELETE /keys/{id}",
     );
   });
 

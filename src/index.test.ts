@@ -483,7 +483,6 @@ describe("client", () => {
     const c = mk(f, { disabled: true });
     expect(await c.track("x", {})).toBe(true);
     expect(await c.profile("u", { purpose: "personalization" })).toEqual({ known: false });
-    expect(await c.flag("f", "u")).toBe("control");
     await c.shutdown();
     expect(f).not.toHaveBeenCalled();
   });

@@ -1,5 +1,15 @@
 # @bivrotha/node changelog
 
+## [Unreleased]
+
+### Removed
+
+- **Breaking:** feature flags and experiments. `flag`, `flagValue`, `flagDecision`, `flagSync`, `flags`, `flagsReady`, `flagsDocument`, `flagExposed` (also on `client()`), `FlagStore`, `LocalFlags`, the `flags` client option, `Register["flags"]` and its types, `Admin.flags`, `admin.api.flags` and `admin.api.experiments`, the `flags` profile section and the testing kit's `edge.flags`, `emitFlags` and fixture `flags`.
+
+### Migration
+
+- Evaluate flags and run experiments with Lucida (`@lucida-analytics/node`), using the Bivrotha subject (`accountId`, else `anonymousId`) as `distinct_id`. Remove the `flags` option and every call above before upgrading. Risk flags (`riskFlag`) are unchanged.
+
 ## [0.5.0] - 2026-12-22
 
 The deprecation-notice period and the release-candidate week were waived for this pre-1.0 release; see Migration.

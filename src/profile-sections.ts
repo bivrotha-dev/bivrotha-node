@@ -9,7 +9,6 @@ export type ProfileSection =
   | "interests"
   | "segments"
   | "predictions"
-  | "flags"
   | "consent"
   | "activity"
   | "identities"
@@ -34,7 +33,6 @@ export const PROFILE_SECTIONS: readonly ProfileSection[] = [
   "interests",
   "segments",
   "predictions",
-  "flags",
   "consent",
   "activity",
   "identities",
@@ -88,7 +86,7 @@ export interface LastEventsOptions {
 export interface SectionOptions {
   /**
    * `"merged"` (default) reads the person as one profile; `"property"` reads only what the
-   * credential's own property's events built. Audiences, consent and flags do not change.
+   * credential's own property's events built. Audiences and consent do not change.
    */
   scope?: "merged" | "property";
   /**
