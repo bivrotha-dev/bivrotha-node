@@ -463,28 +463,12 @@ describe("shared conformance suite: management", () => {
               afterSeq: a.afterSeq,
               limit: a.limit,
             } as never);
-          case "alertKinds.list":
-            return admin.alertKinds.list();
           case "requests.list":
             return admin.requests.list(a as never);
           case "requests.deprecated":
             return admin.requests.deprecated(a as never);
           case "requests.stats":
             return admin.requests.stats(a as never);
-          case "logDrains.create":
-            return admin.logDrains.create(a as never);
-          case "logDrains.update": {
-            const { id, orgId, ...b } = a;
-            return admin.logDrains.update(String(id), b as never, String(orgId));
-          }
-          case "logDrains.test":
-            return admin.logDrains.test(String(a.id), String(a.orgId));
-          case "logDrains.replay":
-            return admin.logDrains.replay(
-              String(a.id),
-              { afterSeq: Number(a.afterSeq) },
-              String(a.orgId),
-            );
           case "propertyGroups.create":
             return admin.propertyGroups.create(a as never);
           case "propertyGroups.update": {

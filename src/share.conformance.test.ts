@@ -22,14 +22,8 @@ for (const c of cases) {
   it(c.name, async () => {
     const f = vi.fn<typeof fetch>(async () => new Response("{}", { status: 200 }));
     const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
-    const { op, kind, id, approval, ...rest } = c.call;
-    if (op === "shares.create")
-      await a.shares.create(kind as "report" | "dashboard", String(id), {
-        ...rest,
-        ...(approval ? { approval: String(approval) } : {}),
-      });
-    else if (op === "shares.revokeAll") await a.shares.revokeAll();
-    else if (op === "events.delete")
+    const { op, approval, ...rest } = c.call;
+    if (op === "events.delete")
       await a.events.delete(rest, approval ? { approval: String(approval) } : {});
     else throw new Error(`unmapped op ${op}`);
     const [url, init] = f.mock.calls[0] ?? [];
