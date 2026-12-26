@@ -156,7 +156,7 @@ it("covers sources, destinations, predictions, connectors and sdk-config", async
     "PUT https://app/api/v1/consent/settings?orgId=o1",
     "PUT https://app/api/v1/sdk-config?orgId=o1&propertyId=p1",
   ]);
-  const h = f.mock.calls[7]?.[1]?.headers as Record<string, string>;
+  const h = f.mock.calls[6]?.[1]?.headers as Record<string, string>;
   expect(h["x-confirm-environment"]).toBe("prod");
 });
 
