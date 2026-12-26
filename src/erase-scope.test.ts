@@ -1,6 +1,6 @@
 // CS-38: an erase scoped to one property (sdk/conformance.d/cs-p14.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.d/cs-p14.json";
+import whole from "../testdata/conformance.d/cs-p14.json";
 import { Bivrotha, ConsentWaitTimeoutError, type Purpose } from "./index.js";
 
 // A parsed JSON body: JSON.parse answers `any`, and these tests read it by shape.

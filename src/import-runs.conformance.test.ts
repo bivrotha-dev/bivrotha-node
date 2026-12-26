@@ -1,7 +1,7 @@
 // EV-96: the importRuns section of sdk/conformance.json. The management calls run in Admin, the two
 // edge calls in the server client, each on a fake fetch that answers the case's exchanges in order.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 import { Bivrotha } from "./index.js";
 

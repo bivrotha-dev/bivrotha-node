@@ -1,0 +1,29 @@
+{
+ "weight": [
+  "g",
+  "kg",
+  "oz",
+  "lb"
+ ],
+ "length": [
+  "mm",
+  "cm",
+  "m",
+  "in",
+  "ft"
+ ],
+ "volume": [
+  "ml",
+  "l",
+  "fl_oz",
+  "gal"
+ ],
+ "area": [
+  "cm2",
+  "m2",
+  "ft2"
+ ],
+ "count": [
+  "ea"
+ ]
+}

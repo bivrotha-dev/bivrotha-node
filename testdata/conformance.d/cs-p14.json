@@ -1,0 +1,28 @@
+{
+  "eraseScope": {
+    "note": "CS-38. A server SDK sends erase and scope together in the consent.revoke body: scope property erases the person from the key's property only, org (or none) from every property. The SDK does not interpret the scope; the edge answers 202 with scope and the effects. Each case runs one call against a fake edge; `expect` is matched against the one request it saw.",
+    "cases": [
+      {
+        "name": "consent.revoke with erase and scope property sends both in the body",
+        "call": {"op": "consent.revoke", "subject": "U", "opts": {"erase": true, "scope": "property"}},
+        "expect": {"method": "POST", "path": "/v1/consent/revoke", "body": {"subject": "U", "erase": true, "scope": "property"}}
+      },
+      {
+        "name": "consent.revoke with erase and scope org sends org",
+        "call": {"op": "consent.revoke", "subject": "U", "opts": {"erase": true, "scope": "org"}},
+        "expect": {"method": "POST", "path": "/v1/consent/revoke", "body": {"subject": "U", "erase": true, "scope": "org"}}
+      },
+      {
+        "name": "consent.revoke with erase and no scope sends none: the edge erases org-wide",
+        "call": {"op": "consent.revoke", "subject": "U", "opts": {"erase": true}},
+        "expect": {"method": "POST", "path": "/v1/consent/revoke", "body": {"subject": "U", "erase": true}, "bodyAbsent": ["scope"]}
+      },
+      {
+        "name": "the 202 of a property erase is returned with its scope and effects",
+        "call": {"op": "consent.revoke", "subject": "U", "opts": {"erase": true, "scope": "property"}},
+        "respond": {"status": 202, "body": {"status": "accepted", "scope": "property", "erase": true, "effects": ["subject_tombstoned_for_property", "property_events_deleted", "property_identifiers_erased", "property_consent_revoked", "profile_kept_for_other_properties"], "changeId": "c1"}},
+        "expect": {"method": "POST", "path": "/v1/consent/revoke", "result": {"scope": "property", "erase": true, "changeId": "c1"}}
+      }
+    ]
+  }
+}

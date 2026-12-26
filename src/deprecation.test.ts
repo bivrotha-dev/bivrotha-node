@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import suite from "../../conformance.json" with { type: "json" };
+import suite from "../testdata/conformance.json" with { type: "json" };
 
 // A fresh module per test: the set of codes already warned about is process-wide.
 const load = async () => {

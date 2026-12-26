@@ -1,0 +1,73 @@
+{
+  "moneyRounding": {
+    "note": "money(amount, currency) rounds a number or a decimal string half to even on its decimal string (no toFixed, no floating point) to the currency's minor unit from data/currencies.json, upper-cases the currency, allows negative amounts and throws only when the currency is not three letters or the amount is not a decimal. `amount` is the argument as written (a JSON number stays a number); `expect` is the amount string of the result.",
+    "cases": [
+      {
+        "name": "1.005 USD rounds half to even to 1.00",
+        "amount": 1.005,
+        "currency": "usd",
+        "expect": "1.00"
+      },
+      {
+        "name": "2.675 USD rounds to 2.68",
+        "amount": 2.675,
+        "currency": "usd",
+        "expect": "2.68"
+      },
+      {
+        "name": "0.125 USD rounds down to the even digit 0.12",
+        "amount": 0.125,
+        "currency": "usd",
+        "expect": "0.12"
+      },
+      {
+        "name": "1.5 JPY has no decimals and rounds to the even 2",
+        "amount": 1.5,
+        "currency": "jpy",
+        "expect": "2"
+      },
+      {
+        "name": "2.5 JPY rounds to the even 2",
+        "amount": 2.5,
+        "currency": "jpy",
+        "expect": "2"
+      },
+      {
+        "name": "1.0005 KWD has three decimals and rounds to 1.000",
+        "amount": 1.0005,
+        "currency": "kwd",
+        "expect": "1.000"
+      },
+      {
+        "name": "a decimal string is rounded the same way",
+        "amount": "12.345",
+        "currency": "eur",
+        "expect": "12.34"
+      },
+      {
+        "name": "zero is written with its decimals",
+        "amount": 0,
+        "currency": "usd",
+        "expect": "0.00"
+      },
+      {
+        "name": "a negative amount is allowed",
+        "amount": -5,
+        "currency": "usd",
+        "expect": "-5.00"
+      },
+      {
+        "name": "a three-letter code that is not ISO 4217 is accepted",
+        "amount": "7",
+        "currency": "abc",
+        "expect": "7.00"
+      },
+      {
+        "name": "a currency that is not three letters throws",
+        "amount": 1,
+        "currency": "us",
+        "throws": true
+      }
+    ]
+  }
+}

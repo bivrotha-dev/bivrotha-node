@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { ADMIN_OPERATIONS, type AdminOperationId } from "./admin.gen.js";
 import type { ProfileChange } from "./index.js";
 import { ROUTES } from "./routes.gen.js";

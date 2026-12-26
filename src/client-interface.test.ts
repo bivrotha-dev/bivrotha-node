@@ -1,6 +1,6 @@
 // DX-44: bv.client({ subject, consent }) is a BivrothaClient bound to one visitor.
 import { describe, expect, it } from "vitest";
-import { exerciseClient, pinned, purposeListCases } from "../../client-contract.test-d";
+import { exerciseClient, pinned, purposeListCases } from "../testdata/client-contract.test-d";
 import type { BivrothaClient } from "./index.js";
 import { createTestClient } from "./testing.js";
 

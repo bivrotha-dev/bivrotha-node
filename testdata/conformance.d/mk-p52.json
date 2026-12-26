@@ -1,0 +1,73 @@
+{
+  "profileContext": {
+    "note": "MK-90, MK-96. A server SDK reads a profile shaped for a model prompt: `profileContext(subject, opts)` is a GET on /v1/profiles/{subject}/context. `purpose` defaults to personalization and is sent in its short form; `maxTokens` (64..4000), `topics` (a list, sent comma-joined), `locale` and `format` are sent only when given. Every option is checked before any request (`error` is a substring of the message). Each case runs one call against a fake edge that answers 200 with `body` and the ETag `etag`; `repeat` runs the same call twice, the edge answers the second with 304 when If-None-Match carries the etag, and the SDK returns the first answer again.",
+    "cases": [
+      {
+        "name": "a plain read asks for personalization and sends nothing else",
+        "call": { "subject": "a1", "opts": {} },
+        "expect": { "method": "GET", "path": "/v1/profiles/a1/context", "query": { "purpose": "personalization" }, "queryAbsent": ["maxTokens", "topics", "locale", "format"] }
+      },
+      {
+        "name": "every option is sent as given, the topics comma-joined",
+        "call": { "subject": "a1", "opts": { "purpose": "recommendations", "maxTokens": 200, "topics": ["sizes", "brands"], "locale": "pt-BR", "format": "text" } },
+        "expect": { "method": "GET", "path": "/v1/profiles/a1/context", "query": { "purpose": "recommendations", "maxTokens": "200", "topics": "sizes,brands", "locale": "pt-BR", "format": "text" } }
+      },
+      {
+        "name": "the security purpose is sent as security, and a long or aliased spelling as the short name",
+        "call": { "subject": "a1", "opts": { "purpose": "PURPOSE_SECURITY", "topics": ["risk"] } },
+        "expect": { "method": "GET", "path": "/v1/profiles/a1/context", "query": { "purpose": "security", "topics": "risk" } }
+      },
+      {
+        "name": "the subject is encoded in the path",
+        "call": { "subject": "a b", "opts": {} },
+        "expect": { "method": "GET", "path": "/v1/profiles/a%20b/context", "query": { "purpose": "personalization" } }
+      },
+      {
+        "name": "a repeat read sends If-None-Match and a 304 returns the first answer",
+        "call": { "subject": "a1", "opts": {} },
+        "body": { "known": true, "purpose": "personalization", "access": { "allowed": true, "reason": "allowed", "missing": [] }, "version": "00112233aabbccdd", "asOf": "2026-12-20T09:00:00Z", "locale": "en", "summary": "Stated sizes: 10.5.", "facts": [], "tokens": { "estimate": 6, "max": 400, "truncated": false, "droppedTopics": [] } },
+        "etag": "W/\"00112233aabbccdd\"",
+        "repeat": true
+      },
+      {
+        "name": "maxTokens below 64 fails before the call",
+        "call": { "subject": "a1", "opts": { "maxTokens": 63 } },
+        "error": "maxTokens is an integer 64..4000"
+      },
+      {
+        "name": "maxTokens above 4000 fails before the call",
+        "call": { "subject": "a1", "opts": { "maxTokens": 4001 } },
+        "error": "maxTokens is an integer 64..4000"
+      },
+      {
+        "name": "an unknown topic fails before the call",
+        "call": { "subject": "a1", "opts": { "topics": ["sizes", "secrets"] } },
+        "error": "unknown topic secrets"
+      },
+      {
+        "name": "an empty topic list fails before the call",
+        "call": { "subject": "a1", "opts": { "topics": [] } },
+        "error": "name at least one topic"
+      },
+      {
+        "name": "an unknown format fails before the call",
+        "call": { "subject": "a1", "opts": { "format": "xml" } },
+        "error": "format is"
+      }
+    ]
+  },
+  "aiPurposeNames": {
+    "note": "MK-91. The two AI purposes are accepted in short, long and alias spelling by every SDK; each is its own purpose, and no other purpose's name or scope stands for it. `canonical` is the short name an SDK sends, null when the spelling is not a purpose.",
+    "cases": [
+      { "name": "ai_assist short name", "input": "ai_assist", "canonical": "ai_assist" },
+      { "name": "ai_assist long name", "input": "PURPOSE_AI_ASSIST", "canonical": "ai_assist" },
+      { "name": "ai_assist alias, trimmed and case-folded", "input": " AI ", "canonical": "ai_assist" },
+      { "name": "ai_improvement short name", "input": "ai_improvement", "canonical": "ai_improvement" },
+      { "name": "ai_improvement long name", "input": "PURPOSE_AI_IMPROVEMENT", "canonical": "ai_improvement" },
+      { "name": "ai_improvement alias AI-Training", "input": "AI-Training", "canonical": "ai_improvement" },
+      { "name": "ai_improvement alias ai_training", "input": "ai_training", "canonical": "ai_improvement" },
+      { "name": "an unknown spelling is not a purpose", "input": "artificial_intelligence", "canonical": null },
+      { "name": "personalization is unchanged", "input": "personalization", "canonical": "personalization" }
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "rightsViewToken": {
+    "note": "CS-50: a signed-in link to the hosted preference centre. Run by the node SDK (sdk/node/src/rights-view-token.test.ts); the cli and mcp conformance runners have no op for it (INT-W9 request).",
+    "cases": [
+      {
+        "name": "rights.viewToken posts the subject and returns the token, expiry and url",
+        "call": {
+          "op": "rights.viewToken",
+          "orgId": "0197e0a0-0000-7000-8000-000000000001",
+          "subject": "email:ana@example.com",
+          "ttlSeconds": 600,
+          "locale": "pt-BR"
+        },
+        "respond": {
+          "status": 201,
+          "body": {
+            "viewToken": "eyJ2IjoyfQ.c2ln",
+            "expiresAt": "2026-12-19T10:10:00.000Z",
+            "url": "https://privacy.example.com/preferences?org=0197e0a0-0000-7000-8000-000000000001#t=eyJ2IjoyfQ.c2ln"
+          }
+        },
+        "expect": {
+          "method": "POST",
+          "path": "/api/v1/rights/view-token",
+          "body": {
+            "orgId": "0197e0a0-0000-7000-8000-000000000001",
+            "subject": "email:ana@example.com",
+            "ttlSeconds": 600,
+            "locale": "pt-BR"
+          },
+          "result": {
+            "viewToken": "eyJ2IjoyfQ.c2ln",
+            "expiresAt": "2026-12-19T10:10:00.000Z"
+          }
+        }
+      }
+    ]
+  }
+}

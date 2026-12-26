@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import cases from "../../conformance.d/f-p42.json";
+import cases from "../testdata/conformance.d/f-p42.json";
 import { Bivrotha, BivrothaError } from "./index";
 
 // CS-34 conformance cases (sdk/conformance.d/f-p42.json), run against a fake edge.

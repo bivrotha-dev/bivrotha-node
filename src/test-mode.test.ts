@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, withEnvDefaults } from "./index.js";
 
 const hdr = (c: unknown[] | undefined, k: string) =>

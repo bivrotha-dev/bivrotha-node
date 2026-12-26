@@ -1,6 +1,6 @@
 // The changeKindFilter section of the one conformance file (PF-107): sdk/conformance.json, on a fake edge.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, BivrothaError, type ProfileChange } from "./index.js";
 
 interface Case {

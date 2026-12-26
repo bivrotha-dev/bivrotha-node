@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.d/mk-p52.json" with { type: "json" };
+import whole from "../testdata/conformance.d/mk-p52.json" with { type: "json" };
 import { Bivrotha } from "./index";
 import { purposeName } from "./purposes";
 

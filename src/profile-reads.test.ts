@@ -1,6 +1,6 @@
 // PF-9, PF-7, PF-113: conditional reads, read-your-writes and chunked batches (sdk/conformance.d/pf-p6.json).
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type ProfileOptions } from "./index.js";
 
 interface Call {

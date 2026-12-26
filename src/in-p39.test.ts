@@ -1,6 +1,6 @@
 // Profile relations (IN-78) and the signed envelope (IN-Q11): the shared `profileRelation` and `signedEnvelope` conformance sections.
 import { describe, expect, it } from "vitest";
-import section from "../../conformance.d/in-p39.json";
+import section from "../testdata/conformance.d/in-p39.json";
 import { type SignedEnvelope, sendEnvelopes } from "./envelopes.js";
 import { Bivrotha } from "./index.js";
 

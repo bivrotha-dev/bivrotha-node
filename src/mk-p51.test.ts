@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import fragment from "../../conformance.d/mk-p51.json" with { type: "json" };
+import fragment from "../testdata/conformance.d/mk-p51.json" with { type: "json" };
 import { Bivrotha } from "./index.js";
 
 type Case = {

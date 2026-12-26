@@ -1,0 +1,107 @@
+{
+  "groupProposals": {
+    "note": "Group proposals (EV-90), server SDKs that implement listGroupProposals and decideGroupProposal (node today; python declared in surface.d/ev-p40.json). `call.op` is `list` (GET /v1/groups/proposals, `opts` are the query) or `decide` (POST /v1/groups/proposals/{id}, `id`, `action` and optional `groupId`). The shared value is never in an answer.",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "list sends kind, status and limit and returns the page unchanged",
+        "call": { "op": "list", "opts": { "kind": "household", "status": "all", "limit": 5 } },
+        "exchanges": [
+          {
+            "request": {
+              "method": "GET",
+              "path": "/v1/groups/proposals",
+              "query": { "kind": "household", "status": "all", "limit": "5" }
+            },
+            "status": 200,
+            "response": {
+              "proposals": [
+                {
+                  "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+                  "kind": "household",
+                  "basis": "postal_address",
+                  "members": [{ "subject": "account:a" }, { "subject": "account:b" }],
+                  "createdAt": "2026-12-19T10:00:00.000Z",
+                  "status": "proposed"
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        ],
+        "result": {
+          "proposals": [
+            {
+              "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+              "kind": "household",
+              "basis": "postal_address",
+              "members": [{ "subject": "account:a" }, { "subject": "account:b" }],
+              "createdAt": "2026-12-19T10:00:00.000Z",
+              "status": "proposed"
+            }
+          ],
+          "nextCursor": null
+        }
+      },
+      {
+        "name": "accept sends the action and the group id and returns the group",
+        "call": {
+          "op": "decide",
+          "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+          "action": "accept",
+          "groupId": "home-1"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "POST",
+              "path": "/v1/groups/proposals/7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+              "query": {},
+              "body": { "action": "accept", "groupId": "home-1" }
+            },
+            "status": 200,
+            "response": {
+              "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+              "status": "accepted",
+              "groupId": "home-1"
+            }
+          }
+        ],
+        "result": {
+          "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+          "status": "accepted",
+          "groupId": "home-1"
+        }
+      },
+      {
+        "name": "dismiss sends only the action",
+        "call": {
+          "op": "decide",
+          "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+          "action": "dismiss"
+        },
+        "exchanges": [
+          {
+            "request": {
+              "method": "POST",
+              "path": "/v1/groups/proposals/7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+              "query": {},
+              "body": { "action": "dismiss" }
+            },
+            "status": 200,
+            "response": {
+              "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+              "status": "dismissed",
+              "groupId": null
+            }
+          }
+        ],
+        "result": {
+          "id": "7d9f3a52-3b0e-4f7e-9d0b-5f1c2a8e6b14",
+          "status": "dismissed",
+          "groupId": null
+        }
+      }
+    ]
+  }
+}

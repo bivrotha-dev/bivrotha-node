@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Bivrotha, type Envelope, type QueueStore } from "./index.js";
 import { fileQueueStore } from "./queue-file.js";
 import { redisQueueStore } from "./queue-redis.js";

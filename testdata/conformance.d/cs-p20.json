@@ -1,0 +1,42 @@
+{
+  "dsr-recipients": {
+    "note": "The recipients of the evidence of an erasure or restriction (CS-48): a recipient set to none is listed with action none and is never called; one that forwards is called with its action and settles sent or failed.",
+    "cases": [
+      {
+        "name": "a destination that forwards was sent the subject_erased event",
+        "recipient": {
+          "kind": "destination", "id": "d1", "name": "Warehouse hook", "basis": "delivery_log",
+          "onErasure": "forward", "action": "subject_erased_event", "status": "sent",
+          "httpStatus": 200, "at": "2026-12-19T12:00:00Z"
+        },
+        "expect": { "called": true }
+      },
+      {
+        "name": "a destination set to none is listed and not called",
+        "recipient": {
+          "kind": "destination", "id": "d2", "name": "Old CRM", "basis": "delivery_log",
+          "onErasure": "none", "action": "none", "status": "skipped", "reason": "on_erasure_none",
+          "at": "2026-12-19T12:00:00Z"
+        },
+        "expect": { "called": false }
+      },
+      {
+        "name": "a vendor without a deletion call is listed and not called",
+        "recipient": {
+          "kind": "destination", "id": "d3", "name": "Analytics", "basis": "delivery_log",
+          "onErasure": "forward", "action": "none", "status": "skipped", "reason": "no_deletion_api",
+          "at": "2026-12-19T12:00:00Z"
+        },
+        "expect": { "called": false }
+      },
+      {
+        "name": "a warehouse export that forwards writes a tombstone row",
+        "recipient": {
+          "kind": "warehouse_export", "id": "e1", "name": "Nightly events", "basis": "configuration",
+          "onErasure": "forward", "action": "tombstone_row", "status": "sent", "at": "2026-12-19T12:00:00Z"
+        },
+        "expect": { "called": true }
+      }
+    ]
+  }
+}

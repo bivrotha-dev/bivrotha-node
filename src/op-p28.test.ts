@@ -1,7 +1,7 @@
 // Webhook redelivery, the delivery log and the outbound addresses (OP-86, OP-87): the
 // `webhookDeliveries` section of the one conformance file, on a fake management API.
 import { describe, expect, it } from "vitest";
-import whole from "../../conformance.json";
+import whole from "../testdata/conformance.json";
 import { Admin } from "./admin.js";
 
 interface Case {

@@ -62,7 +62,7 @@ describe("sendEnvelopes (IN-41)", () => {
 describe("signedEnvelopeBatch conformance (IN-41)", () => {
   const cases = (
     JSON.parse(
-      readFileSync(new URL("../../conformance.d/in-p22.json", import.meta.url), "utf8"),
+      readFileSync(new URL("../testdata/conformance.d/in-p22.json", import.meta.url), "utf8"),
     ) as {
       signedEnvelopeBatch: {
         cases: {

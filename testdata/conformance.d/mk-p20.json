@@ -1,0 +1,88 @@
+{
+  "absentValues": {
+    "note": "MK-103, MK-Q10, MK-24, MK-25. A server SDK sends an audience definition with `absent`, `if_absent`, the `known` / `unknown` comparisons, a `*` trait path with `match` and `held_for_days`, and `value_from` with `factor` exactly as given, and reads `absent` back. Run by the SDK's own tests (node).",
+    "sdks": ["node"],
+    "cases": [
+      {
+        "name": "an update sends absent and if_absent as given",
+        "call": {
+          "op": "audiences.update",
+          "id": "a1",
+          "body": {
+            "name": "not verified",
+            "definition": {
+              "version": 2,
+              "absent": "unknown",
+              "root": {
+                "op": "leaf",
+                "predicate": { "type": "trait", "path": "plan", "op": "ne", "value": "pro", "if_absent": false }
+              }
+            }
+          }
+        },
+        "answer": {
+          "id": "a1",
+          "name": "not verified",
+          "definition": { "version": 2, "absent": "unknown", "root": { "op": "leaf", "predicate": { "type": "trait", "path": "plan", "op": "ne", "value": "pro", "if_absent": false } } }
+        },
+        "expect": {
+          "method": "PUT",
+          "path": "/api/v1/audiences/a1",
+          "body": {
+            "name": "not verified",
+            "definition": {
+              "version": 2,
+              "absent": "unknown",
+              "root": {
+                "op": "leaf",
+                "predicate": { "type": "trait", "path": "plan", "op": "ne", "value": "pro", "if_absent": false }
+              }
+            }
+          }
+        },
+        "returns": { "definition": { "absent": "unknown" } }
+      },
+      {
+        "name": "known, a * path with held_for_days and value_from with factor are sent as given",
+        "call": {
+          "op": "audiences.update",
+          "id": "a2",
+          "body": {
+            "name": "usage",
+            "definition": {
+              "version": 2,
+              "root": {
+                "op": "and",
+                "children": [
+                  { "op": "leaf", "predicate": { "type": "trait", "path": "conn.*.state", "op": "eq", "value": "dead", "match": "all", "held_for_days": { "gte": 3 } } },
+                  { "op": "leaf", "predicate": { "type": "computed", "name": "used", "op": "gte", "value_from": { "type": "trait", "path": "limits.crossposts" }, "factor": 0.8 } },
+                  { "op": "leaf", "predicate": { "type": "trait", "path": "seal", "op": "known" } }
+                ]
+              }
+            }
+          }
+        },
+        "answer": { "id": "a2" },
+        "expect": {
+          "method": "PUT",
+          "path": "/api/v1/audiences/a2",
+          "body": {
+            "name": "usage",
+            "definition": {
+              "version": 2,
+              "root": {
+                "op": "and",
+                "children": [
+                  { "op": "leaf", "predicate": { "type": "trait", "path": "conn.*.state", "op": "eq", "value": "dead", "match": "all", "held_for_days": { "gte": 3 } } },
+                  { "op": "leaf", "predicate": { "type": "computed", "name": "used", "op": "gte", "value_from": { "type": "trait", "path": "limits.crossposts" }, "factor": 0.8 } },
+                  { "op": "leaf", "predicate": { "type": "trait", "path": "seal", "op": "known" } }
+                ]
+              }
+            }
+          }
+        },
+        "returns": { "id": "a2" }
+      }
+    ]
+  }
+}

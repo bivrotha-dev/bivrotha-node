@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import whole from "../../conformance.d/rc-p15.json" with { type: "json" };
+import whole from "../testdata/conformance.d/rc-p15.json" with { type: "json" };
 import { Bivrotha } from "./index.js";
 
 type Case = {

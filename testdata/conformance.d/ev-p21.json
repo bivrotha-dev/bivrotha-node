@@ -1,0 +1,26 @@
+{
+  "valueTypes": {
+    "note": "quantity(value, unit) returns {value, unit} with the unit trimmed and lower-cased; it throws a TypeError when the unit is not a code (a letter, then letters, digits or underscores) or the value is not a finite number or decimal string. duration(v) returns seconds: a finite number of 0 or more as given, or an ISO 8601 string of days, hours, minutes and seconds (P1DT2H3M4S) as seconds; anything else throws a TypeError. `quantity` cases give value and unit and `expect` is the result; `duration` cases give `input` and `expect` seconds.",
+    "quantity": [
+      { "name": "keeps a number", "value": 1.2, "unit": "kg", "expect": { "value": 1.2, "unit": "kg" } },
+      { "name": "keeps a decimal string", "value": "0.10", "unit": "L", "expect": { "value": "0.10", "unit": "l" } },
+      { "name": "trims the unit", "value": 3, "unit": " cm ", "expect": { "value": 3, "unit": "cm" } },
+      { "name": "a unit with a space throws", "value": 1, "unit": "k g", "throws": true },
+      { "name": "an empty unit throws", "value": 1, "unit": "", "throws": true },
+      { "name": "NaN throws", "value": null, "unit": "kg", "throws": true },
+      { "name": "a word throws", "value": "heavy", "unit": "kg", "throws": true }
+    ],
+    "duration": [
+      { "name": "seconds as given", "input": 90, "expect": 90 },
+      { "name": "zero", "input": 0, "expect": 0 },
+      { "name": "an hour and a half", "input": "PT1H30M", "expect": 5400 },
+      { "name": "a day and seconds", "input": "P1DT5S", "expect": 86405 },
+      { "name": "fractional seconds", "input": "PT0.5S", "expect": 0.5 },
+      { "name": "negative throws", "input": -1, "throws": true },
+      { "name": "months are not read", "input": "P1M", "throws": true },
+      { "name": "a bare P throws", "input": "P", "throws": true },
+      { "name": "a trailing T throws", "input": "P1DT", "throws": true },
+      { "name": "text throws", "input": "soon", "throws": true }
+    ]
+  }
+}

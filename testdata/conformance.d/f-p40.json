@@ -1,0 +1,51 @@
+{
+  "membershipCause": {
+    "note": "AJ-30. A server SDK reads the profile change feed (GET /v1/profiles/changes) and returns it as received: an audience_entered / audience_exited change carries detail.cause (one of event, sweep, scores, preferences, manual, definition_change, merge, consent_withdrawn, events_deleted, expired, backfill, audience_deleted) and, when an event caused it, detail.eventId.",
+    "cases": [
+      {
+        "name": "changes returns the cause and the event of an audience change",
+        "call": { "op": "changes", "opts": { "after": "40" } },
+        "request": { "method": "GET", "path": "/v1/profiles/changes", "query": { "after": "40" } },
+        "status": 200,
+        "response": {
+          "changes": [
+            {
+              "id": 41,
+              "subject": "account:a",
+              "kind": "audience_entered",
+              "detail": { "audienceId": "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44", "cause": "event", "eventId": "e_1" },
+              "at": "2026-12-19T10:00:00Z"
+            },
+            {
+              "id": 42,
+              "subject": "account:a",
+              "kind": "audience_exited",
+              "detail": { "audienceId": "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44", "cause": "expired" },
+              "at": "2026-12-19T11:00:00Z"
+            }
+          ],
+          "next": "42"
+        },
+        "result": {
+          "changes": [
+            {
+              "id": 41,
+              "subject": "account:a",
+              "kind": "audience_entered",
+              "detail": { "audienceId": "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44", "cause": "event", "eventId": "e_1" },
+              "at": "2026-12-19T10:00:00Z"
+            },
+            {
+              "id": 42,
+              "subject": "account:a",
+              "kind": "audience_exited",
+              "detail": { "audienceId": "3c1f7e2a-9b4d-4c6e-8f10-5a2b7c9d0e44", "cause": "expired" },
+              "at": "2026-12-19T11:00:00Z"
+            }
+          ],
+          "next": "42"
+        }
+      }
+    ]
+  }
+}

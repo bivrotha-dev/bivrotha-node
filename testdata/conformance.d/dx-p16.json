@@ -1,0 +1,57 @@
+{
+  "clientInterface": {
+    "note": "One client contract across the JS SDKs (DX-44, sdk/client-interface.ts). `setConsent(purposes)` grants exactly the listed purposes and denies every other one, so `[]` withdraws everything; a spelling that is an alias of a purpose counts for it. After the call `consentState()` has, for each purpose in `expect`, that status (the entries not named are not checked). Run by js (an instance without a `consent` option), node (`client({ subject, consent })` then `setConsent`) and react-native.",
+    "sdks": ["js", "node", "react-native"],
+    "cases": [
+      {
+        "name": "analytics and personalization are granted, the rest denied",
+        "purposes": ["analytics", "personalization"],
+        "expect": {
+          "analytics": "granted",
+          "personalization": "granted",
+          "advertising": "denied",
+          "measurement": "denied"
+        }
+      },
+      {
+        "name": "analytics alone leaves personalization denied",
+        "purposes": ["analytics"],
+        "expect": {
+          "analytics": "granted",
+          "personalization": "denied",
+          "advertising": "denied",
+          "measurement": "denied"
+        }
+      },
+      {
+        "name": "an empty list withdraws every purpose",
+        "purposes": [],
+        "expect": {
+          "analytics": "denied",
+          "personalization": "denied",
+          "advertising": "denied",
+          "measurement": "denied"
+        }
+      },
+      {
+        "name": "recommendations is its own purpose, not personalization",
+        "purposes": ["analytics", "recommendations"],
+        "expect": {
+          "analytics": "granted",
+          "personalization": "denied",
+          "recommendations": "granted"
+        }
+      },
+      {
+        "name": "an alias spelling counts for its purpose",
+        "purposes": ["analytics", "personalisation", "ads"],
+        "expect": {
+          "analytics": "granted",
+          "personalization": "granted",
+          "advertising": "granted",
+          "measurement": "denied"
+        }
+      }
+    ]
+  }
+}

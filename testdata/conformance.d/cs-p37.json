@@ -1,0 +1,49 @@
+{
+  "publicLinks": {
+    "note": "Management clients that delete events by range (CS-73). `call` is what the app does; `request` is the one call it must send (path under /api/v1, org id in the query). A range delete carries the count of its dry run as confirm and an approved request as x-config-approval.",
+    "cases": [
+      {
+        "name": "a range delete carries the count and the approval",
+        "call": {
+          "op": "events.delete",
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2026-01-15T00:00:00Z",
+          "confirm": 42,
+          "approval": "a1"
+        },
+        "request": {
+          "method": "DELETE",
+          "path": "/events",
+          "query": {
+            "orgId": "o1",
+            "from": "2026-01-01T00:00:00Z",
+            "to": "2026-01-15T00:00:00Z",
+            "confirm": "42"
+          },
+          "headers": {
+            "x-config-approval": "a1"
+          }
+        }
+      },
+      {
+        "name": "a dry run counts only",
+        "call": {
+          "op": "events.delete",
+          "from": "2026-01-01T00:00:00Z",
+          "to": "2026-01-15T00:00:00Z",
+          "dryRun": true
+        },
+        "request": {
+          "method": "DELETE",
+          "path": "/events",
+          "query": {
+            "orgId": "o1",
+            "from": "2026-01-01T00:00:00Z",
+            "to": "2026-01-15T00:00:00Z",
+            "dryRun": "1"
+          }
+        }
+      }
+    ]
+  }
+}
