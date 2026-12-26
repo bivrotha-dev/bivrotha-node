@@ -2,7 +2,7 @@ import { BivrothaError } from "./errors.js";
 import { ROUTES } from "./routes.gen.js";
 
 /** Channels a topic is switched per (MK-89). */
-export type TopicChannel = "email" | "sms" | "push" | "in_app" | "chat";
+export type TopicChannel = "email" | "sms" | "push" | "in_app" | "chat" | "discord" | "post";
 
 export interface PreferenceLinksOptions {
   /** Edge base URL, e.g. https://edge.bivrotha.com. */
@@ -20,6 +20,32 @@ export interface UnsubscribeLink {
   expiresAt: string;
   topic: string | null;
   channel: string;
+  linkId?: string;
+  /** `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058), ready to set on the email. */
+  headers?: Record<string, string>;
+  /** For a Discord or in-app button. */
+  button?: { url: string; label: string };
+}
+
+export interface ResolveCheck {
+  subject: string;
+  channel: TopicChannel;
+  topic?: string;
+  /** Answer for this time (RFC 3339); default now. */
+  at?: string;
+  scope?: { brand?: string; property?: string; group?: string };
+}
+
+export interface ResolveAnswer {
+  subject: string;
+  send: boolean;
+  reason: string;
+  rule: string;
+  earliestSendAt: string | null;
+  digest: string | null;
+  language: string | null;
+  format: string | null;
+  transactional: boolean;
 }
 
 /** The record kept with a group opt-in (MK-12). */
@@ -96,5 +122,28 @@ export class PreferenceLinks {
       `/v1/profiles/${encodeURIComponent(subject)}/preferences/unsubscribe-token`,
       o,
     );
+  }
+
+  /** May this message be sent (C3.2)? Ask right before sending. */
+  resolve(check: ResolveCheck): Promise<ResolveAnswer> {
+    return this.#call("POST", "/v1/preferences/resolve", check);
+  }
+
+  /** Up to 1,000 checks in one call; answers in the order asked. */
+  resolveMany(checks: ResolveCheck[]): Promise<{ results: ResolveAnswer[] }> {
+    return this.#call("POST", "/v1/preferences/resolve", { checks });
+  }
+
+  /** A link that opens the person's preference page; `topic` is preselected. */
+  preferencesLink(
+    subject: string,
+    o: { topic?: string; channel?: TopicChannel; ttlSeconds?: number } = {},
+  ): Promise<UnsubscribeLink> {
+    return this.#call("POST", "/v1/preferences/links", { subject, purpose: "preferences", ...o });
+  }
+
+  /** Stops one link, or every link of a person. */
+  revokeLinks(o: { linkId?: string; subject?: string }): Promise<{ revoked: number }> {
+    return this.#call("POST", "/v1/preferences/links/revoke", o);
   }
 }
