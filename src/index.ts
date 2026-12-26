@@ -6190,6 +6190,36 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       subjects: Iterable<string> | AsyncIterable<string>,
       o: { region?: string } = {},
     ): Promise<ConsentLookupResult[]> => this.consent.lookup(subjects, o),
+    /**
+     * May this product do this to these people now (`POST /v1/consent/check`; needs scope
+     * consent:read). Up to 1,000 subjects a call. Each answer says allowed, why, and when to ask
+     * again. When the SDK is disabled nothing is asked and `results` is empty: treat no answer as no.
+     */
+    check: (req: {
+      subject?: string;
+      subjects?: string[];
+      checks: { purpose: string; channel?: string; product: string; region?: string }[];
+      etags?: Record<string, string>;
+    }): Promise<{
+      results: {
+        subject: string;
+        etag: string;
+        unchanged?: boolean;
+        checks?: {
+          purpose: string;
+          channel?: string;
+          product: string;
+          allowed: boolean;
+          reason: string;
+          receiptId?: string;
+          noticeVersion?: string;
+          expiresAt: string | null;
+        }[];
+      }[];
+    }> =>
+      this.#c.o.disabled
+        ? Promise.resolve({ results: [] })
+        : this.#postConsentBulk("/v1/consent/check", req),
     /** Where a change stands (CS-34): the `changeId` a revoke, a consent write or a webhook returned. Needs scope consent:read. */
     change: (changeId: string): Promise<ConsentChange> =>
       this.#c.send("GET", ROUTES.consentChange.replace("{changeId}", encodeURIComponent(changeId))),
