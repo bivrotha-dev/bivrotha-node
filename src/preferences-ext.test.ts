@@ -42,3 +42,13 @@ it("an error answer throws a typed error", async () => {
     status: 403,
   });
 });
+
+it("resolve and preferencesLink call their routes", async () => {
+  const f = vi.fn<typeof fetch>(async () => ok({ send: true }));
+  await links(f).resolve({ subject: "account:1", channel: "email", topic: "deals" });
+  await links(f).preferencesLink("account:1", { topic: "deals" });
+  expect(f.mock.calls.map((c) => String(c[0]))).toEqual([
+    "https://e/v1/preferences/resolve",
+    "https://e/v1/preferences/links",
+  ]);
+});
