@@ -8,7 +8,7 @@
 
 ### Migration
 
-- Evaluate flags and run experiments with Lucida (`@lucida-analytics/node`), using the Bivrotha subject (`accountId`, else `anonymousId`) as `distinct_id`. Remove the `flags` option and every call above before upgrading. Risk flags (`riskFlag`) are unchanged.
+- Evaluate flags and run experiments with your flag service's SDK, using the Bivrotha subject (`accountId`, else `anonymousId`) as `distinct_id`. Remove the `flags` option and every call above before upgrading. Risk flags (`riskFlag`) are unchanged.
 
 ## [0.5.0] - 2026-12-22
 
