@@ -857,6 +857,14 @@ export interface TraitOps {
  */
 export type TraitScope = "org" | "property";
 
+/** What a sign-up form's identify call may carry besides the identifiers and traits. */
+export interface IdentifyExtras {
+  /** The consent evidence: the body of `PUT /v1/consent/{subject}`. */
+  consent?: Record<string, unknown>;
+  /** Answers the person gave, by field name. */
+  declared?: Record<string, unknown>;
+}
+
 /** SendOptions of `traits` and `identify`: the send options plus the trait operators. */
 export type TraitOptions = SendOptions & TraitOps;
 
@@ -4306,10 +4314,13 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     who: Subject,
     o: TraitOptions,
     ids: Identifier[] = [],
+    extra: IdentifyExtras = {},
   ): Promise<boolean | WaitedWrite> {
-    if (!this.allowed(o.purpose)) return false;
+    // a call that carries the consent evidence is judged by that evidence, on the edge
+    if (!extra.consent && !this.allowed(o.purpose)) return false;
     if (this.#c.o.disabled) return !o.wait;
-    const e = this.#prepare(this.#envelope(event, props, who, o, ids));
+    const prepared = this.#prepare(this.#envelope(event, props, who, o, ids));
+    const e = prepared && { ...prepared, ...extra };
     if (!o.wait) {
       if (e) await this.#c.send("POST", path, e, e.eventId);
       return true;
@@ -4333,20 +4344,22 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     };
   }
 
-  /** Links identifiers to a subject. Server-only: sends the normalised raw contact; the edge tokenises. */
+  /** Links identifiers to a subject. Server-only: sends the normalised raw contact; the edge tokenises.
+   * `consent` (the body of PUT /v1/consent/{subject}) is recorded first and `declared` (answers the
+   * person gave) is stored with the same call; both need an `accountId` or a scoped subject. */
   identify(
-    who: Subject & { contact?: Contact; traits?: RegisteredTraits },
+    who: Subject & { contact?: Contact; traits?: RegisteredTraits } & IdentifyExtras,
     opts: WaitOptions & TraitOps,
   ): Promise<WaitedWrite | false>;
   identify(
-    who: Subject & { contact?: Contact; traits?: RegisteredTraits },
+    who: Subject & { contact?: Contact; traits?: RegisteredTraits } & IdentifyExtras,
     opts?: Purpose | TraitOptions,
   ): Promise<boolean>;
   identify(
-    who: Subject & { contact?: Contact; traits?: RegisteredTraits },
+    who: Subject & { contact?: Contact; traits?: RegisteredTraits } & IdentifyExtras,
     opts?: Purpose | TraitOptions,
   ): Promise<boolean | WaitedWrite> {
-    const { contact, traits, ...subject } = who;
+    const { contact, traits, consent, declared, ...subject } = who;
     const ids = Object.entries(normalizeContact(contact ?? {})).map(([kind, value]) => ({
       kind,
       value,
@@ -4358,6 +4371,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       subject,
       this.#opts(opts) as TraitOptions,
       ids,
+      { ...(consent ? { consent } : {}), ...(declared ? { declared } : {}) },
     );
   }
 
