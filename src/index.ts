@@ -4713,6 +4713,19 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   }
 
   /**
+   * The targeting input of one person (C4.2) for server-side flag evaluation: `audiences` (with
+   * definition version), `traits`, `interests`, `experiments` and `consent`. Without the
+   * personalization consent it is empty with `assignment.personalized: false`: serve the default.
+   * A value with `exportable: false` is network-derived: use it to evaluate, do not store it.
+   * Needs a secret key.
+   */
+  async profileTargeting(subject: string): Promise<ProfileTargeting> {
+    const path = `${ROUTES.profile.replace("{subject}", encodeURIComponent(subject))}/targeting`;
+    const res = await this.#c.readResponse("GET", path, undefined, undefined, false, undefined);
+    return (await res.json()) as ProfileTargeting;
+  }
+
+  /**
    * Why `key` has no value for the subject (PF-100). `key` is `<section>.<name>`: `interest.<node>`,
    * `segment.<id or name>`, `trait.<key>`, `prediction.<model>`, `computed.<name>` or
    * `preference.<key>`. Every reason that applies is listed, the primary first: consent, held_out,
@@ -7528,6 +7541,30 @@ export const PROFILE_CONTEXT_TOPICS = [
   "risk",
 ] as const;
 export type ProfileContextTopic = (typeof PROFILE_CONTEXT_TOPICS)[number];
+
+/** GET /v1/profiles/{subject}/targeting. */
+export interface ProfileTargeting {
+  subject: string;
+  known: boolean;
+  consent: { personalization: boolean; purposes: string[]; denied: string[] };
+  assignment: { personalized: boolean; reason: string | null };
+  audiences: {
+    id: string;
+    name: string;
+    version: number;
+    enteredAt: string;
+    exportable: boolean;
+  }[];
+  traits: Record<string, { value: unknown; exportable: boolean }>;
+  interests: {
+    node: string;
+    score: number;
+    source: "first_party" | "network";
+    exportable: boolean;
+  }[];
+  experiments: { experiment: string; variant: string; since: string; lastAt: string }[];
+  lookalike: Record<string, unknown>;
+}
 
 /** One fact of a profile context (GET /v1/profiles/{subject}/context). */
 export interface ProfileContextFact {
