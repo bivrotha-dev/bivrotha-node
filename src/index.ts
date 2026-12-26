@@ -381,17 +381,11 @@ export type Region = keyof typeof REGIONS;
 export const REGION_ENDPOINTS: Record<Region, string> = REGIONS;
 
 export interface Identifier {
-  /**
-   * `push_token` (up to 4096 characters) marks the person reachable by push: it is kept as the
-   * subject's contact flag and never links two people (a token moves between accounts on a shared
-   * device).
-   */
   kind:
     | "email"
     | "phone"
     | "device"
     | "network_id"
-    | "push_token"
     | "postal_address"
     | "payment_instrument"
     | (string & {});
@@ -606,7 +600,7 @@ export interface Contact {
 
 /**
  * What an event may trigger. `all` (default): everything. `profile_only`: profiles, traits, counters,
- * audiences, journey state and analytics update and nothing is sent (no journey step, webhook,
+ * audiences and analytics update and nothing is sent (no webhook,
  * destination or audience notification). `none`: stored for analytics and revenue only.
  */
 export type Effects = "all" | "profile_only" | "none";
@@ -713,7 +707,7 @@ export interface SendOptions {
   /**
    * The other people the event is about, each with a role (MK-63): an order's seller and buyer. At
    * most 4, one per role, server credentials only. The event stays one event (one id, one receipt,
-   * one count); consent is checked per party and each party's profile, audiences and journeys see
+   * one count); consent is checked per party and each party's profile and audiences see
    * it. Money (`revenue`) is the buyer's copy and `gmv` the seller's. With no `who` the first party
    * is the event's subject; with one, it must be one of the parties.
    * @since 0.5.0
@@ -1419,9 +1413,9 @@ export interface CatalogImportOptions {
 }
 
 /**
- * What a catalog write may cause besides storing the items (MK-44). `all` (default): a price drop,
- * a restock or a sale in it can start journeys with a catalog entry. `profile_only` and `none`:
- * the changes are logged with `quiet: true` and no journey enrols anyone for them.
+ * What a catalog write may cause besides storing the items (MK-44). `all` (default): triggers and alerts fire.
+ * `profile_only` and `none`: they do not,
+ * the changes are logged with `quiet: true`.
  */
 export type CatalogEffects = "all" | "profile_only" | "none";
 
@@ -1452,7 +1446,7 @@ export interface CatalogChange {
   previousPrice: number | null;
   currency: string | null;
   availableUntil: string | null;
-  /** True when the write had effects other than `all`: no journey enrolled anyone for it. */
+  /** True when the write had effects other than `all`: they are logged as quiet. */
   quiet: boolean;
   at: string;
 }
@@ -2800,7 +2794,7 @@ export interface EventFate {
   /** How old the event was on arrival, in seconds (EV-25). */
   ageSeconds?: number;
   /** What the property's late-event rule kept the event out of (EV-25). */
-  skipped?: ("journeys" | "destinations")[];
+  skipped?: "destinations"[];
   /** The version of the property's event policy the edge judged the event by; absent for the default policy. */
   policyVersion?: number;
   /** What became of each party of an event that names several (MK-63); absent for one subject. */
@@ -3344,7 +3338,7 @@ export interface Receipt {
   /** The event is older than the property's late-event rule allows; history on the backfill lane is not late. */
   late?: boolean;
   /** What the late-event rule kept the event out of. */
-  skipped?: ("journeys" | "destinations")[];
+  skipped?: "destinations"[];
   wouldBe?: string;
   /** Dry run: the engine's verdict (outcome, transformations, schema, resulting attributes). */
   engine?: DryRunEngine;
@@ -6160,7 +6154,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
         takeover?: boolean;
         /** replace only (RC-Q3): also delete the signal rows of the deleted items; always uses a replace session */
         purgeSignals?: boolean;
-        /** MK-44: `profile_only` or `none` stores the items without letting their changes start journeys (a history load) */
+        /** MK-44: `profile_only` or `none` stores the items without triggering anything (a history load) */
         effects?: CatalogEffects;
       } = {},
     ): Promise<{
@@ -6294,8 +6288,8 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
      * With `purgeSignals` (ids only, RC-Q3) the co-visit, co-buy, popularity and view/purchase rows of
      * the ids are deleted too and the answer carries `purged`; use it for an id that will be reused for
      * something else (409 `item_in_other_catalog` when another catalog holds one of the ids).
-     * With `reason: "sold"` (ids only, MK-44) each delete is logged as a sale, which starts the
-     * journeys whose entry is a sold change; the default `removed` starts none.
+     * With `reason: "sold"` (ids only, MK-44) each delete is logged as a sale.
+     * The default is `removed`.
      */
     delete: async (
       o:
@@ -6445,7 +6439,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
     /**
      * What the catalog log detected, oldest first (MK-44): created, price_dropped, back_in_stock,
      * sold and the rest. Page with `after` (the last `changeId` you read); `nextAfter` is set while
-     * more follow. Journeys with a `catalog` entry read the same log.
+     * more follow.
      */
     changes: (
       o: { catalog?: string; kind?: CatalogChange["change"]; after?: number; limit?: number } = {},
@@ -6647,7 +6641,7 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
   /**
    * The test lane (DX-93): events sent in test mode run through the real pipeline under reserved ids
    * (`bvtest:<propertyId>:<id>`) and never touch live data. `clear()` deletes everything the lane
-   * holds for the property (profiles, events, audience memberships, journey instances); it also
+   * holds for the property (profiles, events, audience memberships); it also
    * empties itself after 7 days. Needs a server credential with the full scope.
    */
   readonly testData = {

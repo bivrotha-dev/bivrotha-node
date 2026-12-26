@@ -511,10 +511,6 @@ describe("shared conformance suite: management", () => {
             return admin.billing.estimate(a as never);
           case "billing.usageExport":
             return admin.billing.usageExport(a as { period?: string; groupBy?: string });
-          case "support.report":
-            return admin.support.report(a as never);
-          case "support.get":
-            return admin.support.get(String(a.id));
           case "status.probes":
             return admin.status.probes(a as { component?: string; bucket?: "5m" | "1h" | "1d" });
           case "profile.stateRules.get":

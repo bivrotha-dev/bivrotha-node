@@ -365,12 +365,12 @@ await admin.sensitiveTerms({ version: 2 }); // the sensitive-term list (terms, l
 await admin.checkSensitivity({ eventName: "listing_viewed", locale: "de-AT", attributes: { title: "Cancer ribbon" } }); // scan a payload, stores nothing
 await admin.schemaSettings.put({ eventName: "listing_viewed", subjectMatter: { title: "item" } }); // fields that describe an item, not the person
 await admin.catalog.upsert(items);          // chunks of 1000
-await admin.sources.list();                 // also destinations, journeys, predictions,
+await admin.sources.list();                 // also destinations, predictions,
 await admin.destinations.catalog();         // connectors, transformations, consentSettings,
 await admin.sdkConfig.put(propertyId, cfg, { confirmProd: true }); // sdkConfig
 await admin.billing.get();                  // plan, usage vs quota, warnings, forecast
 await admin.billing.invoices();             // newest first
-await admin.request("GET", "/journeys");    // any other route
+await admin.request("GET", "/predictions");  // any other route
 ```
 
 Aspects, paging and the event vocabulary:
@@ -668,7 +668,7 @@ app.post("/hooks/bivrotha", express.raw({ type: "application/json" }), async (re
 // Next.js: const body = await req.text(); verifyWebhook(secret, body, req.headers.get("x-bivrotha-signature"))
 ```
 
-`constructEvent` verifies the request and returns the typed event, for every Bivrotha webhook (data, management, alert, incident and journey). Narrow on `event.type` to get typed `event.data`:
+`constructEvent` verifies the request and returns the typed event, for every Bivrotha webhook (data, management, alert and incident). Narrow on `event.type` to get typed `event.data`:
 
 ```ts
 import { constructEvent } from "@bivrotha/node";

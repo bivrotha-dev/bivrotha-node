@@ -200,8 +200,6 @@ export interface MemoryEdge {
   eventFates: Record<string, EventFate>;
   /** GET/PUT /v1/groups/{group}: group id to its document. */
   groups: Record<string, Record<string, unknown>>;
-  /** GET /v1/profiles/{subject}/messages. */
-  messages: Record<string, Record<string, unknown>[]>;
   /** POST /v1/predictions/scores/lookup: model name to subject to score. */
   predictionScores: Record<string, Record<string, number>>;
   /** Served by GET /v1/profiles/changes (cursor paging) and streamed by /changes/stream. */
@@ -293,7 +291,6 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
     consent: {},
     eventFates: {},
     groups: {},
-    messages: {},
     predictionScores: {},
     changes: [],
     emitChange(c) {
@@ -633,7 +630,6 @@ export function memoryEdge(o: { plan?: Plan | PlanSource } = {}): MemoryEdge {
         ? json({ groupId: id, ...g })
         : json({ error: "not_found", message: `group ${id} not found` }, 404);
     },
-    messages: (r) => json({ subject: subjectOf(r), messages: edge.messages[subjectOf(r)] ?? [] }),
     profileLookup: (r) => {
       const subjects = (asObj(r.body).subjects ?? []) as string[];
       return json({

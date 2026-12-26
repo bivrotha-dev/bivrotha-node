@@ -1,6 +1,6 @@
 // The `touch` event (MK-53): a named touch of a person by something that is not an ad click (a
 // partner, a referral or affiliate code, a creator link, a live show, a giveaway). `type` names a
-// touch type the organisation declared; `id` names the partner, code or campaign link, never a
+// touch type the organisation declared; `id` names the partner, code or campaign, never a
 // person. The helper builds the attributes in the one shape every SDK, the edge and the engine share.
 type Attrs = Record<string, unknown>;
 

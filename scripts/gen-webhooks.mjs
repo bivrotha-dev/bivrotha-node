@@ -134,7 +134,7 @@ export function renderPy(spec) {
     "",
     "from typing import Any",
     "",
-    "# type -> family (data, management, alert, incident, journey)",
+    "# type -> family (data, management, alert, incident)",
     "WEBHOOK_TYPES: dict[str, str] = {",
     ...hooks.map((h) => `    ${pyStr(h.type)}: ${pyStr(h.family)},`),
     "}",
@@ -189,33 +189,33 @@ const head = (c) =>
 
 export function renderRuby(spec) {
   const h = (rows) => rows.map(([a, b]) => `    ${q(a)} => ${q(b)},`).join("\n");
-  return `# frozen_string_literal: true\n\n${head("#")}\nmodule Bivrotha\n  # type => family (data, management, alert, incident, journey)\n  WEBHOOK_TYPES = {\n${h(types(spec))}\n  }.freeze\n\n  # a deprecated type => the type that replaces it\n  WEBHOOK_SUCCESSORS = {\n${h(successors(spec))}\n  }.freeze\nend\n`;
+  return `# frozen_string_literal: true\n\n${head("#")}\nmodule Bivrotha\n  # type => family (data, management, alert, incident)\n  WEBHOOK_TYPES = {\n${h(types(spec))}\n  }.freeze\n\n  # a deprecated type => the type that replaces it\n  WEBHOOK_SUCCESSORS = {\n${h(successors(spec))}\n  }.freeze\nend\n`;
 }
 
 export function renderPhp(spec) {
   const h = (rows) => rows.map(([a, b]) => `        ${q(a)} => ${q(b)},`).join("\n");
-  return `<?php\n\ndeclare(strict_types=1);\n\n${head("//")}\n\nnamespace Bivrotha;\n\nfinal class WebhookTypes\n{\n    /** type => family (data, management, alert, incident, journey) */\n    public const TYPES = [\n${h(types(spec))}\n    ];\n\n    /** a deprecated type => the type that replaces it */\n    public const SUCCESSORS = [\n${h(successors(spec))}\n    ];\n}\n`;
+  return `<?php\n\ndeclare(strict_types=1);\n\n${head("//")}\n\nnamespace Bivrotha;\n\nfinal class WebhookTypes\n{\n    /** type => family (data, management, alert, incident) */\n    public const TYPES = [\n${h(types(spec))}\n    ];\n\n    /** a deprecated type => the type that replaces it */\n    public const SUCCESSORS = [\n${h(successors(spec))}\n    ];\n}\n`;
 }
 
 export function renderDotnet(spec) {
   const h = (rows) => rows.map(([a, b]) => `            [${q(a)}] = ${q(b)},`).join("\n");
-  return `${head("//")}\nusing System.Collections.Generic;\n\nnamespace Bivrotha\n{\n    internal static class WebhookTypes\n    {\n        /// <summary>type => family (data, management, alert, incident, journey)</summary>\n        internal static readonly Dictionary<string, string> Types = new Dictionary<string, string>\n        {\n${h(types(spec)).replace(/^ {4}/gm, "")}\n        };\n\n        /// <summary>a deprecated type => the type that replaces it</summary>\n        internal static readonly Dictionary<string, string> Successors = new Dictionary<string, string>\n        {\n${h(successors(spec)).replace(/^ {4}/gm, "")}\n        };\n    }\n}\n`;
+  return `${head("//")}\nusing System.Collections.Generic;\n\nnamespace Bivrotha\n{\n    internal static class WebhookTypes\n    {\n        /// <summary>type => family (data, management, alert, incident)</summary>\n        internal static readonly Dictionary<string, string> Types = new Dictionary<string, string>\n        {\n${h(types(spec)).replace(/^ {4}/gm, "")}\n        };\n\n        /// <summary>a deprecated type => the type that replaces it</summary>\n        internal static readonly Dictionary<string, string> Successors = new Dictionary<string, string>\n        {\n${h(successors(spec)).replace(/^ {4}/gm, "")}\n        };\n    }\n}\n`;
 }
 
 export function renderJava(spec) {
   const h = (rows) => rows.map(([a, b]) => `        ${q(a)}, ${q(b)},`).join("\n");
-  return `${head("//")}\npackage com.bivrotha;\n\nfinal class WebhookTypes {\n    private WebhookTypes() {}\n\n    /** type, family, type, family, ... (data, management, alert, incident, journey) */\n    static final String[] TYPES = {\n${h(types(spec))}\n    };\n\n    /** a deprecated type, the type that replaces it, ... */\n    static final String[] SUCCESSORS = {\n${h(successors(spec))}\n    };\n}\n`;
+  return `${head("//")}\npackage com.bivrotha;\n\nfinal class WebhookTypes {\n    private WebhookTypes() {}\n\n    /** type, family, type, family, ... (data, management, alert, incident) */\n    static final String[] TYPES = {\n${h(types(spec))}\n    };\n\n    /** a deprecated type, the type that replaces it, ... */\n    static final String[] SUCCESSORS = {\n${h(successors(spec))}\n    };\n}\n`;
 }
 
 export function renderKotlin(spec) {
   const h = (rows) =>
     rows.map(([a, b]) => `    ${q(a).replaceAll("$", "\\$")} to ${q(b)},`).join("\n");
-  return `${head("//")}\npackage net.bivrotha\n\ninternal object WebhookTypes {\n    /** type to family (data, management, alert, incident, journey) */\n    val types: Map<String, String> = mapOf(\n${h(types(spec))}\n    )\n\n    /** a deprecated type to the type that replaces it */\n    val successors: Map<String, String> = mapOf(\n${h(successors(spec))}\n    )\n}\n`;
+  return `${head("//")}\npackage net.bivrotha\n\ninternal object WebhookTypes {\n    /** type to family (data, management, alert, incident) */\n    val types: Map<String, String> = mapOf(\n${h(types(spec))}\n    )\n\n    /** a deprecated type to the type that replaces it */\n    val successors: Map<String, String> = mapOf(\n${h(successors(spec))}\n    )\n}\n`;
 }
 
 export function renderRust(spec) {
   const h = (rows) => rows.map(([a, b]) => `    (${q(a)}, ${q(b)}),`).join("\n");
-  return `${head("//")}\n\n/// type, family (data, management, alert, incident, journey), sorted by type.\npub(crate) const WEBHOOK_TYPES: &[(&str, &str)] = &[\n${h(types(spec))}\n];\n\n/// A deprecated type and the type that replaces it.\npub(crate) const WEBHOOK_SUCCESSORS: &[(&str, &str)] = &[\n${h(successors(spec))}\n];\n`;
+  return `${head("//")}\n\n/// type, family (data, management, alert, incident), sorted by type.\npub(crate) const WEBHOOK_TYPES: &[(&str, &str)] = &[\n${h(types(spec))}\n];\n\n/// A deprecated type and the type that replaces it.\npub(crate) const WEBHOOK_SUCCESSORS: &[(&str, &str)] = &[\n${h(successors(spec))}\n];\n`;
 }
 
 /** Every generated file, by path under the repo root. */

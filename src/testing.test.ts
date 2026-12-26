@@ -170,17 +170,13 @@ describe("fixtures per route (DX-40)", () => {
     await expect(t.client.events.get("nope")).rejects.toMatchObject({ status: 404 });
   });
 
-  it("groups, messages and prediction scores", async () => {
+  it("groups and prediction scores", async () => {
     const t = createTestClient();
     await t.client.setGroup("store_1", { kind: "store", traits: { region: "west" } });
     expect(await t.client.getGroup("store_1")).toMatchObject({
       kind: "store",
       traits: { region: "west" },
     });
-    t.edge.messages.u1 = [{ id: "m1", template: "welcome" }];
-    const res = await t.edge.fetch(`https://e${ROUTES.messages.replace("{subject}", "u1")}`);
-    const m = (await res.json()) as { messages: unknown[] };
-    expect(m.messages).toHaveLength(1);
     t.edge.predictionScores.churn = { u1: 0.7 };
     expect((await t.client.scores("churn", ["u1", "u2"])).scores.map((s) => s.status)).toEqual([
       "scored",

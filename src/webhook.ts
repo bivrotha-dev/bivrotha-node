@@ -85,17 +85,13 @@ function headerOf(h: WebhookHeaders, name: string): string | undefined {
   return undefined;
 }
 
-/** The type of a body that carries no X-Bivrotha-Event (journey sends, or a bare signature). */
+/** The type of a body that carries no X-Bivrotha-Event. */
 function typeOfBody(data: unknown): string | undefined {
   if (!data || typeof data !== "object") return undefined;
   const b = data as Record<string, unknown>;
   if (typeof b.type === "string") return b.type; // management envelope, incident
   if (b.source === "bivrotha" && (b.status === "firing" || b.status === "resolved")) {
     return `alert.${b.status}`;
-  }
-  if (b.name === "journey.send") {
-    const failed = (b.attributes as { reason?: unknown } | undefined)?.reason !== undefined;
-    return failed ? "journey.message_failed" : "journey.message_sent";
   }
   if (typeof b.kind === "string" && "change_id" in b) return b.kind; // profile change
   return undefined;
@@ -104,7 +100,7 @@ function typeOfBody(data: unknown): string | undefined {
 /**
  * Verifies a webhook and returns it typed: `{ type, family, deliveryId, data }`. Pass the raw
  * body (before any JSON parsing) and the request headers, or just the signature string with
- * `opts.event`. Works for every Bivrotha webhook: data, management, alert, incident and journey.
+ * `opts.event`. Works for every Bivrotha webhook: data, management, alert and incident.
  *
  * - The signature is the standard `t=<unix>,v1=<hmac>` (see verifyWebhook). The legacy
  *   `sha256=<hmac of body>` of status subscriptions made before 2026-12-19 is accepted too.

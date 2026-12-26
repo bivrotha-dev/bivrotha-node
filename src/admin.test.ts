@@ -136,12 +136,11 @@ it("uses the resource routes for schemas and properties", async () => {
   expect(f.mock.calls[1]?.[1]?.method).toBe("DELETE");
 });
 
-it("covers sources, destinations, journeys, predictions, connectors and sdk-config", async () => {
+it("covers sources, destinations, predictions, connectors and sdk-config", async () => {
   const f = vi.fn<typeof fetch>(async () => ok({}));
   const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
   await a.sources.patch("s/1", { name: "web" });
   await a.destinations.test("d1");
-  await a.journeys.setStatus("j1", "paused");
   await a.predictions.delete("churn");
   await a.connectors.delete("crm", "k 1");
   await a.transformations.activate("t1", 3);
@@ -151,7 +150,6 @@ it("covers sources, destinations, journeys, predictions, connectors and sdk-conf
   expect(calls).toEqual([
     "PATCH https://app/api/v1/sources/s%2F1?orgId=o1",
     "POST https://app/api/v1/destinations/d1/test?orgId=o1",
-    "POST https://app/api/v1/journeys/j1/status?orgId=o1",
     "DELETE https://app/api/v1/predictions/churn?orgId=o1",
     "DELETE https://app/api/v1/connectors/crm/k%201?orgId=o1",
     "POST https://app/api/v1/transformations/t1/versions/3/activate?orgId=o1",
@@ -554,32 +552,6 @@ it("batch_not_atomic is a BatchNotAtomicError that names the requests", async ()
   expect(e).toBeInstanceOf(BatchNotAtomicError);
   expect(e.routes).toEqual(routes);
   expect(e.code).toBe("batch_not_atomic");
-});
-
-it("reports a problem, lists tickets and reads one with its id escaped", async () => {
-  const f = vi.fn<typeof fetch>(async () => ok({}));
-  const a = new Admin({ token: "t", orgId: "o1", fetch: f, baseUrl: "https://app" });
-  await a.support.info();
-  await a.support.report({
-    subject: "Lookups fail",
-    description: "503 since 14:05",
-    severity: "S2",
-    requestIds: ["req_1"],
-  });
-  await a.support.list({ limit: 5 });
-  await a.support.get("SUP-12");
-  expect(f.mock.calls.map(([u, i]) => `${i?.method} ${String(u)}`)).toEqual([
-    "GET https://app/api/v1/support?orgId=o1",
-    "POST https://app/api/v1/support/tickets?orgId=o1",
-    "GET https://app/api/v1/support/tickets?orgId=o1&limit=5",
-    "GET https://app/api/v1/support/tickets/SUP-12?orgId=o1",
-  ]);
-  expect(JSON.parse(String(f.mock.calls[1]?.[1]?.body))).toEqual({
-    subject: "Lookups fail",
-    description: "503 since 14:05",
-    severity: "S2",
-    requestIds: ["req_1"],
-  });
 });
 
 it("reads a destination's data-flow record and opens a connect session", async () => {
