@@ -211,7 +211,6 @@ describe("fixtures per route (DX-40)", () => {
     await done;
     expect(seen).toEqual([3, 4]);
   });
-
 });
 
 describe("memoryAdmin", () => {
@@ -267,9 +266,7 @@ describe("matchers", () => {
     m.on("GET /keys/{id}", {});
     await m.admin.request("GET", "/keys/nav");
     (expect(m) as unknown as BivrothaMatchers<void>).toHaveCalled("GET /keys/{id}");
-    (expect(m) as unknown as { not: BivrothaMatchers<void> }).not.toHaveCalled(
-      "DELETE /keys/{id}",
-    );
+    (expect(m) as unknown as { not: BivrothaMatchers<void> }).not.toHaveCalled("DELETE /keys/{id}");
   });
 
   it("a failing match says what was sent", async () => {

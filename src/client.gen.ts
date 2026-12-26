@@ -42,12 +42,6 @@ export type TrackFn<E extends EventMap> = <K extends keyof E & string>(
     : [attrs: E[K], opts?: TrackOptions]
 ) => void | Promise<void>;
 
-/** Options of a flag read that every client takes. */
-export interface ClientFlagOptions {
-  segments?: string[];
-  traits?: Attrs;
-}
-
 /** One ranked item of a recommendation answer. */
 export interface RecItem {
   id: string;
@@ -65,7 +59,6 @@ export interface RecommendOpts {
 /** What `on` delivers, by event. */
 export interface ClientEvents {
   consent: Partial<Record<Purpose, ConsentStatus>>;
-  flags: Record<string, string>;
   profile: Record<string, unknown>;
 }
 
@@ -80,10 +73,6 @@ export interface BivrothaClient<E extends EventMap = AnyEvents> {
   identify(ids: { accountId: string }, traits?: Attrs): void | Promise<void>;
   alias(previousId: string): void | Promise<void>;
   group(groupId: string, traits?: Attrs): void | Promise<void>;
-  /** Variant of a flag; `fallback` (default "control") until known and without personalization consent. */
-  flag(key: string, o?: ClientFlagOptions & { fallback?: string }): Promise<string>;
-  /** Typed flag value; `fallback` without personalization consent, for an unknown flag or another type. */
-  flagValue<T>(key: string, fallback: T, o?: ClientFlagOptions): Promise<T>;
   /** Profile features matching glob patterns; {} without personalization consent. */
   features(patterns: string[]): Promise<Record<string, unknown>>;
   /** Ranks candidate items for this person; [] without personalization consent. */

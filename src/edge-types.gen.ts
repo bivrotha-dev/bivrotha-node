@@ -188,7 +188,7 @@ export type LookalikeOk = {
     /** Laplace scale of `support`: mechanisms / epsilon. Null when exact. */
     supportScale: number | null;
   };
-  /** The hour of the day (0-23) the similar visitors engaged most on their own clocks, read in the time zone each event reported (`context.timezone`). Absent when too few of their engaging events named a zone; send at this hour in each recipient's own time (a journey's quiet hours with `timezone: profile` and `sendAt: best_hour` already do). Asked for and noised with `best_send_hour`. */
+  /** The hour of the day (0-23) the similar visitors engaged most on their own clocks, read in the time zone each event reported (`context.timezone`). Absent when too few of their engaging events named a zone; send at this hour in each recipient's own time. Asked for and noised with `best_send_hour`. */
   bestSendHourLocal?: number;
   /** Site scope, when the org's lookalike config names outcomeEvents and the request asks for event_rates (or for every outcome): the share of the similar visitors that sent each event in the horizon, with its 95% interval. An event sent by fewer than 10 of them is left out. */
   eventRates?: {
@@ -577,13 +577,13 @@ export type Profile = {
     percentile?: number;
     reasonText?: ReasonText;
     reasonCode?: ReasonCode;
-    /** The trait the score is also read under, `predicted.<model>`: what audiences, journeys and flag rules read. */
+    /** The trait the score is also read under, `predicted.<model>`: what audiences and flag rules read. */
     trait?: string;
     /** The standard aspect the model fills with its score, or null. While the model is active the aspects section holds the same value with source `model`. */
     aspect?: string | null;
     /** What the model predicts, when it is not yes-or-no. */
-    objective?: "value" | "next_event" | "uplift" | "time_to_event" | "category";
-    /** value: the predicted amount; time_to_event: the days until the event (absent when the chance stays under one half within 90 days); uplift: the predicted uplift. `score` is its percentile / 100 (value, uplift) or, for time_to_event, the chance within 30 days. */
+    objective?: "value" | "next_event" | "time_to_event" | "category";
+    /** value: the predicted amount; time_to_event: the days until the event (absent when the chance stays under one half within 90 days). `score` is its percentile / 100 (value) or, for time_to_event, the chance within 30 days. */
     value?: number;
     /** value with a revenue target: the currency of `value`. */
     currency?: string;
@@ -602,10 +602,6 @@ export type Profile = {
       value?: string;
       p?: number;
     }[];
-  }>;
-  flags?: Record<string, {
-    variant?: unknown;
-    exposure?: unknown;
   }>;
   /** The browser form has only purposes. */
   consent?: {
@@ -937,11 +933,6 @@ export type Profile = {
   /** With scope=property, the property the document is cut to. */
   property?: string;
   behavior?: ProfileBehavior;
-  /** Present only when the read has something to say. `property_not_given`: include=flags was asked for without a property, and flags are always empty without one (a call on the edge always has one: the credential's). */
-  warnings?: {
-    code: "property_not_given";
-    message: string;
-  }[];
   [key: string]: unknown;
 };
 
