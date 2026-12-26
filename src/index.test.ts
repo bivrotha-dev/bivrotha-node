@@ -262,6 +262,19 @@ describe("client", () => {
     expect(b.subject.identifiers).toEqual([{ kind: "email", value: "a@b.com" }]);
   });
 
+  it("identify carries the consent evidence and the declared answers", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => json({}));
+    await mk(f).identify({
+      accountId: "a",
+      consent: { purposes: { analytics: "granted" } },
+      declared: { sizes: ["M"] },
+    });
+    const b = body(f.mock.calls[0]);
+    expect(b.consent).toEqual({ purposes: { analytics: "granted" } });
+    expect(b.declared).toEqual({ sizes: ["M"] });
+    expect(b.subject.consent).toBeUndefined();
+  });
+
   it("recommend posts the one body to the edge", async () => {
     const res = {
       recId: "r1",
