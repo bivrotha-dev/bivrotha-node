@@ -2732,6 +2732,37 @@ export interface ProfileIdentity {
 }
 
 /** Result of alias (POST /v1/alias). */
+/** One id of a person: a kind (`account`, `anonymous`, `email`, `atlas_user`, ...) and the value. */
+export interface ResolveId {
+  kind: string;
+  id: string;
+}
+
+export interface ResolvedPerson {
+  /** null when none of the ids is known. */
+  profileId: string | null;
+  /** The confidence of the least certain link, 0 to 1. */
+  confidence: number;
+  /** Every id of the person, by kind. */
+  ids: Record<string, string[]>;
+  links: {
+    kind: string;
+    id: string | null;
+    method: string;
+    confidence: number;
+    product: string;
+    sourceId: string;
+    eventId: string | null;
+    at: string;
+    rule: string;
+    mergeId: number | null;
+  }[];
+  /** Set when the ids given name more than one person. */
+  otherProfileIds?: string[];
+  /** The same person in other organizations of your owner space (ids only). */
+  ownerSpace?: { orgId: string; profileId: string; ids: Record<string, string[]> }[];
+}
+
 export interface AliasResult {
   profileId: string;
   merged: boolean;
@@ -4365,6 +4396,30 @@ export class Bivrotha<E extends EventMap = RegisteredEvents> {
       this.#opts(opts) as TraitOptions,
       ids,
     );
+  }
+
+  /**
+   * "Who is this" (POST /v1/resolve): the person behind any ids you hold, such as
+   * `[{kind: "atlas_user", id}]` or `[{kind: "discord_user", id}]`, with every id they have, the
+   * confidence of the weakest link and how each link was made. It reads and changes nothing.
+   */
+  resolve(ids: ResolveId[]): Promise<ResolvedPerson> {
+    return this.#c.send<ResolvedPerson>("POST", "/v1/resolve", { ids }, uuid());
+  }
+
+  /** `resolve` for many people, 1,000 per request, answered in the order asked. */
+  async resolveMany(subjects: ResolveId[][]): Promise<ResolvedPerson[]> {
+    const out: ResolvedPerson[] = [];
+    for (let i = 0; i < subjects.length; i += 1000) {
+      const r = await this.#c.send<{ results: ResolvedPerson[] }>(
+        "POST",
+        "/v1/resolve",
+        { subjects: subjects.slice(i, i + 1000).map((ids) => ({ ids })) },
+        uuid(),
+      );
+      out.push(...r.results);
+    }
+    return out;
   }
 
   /**
