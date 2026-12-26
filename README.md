@@ -449,14 +449,10 @@ takes the same names.
 |---|---|
 | `account` | `createExports`, `createImports`, `deleteExports`, `deleteImports`, `export`, `exportSchema`, `exports`, `getExports`, `getImports`, `imports` |
 | `agents` | `consent`, `deleteSandboxes`, `events`, `me`, `preview`, `sandbox`, `sandboxReset`, `sandboxes`, `tokens` |
-| `analytics` | `active`, `annotationsCreate`, `annotationsDelete`, `annotationsList`, `attribution`, `attributionCodesDelete`, `attributionCodesGet`, `attributionCodesPut`, `attributionPaths`, `attributionSettingsGet`, `attributionSettingsPut`, `attributionTouchTypesDelete`, `attributionTouchTypesList`, `attributionTouchTypesPut`, `breakdown`, `compareGroups`, `content`, `conversionsGet`, `conversionsPut`, `conversionsReset`, `createDashboards`, `createMonitors`, `createReports`, `dashboards`, `dashboardsShare`, `dashboardsShareBatch`, `dashboardsShareLinks`, `dashboardsShares`, `dashboardsSharesCreate`, `dashboardsSharesRevoke`, `deleteDashboards`, `deleteDashboardsShare`, `deleteMonitors`, `deleteReports`, `deleteReportsShare`, `deleteShares`, `dimensionsBackfill`, `dimensionsList`, `dimensionsPut`, `embedsCreate`, `embedsList`, `embedsRevoke`, `events`, `eventsAttributes`, `explain`, `funnel`, `getDashboards`, `getMonitors`, `getReports`, `gmv`, `jobs`, `ltv`, `monitors`, `monitorsAlerts`, `mrr`, `paths`, `query`, `reports`, `reportsRun`, `reportsShare`, `reportsShareBatch`, `reportsShareLinks`, `reportsShares`, `reportsSharesCreate`, `reportsSharesRevoke`, `retention`, `searchGaps`, `seasonality`, `series`, `settingsGet`, `settingsPut`, `shared`, `shares`, `subjects`, `subscriptions`, `timeToConvert`, `updateDashboards`, `updateMonitors`, `updateReports` |
-| `analyticsDashboards` | `run` |
-| `analyticsJobs` | `get`, `remove`, `result` |
-| `analyticsReports` | `deliveryCsv` |
 | `aspects` | `changes`, `collisions`, `coverage`, `coverageRefresh`, `createCustom`, `createProposals`, `custom`, `deleteCustom`, `deleteDomainsOverride`, `deleteMappings`, `deleteOverride`, `deleteProposals`, `domains`, `folds`, `get`, `getCustom`, `getMap`, `getProposals`, `index`, `list`, `map`, `mappings`, `proposals`, `question`, `questions`, `replaceCustom`, `replaceDomainsOverride`, `replaceMappings`, `replaceOverride`, `search`, `sizeConversions`, `suggest`, `types`, `updateCustom`, `usage`, `usageScan` |
 | `aspectsNdjson` | `list` |
 | `assistant` | `createDrafts`, `createDraftsById`, `drafts`, `getDrafts` |
-| `audiences` | `catalog`, `cohort`, `create`, `createDestinations`, `createMembers`, `createTemplates`, `delete`, `deleteDestinations`, `deleteMembers`, `destinations`, `destinationsDeliveries`, `destinationsRotateSecret`, `destinationsSync`, `destinationsTest`, `downloadExport`, `export`, `fromReport`, `funnel`, `get`, `getDestinations`, `getExport`, `getMembers`, `getVersions`, `groups`, `list`, `listExports`, `lookalike`, `memberCheck`, `members`, `membersImport`, `membersImports`, `membersImportsUnresolved`, `overlap`, `patch`, `preview`, `recommend`, `replaceCatalog`, `replaceMembers`, `schema`, `sessions`, `similarInterests`, `sources`, `startExport`, `templates`, `update`, `updateDestinations`, `versions`, `versionsActivate` |
+| `audiences` | `catalog`, `cohort`, `create`, `createDestinations`, `createMembers`, `createTemplates`, `delete`, `deleteDestinations`, `deleteMembers`, `destinations`, `destinationsDeliveries`, `destinationsRotateSecret`, `destinationsSync`, `destinationsTest`, `downloadExport`, `export`, `funnel`, `get`, `getDestinations`, `getExport`, `getMembers`, `getVersions`, `groups`, `list`, `listExports`, `lookalike`, `memberCheck`, `members`, `membersImport`, `membersImports`, `membersImportsUnresolved`, `overlap`, `patch`, `preview`, `recommend`, `replaceCatalog`, `replaceMembers`, `schema`, `sessions`, `similarInterests`, `startExport`, `templates`, `update`, `updateDestinations`, `versions`, `versionsActivate` |
 | `audit` | `actions`, `list`, `revert` |
 | `auditExport` | `create`, `list` |
 | `auth` | `device`, `deviceToken` |
@@ -468,7 +464,7 @@ takes the same names.
 | `computedTraits` | `delete`, `deleteByName`, `get`, `installSet`, `list`, `preview`, `sets`, `update` |
 | `config` | `apply`, `approvals`, `createApprovals`, `createApprovalsById`, `drift`, `getApprovals`, `policy`, `policyKinds`, `replacePolicy`, `replaceState`, `state` |
 | `connectors` | `backfill`, `catalog`, `create`, `createBackfill`, `delete`, `get`, `getByConnectorBySourceKey`, `list`, `secretRotate`, `stats`, `test`, `update` |
-| `consent` | `analytics`, `changes`, `cmpKeys`, `cmpKeysTest`, `coverage`, `deleteRegionGroups`, `deleteTombstones`, `getSettingsVersions`, `memberPolicy`, `noticesImpact`, `preferenceCentre`, `proof`, `purposes`, `regionGroups`, `regionGroupsBuiltin`, `replaceCmpKeys`, `replaceMemberPolicy`, `replacePreferenceCentre`, `replaceRegionGroups`, `replaceRightsPolicy`, `replaceSettings`, `rightsPolicy`, `sensitiveTerms`, `settings`, `settingsResolve`, `settingsVersions`, `settingsVersionsActivate`, `subject`, `subjects`, `timeline`, `tombstones`, `updateSettings` |
+| `consent` | `analytics`, `anonymousPages`, `changes`, `cmp`, `cmpCategories`, `cmpKeys`, `cmpKeysTest`, `cmpSync`, `coverage`, `deleteCmp`, `deleteRegionGroups`, `deleteTombstones`, `evidence`, `getSettingsVersions`, `memberPolicy`, `noticesImpact`, `preferenceCentre`, `proof`, `purposes`, `regionGroups`, `regionGroupsBuiltin`, `replaceCmp`, `replaceCmpKeys`, `replaceMemberPolicy`, `replacePreferenceCentre`, `replaceRegionGroups`, `replaceRightsPolicy`, `replaceSettings`, `rightsPolicy`, `sensitiveTerms`, `settings`, `settingsResolve`, `settingsVersions`, `settingsVersionsActivate`, `subject`, `subjects`, `timeline`, `tombstones`, `updateSettings`, `withdrawals` |
 | `dataHealth` | `list`, `sensitivity` |
 | `debug` | `explain`, `fixture`, `traces` |
 | `deletionRecords` | `list` |
@@ -476,20 +472,17 @@ takes the same names.
 | `destinations` | `bindings`, `bindingsSync`, `catalog`, `connectSessions`, `create`, `createBindings`, `createConnectSessions`, `dataFlow`, `delete`, `deleteBindings`, `deleteOauth`, `deliveries`, `functionsPreview`, `get`, `getBindings`, `getDeliveries`, `getReplays`, `jobs`, `list`, `listDataFlow`, `oauthStart`, `preview`, `replace`, `replay`, `replays`, `resume`, `rotateSecret`, `stats`, `sync`, `test`, `update`, `updateBindings`, `versions` |
 | `docs` | `changes`, `feedback`, `getFeedback`, `search` |
 | `dsr` | `bulk`, `create`, `createBulk`, `decision`, `export`, `exportDownload`, `get`, `getBulk`, `jurisdictions`, `list`, `update` |
-| `events` | `create`, `createDelete`, `createRefunds`, `delete`, `deleteRefunds`, `deleteUnits`, `deletions`, `discard`, `fate`, `get`, `getDeletions`, `getRefunds`, `gmv`, `heldCounts`, `list`, `policy`, `quarantineRelease`, `refunds`, `replace`, `replacePolicy`, `replaceUnits`, `replay`, `restore`, `revenue`, `revenueStreams`, `sensitiveTerms`, `sensitivityCheck`, `tail`, `units`, `update`, `updateByEventId`, `vocabulary` |
-| `experiments` | `archive`, `assignments`, `clone`, `create`, `delete`, `get`, `list`, `pause`, `results`, `resume`, `start`, `stop`, `unarchive`, `update` |
+| `events` | `create`, `createDelete`, `createRefunds`, `delete`, `deleteRefunds`, `deleteUnits`, `deletions`, `discard`, `fate`, `get`, `getDeletions`, `getRefunds`, `heldCounts`, `list`, `policy`, `quarantineRelease`, `refunds`, `replace`, `replacePolicy`, `replaceUnits`, `replay`, `restore`, `sensitiveTerms`, `sensitivityCheck`, `tail`, `units`, `update`, `updateByEventId`, `vocabulary` |
 | `explainTemplates` | `delete`, `list`, `preview`, `update` |
-| `flags` | `copy`, `createKill`, `delete`, `deleteByKey`, `exclusionGroups`, `get`, `history`, `kill`, `list`, `replace`, `stats`, `update`, `versions` |
 | `groupTokens` | `policy`, `replacePolicy` |
 | `handoff` | `list`, `update` |
 | `hostnames` | `create`, `delete`, `get`, `list`, `resolve` |
-| `identity` | `alias`, `aliasBatch`, `conflicts`, `contacts`, `create`, `createRules`, `debug`, `deleteContacts`, `deleteExternal`, `deleteKinds`, `deleteRules`, `external`, `frozen`, `getRules`, `kinds`, `list`, `merges`, `previewRules`, `reapplyRules`, `reapplyStatus`, `rekey`, `relationsDelete`, `relationsList`, `relationsPut`, `replaceExternal`, `replaceKinds`, `replaceRules`, `review`, `rules`, `unmerge` |
+| `identity` | `alias`, `aliasBatch`, `conflicts`, `contacts`, `create`, `createRules`, `debug`, `deleteContacts`, `deleteExternal`, `deleteKinds`, `deleteLinks`, `deleteRules`, `external`, `frozen`, `getRules`, `kinds`, `links`, `list`, `merges`, `previewRules`, `reapplyRules`, `reapplyStatus`, `rekey`, `relationsDelete`, `relationsList`, `relationsPut`, `replaceExternal`, `replaceKinds`, `replaceRules`, `replaceSettings`, `resolve`, `review`, `rules`, `settings`, `unmerge` |
 | `imports` | `cancel`, `create`, `delete`, `get`, `list`, `rejected`, `resume`, `update` |
-| `integrations` | `callback`, `catalog`, `connectCodes`, `create`, `createCatalog`, `deleteCatalog`, `deleteSources`, `exchange`, `getCatalog`, `install`, `list`, `replaceCatalog`, `updateSources`, `verify` |
+| `integrations` | `callback`, `catalog`, `connectCodes`, `create`, `createCatalog`, `deleteCatalog`, `deleteSources`, `exchange`, `fields`, `getCatalog`, `install`, `list`, `replaceCatalog`, `replaceFields`, `updateSources`, `verify` |
 | `interests` | `aliases`, `aliasesApply`, `deleteAliases`, `getAliasesApply`, `normalize`, `replaceAliases`, `replaceSettings`, `settings` |
 | `invitations` | `accept`, `create`, `delete`, `get`, `list` |
 | `jobs` | `cancel`, `get`, `list` |
-| `journeys` | `create`, `createById`, `createEnrolments`, `delete`, `deleteEnrolments`, `deleteEnrolmentsByIdByEnrolmentId`, `dryRun`, `enrolments`, `get`, `getTestSend`, `getVersions`, `holdoutStats`, `list`, `publish`, `replaceSettings`, `schema`, `settings`, `stats`, `status`, `templates`, `testSend`, `update`, `versions`, `versionsActivate`, `versionsDiff` |
 | `keys` | `create`, `delete`, `get`, `list`, `rotate`, `update` |
 | `knownIssues` | `list` |
 | `labels` | `get`, `list`, `update` |
@@ -497,34 +490,32 @@ takes the same names.
 | `legal` | `assurance`, `compliance`, `createDpa`, `createNetworkAgreement`, `downloadDpa`, `dpa`, `networkAgreement`, `processingRecord`, `subprocessors`, `transferImpact` |
 | `licenses` | `activate`, `create`, `deliveries`, `exports`, `get`, `insight`, `list` |
 | `limits` | `createIncreaseRequests`, `increaseRequests`, `list` |
-| `links` | `archive`, `create`, `get`, `list`, `update` |
 | `listings` | `create`, `get`, `licenses`, `list`, `update` |
-| `logDrains` | `create`, `delete`, `get`, `list`, `replay`, `test`, `update` |
 | `lookalike` | `backtests`, `backtestsSeries`, `budget`, `config`, `createBacktests`, `createSeeds`, `deleteSeeds`, `getBacktests`, `index`, `itemAudience`, `list`, `query`, `rebuild`, `replaceConfig`, `replaceSeeds`, `replaceUrlMap`, `seeds`, `seedsPreview`, `tune`, `urlMap`, `urlMapTest` |
 | `mappings` | `coverage`, `delete`, `deleteValues`, `interestContexts`, `list`, `replaceBulk`, `replaceInterestContexts`, `replaceValues`, `suggestions`, `suggestionsApply`, `unmapped`, `update`, `values` |
 | `market` | `ledger`, `statements` |
 | `meta` | `outboundAddresses` |
 | `milestones` | `delete`, `list`, `update` |
-| `network` | `contributions`, `createReports`, `ledger`, `lift`, `list`, `members`, `privacy`, `received`, `reports`, `retractions`, `taxonomy` |
+| `network` | `contributions`, `createMappingSuggestions`, `createReports`, `ledger`, `lift`, `list`, `mappingSuggestions`, `members`, `portability`, `privacy`, `received`, `replacePortability`, `reports`, `retractions`, `size`, `statement`, `taxonomy` |
 | `networkInsights` | `benchmarks`, `contribute`, `contribution`, `createMetrics`, `marketplace`, `metrics` |
 | `notices` | `list` |
 | `oauth` | `token` |
-| `observability` | `alertKinds`, `alerts`, `alertsAck`, `alertsSnooze`, `alertsUnack`, `channels`, `channelsTest`, `createChannels`, `deleteChannels`, `deleteChannelsById`, `deleteRules`, `deliveries`, `deliveriesStats`, `getAlerts`, `getChannels`, `metrics`, `replaceRules`, `rules`, `tail`, `updateChannels` |
+| `observability` | `deliveries`, `deliveriesStats`, `metrics`, `tail` |
 | `openapi` | `get`, `getByDate`, `versions` |
 | `operatorAccess` | `approve`, `deny`, `list`, `revoke` |
-| `orgs` | `children`, `contactsConfirm`, `create`, `createRegionMigration`, `delete`, `get`, `list`, `regionMigration`, `replaceSettings`, `restore`, `settings`, `update`, `verification` |
+| `orgs` | `children`, `contactsConfirm`, `create`, `createChildren`, `createRegionMigration`, `delete`, `get`, `list`, `regionMigration`, `replaceSettings`, `restore`, `settings`, `update`, `verification` |
 | `predictions` | `create`, `delete`, `deleteByName`, `deleteScores`, `get`, `list`, `listScores`, `replaceScores`, `scores`, `scoresHistory`, `scoresLookup`, `update` |
-| `preferences` | `definitions`, `deleteDefinitions`, `replaceDefinitions`, `replaceTopics`, `topics` |
-| `profiles` | `addresses`, `changeSettings`, `changes`, `changesSettings`, `context`, `createGroupsProposals`, `deleteAddresses`, `deleteGroups`, `deleteGroupsBenchmarks`, `deletePreferences`, `deletePushTokens`, `deleteStateRules`, `deleteTraits`, `deleteWearers`, `export`, `flagKeysDelete`, `flagKeysList`, `flagKeysPut`, `groups`, `groupsBatch`, `groupsBenchmarks`, `groupsBenchmarksResults`, `groupsExport`, `groupsHistory`, `groupsList`, `groupsProposals`, `groupsRekey`, `groupsRelationship`, `groupsRelationshipConfig`, `journeys`, `limits`, `list`, `lookup`, `nextQuestions`, `panel`, `panelLayout`, `preferences`, `pushTokens`, `replaceAddresses`, `replaceChangeSettings`, `replaceChangesSettings`, `replaceGroups`, `replaceGroupsBenchmarks`, `replaceGroupsRelationship`, `replaceGroupsRelationshipConfig`, `replacePanelLayout`, `replacePreferences`, `replacePreferencesBatch`, `replaceStateRules`, `replaceSubscriptions`, `replaceWearers`, `stateRules`, `subscriptions`, `traitsHistory`, `updatePreferences`, `wearers`, `whyNot` |
+| `preferences` | `changesDeliveries`, `definitions`, `deleteDefinitions`, `expiring`, `expiryRules`, `imports`, `model`, `repermission`, `replaceDefinitions`, `replaceExpiryRules`, `replaceTopics`, `sync`, `topics` |
+| `profiles` | `changeSettings`, `changes`, `changesSettings`, `context`, `createGroupsProposals`, `deleteGroups`, `deleteGroupsBenchmarks`, `deletePreferences`, `deleteStateRules`, `deleteTraits`, `deleteWearers`, `export`, `flagKeysDelete`, `flagKeysList`, `flagKeysPut`, `groups`, `groupsBatch`, `groupsBenchmarks`, `groupsBenchmarksResults`, `groupsExport`, `groupsHistory`, `groupsList`, `groupsProposals`, `groupsRekey`, `groupsRelationship`, `groupsRelationshipConfig`, `limits`, `list`, `lookup`, `nextQuestions`, `panel`, `panelLayout`, `preferences`, `replaceChangeSettings`, `replaceChangesSettings`, `replaceGroups`, `replaceGroupsBenchmarks`, `replaceGroupsRelationship`, `replaceGroupsRelationshipConfig`, `replacePanelLayout`, `replacePreferences`, `replacePreferencesBatch`, `replaceStateRules`, `replaceSubscriptions`, `replaceWearers`, `stateRules`, `subscriptions`, `traitsHistory`, `updatePreferences`, `wearers`, `whyNot` |
 | `profilesFixtures` | `get`, `put`, `remove` |
 | `properties` | `appClients`, `clone`, `create`, `createMove`, `createOriginsDelegated`, `createRegionMove`, `createReset`, `createSeed`, `createVerify`, `debugLinks`, `delete`, `deleteMoves`, `deleteOriginsDelegated`, `deleteTestData`, `deletionRecord`, `get`, `getMoves`, `identityIssuers`, `list`, `move`, `moves`, `movesAccept`, `movesReject`, `network`, `origins`, `originsDelegated`, `promote`, `publicKeyRotate`, `readiness`, `regionMove`, `replace`, `replaceAppClients`, `replaceIdentityIssuers`, `replaceNetwork`, `replaceOrigins`, `reset`, `restore`, `seed`, `update`, `verify` |
 | `propertyGroups` | `create`, `delete`, `get`, `list`, `properties`, `update` |
-| `recommend` | `batch`, `bulk`, `bulkResults`, `create`, `createBulk`, `createEvaluations`, `createMonitors`, `deleteBulk`, `demand`, `evaluations`, `getBulk`, `getEvaluations`, `monitors`, `replaceSettings`, `replaceTexts`, `report`, `reportExposure`, `settings`, `strategies`, `texts` |
+| `recommend` | `batch`, `bulk`, `bulkResults`, `create`, `createBulk`, `createEvaluations`, `deleteBulk`, `demand`, `evaluations`, `getBulk`, `getEvaluations`, `replaceSettings`, `replaceTexts`, `report`, `reportExposure`, `settings`, `strategies`, `texts` |
 | `reference` | `get`, `sizes` |
 | `regionMoves` | `cancel`, `create`, `get`, `list` |
 | `requests` | `list`, `stats` |
 | `retention` | `delete`, `list`, `replaceStores`, `stores`, `update` |
-| `rights` | `create`, `createPortal`, `createPreferencesHiddenItems`, `decision`, `deletePreferences`, `get`, `getPortal`, `list`, `portal`, `preferences`, `preferencesBranding`, `preferencesHiddenItems`, `preferencesHost`, `preferencesMessages`, `preferencesMessagesOptOut`, `preferencesOptOut`, `preferencesUnsubscribe`, `replacePreferences`, `replacePreferencesConsent`, `replacePreferencesMessages`, `verify`, `viewToken` |
+| `rights` | `bundle`, `create`, `createPortal`, `createPreferencesHiddenItems`, `createPreferencesLink`, `createProducts`, `decision`, `deletePreferences`, `deleteProducts`, `deleteRetention`, `get`, `getPortal`, `intake`, `intakeVerify`, `late`, `list`, `listPreferencesUnsubscribe`, `portal`, `preferences`, `preferencesBranding`, `preferencesHiddenItems`, `preferencesHost`, `preferencesLink`, `preferencesMessages`, `preferencesMessagesOptOut`, `preferencesOptOut`, `preferencesUnsubscribe`, `products`, `replacePreferences`, `replacePreferencesConsent`, `replacePreferencesMessages`, `replaceProducts`, `replaceRetention`, `retention`, `verify`, `viewToken` |
 | `roles` | `create`, `delete`, `get`, `list` |
 | `sandbox` | `clear`, `seed` |
 | `schemas` | `bundle`, `compatibility`, `createCompatibility`, `delete`, `deleteByEvent`, `get`, `getReinterpret`, `impact`, `list`, `reinterpret`, `replaceSettings`, `settings`, `update`, `versions`, `violations`, `vocabulary` |
@@ -537,7 +528,6 @@ takes the same names.
 | `security` | `deleteVaultKey`, `leakReports`, `replaceVaultKey`, `vaultKey` |
 | `securityPolicy` | `list`, `report`, `update` |
 | `segments` | `create`, `get`, `list` |
-| `senderDomains` | `create`, `delete`, `get`, `list`, `verify` |
 | `serviceAccounts` | `create`, `createFederations`, `createTokens`, `delete`, `deleteFederations`, `deleteTokens`, `federations`, `get`, `list`, `tokens`, `tokensRotate`, `update` |
 | `signup` | `challenge`, `create`, `resend`, `verify` |
 | `sources` | `create`, `createPulls`, `delete`, `deletePulls`, `get`, `getPulls`, `list`, `pulls`, `pullsRun`, `pullsRuns`, `replace`, `rotate`, `stats`, `update`, `updatePulls` |
@@ -545,7 +535,6 @@ takes the same names.
 | `status` | `createProbes`, `createRestoreTests`, `createSubscriptions`, `createSubscriptionsUnsubscribe`, `deleteSubscriptions`, `feed`, `freshness`, `getIncidents`, `incidents`, `incidentsImpact`, `list`, `maintenance`, `maintenanceIcs`, `probes`, `restoreTests`, `slosHistory`, `subscriptions`, `subscriptionsConfirm`, `subscriptionsDeliveries`, `subscriptionsTest`, `subscriptionsUnsubscribe`, `updateSubscriptions` |
 | `suggestions` | `report` |
 | `suite` | `create`, `list` |
-| `support` | `createTickets`, `getTickets`, `list`, `replaceAccount`, `tickets` |
 | `suppressions` | `delete`, `get`, `getByChannelBySubject`, `import`, `imports`, `list`, `replaceSettings`, `settings`, `update` |
 | `taxonomy` | `create`, `createProposals`, `getProposals`, `list`, `proposals` |
 | `teams` | `create`, `createGrants`, `createMembers`, `delete`, `deleteGrants`, `deleteMembers`, `get`, `grants`, `list`, `members`, `update` |
